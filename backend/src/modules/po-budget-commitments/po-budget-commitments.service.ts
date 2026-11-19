@@ -17,6 +17,7 @@ import {
 } from '../../common/money';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { BudgetConsumption } from '../../database/entities/budget-consumption.entity';
+import { BudgetRelease } from '../../database/entities/budget-release.entity';
 import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
@@ -30,7 +31,9 @@ import {
 } from '../purchase-requisitions/pr-budget-reserve';
 import type { CommitPoBudgetDto } from './dto/commit-po-budget.dto';
 import type { ConsumeBudgetDto } from './dto/consume-budget.dto';
+import type { ReleaseBudgetDto } from './dto/release-budget.dto';
 import { applyConsumptionBalances } from './budget-consume';
+import { openCommitmentAmount } from './budget-release';
 import { applyCommitBalances, splitCommitAmount } from './po-budget-commit';
 
 @Injectable()
@@ -186,7 +189,11 @@ export class PoBudgetCommitmentsService {
       const consumed = asMoney(commitment.consumedAmount);
       const eligible =
         dto.kind === 'consume'
-          ? subMoney(asMoney(commitment.amount), consumed)
+          ? openCommitmentAmount(
+              asMoney(commitment.amount),
+              consumed,
+              asMoney(commitment.releasedAmount),
+            )
           : consumed;
       if (compareMoney(amount, eligible) > 0) {
         throw new ConflictException(
@@ -242,6 +249,94 @@ export class PoBudgetCommitmentsService {
       metadata: {
         amount,
         sourceReference: dto.sourceReference,
+        idempotencyKey: dto.idempotencyKey,
+      },
+    });
+    return saved;
+  }
+
+  async release(
+    prId: string,
+    commitmentId: string,
+    dto: ReleaseBudgetDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const repo = this.dataSource.getRepository(BudgetRelease);
+    const prior = await repo.findOne({
+      where: { tenantId, idempotencyKey: dto.idempotencyKey },
+    });
+    if (prior) return prior;
+
+    const amount = parseMoney(dto.amount);
+    if (!isPositiveMoney(amount)) {
+      throw new BadRequestException('Release amount must be positive');
+    }
+
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const commitment = await manager
+        .getRepository(PoBudgetCommitment)
+        .findOne({
+          where: { id: commitmentId, purchaseRequisitionId: prId, tenantId },
+          ...this.writeLockOption(),
+        });
+      if (!commitment)
+        throw new NotFoundException('PO budget commitment not found');
+
+      const releaseRepo = manager.getRepository(BudgetRelease);
+      const existing = await releaseRepo.findOne({
+        where: { tenantId, idempotencyKey: dto.idempotencyKey },
+      });
+      if (existing) return existing;
+
+      const eligible = openCommitmentAmount(
+        asMoney(commitment.amount),
+        asMoney(commitment.consumedAmount),
+        asMoney(commitment.releasedAmount),
+      );
+      if (compareMoney(amount, eligible) > 0) {
+        throw new ConflictException('Release exceeds open commitment');
+      }
+
+      const accountRepo = manager.getRepository(BudgetAccount);
+      const account = await accountRepo.findOne({
+        where: { id: commitment.budgetAccountId, tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!account) throw new ConflictException('Budget account not found');
+      account.committedAmount = subMoney(
+        asMoney(account.committedAmount),
+        amount,
+      );
+      await accountRepo.save(account);
+
+      commitment.releasedAmount = addMoney(
+        asMoney(commitment.releasedAmount),
+        amount,
+      );
+      await manager.getRepository(PoBudgetCommitment).save(commitment);
+
+      return releaseRepo.save(
+        releaseRepo.create({
+          tenantId,
+          poBudgetCommitmentId: commitment.id,
+          budgetAccountId: commitment.budgetAccountId,
+          amount,
+          reason: dto.reason.trim(),
+          idempotencyKey: dto.idempotencyKey,
+        }),
+      );
+    });
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'budget.commitment_released',
+      resourceType: 'po_budget_commitment',
+      resourceId: commitmentId,
+      metadata: {
+        amount,
+        reason: dto.reason,
         idempotencyKey: dto.idempotencyKey,
       },
     });

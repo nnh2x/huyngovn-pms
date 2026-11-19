@@ -718,6 +718,47 @@ async function main(): Promise<void> {
       throw new Error('Budget consumption balances mismatch');
     }
 
+    const releaseKey = `budget-release-${Date.now()}`;
+    const releasePath = `/api/v1/purchase-requisitions/${commitPr.body.id}/po-budget-commitments/${finalCommit.body[0].id}/releases`;
+    await request(server)
+      .post(releasePath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        amount: '120.00',
+        reason: 'PO line reduction',
+        idempotencyKey: releaseKey,
+      })
+      .expect(201);
+    await request(server)
+      .post(releasePath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        amount: '120.00',
+        reason: 'PO line reduction',
+        idempotencyKey: releaseKey,
+      })
+      .expect(201);
+    await request(server)
+      .post(releasePath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        amount: '81.00',
+        reason: 'Exceeds remaining commitment',
+        idempotencyKey: `budget-release-over-${Date.now()}`,
+      })
+      .expect(409);
+
+    const availAfterRefund = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      String(availAfterRefund.body.committedAmount) !== '1080.00' ||
+      String(availAfterRefund.body.consumedAmount) !== '200.00'
+    ) {
+      throw new Error('Budget release balances mismatch');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -970,6 +1011,7 @@ async function main(): Promise<void> {
             'pr-budget-reserve',
             'po-budget-commit',
             'budget-consumption',
+            'budget-release',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
