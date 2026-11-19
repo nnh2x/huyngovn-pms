@@ -58,7 +58,26 @@ Task:
 
 ## Trạng thái giao việc (cập nhật thủ công)
 
+**Cập nhật:** 2026-11-20 · `origin/main` → `82f29b3` (PMS-39 #28)
+
 | Ticket | Owner | PR | Trạng thái |
 |--------|-------|-----|------------|
-| PMS-37 | **Codex** (đã queue 2025-11-20) | — | Đang chạy — một PR |
-| PMS-38+ | — | — | Chờ PMS-37 merge |
+| PMS-37 | Codex | [#26](https://github.com/nnh2x/huyngovn-pms/pull/26) | Done (main) |
+| PMS-38 | Codex | [#27](https://github.com/nnh2x/huyngovn-pms/pull/27) | Done (main) |
+| PMS-39 | Codex | [#28](https://github.com/nnh2x/huyngovn-pms/pull/28) | Done (main) |
+| **PMS-40** | **Codex** | — | **Tiếp theo** — lane budget; không PR mở |
+| PMS-41–43 | Cursor | — | Chờ **PMS-40** merge |
+| PMS-44 | Codex | — | FE approval inbox; sau PMS-41–43 API |
+
+### Budget engine (Codex PMS-37→40)
+
+```
+PMS-37 ████ Done (#26)
+PMS-38 ████ Done (#27)
+PMS-39 ████ Done (#28)
+PMS-40 ░░░░ Tiếp theo (migration kế: `1731992300000`)
+```
+
+**PR feature mở:** không — có thể queue **PMS-40** tuần tự.
+
+**Frontend:** vẫn shell; PMS-44+ chưa bắt đầu (làm tuần tự sau approval BE).

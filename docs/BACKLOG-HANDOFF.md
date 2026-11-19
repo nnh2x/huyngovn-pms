@@ -1,17 +1,19 @@
 # PMS backlog — handoff (cập nhật để làm tiếp)
 
-**Cập nhật:** 2025-11-20  
+**Cập nhật:** 2026-11-20  
 **Jira:** https://huyngovn.atlassian.net — project **PMS**
 
 ## Trạng thái nhanh
 
 | Mục | Giá trị |
 |-----|---------|
-| **Done (Task)** | PMS-16 … **PMS-36** (21 task) |
-| **Tiếp theo** | **PMS-37** — Commit PO Budget |
-| **`origin/main`** | `4fc108c` (PR #25) |
+| **Done (Task)** | PMS-16 … **PMS-39** (24 task) |
+| **Tiếp theo (Codex)** | **PMS-40** — Immutable Budget Ledger & Reconciliation |
+| **Tiếp theo (Cursor)** | **PMS-41** — sau khi PMS-40 lên `main` |
+| **`origin/main`** | `82f29b3` (PR #28 — PMS-39) |
 | **PR mở** | Không |
-| **Migration mới nhất** | `1731991900000-PrBudgetReservation.ts` → lần sau dùng **`1731992000000`** |
+| **Migration mới nhất** | `1731992200000-BudgetRelease.ts` → lần sau dùng **`1731992300000`** |
+| **FE** | Shell Vite (health/meta); chưa ticket UI |
 
 ## Quy trình (lặp lại mỗi ticket)
 
@@ -32,10 +34,13 @@
 | PMS-34 | `budget-allocation`, ledger điều chỉnh | #22 |
 | PMS-35 | `budget-availability` | #23 |
 | PMS-36 | `purchase-requisitions`, `pr_budget_reservations` | #25 |
+| PMS-37 | `po-budget-commitments` commit | #26 |
+| PMS-38 | `budget_consumptions`, consume API | #27 |
+| PMS-39 | budget release / refund | #28 |
 
 ## Lộ trình còn lại (To Do)
 
-- **PMS-37–40:** budget commit / consume / release / ledger bất biến  
+- **PMS-40:** immutable budget ledger & reconciliation (Codex — đang queue)  
 - **PMS-41–44:** approval workflow (+ UI PMS-44 nếu cần)  
 - **PMS-45–48:** PR list/search & lifecycle (một phần đã có ở PMS-36 — đọc Jira trước khi trùng code)  
 - **PMS-49–55:** RFQ/RFP → award  
@@ -49,13 +54,14 @@
 ```bash
 cd /Users/huy.ngo/Documents/Project/huyngovn-pms
 git pull origin main
-npm run jira:show -- PMS-37
+npm run jira:show -- PMS-40
 npm run db:migrate -w backend   # Postgres local sau merge
 ```
 
 ## Ghi chú
 
 - PR trùng đã đóng: #21 (PMS-33), #24 (PMS-35).  
-- Agent nền: có thể resume pipeline từ PMS-37 nếu cần grind tiếp.
+- Lane: **tuần tự** — Codex PMS-40 → Cursor PMS-41+; FE từ PMS-44.
+- Chi tiết owner/PR: `docs/CODEX-LANE.md`.
 
-**Mai bắt đầu:** PMS-37 trên `main` mới nhất, không mở ticket song song.
+**Bắt đầu tiếp:** Codex **PMS-40** trên `main` `82f29b3`; Cursor chờ PMS-40 merge.

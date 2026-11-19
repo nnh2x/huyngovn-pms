@@ -3,7 +3,7 @@
 ## Cấu hình hiện tại
 
 - Model (config): `gpt-5.6-sol`, `model_reasoning_effort = low` — **giữ low** cho backlog ticket.
-- **1 ticket = 1 lần chạy** (PMS-37 → PR → dừng).
+- **1 ticket = 1 lần chạy** (PMS-40 → PR → dừng).
 
 ## Quy tắc tiết kiệm
 
@@ -12,7 +12,7 @@
 | Đọc `AGENTS.md` + `BACKLOG-HANDOFF` | Đọc cả repo / refactor |
 | Một Jira key / một PR | PMS-37–40 trong một prompt |
 | `jira:show` một issue | Explore open-ended |
-| Dừng sau khi có URL PR | Tự làm PMS-38 khi chưa merge |
+| Dừng sau khi có URL PR | Tự làm ticket kế khi PR trước chưa merge |
 
 ## Lệnh Cursor gửi việc cho Codex
 
@@ -29,8 +29,7 @@ Session gần nhất (huyngovn-pms TUI): xem `~/.codex/session_index.jsonl` dòn
 
 ## Hàng đợi (đề xuất)
 
-1. **PMS-37** ← đang giao  
-2. PMS-38 — queue sau khi # merge  
-3. PMS-39, PMS-40 — cùng lane, lần lượt  
-
-Cursor lane: PMS-41+ (sau budget engine merge xong).
+1. ~~PMS-37–39~~ — Done (#26–#28)  
+2. **PMS-40** ← đang giao (Codex)  
+3. Cursor: **PMS-41–43** sau khi PMS-40 merge  
+4. Codex: **PMS-44** (FE) sau PMS-41–43  
