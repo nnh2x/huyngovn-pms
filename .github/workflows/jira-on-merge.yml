@@ -24,4 +24,4 @@ jobs:
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-        run: npm run bot:jira-close -w @pms/pr-bot
+        run: npm run bot:jira-close
