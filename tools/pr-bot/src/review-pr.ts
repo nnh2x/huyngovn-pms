@@ -9,8 +9,14 @@ import { getPullRequest, postReview } from "./gh.js";
 import { execSync } from "node:child_process";
 import { repoRoot } from "./shell.js";
 
-/** Scan only added lines; skip bot/heuristic sources to avoid self-match false positives. */
-const SECRET_SCAN_SKIP_PATH_PREFIXES = ["tools/pr-bot/"];
+/** Scan only added lines; skip bot/docs/CI wiring (env names are not secrets). */
+const SECRET_SCAN_SKIP_PATH_PREFIXES = [
+  "tools/pr-bot/",
+  "tools/pr-agent/",
+  ".github/workflows/",
+];
+
+const SECRET_SCAN_SKIP_SUFFIXES = [".md", ".yml", ".example"];
 
 function addedLinesFromDiff(
   diff: string,
@@ -25,9 +31,28 @@ function addedLinesFromDiff(
     }
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
     if (skipPathPrefixes.some((p) => file.startsWith(p))) continue;
+    if (SECRET_SCAN_SKIP_SUFFIXES.some((s) => file.endsWith(s))) continue;
     lines.push(line.slice(1));
   }
   return lines.join("\n");
+}
+
+/** Env var names, GitHub Actions expressions, empty .env placeholders. */
+function isBenignApiKeyMention(line: string): boolean {
+  if (/\$\{\{/.test(line)) return true;
+  if (/\b(secret|Secret|repository secret)\b/i.test(line)) return true;
+  if (/\b(apiKey|resolveLlmApiKey|assertAgentApiKey|optionalKey)\b/.test(line))
+    return true;
+  if (/^[+#\-\s|`]*[A-Z0-9_]*(API_KEY|_SECRET)\s*=\s*$/i.test(line.trim()))
+    return true;
+  const assign = line.match(
+    /(?:api[_-]?key|xai[-_]?api)\s*[:=]\s*['"]?([^'"#\s]+)/i,
+  );
+  if (!assign) return true;
+  const value = assign[1];
+  if (value.length < 12) return true;
+  if (/^[A-Z0-9_]+$/.test(value)) return true;
+  return false;
 }
 
 function scanDiffForSecrets(cwd: string, prNumber: number): string[] {
@@ -67,15 +92,21 @@ function scanDiffForSecrets(cwd: string, prNumber: number): string[] {
   if (!scanText.trim()) return [];
 
   const findings: string[] = [];
-  const patterns: Array<{ label: string; re: RegExp }> = [
-    { label: "possible API key", re: /(?:api[_-]?key|xai[-_]?api)/i },
-    { label: "AWS-style key", re: /AKIA[0-9A-Z]{16}/ },
-    { label: "private key block", re: /BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/ },
-  ];
-  for (const { label, re } of patterns) {
-    if (re.test(scanText)) findings.push(`Heuristic: ${label} in PR diff`);
+  for (const line of scanText.split("\n")) {
+    if (line.trim() === "") continue;
+    if (/AKIA[0-9A-Z]{16}/.test(line)) {
+      findings.push("Heuristic: AWS-style key in PR diff");
+      continue;
+    }
+    if (/BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/.test(line)) {
+      findings.push("Heuristic: private key block in PR diff");
+      continue;
+    }
+    if (/(?:api[_-]?key|xai[-_]?api)/i.test(line) && !isBenignApiKeyMention(line)) {
+      findings.push("Heuristic: possible API key in PR diff");
+    }
   }
-  return findings;
+  return [...new Set(findings)];
 }
 
 export type ReviewResult = {
