@@ -128,6 +128,44 @@ async function main(): Promise<void> {
         }
       });
 
+    const supplierEmail = `supplier-e2e-${Date.now()}@test.local`;
+    const supplierReg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        email: supplierEmail,
+        password,
+        role: 'supplier',
+        tenantId,
+      })
+      .expect(201);
+    const supplierToken = supplierReg.body.accessToken as string;
+
+    const supplierProfile = await request(server)
+      .post('/api/v1/suppliers/register')
+      .set('Authorization', `Bearer ${supplierToken}`)
+      .send({
+        legalName: 'E2E Supplier Ltd',
+        taxId: `SUP-TAX-${Date.now()}`,
+        legalAddress: '456 Vendor Rd',
+        contacts: [{ name: 'NCC Contact', email: 'ncc@test.local', isPrimary: true }],
+      })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/suppliers/me/submit')
+      .set('Authorization', `Bearer ${supplierToken}`)
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/suppliers/${supplierProfile.body.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect((res) => {
+        if (res.body.status !== 'approved') {
+          throw new Error('supplier not approved');
+        }
+      });
+
     console.log(
       JSON.stringify(
         {
@@ -139,6 +177,7 @@ async function main(): Promise<void> {
             'tenant-scope',
             'number-sequence',
             'company-profile',
+            'supplier-registration',
           ],
         },
         null,

@@ -15,6 +15,10 @@ import { OrgUnit } from './entities/org-unit.entity';
 import { EmployeeOrgMembership } from './entities/employee-org-membership.entity';
 import { EmployeeProfile } from './entities/employee-profile.entity';
 import { ApprovalDelegation } from './entities/approval-delegation.entity';
+import { SupplierProfile } from './entities/supplier-profile.entity';
+import { SupplierContact } from './entities/supplier-contact.entity';
+import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
+import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -42,6 +46,10 @@ export const AppDataSource = new DataSource({
     EmployeeOrgMembership,
     EmployeeProfile,
     ApprovalDelegation,
+    SupplierProfile,
+    SupplierContact,
+    SupplierBankAccount,
+    SupplierDocumentLink,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
