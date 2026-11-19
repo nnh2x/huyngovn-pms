@@ -7,13 +7,22 @@ export function runRepoChecks(config: BotConfig): CheckStep[] {
   const root = repoRoot();
   const steps: CheckStep[] = [];
 
-  const npmCi = run("npm", ["ci"], root);
-  steps.push({
-    name: "npm ci",
-    ok: npmCi.ok,
-    detail: npmCi.ok ? undefined : npmCi.stderr.slice(-2000),
-  });
-  if (!npmCi.ok) return steps;
+  const skipNpmCi =
+    process.env.BOT_SKIP_NPM_CI === "true" ||
+    (process.env.GITHUB_ACTIONS === "true" &&
+      process.env.BOT_RUN_NPM_CI !== "true");
+
+  if (!skipNpmCi) {
+    const npmCi = run("npm", ["ci"], root);
+    steps.push({
+      name: "npm ci",
+      ok: npmCi.ok,
+      detail: npmCi.ok ? undefined : npmCi.stderr.slice(-2000),
+    });
+    if (!npmCi.ok) return steps;
+  } else {
+    steps.push({ name: "npm ci", ok: true, detail: "(skipped — already ran in CI)" });
+  }
 
   if (config.checks.buildBackend) {
     const build = run("npm", ["run", "build:be"], root);
