@@ -3,12 +3,16 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import type { UserRole } from '../../modules/auth/auth.types';
 import { RefreshSession } from './refresh-session.entity';
+import { TenantMembership } from './tenant-membership.entity';
+import { Tenant } from './tenant.entity';
 
 @Entity({ name: 'users' })
 export class User {
@@ -29,8 +33,15 @@ export class User {
   @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
   tenantId!: string | null;
 
+  @ManyToOne(() => Tenant, (tenant) => tenant.users, { nullable: true })
+  @JoinColumn({ name: 'tenant_id' })
+  tenant!: Tenant | null;
+
   @OneToMany(() => RefreshSession, (session) => session.user)
   refreshSessions!: RefreshSession[];
+
+  @OneToMany(() => TenantMembership, (m) => m.user)
+  memberships!: TenantMembership[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

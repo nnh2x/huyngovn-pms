@@ -16,6 +16,7 @@ import { User } from '../../database/entities/user.entity';
 import type { AuthTokens, JwtPayload, UserRole } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import { TenantsService } from '../tenants/tenants.service';
 
 @Injectable()
 export class AuthService {
@@ -25,10 +26,14 @@ export class AuthService {
     private readonly sessions: Repository<RefreshSession>,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<AppConfiguration, true>,
+    private readonly tenants: TenantsService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthTokens> {
     this.assertTenantForRole(dto.role, dto.tenantId ?? null);
+    if (dto.tenantId) {
+      await this.tenants.requireActiveTenant(dto.tenantId);
+    }
     const existing = await this.users.findOne({ where: { email: dto.email } });
     if (existing) {
       throw new ConflictException('Email already registered');
@@ -43,6 +48,9 @@ export class AuthService {
       tenantId: dto.role === 'platform_admin' ? null : (dto.tenantId ?? null),
     });
     await this.users.save(user);
+    if (user.tenantId) {
+      await this.tenants.attachUserToTenant(user.id, user.tenantId);
+    }
     return this.issueTokens(user);
   }
 

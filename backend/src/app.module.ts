@@ -7,10 +7,13 @@ import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { AppBootstrap } from './database/entities/app-bootstrap.entity';
 import { RefreshSession } from './database/entities/refresh-session.entity';
+import { TenantMembership } from './database/entities/tenant-membership.entity';
+import { Tenant } from './database/entities/tenant.entity';
 import { User } from './database/entities/user.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
 
@@ -41,7 +44,13 @@ import { RolesGuard } from './modules/auth/roles.guard';
           return {
             type: 'better-sqlite3' as const,
             database: ':memory:',
-            entities: [AppBootstrap, User, RefreshSession],
+            entities: [
+              AppBootstrap,
+              User,
+              RefreshSession,
+              Tenant,
+              TenantMembership,
+            ],
             synchronize: true,
             dropSchema: true,
           };
@@ -70,6 +79,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
       },
     }),
     AuthModule,
+    TenantsModule,
     HealthModule,
     MetaModule,
   ],
