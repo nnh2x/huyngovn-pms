@@ -54,6 +54,33 @@ export class BudgetAccount {
   })
   allocatedAmount!: string;
 
+  @Column({
+    name: 'reserved_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  reservedAmount!: string;
+
+  @Column({
+    name: 'committed_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  committedAmount!: string;
+
+  @Column({
+    name: 'consumed_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  consumedAmount!: string;
+
   @Column({ name: 'overspend_policy', type: 'varchar', length: 32, default: 'block' })
   overspendPolicy!: OverspendPolicy;
 
