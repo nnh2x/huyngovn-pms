@@ -22,9 +22,9 @@ export function ghJson<T>(args: string[], cwd: string): T {
 export function getPullRequest(
   cwd: string,
   prNumber: number,
-): PullRequest & { merged?: boolean } {
+): PullRequest {
   const fields =
-    "number,title,url,headRefName,baseRefName,isDraft,mergeable,state,merged";
+    "number,title,url,headRefName,baseRefName,isDraft,mergeable,state,mergedAt";
   return ghJson([String(prNumber), "--json", fields], cwd);
 }
 
