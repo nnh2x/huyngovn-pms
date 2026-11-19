@@ -107,6 +107,27 @@ async function main(): Promise<void> {
       throw new Error('sequence increment failed');
     }
 
+    const profile = await request(server)
+      .post('/api/v1/company-profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        legalName: 'E2E Co Ltd',
+        taxId: `TAX-${Date.now()}`,
+        legalAddressLine1: '123 Test St',
+        legalCity: 'Hanoi',
+      })
+      .expect(201);
+
+    await request(server)
+      .get('/api/v1/company-profile/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        if (res.body.id !== profile.body.id) {
+          throw new Error('company-profile/me mismatch');
+        }
+      });
+
     console.log(
       JSON.stringify(
         {
@@ -117,6 +138,7 @@ async function main(): Promise<void> {
             'auth',
             'tenant-scope',
             'number-sequence',
+            'company-profile',
           ],
         },
         null,

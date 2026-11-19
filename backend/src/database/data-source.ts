@@ -9,6 +9,8 @@ import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
 import { StoredDocument } from './entities/stored-document.entity';
+import { CompanyProfile } from './entities/company-profile.entity';
+import { CompanyBankAccount } from './entities/company-bank-account.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -30,6 +32,8 @@ export const AppDataSource = new DataSource({
     NumberSequence,
     OutboxMessage,
     StoredDocument,
+    CompanyProfile,
+    CompanyBankAccount,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
