@@ -451,6 +451,93 @@ async function main(): Promise<void> {
       throw new Error('budget availability check should pass');
     }
 
+    const pr = await request(server)
+      .post('/api/v1/purchase-requisitions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fiscalPeriodId: openPeriod.id,
+        lines: [
+          {
+            lineNumber: 1,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '1200.00',
+            description: 'Laptop',
+          },
+          {
+            lineNumber: 2,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '300.00',
+          },
+        ],
+      })
+      .expect(201);
+    if (pr.body.status !== 'draft' || pr.body.lines.length !== 2) {
+      throw new Error('PR draft create failed');
+    }
+
+    const submitKey = `pr-submit-${Date.now()}`;
+    const submitted = await request(server)
+      .post(`/api/v1/purchase-requisitions/${pr.body.id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: submitKey })
+      .expect(201);
+    if (submitted.body.status !== 'submitted' || submitted.body.reservations.length !== 2) {
+      throw new Error('PR submit reserve failed');
+    }
+
+    const availAfterPr = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (String(availAfterPr.body.reservedAmount) !== '1500.00') {
+      throw new Error('PR reserved amount mismatch');
+    }
+    if (String(availAfterPr.body.availableAmount) !== '9000.00') {
+      throw new Error('PR available amount mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/purchase-requisitions/${pr.body.id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: submitKey })
+      .expect(201);
+
+    const edited = await request(server)
+      .put(`/api/v1/purchase-requisitions/${pr.body.id}/lines`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        lineVersion: submitted.body.lineVersion,
+        lines: [
+          { lineNumber: 1, budgetAccountId: budgetDefault.body.id, amount: '900.00' },
+          { lineNumber: 2, budgetAccountId: budgetDefault.body.id, amount: '400.00' },
+        ],
+      })
+      .expect(200);
+    if (edited.body.reservations.length !== 2) {
+      throw new Error('PR edit reservation count mismatch');
+    }
+
+    const availAfterEdit = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (String(availAfterEdit.body.reservedAmount) !== '1300.00') {
+      throw new Error('PR edit reserved amount mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/purchase-requisitions/${pr.body.id}/reject`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const availAfterRelease = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (String(availAfterRelease.body.reservedAmount) !== '0.00') {
+      throw new Error('PR reject should release reserved budget');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -692,6 +779,7 @@ async function main(): Promise<void> {
             'budget-policies',
             'budget-allocation',
             'budget-availability',
+            'pr-budget-reserve',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

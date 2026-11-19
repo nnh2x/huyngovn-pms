@@ -1,4 +1,4 @@
-import { addMoney, compareMoney, parseMoney, subMoney } from './money';
+import { addMoney, compareMoney, parseMoney, parseSignedMoney, subMoney } from './money';
 
 describe('money', () => {
   it('parses and normalizes amounts', () => {
@@ -14,5 +14,10 @@ describe('money', () => {
   it('compares amounts', () => {
     expect(compareMoney('1.00', '2.00')).toBe(-1);
     expect(compareMoney('2.00', '2.00')).toBe(0);
+  });
+
+  it('parses signed amounts for internal deltas', () => {
+    expect(parseSignedMoney('-12.50')).toBe('-12.50');
+    expect(subMoney('0.00', '-12.50')).toBe('12.50');
   });
 });

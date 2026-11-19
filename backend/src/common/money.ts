@@ -1,5 +1,14 @@
 const MONEY_RE = /^\d+(\.\d{1,2})?$/;
 
+export function parseSignedMoney(value: string | number, field = 'amount'): string {
+  const trimmed =
+    typeof value === 'number' ? value.toFixed(2) : String(value).trim();
+  const negative = trimmed.startsWith('-');
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const amount = parseMoney(unsigned, field);
+  return negative ? `-${amount}` : amount;
+}
+
 export function parseMoney(value: string | number, field = 'amount'): string {
   const trimmed =
     typeof value === 'number' ? value.toFixed(2) : String(value).trim();
@@ -12,9 +21,12 @@ export function parseMoney(value: string | number, field = 'amount'): string {
 }
 
 export function moneyToCents(value: string): bigint {
-  const normalized = parseMoney(value);
-  const [whole, frac] = normalized.split('.');
-  return BigInt(whole) * 100n + BigInt(frac);
+  const normalized = parseSignedMoney(value);
+  const negative = normalized.startsWith('-');
+  const unsigned = negative ? normalized.slice(1) : normalized;
+  const [whole, frac] = unsigned.split('.');
+  const cents = BigInt(whole) * 100n + BigInt(frac);
+  return negative ? -cents : cents;
 }
 
 export function centsToMoney(cents: bigint): string {
