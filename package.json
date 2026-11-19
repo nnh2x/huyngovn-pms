@@ -6,7 +6,8 @@
   "workspaces": [
     "backend",
     "frontend",
-    "tools/jira"
+    "tools/jira",
+    "tools/pr-bot"
   ],
   "scripts": {
     "dev:be": "npm run start:dev -w backend",
@@ -19,7 +20,11 @@
     "jira:show": "npm run jira:show -w @pms/jira-tools",
     "jira:comment": "npm run jira:comment -w @pms/jira-tools",
     "db:up": "docker compose up -d postgres",
-    "db:migrate": "npm run migration:run -w backend"
+    "db:migrate": "npm run migration:run -w backend",
+    "bot:review": "npm run review -w @pms/pr-bot",
+    "bot:merge": "npm run merge -w @pms/pr-bot",
+    "bot:jira-close": "npm run jira-close -w @pms/pr-bot",
+    "bot:pipeline": "npm run pipeline -w @pms/pr-bot"
   },
   "engines": {
     "node": ">=20"

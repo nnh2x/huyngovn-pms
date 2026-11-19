@@ -21,4 +21,5 @@
 ## After implementation
 
 - Add Jira comment with summary + PR link when available.
-- Do not change Jira workflow/status unless the user asks.
+- **PMS PR Bot** (`.github/workflows/`) can approve, merge, and transition Jira to Done after merge — see `tools/pr-bot/README.md`.
+- Do not change Jira workflow/status unless the user asks (bot is explicit automation).

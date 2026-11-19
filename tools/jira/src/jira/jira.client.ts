@@ -4,6 +4,10 @@ import type {
   JiraIssueSummary,
   JiraSearchResult,
 } from "./jira.types.js";
+import type {
+  JiraTransition,
+  JiraTransitionsResponse,
+} from "./jira.transitions.js";
 
 type JiraUser = { displayName?: string } | null;
 type JiraStatus = { name?: string };
@@ -145,5 +149,45 @@ export class JiraClient {
 
   async listOpenForProject(): Promise<JiraSearchResult> {
     return this.search(this.env.JIRA_DEFAULT_JQL);
+  }
+
+  async listTransitions(issueKey: string): Promise<JiraTransition[]> {
+    const data = await this.request<JiraTransitionsResponse>(
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/transitions`,
+    );
+    return data.transitions ?? [];
+  }
+
+  async transitionIssue(
+    issueKey: string,
+    opts: { transitionId?: string; transitionName?: string },
+  ): Promise<{ status: string }> {
+    let transitionId = opts.transitionId;
+    if (!transitionId && opts.transitionName) {
+      const transitions = await this.listTransitions(issueKey);
+      const match = transitions.find(
+        (t) => t.name.toLowerCase() === opts.transitionName!.toLowerCase(),
+      );
+      if (!match) {
+        throw new Error(
+          `Transition "${opts.transitionName}" not available for ${issueKey}`,
+        );
+      }
+      transitionId = match.id;
+    }
+    if (!transitionId) {
+      throw new Error("transitionId or transitionName is required");
+    }
+
+    await this.request(
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/transitions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ transition: { id: transitionId } }),
+      },
+    );
+
+    const issue = await this.getIssue(issueKey);
+    return { status: issue.status };
   }
 }

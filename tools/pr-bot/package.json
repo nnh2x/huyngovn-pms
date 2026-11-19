@@ -1,0 +1,21 @@
+{
+  "name": "@pms/pr-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "review": "tsx src/cli/review.ts",
+    "merge": "tsx src/cli/merge.ts",
+    "jira-close": "tsx src/cli/jira-close.ts",
+    "pipeline": "tsx src/cli/pipeline.ts"
+  },
+  "dependencies": {
+    "@pms/jira-tools": "0.1.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

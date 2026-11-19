@@ -1,0 +1,27 @@
+name: PMS Jira on PR merge
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  close-jira:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Comment Jira + transition Done
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: npm run bot:jira-close -w @pms/pr-bot
