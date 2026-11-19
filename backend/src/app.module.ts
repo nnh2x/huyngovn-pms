@@ -66,6 +66,8 @@ import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purc
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
 import { PurchaseRequisitionLine } from './database/entities/purchase-requisition-line.entity';
 import { PrBudgetReservation } from './database/entities/pr-budget-reservation.entity';
+import { PoBudgetCommitment } from './database/entities/po-budget-commitment.entity';
+import { PoBudgetCommitmentsModule } from './modules/po-budget-commitments/po-budget-commitments.module';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 
@@ -135,6 +137,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
               PurchaseRequisition,
               PurchaseRequisitionLine,
               PrBudgetReservation,
+              PoBudgetCommitment,
             ],
             synchronize: true,
             dropSchema: true,
@@ -183,6 +186,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
     BudgetAllocationModule,
     BudgetAvailabilityModule,
     PurchaseRequisitionsModule,
+    PoBudgetCommitmentsModule,
     HealthModule,
     MetaModule,
   ],

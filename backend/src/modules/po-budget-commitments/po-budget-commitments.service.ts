@@ -1,0 +1,251 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import {
+  addMoney,
+  asMoney,
+  compareMoney,
+  isPositiveMoney,
+  parseMoney,
+  subMoney,
+} from '../../common/money';
+import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
+import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { AuditService } from '../common-services/audit.service';
+import { assertTenantAccess } from '../tenants/tenant-access';
+import {
+  canReserveAmount,
+  snapshotFromBalances,
+} from '../purchase-requisitions/pr-budget-reserve';
+import type { CommitPoBudgetDto } from './dto/commit-po-budget.dto';
+import { applyCommitBalances, splitCommitAmount } from './po-budget-commit';
+
+@Injectable()
+export class PoBudgetCommitmentsService {
+  constructor(
+    @InjectRepository(PoBudgetCommitment)
+    private readonly commitments: Repository<PoBudgetCommitment>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+    private readonly audit: AuditService,
+  ) {}
+
+  private writeLockOption():
+    { lock: { mode: 'pessimistic_write' } } | Record<string, never> {
+    return this.dataSource.options.type === 'postgres'
+      ? { lock: { mode: 'pessimistic_write' } }
+      : {};
+  }
+
+  private requireTenant(user: RequestUser): string {
+    if (!user.tenantId) throw new ForbiddenException('Tenant context required');
+    assertTenantAccess(user.tenantId, user);
+    return user.tenantId;
+  }
+
+  async commit(prId: string, dto: CommitPoBudgetDto, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const prior = await this.commitments.find({
+      where: { tenantId, idempotencyKey: dto.idempotencyKey },
+      order: { createdAt: 'ASC' },
+    });
+    if (prior.length > 0) return prior;
+
+    const amounts = new Map<string, string>();
+    for (const line of dto.lines) {
+      if (amounts.has(line.purchaseRequisitionLineId)) {
+        throw new BadRequestException('Duplicate purchase requisition line');
+      }
+      const amount = parseMoney(line.amount);
+      if (!isPositiveMoney(amount))
+        throw new BadRequestException('Commit amount must be positive');
+      amounts.set(line.purchaseRequisitionLineId, amount);
+    }
+
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const pr = await manager.getRepository(PurchaseRequisition).findOne({
+        where: { id: prId, tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!pr) throw new NotFoundException('Purchase requisition not found');
+      if (pr.status !== 'submitted') {
+        throw new BadRequestException('Only submitted PRs can be committed');
+      }
+
+      const committed = await manager.getRepository(PoBudgetCommitment).find({
+        where: { tenantId, idempotencyKey: dto.idempotencyKey },
+        order: { createdAt: 'ASC' },
+      });
+      if (committed.length > 0) return committed;
+
+      const rows: { reservation: PrBudgetReservation; amount: string }[] = [];
+      for (const [lineId, amount] of amounts) {
+        const line = await manager
+          .getRepository(PurchaseRequisitionLine)
+          .findOne({
+            where: { id: lineId, purchaseRequisitionId: pr.id, tenantId },
+          });
+        if (!line)
+          throw new BadRequestException('Purchase requisition line not found');
+        const reservation = await manager
+          .getRepository(PrBudgetReservation)
+          .findOne({
+            where: { purchaseRequisitionLineId: line.id, tenantId },
+            order: { createdAt: 'DESC' },
+            ...this.writeLockOption(),
+          });
+        if (!reservation)
+          throw new ConflictException('PR line has no budget reservation');
+        rows.push({ reservation, amount });
+      }
+      rows.sort((a, b) =>
+        a.reservation.budgetAccountId.localeCompare(
+          b.reservation.budgetAccountId,
+        ),
+      );
+
+      const created: PoBudgetCommitment[] = [];
+      for (const row of rows) {
+        created.push(
+          await this.applyLine(
+            manager,
+            tenantId,
+            pr.id,
+            dto,
+            row.reservation,
+            row.amount,
+          ),
+        );
+      }
+      if (dto.finalize) await this.releaseRemainder(manager, tenantId, pr.id);
+      return created;
+    });
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'po_budget.committed',
+      resourceType: 'purchase_requisition',
+      resourceId: prId,
+      metadata: {
+        purchaseOrderReference: dto.purchaseOrderReference,
+        idempotencyKey: dto.idempotencyKey,
+        finalize: dto.finalize ?? false,
+      },
+    });
+    return saved;
+  }
+
+  private async applyLine(
+    manager: EntityManager,
+    tenantId: string,
+    prId: string,
+    dto: CommitPoBudgetDto,
+    reservation: PrBudgetReservation,
+    amount: string,
+  ): Promise<PoBudgetCommitment> {
+    const accountRepo = manager.getRepository(BudgetAccount);
+    const account = await accountRepo.findOne({
+      where: { id: reservation.budgetAccountId, tenantId },
+      ...this.writeLockOption(),
+    });
+    if (!account || account.status !== 'active') {
+      throw new BadRequestException('Budget account not found or inactive');
+    }
+
+    const split = splitCommitAmount(
+      amount,
+      asMoney(reservation.amount),
+      asMoney(reservation.committedAmount),
+    );
+    if (compareMoney(split.extraAmount, '0.00') > 0) {
+      const check = canReserveAmount({
+        additionalReserve: split.extraAmount,
+        snapshot: snapshotFromBalances(account),
+        overspendPolicy: account.overspendPolicy,
+      });
+      if (!check.allowed)
+        throw new ConflictException('Insufficient budget for PO commitment');
+    }
+
+    const balances = applyCommitBalances(
+      asMoney(account.reservedAmount),
+      asMoney(account.committedAmount),
+      amount,
+      split.reservedApplied,
+    );
+    account.reservedAmount = balances.reservedAmount;
+    account.committedAmount = balances.committedAmount;
+    await accountRepo.save(account);
+
+    reservation.committedAmount = addMoney(
+      asMoney(reservation.committedAmount),
+      split.reservedApplied,
+    );
+    if (
+      compareMoney(reservation.committedAmount, asMoney(reservation.amount)) ===
+      0
+    ) {
+      reservation.status = 'released';
+      reservation.releaseReason = 'commit';
+      reservation.releasedAt = new Date();
+    }
+    await manager.getRepository(PrBudgetReservation).save(reservation);
+
+    const repo = manager.getRepository(PoBudgetCommitment);
+    return repo.save(
+      repo.create({
+        tenantId,
+        purchaseRequisitionId: prId,
+        purchaseRequisitionLineId: reservation.purchaseRequisitionLineId,
+        budgetAccountId: reservation.budgetAccountId,
+        purchaseOrderReference: dto.purchaseOrderReference.trim(),
+        amount,
+        reservedAmountApplied: split.reservedApplied,
+        idempotencyKey: dto.idempotencyKey,
+      }),
+    );
+  }
+
+  private async releaseRemainder(
+    manager: EntityManager,
+    tenantId: string,
+    prId: string,
+  ): Promise<void> {
+    const reservations = await manager.getRepository(PrBudgetReservation).find({
+      where: { tenantId, purchaseRequisitionId: prId, status: 'active' },
+      order: { budgetAccountId: 'ASC' },
+    });
+    for (const reservation of reservations) {
+      const remainder = subMoney(
+        asMoney(reservation.amount),
+        asMoney(reservation.committedAmount),
+      );
+      const accountRepo = manager.getRepository(BudgetAccount);
+      const account = await accountRepo.findOne({
+        where: { id: reservation.budgetAccountId, tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!account) throw new ConflictException('Budget account not found');
+      account.reservedAmount = subMoney(
+        asMoney(account.reservedAmount),
+        remainder,
+      );
+      await accountRepo.save(account);
+      reservation.status = 'released';
+      reservation.releaseReason = 'commit';
+      reservation.releasedAt = new Date();
+      await manager.getRepository(PrBudgetReservation).save(reservation);
+    }
+  }
+}
