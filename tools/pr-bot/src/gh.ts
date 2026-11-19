@@ -34,9 +34,15 @@ export function postReview(
   body: string,
   event: "APPROVE" | "COMMENT" | "REQUEST_CHANGES",
 ): void {
+  const eventFlag =
+    event === "APPROVE"
+      ? "--approve"
+      : event === "REQUEST_CHANGES"
+        ? "--request-changes"
+        : "--comment";
   const res = run(
     "gh",
-    ["pr", "review", String(prNumber), "--body", body, "--event", event],
+    ["pr", "review", String(prNumber), eventFlag, "--body", body],
     cwd,
   );
   if (!res.ok) {
