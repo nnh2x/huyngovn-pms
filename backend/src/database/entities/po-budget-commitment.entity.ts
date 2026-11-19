@@ -34,6 +34,15 @@ export class PoBudgetCommitment {
   amount!: string;
 
   @Column({
+    name: 'consumed_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  consumedAmount!: string;
+
+  @Column({
     name: 'reserved_amount_applied',
     type: 'decimal',
     precision: 18,

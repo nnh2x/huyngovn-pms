@@ -16,6 +16,7 @@ import {
   subMoney,
 } from '../../common/money';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { BudgetConsumption } from '../../database/entities/budget-consumption.entity';
 import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
@@ -28,6 +29,8 @@ import {
   snapshotFromBalances,
 } from '../purchase-requisitions/pr-budget-reserve';
 import type { CommitPoBudgetDto } from './dto/commit-po-budget.dto';
+import type { ConsumeBudgetDto } from './dto/consume-budget.dto';
+import { applyConsumptionBalances } from './budget-consume';
 import { applyCommitBalances, splitCommitAmount } from './po-budget-commit';
 
 @Injectable()
@@ -141,6 +144,105 @@ export class PoBudgetCommitmentsService {
         purchaseOrderReference: dto.purchaseOrderReference,
         idempotencyKey: dto.idempotencyKey,
         finalize: dto.finalize ?? false,
+      },
+    });
+    return saved;
+  }
+
+  async consume(
+    prId: string,
+    commitmentId: string,
+    dto: ConsumeBudgetDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const prior = await this.dataSource
+      .getRepository(BudgetConsumption)
+      .findOne({
+        where: { tenantId, idempotencyKey: dto.idempotencyKey },
+      });
+    if (prior) return prior;
+
+    const amount = parseMoney(dto.amount);
+    if (!isPositiveMoney(amount)) {
+      throw new BadRequestException('Consumption amount must be positive');
+    }
+
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const commitment = await manager
+        .getRepository(PoBudgetCommitment)
+        .findOne({
+          where: { id: commitmentId, purchaseRequisitionId: prId, tenantId },
+          ...this.writeLockOption(),
+        });
+      if (!commitment)
+        throw new NotFoundException('PO budget commitment not found');
+
+      const existing = await manager.getRepository(BudgetConsumption).findOne({
+        where: { tenantId, idempotencyKey: dto.idempotencyKey },
+      });
+      if (existing) return existing;
+
+      const consumed = asMoney(commitment.consumedAmount);
+      const eligible =
+        dto.kind === 'consume'
+          ? subMoney(asMoney(commitment.amount), consumed)
+          : consumed;
+      if (compareMoney(amount, eligible) > 0) {
+        throw new ConflictException(
+          dto.kind === 'consume'
+            ? 'Consumption exceeds open commitment'
+            : 'Reversal exceeds consumed amount',
+        );
+      }
+
+      const accountRepo = manager.getRepository(BudgetAccount);
+      const account = await accountRepo.findOne({
+        where: { id: commitment.budgetAccountId, tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!account) throw new ConflictException('Budget account not found');
+
+      const balances = applyConsumptionBalances(
+        asMoney(account.committedAmount),
+        asMoney(account.consumedAmount),
+        amount,
+        dto.kind,
+      );
+      account.committedAmount = balances.committedAmount;
+      account.consumedAmount = balances.consumedAmount;
+      await accountRepo.save(account);
+
+      commitment.consumedAmount =
+        dto.kind === 'consume'
+          ? addMoney(consumed, amount)
+          : subMoney(consumed, amount);
+      await manager.getRepository(PoBudgetCommitment).save(commitment);
+
+      const repo = manager.getRepository(BudgetConsumption);
+      return repo.save(
+        repo.create({
+          tenantId,
+          poBudgetCommitmentId: commitment.id,
+          budgetAccountId: commitment.budgetAccountId,
+          kind: dto.kind,
+          amount,
+          sourceReference: dto.sourceReference.trim(),
+          idempotencyKey: dto.idempotencyKey,
+        }),
+      );
+    });
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: `budget.${dto.kind === 'consume' ? 'consumed' : 'consumption_reversed'}`,
+      resourceType: 'po_budget_commitment',
+      resourceId: commitmentId,
+      metadata: {
+        amount,
+        sourceReference: dto.sourceReference,
+        idempotencyKey: dto.idempotencyKey,
       },
     });
     return saved;

@@ -664,6 +664,60 @@ async function main(): Promise<void> {
       throw new Error('PO commitment balances mismatch');
     }
 
+    const consumptionKey = `budget-consume-${Date.now()}`;
+    const consumptionPath = `/api/v1/purchase-requisitions/${commitPr.body.id}/po-budget-commitments/${finalCommit.body[0].id}/consumptions`;
+    await request(server)
+      .post(consumptionPath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        kind: 'consume',
+        amount: '250.00',
+        sourceReference: 'INV-E2E-1',
+        idempotencyKey: consumptionKey,
+      })
+      .expect(201);
+    await request(server)
+      .post(consumptionPath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        kind: 'consume',
+        amount: '250.00',
+        sourceReference: 'INV-E2E-1',
+        idempotencyKey: consumptionKey,
+      })
+      .expect(201);
+    await request(server)
+      .post(consumptionPath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        kind: 'reverse',
+        amount: '50.00',
+        sourceReference: 'CN-E2E-1',
+        idempotencyKey: `budget-reverse-${Date.now()}`,
+      })
+      .expect(201);
+    await request(server)
+      .post(consumptionPath)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        kind: 'consume',
+        amount: '201.00',
+        sourceReference: 'INV-E2E-OVER',
+        idempotencyKey: `budget-over-${Date.now()}`,
+      })
+      .expect(409);
+
+    const availAfterConsumption = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      String(availAfterConsumption.body.committedAmount) !== '1200.00' ||
+      String(availAfterConsumption.body.consumedAmount) !== '200.00'
+    ) {
+      throw new Error('Budget consumption balances mismatch');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -915,6 +969,7 @@ async function main(): Promise<void> {
             'budget-availability',
             'pr-budget-reserve',
             'po-budget-commit',
+            'budget-consumption',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
