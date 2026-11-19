@@ -25,13 +25,19 @@ export class BudgetAccountsController {
 
   @Post()
   @Roles('buyer', 'platform_admin')
-  create(@Body() dto: CreateBudgetAccountDto, @CurrentUser() user: RequestUser) {
+  create(
+    @Body() dto: CreateBudgetAccountDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.budgets.create(dto, user);
   }
 
   @Post('resolve')
   @Roles('buyer', 'platform_admin')
-  resolve(@Body() dto: ResolveBudgetPolicyDto, @CurrentUser() user: RequestUser) {
+  resolve(
+    @Body() dto: ResolveBudgetPolicyDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.budgets.resolve(dto, user);
   }
 
@@ -46,7 +52,10 @@ export class BudgetAccountsController {
 
   @Get(':id/revisions')
   @Roles('buyer', 'platform_admin')
-  revisions(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  revisions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.budgets.listRevisions(id, user);
   }
 
@@ -59,5 +68,4 @@ export class BudgetAccountsController {
   ) {
     return this.budgets.updatePolicy(id, dto, user);
   }
-
 }

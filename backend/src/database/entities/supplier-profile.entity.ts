@@ -13,10 +13,7 @@ import { SupplierContact } from './supplier-contact.entity';
 import { SupplierDocumentLink } from './supplier-document-link.entity';
 
 export type SupplierRegistrationStatus =
-  | 'draft'
-  | 'pending_review'
-  | 'approved'
-  | 'rejected';
+  'draft' | 'pending_review' | 'approved' | 'rejected';
 
 @Entity({ name: 'supplier_profiles' })
 @Index(['tenantId', 'taxId'], { unique: true })
@@ -40,7 +37,12 @@ export class SupplierProfile {
   @Column({ type: 'varchar', length: 32, default: 'draft' })
   status!: SupplierRegistrationStatus;
 
-  @Column({ name: 'rejection_reason', type: 'varchar', length: 512, nullable: true })
+  @Column({
+    name: 'rejection_reason',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
   rejectionReason!: string | null;
 
   @OneToMany(() => SupplierContact, (c) => c.profile)

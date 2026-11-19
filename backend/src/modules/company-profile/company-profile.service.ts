@@ -87,7 +87,10 @@ export class CompanyProfileService {
     return profile;
   }
 
-  async getByTenant(tenantId: string, user: RequestUser): Promise<CompanyProfile> {
+  async getByTenant(
+    tenantId: string,
+    user: RequestUser,
+  ): Promise<CompanyProfile> {
     assertTenantAccess(tenantId, user);
     const profile = await this.profiles.findOne({
       where: { tenantId },

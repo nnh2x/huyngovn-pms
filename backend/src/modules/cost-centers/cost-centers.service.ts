@@ -40,7 +40,10 @@ export class CostCentersService {
     private readonly audit: AuditService,
   ) {}
 
-  async create(dto: CreateCostCenterDto, user: RequestUser): Promise<CostCenter> {
+  async create(
+    dto: CreateCostCenterDto,
+    user: RequestUser,
+  ): Promise<CostCenter> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 
@@ -103,7 +106,11 @@ export class CostCentersService {
     };
   }
 
-  async update(id: string, dto: UpdateCostCenterDto, user: RequestUser): Promise<CostCenter> {
+  async update(
+    id: string,
+    dto: UpdateCostCenterDto,
+    user: RequestUser,
+  ): Promise<CostCenter> {
     const row = await this.require(id);
     assertTenantAccess(row.tenantId, user);
 
@@ -113,7 +120,8 @@ export class CostCentersService {
         const parent = await this.centers.findOne({
           where: { id: parentId, tenantId: row.tenantId },
         });
-        if (!parent) throw new NotFoundException('Parent cost center not found');
+        if (!parent)
+          throw new NotFoundException('Parent cost center not found');
       }
       const all = await this.centers.find({
         where: { tenantId: row.tenantId },
@@ -149,11 +157,16 @@ export class CostCentersService {
         where: { id: In(orgUnitIds), tenantId: row.tenantId },
       });
       if (units.length !== orgUnitIds.length) {
-        throw new BadRequestException('One or more org units not found in tenant');
+        throw new BadRequestException(
+          'One or more org units not found in tenant',
+        );
       }
     }
 
-    await this.centerOrgUnits.delete({ costCenterId: row.id, tenantId: row.tenantId });
+    await this.centerOrgUnits.delete({
+      costCenterId: row.id,
+      tenantId: row.tenantId,
+    });
     if (orgUnitIds.length > 0) {
       await this.centerOrgUnits.save(
         orgUnitIds.map((orgUnitId) =>
@@ -194,7 +207,10 @@ export class CostCentersService {
       }
     }
 
-    await this.centerManagers.delete({ costCenterId: row.id, tenantId: row.tenantId });
+    await this.centerManagers.delete({
+      costCenterId: row.id,
+      tenantId: row.tenantId,
+    });
     if (userIds.length > 0) {
       await this.centerManagers.save(
         userIds.map((userId) =>

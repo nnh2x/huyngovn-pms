@@ -20,7 +20,9 @@ describe('fiscal period lock', () => {
   ] as FiscalPeriod[];
 
   it('blocks closed period', () => {
-    expect(() => assertFiscalPeriodOpenForDate(year, periods, '2025-01-15')).toThrow();
+    expect(() =>
+      assertFiscalPeriodOpenForDate(year, periods, '2025-01-15'),
+    ).toThrow();
   });
 
   it('allows open period', () => {

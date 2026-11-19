@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -15,7 +23,10 @@ export class DeliveryLocationsController {
 
   @Post()
   @Roles('buyer', 'platform_admin')
-  create(@Body() dto: CreateDeliveryLocationDto, @CurrentUser() user: RequestUser) {
+  create(
+    @Body() dto: CreateDeliveryLocationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.locations.create(dto, user);
   }
 
@@ -33,7 +44,10 @@ export class DeliveryLocationsController {
 
   @Get(':id')
   @Roles('buyer', 'supplier', 'platform_admin')
-  getOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.locations.getOne(id, user);
   }
 

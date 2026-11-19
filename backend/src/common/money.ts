@@ -1,6 +1,9 @@
 const MONEY_RE = /^\d+(\.\d{1,2})?$/;
 
-export function parseSignedMoney(value: string | number, field = 'amount'): string {
+export function parseSignedMoney(
+  value: string | number,
+  field = 'amount',
+): string {
   const trimmed =
     typeof value === 'number' ? value.toFixed(2) : String(value).trim();
   const negative = trimmed.startsWith('-');

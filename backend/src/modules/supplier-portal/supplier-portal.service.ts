@@ -32,7 +32,8 @@ export class SupplierPortalService {
     actor: RequestUser,
   ): Promise<Record<string, unknown>> {
     this.assertManager(actor);
-    if (!actor.tenantId) throw new ForbiddenException('Tenant context required');
+    if (!actor.tenantId)
+      throw new ForbiddenException('Tenant context required');
 
     const existing = await this.users.findOne({
       where: { email: dto.email.toLowerCase() },
@@ -64,7 +65,8 @@ export class SupplierPortalService {
   }
 
   async listTeam(actor: RequestUser): Promise<Record<string, unknown>[]> {
-    if (!actor.tenantId) throw new ForbiddenException('Tenant context required');
+    if (!actor.tenantId)
+      throw new ForbiddenException('Tenant context required');
     assertTenantAccess(actor.tenantId, actor);
     if (actor.role !== 'supplier' && actor.role !== 'platform_admin') {
       throw new ForbiddenException();
@@ -131,11 +133,15 @@ export class SupplierPortalService {
     if (!canSupplierPortalManageTeam(portalRole)) {
       throw new ForbiddenException('Supplier admin required');
     }
-    if (!actor.tenantId) throw new ForbiddenException('Tenant context required');
+    if (!actor.tenantId)
+      throw new ForbiddenException('Tenant context required');
     assertTenantAccess(actor.tenantId, actor);
   }
 
-  private async requireTeamMember(userId: string, actor: RequestUser): Promise<User> {
+  private async requireTeamMember(
+    userId: string,
+    actor: RequestUser,
+  ): Promise<User> {
     const target = await this.users.findOne({ where: { id: userId } });
     if (!target || target.role !== 'supplier' || !target.tenantId) {
       throw new NotFoundException('Team member not found');

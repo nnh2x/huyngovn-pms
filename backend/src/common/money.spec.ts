@@ -1,4 +1,10 @@
-import { addMoney, compareMoney, parseMoney, parseSignedMoney, subMoney } from './money';
+import {
+  addMoney,
+  compareMoney,
+  parseMoney,
+  parseSignedMoney,
+  subMoney,
+} from './money';
 
 describe('money', () => {
   it('parses and normalizes amounts', () => {

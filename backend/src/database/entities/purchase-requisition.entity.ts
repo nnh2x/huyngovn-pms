@@ -9,11 +9,7 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type PurchaseRequisitionStatus =
-  | 'draft'
-  | 'submitted'
-  | 'cancelled'
-  | 'recalled'
-  | 'rejected';
+  'draft' | 'submitted' | 'cancelled' | 'recalled' | 'rejected';
 
 @Entity({ name: 'purchase_requisitions' })
 @Index(['tenantId', 'documentNumber'], { unique: true })
@@ -34,7 +30,12 @@ export class PurchaseRequisition {
   @Column({ name: 'fiscal_period_id', type: 'uuid' })
   fiscalPeriodId!: string;
 
-  @Column({ name: 'submit_idempotency_key', type: 'varchar', length: 128, nullable: true })
+  @Column({
+    name: 'submit_idempotency_key',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
   submitIdempotencyKey!: string | null;
 
   @Column({ name: 'line_version', type: 'int', default: 1 })

@@ -1,11 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsEmail,
-  IsIn,
-  IsString,
-  Length,
-  Matches,
-} from 'class-validator';
+import { IsEmail, IsIn, IsString, Length, Matches } from 'class-validator';
 import {
   SUPPLIER_PORTAL_ROLES,
   type SupplierPortalRole,

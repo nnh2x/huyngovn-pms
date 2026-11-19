@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { asMoney, parseMoney } from '../../common/money';
@@ -83,11 +87,15 @@ export class BudgetAvailabilityService {
 
     return {
       lines,
-      allSufficient: lines.every((l) => l.sufficient || l.overspendPolicy !== 'block'),
+      allSufficient: lines.every(
+        (l) => l.sufficient || l.overspendPolicy !== 'block',
+      ),
     };
   }
 
-  private snapshotFromAccount(account: BudgetAccount): BudgetAvailabilitySnapshot {
+  private snapshotFromAccount(
+    account: BudgetAccount,
+  ): BudgetAvailabilitySnapshot {
     return computeAvailability({
       allocatedAmount: asMoney(account.allocatedAmount),
       reservedAmount: asMoney(account.reservedAmount),

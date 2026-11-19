@@ -56,7 +56,11 @@ export class ApprovalWorkflowsService {
       const stepRepo = manager.getRepository(ApprovalWorkflowStep);
 
       const latest = await defRepo.findOne({
-        where: { tenantId, documentType: dto.documentType, name: dto.name.trim() },
+        where: {
+          tenantId,
+          documentType: dto.documentType,
+          name: dto.name.trim(),
+        },
         order: { version: 'DESC' },
       });
       if (latest && latest.status === 'draft') {
@@ -116,7 +120,10 @@ export class ApprovalWorkflowsService {
     });
   }
 
-  async getById(id: string, user: RequestUser): Promise<ApprovalWorkflowDetail> {
+  async getById(
+    id: string,
+    user: RequestUser,
+  ): Promise<ApprovalWorkflowDetail> {
     const tenantId = this.requireTenant(user);
     const def = await this.definitions.findOne({ where: { id, tenantId } });
     if (!def) throw new NotFoundException('Approval workflow not found');
@@ -127,7 +134,10 @@ export class ApprovalWorkflowsService {
     return { ...def, steps: stepRows };
   }
 
-  async activate(id: string, user: RequestUser): Promise<ApprovalWorkflowDetail> {
+  async activate(
+    id: string,
+    user: RequestUser,
+  ): Promise<ApprovalWorkflowDetail> {
     const tenantId = this.requireTenant(user);
     const detail = await this.getById(id, user);
     if (detail.status !== 'draft') {
@@ -167,7 +177,6 @@ export class ApprovalWorkflowsService {
     id: string,
     user: RequestUser,
   ): Promise<ApprovalWorkflowDetail> {
-    const tenantId = this.requireTenant(user);
     const source = await this.getById(id, user);
     if (source.status === 'draft') {
       throw new BadRequestException('Publish the draft or edit it in place');
@@ -204,10 +213,7 @@ export class ApprovalWorkflowsService {
     return this.getById(pick.id, user);
   }
 
-  private validateAmountRange(
-    minAmount?: string,
-    maxAmount?: string,
-  ): void {
+  private validateAmountRange(minAmount?: string, maxAmount?: string): void {
     if (minAmount && maxAmount) {
       if (compareMoney(parseMoney(minAmount), parseMoney(maxAmount)) > 0) {
         throw new BadRequestException('minAmount must be <= maxAmount');
@@ -221,7 +227,9 @@ export class ApprovalWorkflowsService {
     costCenterId?: string,
   ): Promise<void> {
     if (orgUnitId) {
-      const ou = await this.orgUnits.findOne({ where: { id: orgUnitId, tenantId } });
+      const ou = await this.orgUnits.findOne({
+        where: { id: orgUnitId, tenantId },
+      });
       if (!ou) throw new BadRequestException('Org unit not found');
     }
     if (costCenterId) {

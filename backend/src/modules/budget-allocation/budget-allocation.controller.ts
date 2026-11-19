@@ -35,7 +35,10 @@ export class BudgetAllocationController {
 
   @Get('budget-accounts/:id/ledger')
   @Roles('buyer', 'platform_admin')
-  ledger(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  ledger(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.allocation.listLedger(id, user);
   }
 
@@ -59,7 +62,10 @@ export class BudgetAllocationController {
 
   @Post('budget-adjustments/:id/approve')
   @Roles('buyer', 'platform_admin')
-  approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.allocation.approveAdjustment(id, user);
   }
 

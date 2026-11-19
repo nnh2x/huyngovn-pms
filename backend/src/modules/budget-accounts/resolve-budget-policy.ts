@@ -14,13 +14,17 @@ export type ResolvedBudgetPolicy = {
   policyVersion: number;
 };
 
-function specificityOf(account: BudgetAccount, ctx: PolicyResolveContext): number {
+function specificityOf(
+  account: BudgetAccount,
+  ctx: PolicyResolveContext,
+): number {
   if (account.fiscalPeriodId !== ctx.fiscalPeriodId) return -1;
 
   const ccMatch =
     account.costCenterId === null || account.costCenterId === ctx.costCenterId;
   const catMatch =
-    account.itemCategoryId === null || account.itemCategoryId === ctx.itemCategoryId;
+    account.itemCategoryId === null ||
+    account.itemCategoryId === ctx.itemCategoryId;
 
   if (!ccMatch || !catMatch) return -1;
 

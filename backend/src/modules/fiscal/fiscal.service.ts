@@ -19,13 +19,17 @@ import { generateMonthlyPeriods } from './generate-monthly-periods';
 @Injectable()
 export class FiscalService {
   constructor(
-    @InjectRepository(FiscalYear) private readonly years: Repository<FiscalYear>,
+    @InjectRepository(FiscalYear)
+    private readonly years: Repository<FiscalYear>,
     @InjectRepository(FiscalPeriod)
     private readonly periods: Repository<FiscalPeriod>,
     private readonly audit: AuditService,
   ) {}
 
-  async createYear(dto: CreateFiscalYearDto, user: RequestUser): Promise<FiscalYear> {
+  async createYear(
+    dto: CreateFiscalYearDto,
+    user: RequestUser,
+  ): Promise<FiscalYear> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     if (dto.endsOn < dto.startsOn) {
@@ -80,7 +84,10 @@ export class FiscalService {
     });
   }
 
-  async closePeriod(periodId: string, user: RequestUser): Promise<FiscalPeriod> {
+  async closePeriod(
+    periodId: string,
+    user: RequestUser,
+  ): Promise<FiscalPeriod> {
     const period = await this.periods.findOne({
       where: { id: periodId },
       relations: { fiscalYear: true },
@@ -99,7 +106,10 @@ export class FiscalService {
     return saved;
   }
 
-  async validateDate(isoDate: string, user: RequestUser): Promise<{ allowed: true; periodCode: string }> {
+  async validateDate(
+    isoDate: string,
+    user: RequestUser,
+  ): Promise<{ allowed: true; periodCode: string }> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     const year = await this.years.findOne({
@@ -107,7 +117,9 @@ export class FiscalService {
       order: { createdAt: 'DESC' },
     });
     if (!year) throw new BadRequestException('No open fiscal year');
-    const periods = await this.periods.find({ where: { fiscalYearId: year.id } });
+    const periods = await this.periods.find({
+      where: { fiscalYearId: year.id },
+    });
     const period = assertFiscalPeriodOpenForDate(year, periods, isoDate);
     return { allowed: true, periodCode: period.code };
   }

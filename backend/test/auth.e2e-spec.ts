@@ -1,5 +1,9 @@
 import './setup-e2e-env.js';
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -78,14 +82,12 @@ describe('Auth (e2e)', () => {
 
   it('login rejects bad password', async () => {
     const email = `user-${Date.now()}@test.local`;
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({
-        email,
-        password: 'SecurePass123!',
-        role: 'supplier',
-        tenantId,
-      });
+    await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password: 'SecurePass123!',
+      role: 'supplier',
+      tenantId,
+    });
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')

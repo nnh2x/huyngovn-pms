@@ -19,7 +19,9 @@ export class SupplierBankAccount {
   @Column({ name: 'profile_id', type: 'uuid' })
   profileId!: string;
 
-  @ManyToOne(() => SupplierProfile, (p) => p.bankAccounts, { onDelete: 'CASCADE' })
+  @ManyToOne(() => SupplierProfile, (p) => p.bankAccounts, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'profile_id' })
   profile!: SupplierProfile;
 

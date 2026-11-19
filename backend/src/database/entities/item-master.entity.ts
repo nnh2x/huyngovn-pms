@@ -33,7 +33,12 @@ export class ItemMaster {
   @Column({ name: 'category_id', type: 'uuid', nullable: true })
   categoryId!: string | null;
 
-  @Column({ name: 'default_uom_code', type: 'varchar', length: 32, nullable: true })
+  @Column({
+    name: 'default_uom_code',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
   defaultUomCode!: string | null;
 
   @Column({ name: 'technical_specs', type: 'simple-json', nullable: true })

@@ -28,6 +28,8 @@ export class SupplierPortalAccounts1731990800000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "users" DROP CONSTRAINT "CHK_users_supplier_portal_role"`,
     );
-    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "supplier_portal_role"`);
+    await queryRunner.query(
+      `ALTER TABLE "users" DROP COLUMN "supplier_portal_role"`,
+    );
   }
 }

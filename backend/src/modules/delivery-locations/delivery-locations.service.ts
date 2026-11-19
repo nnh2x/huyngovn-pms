@@ -21,7 +21,10 @@ export class DeliveryLocationsService {
     private readonly audit: AuditService,
   ) {}
 
-  async create(dto: CreateDeliveryLocationDto, user: RequestUser): Promise<DeliveryLocation> {
+  async create(
+    dto: CreateDeliveryLocationDto,
+    user: RequestUser,
+  ): Promise<DeliveryLocation> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 
@@ -29,7 +32,10 @@ export class DeliveryLocationsService {
     const dup = await this.locations.findOne({
       where: { tenantId: user.tenantId, code },
     });
-    if (dup) throw new ConflictException('Delivery location code already exists in tenant');
+    if (dup)
+      throw new ConflictException(
+        'Delivery location code already exists in tenant',
+      );
 
     const entity = this.locations.create({
       tenantId: user.tenantId,
@@ -90,21 +96,25 @@ export class DeliveryLocationsService {
     assertTenantAccess(location.tenantId, user);
 
     if (dto.name !== undefined) location.name = dto.name.trim();
-    if (dto.addressLine1 !== undefined) location.addressLine1 = dto.addressLine1.trim();
+    if (dto.addressLine1 !== undefined)
+      location.addressLine1 = dto.addressLine1.trim();
     if (dto.addressLine2 !== undefined) {
       location.addressLine2 = dto.addressLine2?.trim() ?? null;
     }
     if (dto.city !== undefined) location.city = dto.city.trim();
-    if (dto.postalCode !== undefined) location.postalCode = dto.postalCode?.trim() ?? null;
+    if (dto.postalCode !== undefined)
+      location.postalCode = dto.postalCode?.trim() ?? null;
     if (dto.country !== undefined) location.country = dto.country.toUpperCase();
     if (dto.receivingContactName !== undefined) {
       location.receivingContactName = dto.receivingContactName?.trim() ?? null;
     }
     if (dto.receivingContactPhone !== undefined) {
-      location.receivingContactPhone = dto.receivingContactPhone?.trim() ?? null;
+      location.receivingContactPhone =
+        dto.receivingContactPhone?.trim() ?? null;
     }
     if (dto.receivingContactEmail !== undefined) {
-      location.receivingContactEmail = dto.receivingContactEmail?.trim() ?? null;
+      location.receivingContactEmail =
+        dto.receivingContactEmail?.trim() ?? null;
     }
     if (dto.status !== undefined) location.status = dto.status;
 

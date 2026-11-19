@@ -24,10 +24,7 @@ export class TenantsController {
   @Post()
   @Roles('platform_admin')
   @ApiOkResponse({ description: 'Create tenant' })
-  create(
-    @Body() dto: CreateTenantDto,
-    @CurrentUser() user: RequestUser,
-  ) {
+  create(@Body() dto: CreateTenantDto, @CurrentUser() user: RequestUser) {
     return this.tenants.create(dto, user.sub);
   }
 

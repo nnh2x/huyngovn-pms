@@ -29,7 +29,12 @@ export class DeliveryLocation {
   @Column({ name: 'address_line1', type: 'varchar', length: 255 })
   addressLine1!: string;
 
-  @Column({ name: 'address_line2', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'address_line2',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   addressLine2!: string | null;
 
   @Column({ type: 'varchar', length: 128 })
@@ -41,13 +46,28 @@ export class DeliveryLocation {
   @Column({ type: 'varchar', length: 2, default: 'VN' })
   country!: string;
 
-  @Column({ name: 'receiving_contact_name', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'receiving_contact_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   receivingContactName!: string | null;
 
-  @Column({ name: 'receiving_contact_phone', type: 'varchar', length: 64, nullable: true })
+  @Column({
+    name: 'receiving_contact_phone',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
   receivingContactPhone!: string | null;
 
-  @Column({ name: 'receiving_contact_email', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'receiving_contact_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   receivingContactEmail!: string | null;
 
   @Column({ type: 'varchar', length: 16, default: 'active' })

@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -15,7 +22,10 @@ export class ApprovalWorkflowsController {
 
   @Post()
   @Roles('buyer', 'platform_admin')
-  create(@Body() dto: CreateApprovalWorkflowDto, @CurrentUser() user: RequestUser) {
+  create(
+    @Body() dto: CreateApprovalWorkflowDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.service.create(dto, user);
   }
 
@@ -27,25 +37,37 @@ export class ApprovalWorkflowsController {
 
   @Post('match')
   @Roles('buyer', 'platform_admin')
-  match(@Body() dto: MatchApprovalWorkflowDto, @CurrentUser() user: RequestUser) {
+  match(
+    @Body() dto: MatchApprovalWorkflowDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.service.match(dto, user);
   }
 
   @Get(':id')
   @Roles('buyer', 'platform_admin')
-  getById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getById(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.service.getById(id, user);
   }
 
   @Post(':id/activate')
   @Roles('buyer', 'platform_admin')
-  activate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  activate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.service.activate(id, user);
   }
 
   @Post(':id/new-version')
   @Roles('buyer', 'platform_admin')
-  newVersion(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  newVersion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.service.newVersion(id, user);
   }
 }

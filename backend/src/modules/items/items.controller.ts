@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -27,13 +35,19 @@ export class ItemsController {
 
   @Get(':id')
   @Roles('buyer', 'supplier', 'platform_admin')
-  getOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.items.getOne(id, user);
   }
 
   @Get(':id/snapshot')
   @Roles('buyer', 'platform_admin')
-  snapshot(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  snapshot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.items.getSnapshot(id, user);
   }
 

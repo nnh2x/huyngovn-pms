@@ -32,7 +32,9 @@ export class EmployeesService {
     if (!target?.tenantId) throw new NotFoundException('User not found');
     assertTenantAccess(target.tenantId, user);
 
-    let profile = await this.profiles.findOne({ where: { userId: dto.userId } });
+    let profile = await this.profiles.findOne({
+      where: { userId: dto.userId },
+    });
     if (!profile) {
       profile = this.profiles.create({
         userId: dto.userId,

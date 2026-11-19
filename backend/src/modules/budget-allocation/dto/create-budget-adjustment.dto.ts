@@ -21,12 +21,18 @@ export class CreateBudgetAdjustmentDto {
   amount!: string;
 
   @ApiPropertyOptional()
-  @ValidateIf((o: CreateBudgetAdjustmentDto) => o.kind === 'decrease' || o.kind === 'transfer')
+  @ValidateIf(
+    (o: CreateBudgetAdjustmentDto) =>
+      o.kind === 'decrease' || o.kind === 'transfer',
+  )
   @IsUUID()
   sourceBudgetAccountId?: string;
 
   @ApiPropertyOptional()
-  @ValidateIf((o: CreateBudgetAdjustmentDto) => o.kind === 'increase' || o.kind === 'transfer')
+  @ValidateIf(
+    (o: CreateBudgetAdjustmentDto) =>
+      o.kind === 'increase' || o.kind === 'transfer',
+  )
   @IsUUID()
   targetBudgetAccountId?: string;
 

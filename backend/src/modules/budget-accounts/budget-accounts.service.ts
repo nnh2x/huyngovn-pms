@@ -42,7 +42,10 @@ export class BudgetAccountsService {
     private readonly audit: AuditService,
   ) {}
 
-  async create(dto: CreateBudgetAccountDto, user: RequestUser): Promise<BudgetAccount> {
+  async create(
+    dto: CreateBudgetAccountDto,
+    user: RequestUser,
+  ): Promise<BudgetAccount> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 
@@ -88,7 +91,10 @@ export class BudgetAccountsService {
     return saved;
   }
 
-  async list(user: RequestUser, fiscalPeriodId?: string): Promise<BudgetAccount[]> {
+  async list(
+    user: RequestUser,
+    fiscalPeriodId?: string,
+  ): Promise<BudgetAccount[]> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return this.accounts.find({
@@ -149,7 +155,10 @@ export class BudgetAccountsService {
     return saved;
   }
 
-  async resolve(dto: ResolveBudgetPolicyDto, user: RequestUser): Promise<ResolvedBudgetPolicy> {
+  async resolve(
+    dto: ResolveBudgetPolicyDto,
+    user: RequestUser,
+  ): Promise<ResolvedBudgetPolicy> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 

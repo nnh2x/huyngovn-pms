@@ -86,6 +86,8 @@ export class BudgetAllocationAdjustment1731991700000 implements MigrationInterfa
   async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE "budget_adjustment_ledger_entries"`);
     await queryRunner.query(`DROP TABLE "budget_adjustment_requests"`);
-    await queryRunner.query(`ALTER TABLE "budget_accounts" DROP COLUMN "allocated_amount"`);
+    await queryRunner.query(
+      `ALTER TABLE "budget_accounts" DROP COLUMN "allocated_amount"`,
+    );
   }
 }

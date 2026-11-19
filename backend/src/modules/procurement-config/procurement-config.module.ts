@@ -6,7 +6,10 @@ import { ProcurementConfigController } from './procurement-config.controller';
 import { ProcurementConfigService } from './procurement-config.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProcurementConfig]), CommonServicesModule],
+  imports: [
+    TypeOrmModule.forFeature([ProcurementConfig]),
+    CommonServicesModule,
+  ],
   controllers: [ProcurementConfigController],
   providers: [ProcurementConfigService],
   exports: [ProcurementConfigService],

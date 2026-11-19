@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
@@ -35,7 +42,10 @@ export class SuppliersController {
 
   @Post(':id/approve')
   @Roles('buyer', 'platform_admin')
-  approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.suppliers.approve(id, user);
   }
 

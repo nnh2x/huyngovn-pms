@@ -10,13 +10,13 @@ import { timestampColumnType } from '../column-types';
 
 export type BudgetAdjustmentKind = 'increase' | 'decrease' | 'transfer';
 export type BudgetAdjustmentStatus =
-  | 'pending_approval'
-  | 'approved'
-  | 'rejected'
-  | 'cancelled';
+  'pending_approval' | 'approved' | 'rejected' | 'cancelled';
 
 @Entity({ name: 'budget_adjustment_requests' })
-@Index(['tenantId', 'idempotencyKey'], { unique: true, where: 'idempotency_key IS NOT NULL' })
+@Index(['tenantId', 'idempotencyKey'], {
+  unique: true,
+  where: 'idempotency_key IS NOT NULL',
+})
 export class BudgetAdjustmentRequest {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -43,7 +43,12 @@ export class BudgetAdjustmentRequest {
   @Column({ type: 'text', nullable: true })
   reason!: string | null;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128, nullable: true })
+  @Column({
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
   idempotencyKey!: string | null;
 
   @Column({ name: 'created_by_user_id', type: 'uuid' })

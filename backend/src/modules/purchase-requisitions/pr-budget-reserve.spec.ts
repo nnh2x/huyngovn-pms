@@ -24,12 +24,20 @@ describe('pr-budget-reserve', () => {
       committedAmount: '0.00',
       consumedAmount: '0.00',
     });
-    expect(canReserveAmount({ additionalReserve: '80.00', snapshot: snap, overspendPolicy: 'block' }).allowed).toBe(
-      true,
-    );
-    expect(canReserveAmount({ additionalReserve: '80.01', snapshot: snap, overspendPolicy: 'block' }).allowed).toBe(
-      false,
-    );
+    expect(
+      canReserveAmount({
+        additionalReserve: '80.00',
+        snapshot: snap,
+        overspendPolicy: 'block',
+      }).allowed,
+    ).toBe(true);
+    expect(
+      canReserveAmount({
+        additionalReserve: '80.01',
+        snapshot: snap,
+        overspendPolicy: 'block',
+      }).allowed,
+    ).toBe(false);
   });
 
   it('applies and releases reserve deltas', () => {

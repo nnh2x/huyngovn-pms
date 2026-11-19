@@ -22,7 +22,10 @@ export class InviteSupplierDto {
   @IsUUID()
   supplierTenantId?: string;
 
-  @ApiPropertyOptional({ type: [String], example: ['electronics', 'logistics'] })
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['electronics', 'logistics'],
+  })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(32)

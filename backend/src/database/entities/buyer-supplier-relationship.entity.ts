@@ -9,10 +9,7 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type BuyerSupplierLinkStatus =
-  | 'invited'
-  | 'active'
-  | 'suspended'
-  | 'blacklisted';
+  'invited' | 'active' | 'suspended' | 'blacklisted';
 
 @Entity({ name: 'buyer_supplier_relationships' })
 @Index(['buyerTenantId', 'supplierTenantId'], { unique: true })

@@ -78,7 +78,9 @@ export class RegisterSupplierDto {
   @Type(() => SupplierBankDto)
   bankAccounts?: SupplierBankDto[];
 
-  @ApiPropertyOptional({ description: 'Stored document IDs (tenant-scoped uploads)' })
+  @ApiPropertyOptional({
+    description: 'Stored document IDs (tenant-scoped uploads)',
+  })
   @IsOptional()
   @IsArray()
   @IsUUID('4', { each: true })

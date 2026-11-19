@@ -10,7 +10,10 @@ export class CreateUomConversionDto {
   @IsUUID()
   toUomId!: string;
 
-  @ApiProperty({ example: 12, description: 'Quantity in fromUom × factor = quantity in toUom' })
+  @ApiProperty({
+    example: 12,
+    description: 'Quantity in fromUom × factor = quantity in toUom',
+  })
   @IsNumber({ maxDecimalPlaces: 10 })
   @IsPositive()
   factor!: number;

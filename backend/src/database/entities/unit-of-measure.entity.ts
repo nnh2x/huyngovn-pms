@@ -30,7 +30,12 @@ export class UnitOfMeasure {
   @Column({ name: 'decimal_precision', type: 'smallint', default: 4 })
   decimalPrecision!: number;
 
-  @Column({ name: 'rounding_policy', type: 'varchar', length: 16, default: 'half_up' })
+  @Column({
+    name: 'rounding_policy',
+    type: 'varchar',
+    length: 16,
+    default: 'half_up',
+  })
   roundingPolicy!: UomRoundingPolicy;
 
   @Column({ type: 'varchar', length: 16, default: 'active' })

@@ -19,7 +19,8 @@ import { toItemSnapshot, type ItemSnapshot } from './item-snapshot';
 @Injectable()
 export class ItemsService {
   constructor(
-    @InjectRepository(ItemMaster) private readonly items: Repository<ItemMaster>,
+    @InjectRepository(ItemMaster)
+    private readonly items: Repository<ItemMaster>,
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
     private readonly audit: AuditService,
@@ -82,7 +83,11 @@ export class ItemsService {
     return toItemSnapshot(item);
   }
 
-  async update(id: string, dto: UpdateItemDto, user: RequestUser): Promise<ItemMaster> {
+  async update(
+    id: string,
+    dto: UpdateItemDto,
+    user: RequestUser,
+  ): Promise<ItemMaster> {
     const item = await this.requireItem(id);
     assertTenantAccess(item.tenantId, user);
 
@@ -98,7 +103,8 @@ export class ItemsService {
     if (dto.defaultUomCode !== undefined) {
       item.defaultUomCode = dto.defaultUomCode?.trim() ?? null;
     }
-    if (dto.technicalSpecs !== undefined) item.technicalSpecs = dto.technicalSpecs;
+    if (dto.technicalSpecs !== undefined)
+      item.technicalSpecs = dto.technicalSpecs;
     if (dto.defaultTaxRate !== undefined) {
       item.defaultTaxRate =
         dto.defaultTaxRate === null ? null : dto.defaultTaxRate.toFixed(2);

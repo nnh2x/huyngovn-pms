@@ -93,5 +93,4 @@ export class TenantsService {
     const membership = this.memberships.create({ userId, tenantId });
     await this.memberships.save(membership);
   }
-
 }

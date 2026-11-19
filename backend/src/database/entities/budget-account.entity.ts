@@ -81,7 +81,12 @@ export class BudgetAccount {
   })
   consumedAmount!: string;
 
-  @Column({ name: 'overspend_policy', type: 'varchar', length: 32, default: 'block' })
+  @Column({
+    name: 'overspend_policy',
+    type: 'varchar',
+    length: 32,
+    default: 'block',
+  })
   overspendPolicy!: OverspendPolicy;
 
   @Column({ name: 'policy_version', type: 'int', default: 1 })

@@ -28,7 +28,10 @@ export class BuyerSuppliersService {
     private readonly audit: AuditService,
   ) {}
 
-  async invite(dto: InviteSupplierDto, user: RequestUser): Promise<BuyerSupplierRelationship> {
+  async invite(
+    dto: InviteSupplierDto,
+    user: RequestUser,
+  ): Promise<BuyerSupplierRelationship> {
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
     }
@@ -38,12 +41,16 @@ export class BuyerSuppliersService {
     assertTenantAccess(user.tenantId, user);
 
     if (!dto.supplierTaxId && !dto.supplierTenantId) {
-      throw new BadRequestException('supplierTaxId or supplierTenantId required');
+      throw new BadRequestException(
+        'supplierTaxId or supplierTenantId required',
+      );
     }
 
     const profile = await this.resolveApprovedProfile(dto);
     if (profile.tenantId === user.tenantId) {
-      throw new BadRequestException('Cannot link supplier tenant equal to buyer tenant');
+      throw new BadRequestException(
+        'Cannot link supplier tenant equal to buyer tenant',
+      );
     }
 
     const existing = await this.links.findOne({
@@ -53,10 +60,14 @@ export class BuyerSuppliersService {
       },
     });
     if (existing) {
-      throw new ConflictException('Relationship already exists for this supplier');
+      throw new ConflictException(
+        'Relationship already exists for this supplier',
+      );
     }
 
-    const categories = (dto.categories ?? []).map((c) => c.trim()).filter(Boolean);
+    const categories = (dto.categories ?? [])
+      .map((c) => c.trim())
+      .filter(Boolean);
 
     const link = this.links.create({
       buyerTenantId: user.tenantId,
@@ -73,7 +84,10 @@ export class BuyerSuppliersService {
       action: 'buyer_supplier.invited',
       resourceType: 'buyer_supplier_relationship',
       resourceId: saved.id,
-      metadata: { supplierTenantId: profile.tenantId, supplierProfileId: profile.id },
+      metadata: {
+        supplierTenantId: profile.tenantId,
+        supplierProfileId: profile.id,
+      },
     });
     return saved;
   }
@@ -90,7 +104,9 @@ export class BuyerSuppliersService {
     });
   }
 
-  async listForSupplier(user: RequestUser): Promise<BuyerSupplierRelationship[]> {
+  async listForSupplier(
+    user: RequestUser,
+  ): Promise<BuyerSupplierRelationship[]> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     if (user.role !== 'supplier' && user.role !== 'platform_admin') {
@@ -102,7 +118,10 @@ export class BuyerSuppliersService {
     });
   }
 
-  async accept(linkId: string, user: RequestUser): Promise<BuyerSupplierRelationship> {
+  async accept(
+    linkId: string,
+    user: RequestUser,
+  ): Promise<BuyerSupplierRelationship> {
     const link = await this.requireLink(linkId);
     if (user.role !== 'supplier' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
@@ -162,7 +181,9 @@ export class BuyerSuppliersService {
     }
     assertTenantAccess(link.buyerTenantId, user);
     if (link.status === 'blacklisted') {
-      throw new BadRequestException('Cannot update categories for blacklisted supplier');
+      throw new BadRequestException(
+        'Cannot update categories for blacklisted supplier',
+      );
     }
     link.categories = categories.map((c) => c.trim()).filter(Boolean);
     const saved = await this.links.save(link);
@@ -176,16 +197,22 @@ export class BuyerSuppliersService {
     return saved;
   }
 
-  private async resolveApprovedProfile(dto: InviteSupplierDto): Promise<SupplierProfile> {
+  private async resolveApprovedProfile(
+    dto: InviteSupplierDto,
+  ): Promise<SupplierProfile> {
     if (dto.supplierTenantId) {
       const profile = await this.supplierProfiles.findOne({
         where: { tenantId: dto.supplierTenantId, status: 'approved' },
       });
       if (!profile) {
-        throw new NotFoundException('Approved supplier profile not found for tenant');
+        throw new NotFoundException(
+          'Approved supplier profile not found for tenant',
+        );
       }
       if (dto.supplierTaxId && profile.taxId !== dto.supplierTaxId.trim()) {
-        throw new BadRequestException('Tax ID does not match supplier tenant profile');
+        throw new BadRequestException(
+          'Tax ID does not match supplier tenant profile',
+        );
       }
       return profile;
     }
@@ -202,12 +229,13 @@ export class BuyerSuppliersService {
         'Multiple suppliers share this tax ID; specify supplierTenantId',
       );
     }
-    return matches[0]!;
+    return matches[0];
   }
 
   private async requireLink(id: string): Promise<BuyerSupplierRelationship> {
     const link = await this.links.findOne({ where: { id } });
-    if (!link) throw new NotFoundException('Buyer-supplier relationship not found');
+    if (!link)
+      throw new NotFoundException('Buyer-supplier relationship not found');
     return link;
   }
 }

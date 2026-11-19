@@ -15,8 +15,12 @@ export function generateMonthlyPeriods(
   const start = new Date(`${startsOn}T00:00:00Z`);
   const periods = [];
   for (let i = 0; i < 12; i += 1) {
-    const monthStart = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1));
-    const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0));
+    const monthStart = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1),
+    );
+    const monthEnd = new Date(
+      Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0),
+    );
     const idx = i + 1;
     periods.push({
       fiscalYearId,

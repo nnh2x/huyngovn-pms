@@ -9,7 +9,10 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import type { UserRole, SupplierPortalRole } from '../../modules/auth/auth.types';
+import type {
+  UserRole,
+  SupplierPortalRole,
+} from '../../modules/auth/auth.types';
 import { RefreshSession } from './refresh-session.entity';
 import { TenantMembership } from './tenant-membership.entity';
 import { timestampColumnType } from '../column-types';
@@ -30,7 +33,12 @@ export class User {
   @Column({ type: 'varchar', length: 32 })
   role!: UserRole;
 
-  @Column({ name: 'account_status', type: 'varchar', length: 16, default: 'active' })
+  @Column({
+    name: 'account_status',
+    type: 'varchar',
+    length: 16,
+    default: 'active',
+  })
   accountStatus!: 'active' | 'inactive';
 
   @Column({

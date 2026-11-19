@@ -51,10 +51,16 @@ export function canReserveAmount(params: {
   return { allowed: true, needsApproval: false };
 }
 
-export function applyReserveDelta(currentReserved: string, delta: string): string {
+export function applyReserveDelta(
+  currentReserved: string,
+  delta: string,
+): string {
   return addMoney(asMoney(currentReserved), asMoney(delta));
 }
 
-export function releaseReserveAmount(currentReserved: string, releaseAmount: string): string {
+export function releaseReserveAmount(
+  currentReserved: string,
+  releaseAmount: string,
+): string {
   return subMoney(asMoney(currentReserved), asMoney(releaseAmount));
 }

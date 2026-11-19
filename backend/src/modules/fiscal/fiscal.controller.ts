@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -14,7 +22,10 @@ export class FiscalController {
 
   @Post('years')
   @Roles('buyer', 'platform_admin')
-  createYear(@Body() dto: CreateFiscalYearDto, @CurrentUser() user: RequestUser) {
+  createYear(
+    @Body() dto: CreateFiscalYearDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.fiscal.createYear(dto, user);
   }
 
@@ -26,13 +37,19 @@ export class FiscalController {
 
   @Get('years/:id')
   @Roles('buyer', 'platform_admin')
-  getYear(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getYear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.fiscal.getYear(id, user);
   }
 
   @Post('periods/:id/close')
   @Roles('buyer', 'platform_admin')
-  closePeriod(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  closePeriod(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.fiscal.closePeriod(id, user);
   }
 

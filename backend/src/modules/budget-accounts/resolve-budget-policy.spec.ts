@@ -43,8 +43,18 @@ describe('resolveBudgetPolicy', () => {
 
   it('uses higher policy version on equal specificity', () => {
     const accounts = [
-      base({ id: 'v1', costCenterId: 'cc1', policyVersion: 1, approvalThresholdAmount: '100' }),
-      base({ id: 'v2', costCenterId: 'cc1', policyVersion: 3, approvalThresholdAmount: '900' }),
+      base({
+        id: 'v1',
+        costCenterId: 'cc1',
+        policyVersion: 1,
+        approvalThresholdAmount: '100',
+      }),
+      base({
+        id: 'v2',
+        costCenterId: 'cc1',
+        policyVersion: 3,
+        approvalThresholdAmount: '900',
+      }),
     ];
     const resolved = resolveBudgetPolicy(accounts, {
       fiscalPeriodId: 'fp1',

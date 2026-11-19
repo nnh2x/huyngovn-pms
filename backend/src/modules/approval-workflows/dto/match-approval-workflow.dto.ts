@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import type { ApprovalDocumentType } from '../../../database/entities/approval-workflow-definition.entity';
 
 const DOCUMENT_TYPES: ApprovalDocumentType[] = [

@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
@@ -57,7 +62,10 @@ export class DocumentsService {
       throw new ForbiddenException('MIME type not allowed');
     }
 
-    const storageKey = join(user.tenantId, `${randomUUID()}-${file.originalname}`);
+    const storageKey = join(
+      user.tenantId,
+      `${randomUUID()}-${file.originalname}`,
+    );
     const absolutePath = join(this.uploadRoot, storageKey);
     mkdirSync(join(this.uploadRoot, user.tenantId), { recursive: true });
     writeFileSync(absolutePath, file.buffer);

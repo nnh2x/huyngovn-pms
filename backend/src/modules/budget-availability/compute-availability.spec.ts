@@ -1,4 +1,7 @@
-import { computeAvailability, hasSufficientAvailable } from './compute-availability';
+import {
+  computeAvailability,
+  hasSufficientAvailable,
+} from './compute-availability';
 
 describe('compute-availability', () => {
   it('subtracts holds from allocated', () => {

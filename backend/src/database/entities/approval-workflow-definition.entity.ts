@@ -46,10 +46,22 @@ export class ApprovalWorkflowDefinition {
   @Column({ name: 'cost_center_id', type: 'uuid', nullable: true })
   costCenterId!: string | null;
 
-  @Column({ name: 'min_amount', type: 'decimal', precision: 18, scale: 2, nullable: true })
+  @Column({
+    name: 'min_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+  })
   minAmount!: string | null;
 
-  @Column({ name: 'max_amount', type: 'decimal', precision: 18, scale: 2, nullable: true })
+  @Column({
+    name: 'max_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+  })
   maxAmount!: string | null;
 
   @Column({ name: 'predecessor_definition_id', type: 'uuid', nullable: true })

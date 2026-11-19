@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -23,7 +31,10 @@ export class SupplierPortalController {
   @Post('team')
   @Roles('supplier', 'platform_admin')
   @SupplierPortalRoles('admin')
-  createTeamMember(@Body() dto: CreateTeamMemberDto, @CurrentUser() user: RequestUser) {
+  createTeamMember(
+    @Body() dto: CreateTeamMemberDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.portal.createTeamMember(dto, user);
   }
 

@@ -65,11 +65,12 @@ export function definitionMatchesContext(
   );
 }
 
-export function pickBestWorkflowDefinition<T extends WorkflowDefinitionCandidate>(
-  definitions: T[],
-  ctx: WorkflowMatchContext,
-): T | null {
-  const matching = definitions.filter((def) => definitionMatchesContext(def, ctx));
+export function pickBestWorkflowDefinition<
+  T extends WorkflowDefinitionCandidate,
+>(definitions: T[], ctx: WorkflowMatchContext): T | null {
+  const matching = definitions.filter((def) =>
+    definitionMatchesContext(def, ctx),
+  );
   if (matching.length === 0) return null;
 
   const ranked = [...matching].sort((a, b) => {

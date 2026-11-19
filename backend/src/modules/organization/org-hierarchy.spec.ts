@@ -13,6 +13,8 @@ describe('assertNoOrgCycle', () => {
   });
 
   it('rejects cycle', () => {
-    expect(() => assertNoOrgCycle(nodes, 'a', 'c')).toThrow(BadRequestException);
+    expect(() => assertNoOrgCycle(nodes, 'a', 'c')).toThrow(
+      BadRequestException,
+    );
   });
 });

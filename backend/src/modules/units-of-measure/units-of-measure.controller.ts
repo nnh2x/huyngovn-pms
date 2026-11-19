@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -16,7 +24,10 @@ export class UnitsOfMeasureController {
 
   @Post()
   @Roles('buyer', 'platform_admin')
-  createUnit(@Body() dto: CreateUnitOfMeasureDto, @CurrentUser() user: RequestUser) {
+  createUnit(
+    @Body() dto: CreateUnitOfMeasureDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.uom.createUnit(dto, user);
   }
 
@@ -34,13 +45,19 @@ export class UnitsOfMeasureController {
 
   @Post('conversions')
   @Roles('buyer', 'platform_admin')
-  createConversion(@Body() dto: CreateUomConversionDto, @CurrentUser() user: RequestUser) {
+  createConversion(
+    @Body() dto: CreateUomConversionDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.uom.createConversion(dto, user);
   }
 
   @Get(':id')
   @Roles('buyer', 'supplier', 'platform_admin')
-  getUnit(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getUnit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.uom.getUnit(id, user);
   }
 

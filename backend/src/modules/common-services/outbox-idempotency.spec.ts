@@ -16,7 +16,7 @@ function resolveOutboxId(
 describe('outbox idempotency', () => {
   it('reuses the same id for duplicate keys', () => {
     const store = new Map<string, { id: string }>();
-  let created = 0;
+    let created = 0;
     const first = resolveOutboxId('k1', store, () => {
       created += 1;
       return { id: `id-${created}` };

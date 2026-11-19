@@ -23,14 +23,18 @@ export class ItemCategoriesService {
     private readonly audit: AuditService,
   ) {}
 
-  async create(dto: CreateItemCategoryDto, user: RequestUser): Promise<ItemCategory> {
+  async create(
+    dto: CreateItemCategoryDto,
+    user: RequestUser,
+  ): Promise<ItemCategory> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 
     const dup = await this.categories.findOne({
       where: { tenantId: user.tenantId, code: dto.code.trim() },
     });
-    if (dup) throw new ConflictException('Category code already exists in tenant');
+    if (dup)
+      throw new ConflictException('Category code already exists in tenant');
 
     if (dto.parentId) {
       const parent = await this.categories.findOne({
@@ -104,7 +108,11 @@ export class ItemCategoriesService {
 
     if (dto.status === 'inactive') {
       const childCount = await this.categories.count({
-        where: { tenantId: category.tenantId, parentId: category.id, status: 'active' },
+        where: {
+          tenantId: category.tenantId,
+          parentId: category.id,
+          status: 'active',
+        },
       });
       if (childCount > 0) {
         throw new BadRequestException('Deactivate child categories first');

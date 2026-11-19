@@ -10,7 +10,9 @@ describe('assertTenantAccess', () => {
       role: 'buyer',
       tenantId: 'tenant-a',
     };
-    expect(() => assertTenantAccess('tenant-b', user)).toThrow(ForbiddenException);
+    expect(() => assertTenantAccess('tenant-b', user)).toThrow(
+      ForbiddenException,
+    );
   });
 
   it('allows platform_admin any tenant id', () => {

@@ -7,7 +7,10 @@ import { FiscalController } from './fiscal.controller';
 import { FiscalService } from './fiscal.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([FiscalYear, FiscalPeriod]), CommonServicesModule],
+  imports: [
+    TypeOrmModule.forFeature([FiscalYear, FiscalPeriod]),
+    CommonServicesModule,
+  ],
   controllers: [FiscalController],
   providers: [FiscalService],
   exports: [FiscalService],

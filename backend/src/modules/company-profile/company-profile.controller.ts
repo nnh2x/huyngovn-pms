@@ -25,7 +25,10 @@ export class CompanyProfileController {
 
   @Post()
   @Roles('platform_admin', 'buyer')
-  create(@Body() dto: CreateCompanyProfileDto, @CurrentUser() user: RequestUser) {
+  create(
+    @Body() dto: CreateCompanyProfileDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.profiles.create(dto, user);
   }
 
@@ -57,7 +60,10 @@ export class CompanyProfileController {
 
   @Delete(':id')
   @Roles('platform_admin', 'buyer')
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.profiles.softDelete(id, user);
   }
 

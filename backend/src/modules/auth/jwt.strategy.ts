@@ -9,9 +9,7 @@ export type RequestUser = JwtPayload;
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(
-    @Optional() config?: ConfigService<AppConfiguration, true>,
-  ) {
+  constructor(@Optional() config?: ConfigService<AppConfiguration, true>) {
     const secret =
       config?.get('auth.accessSecret', { infer: true }) ??
       process.env.JWT_ACCESS_SECRET ??

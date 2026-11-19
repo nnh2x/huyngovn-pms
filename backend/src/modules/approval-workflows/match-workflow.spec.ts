@@ -41,8 +41,8 @@ describe('match-workflow', () => {
       costCenterId: 'cc-1',
     });
     expect(match?.id).toBe('b');
-    expect(workflowMatcherScore(defs[0]!)).toBeGreaterThan(
-      workflowMatcherScore(defs[1]!),
+    expect(workflowMatcherScore(defs[0])).toBeGreaterThan(
+      workflowMatcherScore(defs[1]),
     );
   });
 

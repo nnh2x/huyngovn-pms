@@ -18,7 +18,9 @@ export class RefreshSession {
   @Column({ name: 'user_id', type: 'uuid' })
   userId!: string;
 
-  @ManyToOne(() => User, (user) => user.refreshSessions, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.refreshSessions, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'user_id' })
   user!: User;
 

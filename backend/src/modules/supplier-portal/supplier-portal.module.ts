@@ -7,7 +7,11 @@ import { SupplierPortalController } from './supplier-portal.controller';
 import { SupplierPortalService } from './supplier-portal.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), CommonServicesModule, TenantsModule],
+  imports: [
+    TypeOrmModule.forFeature([User]),
+    CommonServicesModule,
+    TenantsModule,
+  ],
   controllers: [SupplierPortalController],
   providers: [SupplierPortalService],
 })

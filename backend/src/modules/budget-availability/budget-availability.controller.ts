@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -14,13 +21,19 @@ export class BudgetAvailabilityController {
 
   @Get('accounts/:id')
   @Roles('buyer', 'platform_admin')
-  getAccount(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  getAccount(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.availability.getForAccount(id, user);
   }
 
   @Post('check')
   @Roles('buyer', 'platform_admin')
-  check(@Body() dto: CheckBudgetAvailabilityDto, @CurrentUser() user: RequestUser) {
+  check(
+    @Body() dto: CheckBudgetAvailabilityDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.availability.check(dto, user);
   }
 }

@@ -43,7 +43,9 @@ export class AuditService {
     query: PaginationQueryDto,
   ): Promise<PaginatedResult<AuditEvent>> {
     const { skip, take, page, limit } = paginationSkipTake(query);
-    const qb = this.events.createQueryBuilder('a').orderBy('a.createdAt', 'DESC');
+    const qb = this.events
+      .createQueryBuilder('a')
+      .orderBy('a.createdAt', 'DESC');
 
     if (user.role !== 'platform_admin') {
       if (!user.tenantId) {

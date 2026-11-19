@@ -26,7 +26,10 @@ export class UnitsOfMeasureService {
     private readonly audit: AuditService,
   ) {}
 
-  async createUnit(dto: CreateUnitOfMeasureDto, user: RequestUser): Promise<UnitOfMeasure> {
+  async createUnit(
+    dto: CreateUnitOfMeasureDto,
+    user: RequestUser,
+  ): Promise<UnitOfMeasure> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 
@@ -80,8 +83,10 @@ export class UnitsOfMeasureService {
     assertTenantAccess(unit.tenantId, user);
 
     if (dto.name !== undefined) unit.name = dto.name.trim();
-    if (dto.decimalPrecision !== undefined) unit.decimalPrecision = dto.decimalPrecision;
-    if (dto.roundingPolicy !== undefined) unit.roundingPolicy = dto.roundingPolicy;
+    if (dto.decimalPrecision !== undefined)
+      unit.decimalPrecision = dto.decimalPrecision;
+    if (dto.roundingPolicy !== undefined)
+      unit.roundingPolicy = dto.roundingPolicy;
     if (dto.status !== undefined) unit.status = dto.status;
 
     const saved = await this.units.save(unit);
@@ -121,7 +126,8 @@ export class UnitsOfMeasureService {
     const to = await this.units.findOne({
       where: { id: dto.toUomId, tenantId: user.tenantId },
     });
-    if (!from || !to) throw new NotFoundException('One or both units not found');
+    if (!from || !to)
+      throw new NotFoundException('One or both units not found');
     if (from.status !== 'active' || to.status !== 'active') {
       throw new BadRequestException('Both units must be active');
     }
@@ -133,7 +139,8 @@ export class UnitsOfMeasureService {
         toUomId: dto.toUomId,
       },
     });
-    if (dup) throw new ConflictException('Conversion already exists for this pair');
+    if (dup)
+      throw new ConflictException('Conversion already exists for this pair');
 
     const entity = this.conversions.create({
       tenantId: user.tenantId,

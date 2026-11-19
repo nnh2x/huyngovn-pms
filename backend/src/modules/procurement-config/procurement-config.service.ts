@@ -24,7 +24,10 @@ export class ProcurementConfigService {
     return this.ensureConfig(user.tenantId);
   }
 
-  async patchMine(dto: PatchProcurementConfigDto, user: RequestUser): Promise<ProcurementConfig> {
+  async patchMine(
+    dto: PatchProcurementConfigDto,
+    user: RequestUser,
+  ): Promise<ProcurementConfig> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
 

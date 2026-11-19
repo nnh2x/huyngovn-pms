@@ -1,6 +1,8 @@
 import type { SupplierPortalRole } from '../auth/supplier-portal.types';
 
-export function canSupplierPortalWriteProfile(role: SupplierPortalRole): boolean {
+export function canSupplierPortalWriteProfile(
+  role: SupplierPortalRole,
+): boolean {
   return role === 'admin' || role === 'sales';
 }
 

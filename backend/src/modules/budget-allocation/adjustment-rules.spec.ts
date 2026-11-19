@@ -1,4 +1,7 @@
-import { canApplyDecrease, requiresAdjustmentApproval } from './adjustment-rules';
+import {
+  canApplyDecrease,
+  requiresAdjustmentApproval,
+} from './adjustment-rules';
 
 describe('adjustment-rules', () => {
   it('requires approval when amount exceeds threshold', () => {

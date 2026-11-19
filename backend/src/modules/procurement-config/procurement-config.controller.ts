@@ -20,7 +20,10 @@ export class ProcurementConfigController {
 
   @Patch()
   @Roles('buyer', 'platform_admin')
-  patch(@Body() dto: PatchProcurementConfigDto, @CurrentUser() user: RequestUser) {
+  patch(
+    @Body() dto: PatchProcurementConfigDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.config.patchMine(dto, user);
   }
 }

@@ -33,7 +33,10 @@ export class SuppliersService {
     private readonly audit: AuditService,
   ) {}
 
-  async register(dto: RegisterSupplierDto, user: RequestUser): Promise<SupplierProfile> {
+  async register(
+    dto: RegisterSupplierDto,
+    user: RequestUser,
+  ): Promise<SupplierProfile> {
     if (user.role !== 'supplier' && user.role !== 'platform_admin') {
       throw new ForbiddenException('Supplier role required');
     }
@@ -142,7 +145,10 @@ export class SuppliersService {
     return profile;
   }
 
-  async approve(profileId: string, user: RequestUser): Promise<SupplierProfile> {
+  async approve(
+    profileId: string,
+    user: RequestUser,
+  ): Promise<SupplierProfile> {
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
     }
@@ -186,7 +192,9 @@ export class SuppliersService {
     return profile;
   }
 
-  private async getEditableProfile(user: RequestUser): Promise<SupplierProfile> {
+  private async getEditableProfile(
+    user: RequestUser,
+  ): Promise<SupplierProfile> {
     const profile = await this.getMine(user);
     if (profile.status !== 'draft' && profile.status !== 'rejected') {
       throw new BadRequestException('Cannot edit in current status');
