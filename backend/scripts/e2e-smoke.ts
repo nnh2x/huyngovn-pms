@@ -131,6 +131,28 @@ async function main(): Promise<void> {
         }
       });
 
+    const catRoot = await request(server)
+      .post('/api/v1/item-categories')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: `CAT-${Date.now()}`, name: 'Root category' })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/item-categories')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code: `CHILD-${Date.now()}`,
+        name: 'Child category',
+        parentId: catRoot.body.id,
+      })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/item-categories')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: catRoot.body.code, name: 'Duplicate' })
+      .expect(409);
+
     const supplierEmail = `supplier-e2e-${Date.now()}@test.local`;
     const supplierReg = await request(server)
       .post('/api/v1/auth/register')
@@ -354,6 +376,7 @@ async function main(): Promise<void> {
             'tenant-scope',
             'number-sequence',
             'company-profile',
+            'item-categories',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
