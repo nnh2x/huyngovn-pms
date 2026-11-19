@@ -1,0 +1,13 @@
+---
+description: Jira PMS workflow for huyngovn Atlassian site
+globs:
+  - "**/*"
+---
+
+# Project PMS + Jira
+
+- Site: https://huyngovn.atlassian.net — project key **PMS**
+- Use Atlassian MCP in Cursor for search, read, create, comment on issues when connected
+- For scripts in this repo: `JiraClient` in `src/jira/jira.client.ts`, env via `.env`
+- Branch/commit pattern: `PMS-123` in branch name and commit subject
+- Before implementing a task, fetch issue details and follow acceptance criteria in the description

@@ -1,0 +1,12 @@
+{
+  "issueKeyPattern": "PMS-\\d+",
+  "jiraDoneTransition": "Done",
+  "requireIssueKeyInBranch": true,
+  "autoMerge": true,
+  "mergeMethod": "squash",
+  "checks": {
+    "buildBackend": true,
+    "testBackend": true,
+    "testE2eBackend": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@pms/jira-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "jira:ping": "tsx src/cli/ping.ts",
+    "jira:list": "tsx src/cli/list-issues.ts",
+    "jira:show": "tsx src/cli/show-issue.ts",
+    "jira:comment": "tsx src/cli/add-comment.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
