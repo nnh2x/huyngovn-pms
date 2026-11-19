@@ -20,6 +20,9 @@ export type AppConfiguration = {
     refreshTtlSeconds: number;
     bcryptRounds: number;
   };
+  storage: {
+    uploadDir: string;
+  };
 };
 
 const testDefaults = process.env.NODE_ENV === 'test';
@@ -56,5 +59,8 @@ export default (): AppConfiguration => ({
     accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900),
     refreshTtlSeconds: Number(process.env.JWT_REFRESH_TTL_SECONDS ?? 604_800),
     bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 12),
+  },
+  storage: {
+    uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
   },
 });

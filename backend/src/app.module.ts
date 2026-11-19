@@ -10,9 +10,14 @@ import { RefreshSession } from './database/entities/refresh-session.entity';
 import { TenantMembership } from './database/entities/tenant-membership.entity';
 import { Tenant } from './database/entities/tenant.entity';
 import { User } from './database/entities/user.entity';
+import { AuditEvent } from './database/entities/audit-event.entity';
+import { NumberSequence } from './database/entities/number-sequence.entity';
+import { OutboxMessage } from './database/entities/outbox-message.entity';
+import { StoredDocument } from './database/entities/stored-document.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CommonServicesModule } from './modules/common-services/common-services.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
@@ -50,6 +55,10 @@ import { RolesGuard } from './modules/auth/roles.guard';
               RefreshSession,
               Tenant,
               TenantMembership,
+              AuditEvent,
+              NumberSequence,
+              OutboxMessage,
+              StoredDocument,
             ],
             synchronize: true,
             dropSchema: true,
@@ -79,6 +88,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
       },
     }),
     AuthModule,
+    CommonServicesModule,
     TenantsModule,
     HealthModule,
     MetaModule,

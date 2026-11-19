@@ -25,6 +25,9 @@ npm run dev:fe   # http://localhost:5173
 Health: `GET http://localhost:3000/api/v1/health`  
 Swagger: `http://localhost:3000/api/docs`
 
+QA smoke (in-memory DB, no Postgres): `npm run e2e:smoke`  
+CI: workflow **PMS E2E Smoke** + `e2e:smoke` trong **PMS PR Bot**.
+
 ## Jira
 
 - Agent: Atlassian MCP trong Cursor.
