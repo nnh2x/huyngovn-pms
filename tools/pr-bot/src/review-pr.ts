@@ -9,6 +9,27 @@ import { getPullRequest, postReview } from "./gh.js";
 import { execSync } from "node:child_process";
 import { repoRoot } from "./shell.js";
 
+/** Scan only added lines; skip bot/heuristic sources to avoid self-match false positives. */
+const SECRET_SCAN_SKIP_PATH_PREFIXES = ["tools/pr-bot/"];
+
+function addedLinesFromDiff(
+  diff: string,
+  skipPathPrefixes: string[],
+): string {
+  let file = "";
+  const lines: string[] = [];
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+++ b/")) {
+      file = line.slice("+++ b/".length);
+      continue;
+    }
+    if (!line.startsWith("+") || line.startsWith("+++")) continue;
+    if (skipPathPrefixes.some((p) => file.startsWith(p))) continue;
+    lines.push(line.slice(1));
+  }
+  return lines.join("\n");
+}
+
 function scanDiffForSecrets(cwd: string): string[] {
   let diff = "";
   const base =
@@ -28,6 +49,9 @@ function scanDiffForSecrets(cwd: string): string[] {
   } catch {
     return [];
   }
+  const scanText = addedLinesFromDiff(diff, SECRET_SCAN_SKIP_PATH_PREFIXES);
+  if (!scanText.trim()) return [];
+
   const findings: string[] = [];
   const patterns: Array<{ label: string; re: RegExp }> = [
     { label: "possible API key", re: /(?:api[_-]?key|xai[-_]?api)/i },
@@ -35,7 +59,7 @@ function scanDiffForSecrets(cwd: string): string[] {
     { label: "private key block", re: /BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/ },
   ];
   for (const { label, re } of patterns) {
-    if (re.test(diff)) findings.push(`Heuristic: ${label} in PR diff`);
+    if (re.test(scanText)) findings.push(`Heuristic: ${label} in PR diff`);
   }
   return findings;
 }
