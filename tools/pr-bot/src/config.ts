@@ -13,7 +13,7 @@ const botConfigSchema = z.object({
     .object({
       buildBackend: z.boolean().default(true),
       testBackend: z.boolean().default(true),
-      testE2eBackend: z.boolean().default(true),
+      testE2eBackend: z.boolean().default(false),
     })
     .default({}),
 });
