@@ -247,6 +247,33 @@ async function main(): Promise<void> {
       })
       .expect(409);
 
+    const procCfgGet = await request(server)
+      .get('/api/v1/procurement-config')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const procCfgPatch = await request(server)
+      .patch('/api/v1/procurement-config')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        defaultCurrency: 'USD',
+        defaultPaymentTermsDays: 45,
+        defaultIncoterm: 'fob',
+        defaultTaxRatePercent: 8,
+      })
+      .expect(200);
+
+    if (procCfgGet.body.id !== procCfgPatch.body.id) {
+      throw new Error('procurement config id changed on patch');
+    }
+    if (
+      procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
+      procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
+      procCfgPatch.body.settings.defaultIncoterm !== 'FOB'
+    ) {
+      throw new Error('procurement config patch values mismatch');
+    }
+
     const supplierEmail = `supplier-e2e-${Date.now()}@test.local`;
     const supplierReg = await request(server)
       .post('/api/v1/auth/register')
@@ -474,6 +501,7 @@ async function main(): Promise<void> {
             'units-of-measure',
             'item-master',
             'delivery-locations',
+            'procurement-config',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

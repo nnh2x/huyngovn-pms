@@ -30,6 +30,7 @@ import { ItemMaster } from './database/entities/item-master.entity';
 import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
 import { UomConversion } from './database/entities/uom-conversion.entity';
 import { DeliveryLocation } from './database/entities/delivery-location.entity';
+import { ProcurementConfig } from './database/entities/procurement-config.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -48,6 +49,7 @@ import { ItemCategoriesModule } from './modules/item-categories/item-categories.
 import { ItemsModule } from './modules/items/items.module';
 import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
+import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 
 @Module({
   imports: [
@@ -102,6 +104,7 @@ import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-l
               UnitOfMeasure,
               UomConversion,
               DeliveryLocation,
+              ProcurementConfig,
             ],
             synchronize: true,
             dropSchema: true,
@@ -143,6 +146,7 @@ import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-l
     ItemsModule,
     UnitsOfMeasureModule,
     DeliveryLocationsModule,
+    ProcurementConfigModule,
     HealthModule,
     MetaModule,
   ],
