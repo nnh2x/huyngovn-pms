@@ -15,6 +15,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Tenant } from '../src/database/entities/tenant.entity';
+import { BudgetAccount } from '../src/database/entities/budget-account.entity';
 import type { Repository } from 'typeorm';
 
 async function bootstrap(): Promise<{
@@ -759,6 +760,62 @@ async function main(): Promise<void> {
       throw new Error('Budget release balances mismatch');
     }
 
+    const immutableLedger = await request(server)
+      .get('/api/v1/budget-ledger')
+      .query({ budgetAccountId: budgetDefault.body.id })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const eventTypes = new Set(
+      immutableLedger.body.map(
+        (entry: { eventType: string }) => entry.eventType,
+      ),
+    );
+    for (const eventType of [
+      'allocate',
+      'reserve',
+      'release',
+      'commit',
+      'consume',
+      'reverse',
+    ]) {
+      if (!eventTypes.has(eventType))
+        throw new Error(`budget ledger missing ${eventType}`);
+    }
+
+    await request(server)
+      .post('/api/v1/budget-ledger/reconcile')
+      .query({ budgetAccountId: budgetDefault.body.id })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect((res) => {
+        if (res.body.matches !== true || res.body.accounts.length !== 1) {
+          throw new Error('budget ledger reconciliation mismatch');
+        }
+      });
+
+    const budgetRepo = moduleRef.get<Repository<BudgetAccount>>(
+      getRepositoryToken(BudgetAccount),
+    );
+    await budgetRepo.update(budgetDefault.body.id, {
+      committedAmount: '1081.00',
+    });
+    await request(server)
+      .post('/api/v1/budget-ledger/reconcile')
+      .query({ budgetAccountId: budgetDefault.body.id })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect((res) => {
+        if (
+          res.body.matches !== false ||
+          res.body.accounts[0]?.matches !== false
+        ) {
+          throw new Error('budget ledger failed to detect mismatch');
+        }
+      });
+    await budgetRepo.update(budgetDefault.body.id, {
+      committedAmount: '1080.00',
+    });
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -778,6 +835,11 @@ async function main(): Promise<void> {
       })
       .expect(201);
     const supplierToken = supplierReg.body.accessToken as string;
+
+    await request(server)
+      .get('/api/v1/budget-ledger')
+      .set('Authorization', `Bearer ${supplierToken}`)
+      .expect(403);
 
     const supplierProfile = await request(server)
       .post('/api/v1/suppliers/register')

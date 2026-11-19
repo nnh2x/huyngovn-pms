@@ -18,6 +18,7 @@ import {
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { BudgetAdjustmentLedgerEntry } from '../../database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from '../../database/entities/budget-adjustment-request.entity';
+import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
@@ -28,6 +29,7 @@ import {
 } from './adjustment-rules';
 import type { AllocateBudgetAccountDto } from './dto/allocate-budget-account.dto';
 import type { CreateBudgetAdjustmentDto } from './dto/create-budget-adjustment.dto';
+import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
 
 @Injectable()
 export class BudgetAllocationService {
@@ -38,6 +40,8 @@ export class BudgetAllocationService {
     private readonly adjustments: Repository<BudgetAdjustmentRequest>,
     @InjectRepository(BudgetAdjustmentLedgerEntry)
     private readonly ledger: Repository<BudgetAdjustmentLedgerEntry>,
+    @InjectRepository(BudgetLedgerEntry)
+    private readonly budgetLedger: Repository<BudgetLedgerEntry>,
     @InjectRepository(FiscalPeriod)
     private readonly fiscalPeriods: Repository<FiscalPeriod>,
     @InjectDataSource()
@@ -46,8 +50,7 @@ export class BudgetAllocationService {
   ) {}
 
   private writeLockOption():
-    | { lock: { mode: 'pessimistic_write' } }
-    | Record<string, never> {
+    { lock: { mode: 'pessimistic_write' } } | Record<string, never> {
     return this.dataSource.options.type === 'postgres'
       ? { lock: { mode: 'pessimistic_write' } }
       : {};
@@ -105,6 +108,14 @@ export class BudgetAllocationService {
           createdByUserId: user.sub,
         }),
       );
+      await appendBudgetLedger(manager, saved, {
+        eventType: 'allocate',
+        eventKey: `allocate:${saved.id}`,
+        sourceType: 'budget_account',
+        sourceId: saved.id,
+        deltas: { allocated: amount },
+        userId: user.sub,
+      });
 
       await this.audit.log({
         tenantId,
@@ -162,7 +173,9 @@ export class BudgetAllocationService {
       const source = byId.get(dto.sourceBudgetAccountId!)!;
       const target = byId.get(dto.targetBudgetAccountId!)!;
       if (source.fiscalPeriodId !== target.fiscalPeriodId) {
-        throw new BadRequestException('Transfer accounts must share fiscal period');
+        throw new BadRequestException(
+          'Transfer accounts must share fiscal period',
+        );
       }
       const decreaseCheck = canApplyDecrease({
         allocatedAmount: asMoney(source.allocatedAmount),
@@ -186,8 +199,7 @@ export class BudgetAllocationService {
       }
     }
 
-    const primary =
-      dto.targetBudgetAccountId ?? dto.sourceBudgetAccountId!;
+    const primary = dto.targetBudgetAccountId ?? dto.sourceBudgetAccountId!;
     let needsApproval = requiresAdjustmentApproval({
       kind: dto.kind,
       amount,
@@ -252,7 +264,10 @@ export class BudgetAllocationService {
     });
   }
 
-  async approveAdjustment(id: string, user: RequestUser): Promise<BudgetAdjustmentRequest> {
+  async approveAdjustment(
+    id: string,
+    user: RequestUser,
+  ): Promise<BudgetAdjustmentRequest> {
     const tenantId = this.requireTenant(user);
 
     return this.dataSource.transaction(async (manager) => {
@@ -292,6 +307,14 @@ export class BudgetAllocationService {
             createdByUserId: user.sub,
           }),
         );
+        await appendBudgetLedger(manager, target, {
+          eventType: 'allocate',
+          eventKey: `adjustment:${adj.id}:${target.id}`,
+          sourceType: 'budget_adjustment',
+          sourceId: adj.id,
+          deltas: { allocated: amount },
+          userId: user.sub,
+        });
       } else if (adj.kind === 'decrease') {
         const source = await this.lockAccount(
           accountRepo,
@@ -321,6 +344,14 @@ export class BudgetAllocationService {
             createdByUserId: user.sub,
           }),
         );
+        await appendBudgetLedger(manager, source, {
+          eventType: 'allocate',
+          eventKey: `adjustment:${adj.id}:${source.id}`,
+          sourceType: 'budget_adjustment',
+          sourceId: adj.id,
+          deltas: { allocated: `-${amount}` },
+          userId: user.sub,
+        });
       } else {
         const source = await this.lockAccount(
           accountRepo,
@@ -333,7 +364,9 @@ export class BudgetAllocationService {
           tenantId,
         );
         if (source.fiscalPeriodId !== target.fiscalPeriodId) {
-          throw new BadRequestException('Transfer accounts must share fiscal period');
+          throw new BadRequestException(
+            'Transfer accounts must share fiscal period',
+          );
         }
         await this.assertPeriodOpen(source.fiscalPeriodId, tenantId, manager);
         const check = canApplyDecrease({
@@ -372,6 +405,22 @@ export class BudgetAllocationService {
             createdByUserId: user.sub,
           }),
         );
+        await appendBudgetLedger(manager, source, {
+          eventType: 'allocate',
+          eventKey: `adjustment:${adj.id}:${source.id}`,
+          sourceType: 'budget_adjustment',
+          sourceId: adj.id,
+          deltas: { allocated: `-${amount}` },
+          userId: user.sub,
+        });
+        await appendBudgetLedger(manager, target, {
+          eventType: 'allocate',
+          eventKey: `adjustment:${adj.id}:${target.id}`,
+          sourceType: 'budget_adjustment',
+          sourceId: adj.id,
+          deltas: { allocated: amount },
+          userId: user.sub,
+        });
       }
 
       adj.status = 'approved';
@@ -422,24 +471,28 @@ export class BudgetAllocationService {
   async listLedger(
     budgetAccountId: string,
     user: RequestUser,
-  ): Promise<BudgetAdjustmentLedgerEntry[]> {
+  ): Promise<BudgetLedgerEntry[]> {
     const tenantId = this.requireTenant(user);
     const account = await this.accounts.findOne({
       where: { id: budgetAccountId, tenantId },
     });
     if (!account) throw new NotFoundException('Budget account not found');
-    return this.ledger.find({
-      where: { budgetAccountId: account.id },
-      order: { createdAt: 'ASC' },
+    return this.budgetLedger.find({
+      where: { tenantId, budgetAccountId: account.id },
+      order: { createdAt: 'ASC', id: 'ASC' },
     });
   }
 
   private validateKindAccounts(dto: CreateBudgetAdjustmentDto): void {
     if (dto.kind === 'increase' && !dto.targetBudgetAccountId) {
-      throw new BadRequestException('targetBudgetAccountId required for increase');
+      throw new BadRequestException(
+        'targetBudgetAccountId required for increase',
+      );
     }
     if (dto.kind === 'decrease' && !dto.sourceBudgetAccountId) {
-      throw new BadRequestException('sourceBudgetAccountId required for decrease');
+      throw new BadRequestException(
+        'sourceBudgetAccountId required for decrease',
+      );
     }
     if (
       dto.kind === 'transfer' &&
@@ -467,7 +520,8 @@ export class BudgetAllocationService {
       ...this.writeLockOption(),
     });
     if (!row) throw new NotFoundException('Budget account not found');
-    if (row.status !== 'active') throw new BadRequestException('Budget account is inactive');
+    if (row.status !== 'active')
+      throw new BadRequestException('Budget account is inactive');
     return row;
   }
 

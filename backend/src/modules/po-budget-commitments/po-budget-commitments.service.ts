@@ -25,6 +25,7 @@ import { PurchaseRequisition } from '../../database/entities/purchase-requisitio
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
 import {
   canReserveAmount,
   snapshotFromBalances,
@@ -130,10 +131,18 @@ export class PoBudgetCommitmentsService {
             dto,
             row.reservation,
             row.amount,
+            user,
           ),
         );
       }
-      if (dto.finalize) await this.releaseRemainder(manager, tenantId, pr.id);
+      if (dto.finalize)
+        await this.releaseRemainder(
+          manager,
+          tenantId,
+          pr.id,
+          dto.idempotencyKey,
+          user,
+        );
       return created;
     });
 
@@ -227,7 +236,7 @@ export class PoBudgetCommitmentsService {
       await manager.getRepository(PoBudgetCommitment).save(commitment);
 
       const repo = manager.getRepository(BudgetConsumption);
-      return repo.save(
+      const consumption = await repo.save(
         repo.create({
           tenantId,
           poBudgetCommitmentId: commitment.id,
@@ -238,6 +247,18 @@ export class PoBudgetCommitmentsService {
           idempotencyKey: dto.idempotencyKey,
         }),
       );
+      await appendBudgetLedger(manager, account, {
+        eventType: dto.kind,
+        eventKey: `consumption:${dto.idempotencyKey}`,
+        sourceType: 'budget_consumption',
+        sourceId: consumption.id,
+        deltas:
+          dto.kind === 'consume'
+            ? { committed: `-${amount}`, consumed: amount }
+            : { committed: amount, consumed: `-${amount}` },
+        userId: user.sub,
+      });
+      return consumption;
     });
 
     await this.audit.log({
@@ -316,7 +337,7 @@ export class PoBudgetCommitmentsService {
       );
       await manager.getRepository(PoBudgetCommitment).save(commitment);
 
-      return releaseRepo.save(
+      const release = await releaseRepo.save(
         releaseRepo.create({
           tenantId,
           poBudgetCommitmentId: commitment.id,
@@ -326,6 +347,15 @@ export class PoBudgetCommitmentsService {
           idempotencyKey: dto.idempotencyKey,
         }),
       );
+      await appendBudgetLedger(manager, account, {
+        eventType: 'release',
+        eventKey: `commitment-release:${dto.idempotencyKey}`,
+        sourceType: 'budget_release',
+        sourceId: release.id,
+        deltas: { committed: `-${amount}` },
+        userId: user.sub,
+      });
+      return release;
     });
 
     await this.audit.log({
@@ -350,6 +380,7 @@ export class PoBudgetCommitmentsService {
     dto: CommitPoBudgetDto,
     reservation: PrBudgetReservation,
     amount: string,
+    user: RequestUser,
   ): Promise<PoBudgetCommitment> {
     const accountRepo = manager.getRepository(BudgetAccount);
     const account = await accountRepo.findOne({
@@ -400,7 +431,7 @@ export class PoBudgetCommitmentsService {
     await manager.getRepository(PrBudgetReservation).save(reservation);
 
     const repo = manager.getRepository(PoBudgetCommitment);
-    return repo.save(
+    const commitment = await repo.save(
       repo.create({
         tenantId,
         purchaseRequisitionId: prId,
@@ -412,12 +443,23 @@ export class PoBudgetCommitmentsService {
         idempotencyKey: dto.idempotencyKey,
       }),
     );
+    await appendBudgetLedger(manager, account, {
+      eventType: 'commit',
+      eventKey: `commit:${dto.idempotencyKey}:${reservation.purchaseRequisitionLineId}`,
+      sourceType: 'po_budget_commitment',
+      sourceId: commitment.id,
+      deltas: { reserved: `-${split.reservedApplied}`, committed: amount },
+      userId: user.sub,
+    });
+    return commitment;
   }
 
   private async releaseRemainder(
     manager: EntityManager,
     tenantId: string,
     prId: string,
+    idempotencyKey: string,
+    user: RequestUser,
   ): Promise<void> {
     const reservations = await manager.getRepository(PrBudgetReservation).find({
       where: { tenantId, purchaseRequisitionId: prId, status: 'active' },
@@ -439,6 +481,14 @@ export class PoBudgetCommitmentsService {
         remainder,
       );
       await accountRepo.save(account);
+      await appendBudgetLedger(manager, account, {
+        eventType: 'release',
+        eventKey: `commit-finalize:${idempotencyKey}:${reservation.id}`,
+        sourceType: 'pr_budget_reservation',
+        sourceId: reservation.id,
+        deltas: { reserved: `-${remainder}` },
+        userId: user.sub,
+      });
       reservation.status = 'released';
       reservation.releaseReason = 'commit';
       reservation.releasedAt = new Date();

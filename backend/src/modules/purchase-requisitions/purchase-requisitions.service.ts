@@ -27,6 +27,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import type { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requisition-lines.dto';
 import type { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
@@ -36,7 +37,11 @@ import {
   snapshotFromBalances,
 } from './pr-budget-reserve';
 
-const TERMINAL: PurchaseRequisitionStatus[] = ['cancelled', 'recalled', 'rejected'];
+const TERMINAL: PurchaseRequisitionStatus[] = [
+  'cancelled',
+  'recalled',
+  'rejected',
+];
 
 type LineInput = CreatePurchaseRequisitionDto['lines'][number];
 
@@ -60,8 +65,7 @@ export class PurchaseRequisitionsService {
   ) {}
 
   private writeLockOption():
-    | { lock: { mode: 'pessimistic_write' } }
-    | Record<string, never> {
+    { lock: { mode: 'pessimistic_write' } } | Record<string, never> {
     return this.dataSource.options.type === 'postgres'
       ? { lock: { mode: 'pessimistic_write' } }
       : {};
@@ -121,7 +125,10 @@ export class PurchaseRequisitionsService {
     return { ...pr, lines, reservations };
   }
 
-  async listReservations(prId: string, user: RequestUser): Promise<PrBudgetReservation[]> {
+  async listReservations(
+    prId: string,
+    user: RequestUser,
+  ): Promise<PrBudgetReservation[]> {
     const tenantId = this.requireTenant(user);
     const pr = await this.prs.findOne({ where: { id: prId, tenantId } });
     if (!pr) throw new NotFoundException('Purchase requisition not found');
@@ -131,7 +138,11 @@ export class PurchaseRequisitionsService {
     });
   }
 
-  async replaceLines(id: string, dto: ReplacePurchaseRequisitionLinesDto, user: RequestUser) {
+  async replaceLines(
+    id: string,
+    dto: ReplacePurchaseRequisitionLinesDto,
+    user: RequestUser,
+  ) {
     const tenantId = this.requireTenant(user);
     this.validateLineInputs(dto.lines);
 
@@ -151,10 +162,18 @@ export class PurchaseRequisitionsService {
 
       let createdLines: PurchaseRequisitionLine[] = [];
       if (pr.status === 'submitted') {
-        await this.rebalanceReservations(manager, pr, tenantId, dto.lines, user);
+        await this.rebalanceReservations(
+          manager,
+          pr,
+          tenantId,
+          dto.lines,
+          user,
+        );
       }
 
-      await manager.getRepository(PurchaseRequisitionLine).delete({ purchaseRequisitionId: pr.id });
+      await manager
+        .getRepository(PurchaseRequisitionLine)
+        .delete({ purchaseRequisitionId: pr.id });
       await this.insertLines(manager, pr, tenantId, dto.lines);
       createdLines = await manager.getRepository(PurchaseRequisitionLine).find({
         where: { purchaseRequisitionId: pr.id },
@@ -163,7 +182,12 @@ export class PurchaseRequisitionsService {
 
       pr.lineVersion += 1;
       if (pr.status === 'submitted') {
-        await this.createActiveReservations(manager, pr, createdLines, tenantId);
+        await this.createActiveReservations(
+          manager,
+          pr,
+          createdLines,
+          tenantId,
+        );
       }
       await prRepo.save(pr);
 
@@ -179,12 +203,20 @@ export class PurchaseRequisitionsService {
     });
   }
 
-  async submit(id: string, dto: SubmitPurchaseRequisitionDto, user: RequestUser) {
+  async submit(
+    id: string,
+    dto: SubmitPurchaseRequisitionDto,
+    user: RequestUser,
+  ) {
     const tenantId = this.requireTenant(user);
 
     if (dto.idempotencyKey) {
       const prior = await this.prs.findOne({
-        where: { tenantId, submitIdempotencyKey: dto.idempotencyKey, status: 'submitted' },
+        where: {
+          tenantId,
+          submitIdempotencyKey: dto.idempotencyKey,
+          status: 'submitted',
+        },
       });
       if (prior) return this.get(prior.id, user);
     }
@@ -197,7 +229,10 @@ export class PurchaseRequisitionsService {
       });
       if (!pr) throw new NotFoundException('Purchase requisition not found');
       if (pr.status === 'submitted') {
-        if (dto.idempotencyKey && pr.submitIdempotencyKey === dto.idempotencyKey) {
+        if (
+          dto.idempotencyKey &&
+          pr.submitIdempotencyKey === dto.idempotencyKey
+        ) {
           return this.get(id, user);
         }
         throw new ConflictException('Purchase requisition already submitted');
@@ -206,16 +241,25 @@ export class PurchaseRequisitionsService {
         throw new BadRequestException('Only draft PRs can be submitted');
       }
 
-      const lineRows = await manager.getRepository(PurchaseRequisitionLine).find({
-        where: { purchaseRequisitionId: pr.id },
-        order: { lineNumber: 'ASC' },
-      });
+      const lineRows = await manager
+        .getRepository(PurchaseRequisitionLine)
+        .find({
+          where: { purchaseRequisitionId: pr.id },
+          order: { lineNumber: 'ASC' },
+        });
       if (lineRows.length === 0) {
         throw new BadRequestException('Purchase requisition has no lines');
       }
 
       const deltas = this.reserveDeltasFromLines(lineRows);
-      await this.applyReserveDeltas(manager, tenantId, deltas, user);
+      await this.applyReserveDeltas(
+        manager,
+        tenantId,
+        deltas,
+        user,
+        `pr:${pr.id}:submit:${dto.idempotencyKey ?? pr.lineVersion}`,
+        pr.id,
+      );
       await this.createActiveReservations(manager, pr, lineRows, tenantId);
 
       pr.status = 'submitted';
@@ -235,7 +279,11 @@ export class PurchaseRequisitionsService {
     });
   }
 
-  async release(id: string, reason: 'cancel' | 'recall' | 'reject', user: RequestUser) {
+  async release(
+    id: string,
+    reason: 'cancel' | 'recall' | 'reject',
+    user: RequestUser,
+  ) {
     const tenantId = this.requireTenant(user);
     const statusMap = {
       cancel: 'cancelled',
@@ -255,7 +303,13 @@ export class PurchaseRequisitionsService {
       }
 
       if (pr.status === 'submitted') {
-        await this.releaseActiveReservations(manager, pr, tenantId, reason, user);
+        await this.releaseActiveReservations(
+          manager,
+          pr,
+          tenantId,
+          reason,
+          user,
+        );
       }
 
       pr.status = statusMap[reason];
@@ -283,7 +337,9 @@ export class PurchaseRequisitionsService {
     const lineRepo = manager.getRepository(PurchaseRequisitionLine);
     const resRepo = manager.getRepository(PrBudgetReservation);
 
-    const currentLines = await lineRepo.find({ where: { purchaseRequisitionId: pr.id } });
+    const currentLines = await lineRepo.find({
+      where: { purchaseRequisitionId: pr.id },
+    });
     const active = await resRepo.find({
       where: { purchaseRequisitionId: pr.id, status: 'active' },
     });
@@ -298,12 +354,18 @@ export class PurchaseRequisitionsService {
       const current = lineByNumber.get(input.lineNumber);
       const newAmount = parseMoney(input.amount);
       if (!current) {
-        deltas.push({ budgetAccountId: input.budgetAccountId, delta: newAmount });
+        deltas.push({
+          budgetAccountId: input.budgetAccountId,
+          delta: newAmount,
+        });
         continue;
       }
       const reservation = reservationByLineId.get(current.id);
       if (!reservation) {
-        deltas.push({ budgetAccountId: input.budgetAccountId, delta: newAmount });
+        deltas.push({
+          budgetAccountId: input.budgetAccountId,
+          delta: newAmount,
+        });
         continue;
       }
       if (reservation.budgetAccountId !== input.budgetAccountId) {
@@ -311,7 +373,10 @@ export class PurchaseRequisitionsService {
           budgetAccountId: reservation.budgetAccountId,
           delta: subMoney('0.00', reservation.amount),
         });
-        deltas.push({ budgetAccountId: input.budgetAccountId, delta: newAmount });
+        deltas.push({
+          budgetAccountId: input.budgetAccountId,
+          delta: newAmount,
+        });
       } else {
         deltas.push({
           budgetAccountId: input.budgetAccountId,
@@ -332,7 +397,14 @@ export class PurchaseRequisitionsService {
       }
     }
 
-    await this.applyReserveDeltas(manager, tenantId, deltas, user);
+    await this.applyReserveDeltas(
+      manager,
+      tenantId,
+      deltas,
+      user,
+      `pr:${pr.id}:lines:${pr.lineVersion + 1}`,
+      pr.id,
+    );
 
     for (const row of active) {
       await this.markReservationReleased(resRepo, row, 'adjust');
@@ -382,6 +454,8 @@ export class PurchaseRequisitionsService {
     tenantId: string,
     deltas: { budgetAccountId: string; delta: string }[],
     user: RequestUser,
+    eventKey: string,
+    sourceId: string,
   ): Promise<void> {
     const byAccount = new Map<string, string>();
     for (const row of deltas) {
@@ -401,7 +475,8 @@ export class PurchaseRequisitionsService {
         ...this.writeLockOption(),
       });
       if (!account) throw new BadRequestException('Budget account not found');
-      if (account.status !== 'active') throw new BadRequestException('Budget account inactive');
+      if (account.status !== 'active')
+        throw new BadRequestException('Budget account inactive');
 
       if (compareMoney(delta, '0.00') > 0) {
         const snapshot = snapshotFromBalances({
@@ -418,7 +493,10 @@ export class PurchaseRequisitionsService {
         if (!check.allowed) {
           throw new ConflictException('Insufficient budget for PR reservation');
         }
-        account.reservedAmount = addMoney(asMoney(account.reservedAmount), delta);
+        account.reservedAmount = addMoney(
+          asMoney(account.reservedAmount),
+          delta,
+        );
       } else {
         const releaseAmount = subMoney('0.00', delta);
         account.reservedAmount = releaseReserveAmount(
@@ -427,6 +505,14 @@ export class PurchaseRequisitionsService {
         );
       }
       await accountRepo.save(account);
+      await appendBudgetLedger(manager, account, {
+        eventType: compareMoney(delta, '0.00') > 0 ? 'reserve' : 'release',
+        eventKey: `${eventKey}:${account.id}`,
+        sourceType: 'purchase_requisition',
+        sourceId,
+        deltas: { reserved: delta },
+        userId: user.sub,
+      });
     }
 
     if (byAccount.size > 0) {
@@ -453,9 +539,19 @@ export class PurchaseRequisitionsService {
     });
     const deltas = active.map((r) => ({
       budgetAccountId: r.budgetAccountId,
-      delta: subMoney('0.00', subMoney(asMoney(r.amount), asMoney(r.committedAmount))),
+      delta: subMoney(
+        '0.00',
+        subMoney(asMoney(r.amount), asMoney(r.committedAmount)),
+      ),
     }));
-    await this.applyReserveDeltas(manager, tenantId, deltas, user);
+    await this.applyReserveDeltas(
+      manager,
+      tenantId,
+      deltas,
+      user,
+      `pr:${pr.id}:${reason}`,
+      pr.id,
+    );
     for (const row of active) {
       await this.markReservationReleased(resRepo, row, reason);
     }
