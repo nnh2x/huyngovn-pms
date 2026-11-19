@@ -432,6 +432,25 @@ async function main(): Promise<void> {
       throw new Error('budget ledger entries missing');
     }
 
+    const avail = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (String(avail.body.availableAmount) !== '10500.00') {
+      throw new Error('budget availability snapshot mismatch');
+    }
+
+    const check = await request(server)
+      .post('/api/v1/budget-availability/check')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        lines: [{ budgetAccountId: budgetDefault.body.id, amount: '500.00' }],
+      })
+      .expect(201);
+    if (check.body.allSufficient !== true) {
+      throw new Error('budget availability check should pass');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -672,6 +691,7 @@ async function main(): Promise<void> {
             'cost-center',
             'budget-policies',
             'budget-allocation',
+            'budget-availability',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

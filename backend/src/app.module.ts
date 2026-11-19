@@ -61,6 +61,7 @@ import { BudgetAccountPolicyRevision } from './database/entities/budget-account-
 import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
 import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.module';
 import { BudgetAllocationModule } from './modules/budget-allocation/budget-allocation.module';
+import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 
@@ -173,6 +174,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
     CostCentersModule,
     BudgetAccountsModule,
     BudgetAllocationModule,
+    BudgetAvailabilityModule,
     HealthModule,
     MetaModule,
   ],
