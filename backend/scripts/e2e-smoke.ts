@@ -294,6 +294,54 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
+    const ccRoot = await request(server)
+      .post('/api/v1/cost-centers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: `CC-${Date.now()}`, name: 'Ops' })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/cost-centers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code: `CC-CHILD-${Date.now()}`,
+        name: 'Ops child',
+        parentId: ccRoot.body.id,
+      })
+      .expect(201);
+
+    const dept = await request(server)
+      .post('/api/v1/organization/units')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        type: 'department',
+        code: `DEPT-${Date.now()}`,
+        name: 'Finance',
+      })
+      .expect(201);
+
+    const ccWithOrg = await request(server)
+      .put(`/api/v1/cost-centers/${ccRoot.body.id}/org-units`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ orgUnitIds: [dept.body.id] })
+      .expect(200);
+    if (!ccWithOrg.body.orgUnitIds?.includes(dept.body.id)) {
+      throw new Error('cost center org unit assignment failed');
+    }
+
+    const buyerUserId = JSON.parse(
+      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ).sub as string;
+
+    const ccWithMgr = await request(server)
+      .put(`/api/v1/cost-centers/${ccRoot.body.id}/budget-managers`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ userIds: [buyerUserId] })
+      .expect(200);
+    if (!ccWithMgr.body.budgetManagerUserIds?.includes(buyerUserId)) {
+      throw new Error('cost center budget manager assignment failed');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -531,6 +579,7 @@ async function main(): Promise<void> {
             'delivery-locations',
             'procurement-config',
             'fiscal-year',
+            'cost-center',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

@@ -33,6 +33,9 @@ import { DeliveryLocation } from './database/entities/delivery-location.entity';
 import { ProcurementConfig } from './database/entities/procurement-config.entity';
 import { FiscalYear } from './database/entities/fiscal-year.entity';
 import { FiscalPeriod } from './database/entities/fiscal-period.entity';
+import { CostCenterBudgetManager } from './database/entities/cost-center-budget-manager.entity';
+import { CostCenterOrgUnit } from './database/entities/cost-center-org-unit.entity';
+import { CostCenter } from './database/entities/cost-center.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -53,6 +56,7 @@ import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measur
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
+import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
 
 @Module({
   imports: [
@@ -110,6 +114,9 @@ import { FiscalModule } from './modules/fiscal/fiscal.module';
               ProcurementConfig,
               FiscalYear,
               FiscalPeriod,
+              CostCenter,
+              CostCenterOrgUnit,
+              CostCenterBudgetManager,
             ],
             synchronize: true,
             dropSchema: true,
@@ -153,6 +160,7 @@ import { FiscalModule } from './modules/fiscal/fiscal.module';
     DeliveryLocationsModule,
     ProcurementConfigModule,
     FiscalModule,
+    CostCentersModule,
     HealthModule,
     MetaModule,
   ],
