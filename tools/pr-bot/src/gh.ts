@@ -28,16 +28,31 @@ export function getPullRequest(
   return ghJson([String(prNumber), "--json", fields], cwd);
 }
 
+/** GITHUB_TOKEN in Actions cannot submit APPROVE / REQUEST_CHANGES (GitHub policy). */
+function effectiveReviewEvent(
+  event: "APPROVE" | "COMMENT" | "REQUEST_CHANGES",
+): "APPROVE" | "COMMENT" | "REQUEST_CHANGES" {
+  const forceComment =
+    process.env.BOT_REVIEW_AS_COMMENT === "true" ||
+    process.env.BOT_REVIEW_AS_COMMENT === "1" ||
+    (process.env.GITHUB_ACTIONS === "true" &&
+      process.env.BOT_ALLOW_ACTIONS_APPROVE !== "true" &&
+      process.env.BOT_ALLOW_ACTIONS_APPROVE !== "1");
+  if (forceComment && event !== "COMMENT") return "COMMENT";
+  return event;
+}
+
 export function postReview(
   cwd: string,
   prNumber: number,
   body: string,
   event: "APPROVE" | "COMMENT" | "REQUEST_CHANGES",
 ): void {
+  const resolved = effectiveReviewEvent(event);
   const eventFlag =
-    event === "APPROVE"
+    resolved === "APPROVE"
       ? "--approve"
-      : event === "REQUEST_CHANGES"
+      : resolved === "REQUEST_CHANGES"
         ? "--request-changes"
         : "--comment";
   const res = run(

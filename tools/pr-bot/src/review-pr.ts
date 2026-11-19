@@ -30,22 +30,36 @@ function addedLinesFromDiff(
   return lines.join("\n");
 }
 
-function scanDiffForSecrets(cwd: string): string[] {
+function scanDiffForSecrets(cwd: string, prNumber: number): string[] {
   let diff = "";
-  const base =
-    process.env.GITHUB_BASE_REF ??
-    process.env.BOT_DIFF_BASE ??
-    "main";
+  const baseSha = process.env.GITHUB_BASE_SHA;
+  const headSha = process.env.GITHUB_HEAD_SHA;
   try {
-    execSync(`git fetch origin ${base} --depth=1`, {
-      cwd,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-    diff = execSync(`git diff origin/${base}...HEAD`, {
-      cwd,
-      encoding: "utf8",
-    });
+    if (baseSha && headSha) {
+      diff = execSync(`git diff ${baseSha}...${headSha}`, {
+        cwd,
+        encoding: "utf8",
+      });
+    } else if (process.env.GITHUB_ACTIONS === "true") {
+      diff = execSync(`gh pr diff ${prNumber}`, {
+        cwd,
+        encoding: "utf8",
+      });
+    } else {
+      const base =
+        process.env.GITHUB_BASE_REF ??
+        process.env.BOT_DIFF_BASE ??
+        "main";
+      execSync(`git fetch origin ${base} --depth=1`, {
+        cwd,
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+      diff = execSync(`git diff origin/${base}...HEAD`, {
+        cwd,
+        encoding: "utf8",
+      });
+    }
   } catch {
     return [];
   }
@@ -93,7 +107,7 @@ export function reviewPullRequest(prNumber: number): ReviewResult {
   }
 
   const steps = runRepoChecks(config);
-  const secretWarnings = scanDiffForSecrets(root);
+  const secretWarnings = scanDiffForSecrets(root, prNumber);
   const approved =
     checksPassed(steps) && secretWarnings.length === 0;
 
@@ -112,7 +126,12 @@ export function reviewPullRequest(prNumber: number): ReviewResult {
     approved
       ? "_Bot: **APPROVE** — CI checks passed._"
       : "_Bot: **REQUEST CHANGES** — fix failures before merge._",
-  ].join("\n");
+    process.env.GITHUB_ACTIONS === "true"
+      ? "_On GitHub Actions, bot posts a **comment** only (token cannot formal APPROVE)._"
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   postReview(root, prNumber, body, approved ? "APPROVE" : "REQUEST_CHANGES");
 
