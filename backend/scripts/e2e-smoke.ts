@@ -399,6 +399,39 @@ async function main(): Promise<void> {
       throw new Error('budget policy revisions missing');
     }
 
+    const allocated = await request(server)
+      .post(`/api/v1/budget-accounts/${budgetDefault.body.id}/allocate`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount: '10000.00', reason: 'FY seed' })
+      .expect(201);
+    if (String(allocated.body.allocatedAmount) !== '10000.00') {
+      throw new Error('budget allocation amount mismatch');
+    }
+
+    const increase = await request(server)
+      .post('/api/v1/budget-adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        kind: 'increase',
+        targetBudgetAccountId: budgetDefault.body.id,
+        amount: '500.00',
+        reason: 'Top-up',
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/budget-adjustments/${increase.body.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+
+    const ledger = await request(server)
+      .get(`/api/v1/budget-accounts/${budgetDefault.body.id}/ledger`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!Array.isArray(ledger.body) || ledger.body.length < 2) {
+      throw new Error('budget ledger entries missing');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -638,6 +671,7 @@ async function main(): Promise<void> {
             'fiscal-year',
             'cost-center',
             'budget-policies',
+            'budget-allocation',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

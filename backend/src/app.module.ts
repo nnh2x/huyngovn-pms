@@ -60,6 +60,9 @@ import { BudgetAccount } from './database/entities/budget-account.entity';
 import { BudgetAccountPolicyRevision } from './database/entities/budget-account-policy-revision.entity';
 import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
 import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.module';
+import { BudgetAllocationModule } from './modules/budget-allocation/budget-allocation.module';
+import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
+import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 
 @Module({
   imports: [
@@ -122,6 +125,8 @@ import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.
               CostCenterBudgetManager,
               BudgetAccount,
               BudgetAccountPolicyRevision,
+              BudgetAdjustmentRequest,
+              BudgetAdjustmentLedgerEntry,
             ],
             synchronize: true,
             dropSchema: true,
@@ -167,6 +172,7 @@ import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.
     FiscalModule,
     CostCentersModule,
     BudgetAccountsModule,
+    BudgetAllocationModule,
     HealthModule,
     MetaModule,
   ],

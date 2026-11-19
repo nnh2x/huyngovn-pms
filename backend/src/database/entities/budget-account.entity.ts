@@ -45,6 +45,15 @@ export class BudgetAccount {
   })
   approvalThresholdAmount!: string;
 
+  @Column({
+    name: 'allocated_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  allocatedAmount!: string;
+
   @Column({ name: 'overspend_policy', type: 'varchar', length: 32, default: 'block' })
   overspendPolicy!: OverspendPolicy;
 
