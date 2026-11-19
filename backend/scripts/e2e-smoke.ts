@@ -200,6 +200,53 @@ async function main(): Promise<void> {
       throw new Error('item snapshot mismatch');
     }
 
+    const whCode = `WH-${Date.now()}`;
+    const warehouse = await request(server)
+      .post('/api/v1/delivery-locations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code: whCode,
+        name: 'E2E Warehouse',
+        addressLine1: '789 Receipt Ln',
+        city: 'Hanoi',
+        receivingContactName: 'Dock Lead',
+        receivingContactEmail: 'dock@test.local',
+      })
+      .expect(201);
+
+    const activeList = await request(server)
+      .get('/api/v1/delivery-locations/active')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!activeList.body.some((loc: { id: string }) => loc.id === warehouse.body.id)) {
+      throw new Error('active delivery locations missing warehouse');
+    }
+
+    await request(server)
+      .patch(`/api/v1/delivery-locations/${warehouse.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'inactive' })
+      .expect(200);
+
+    const activeAfter = await request(server)
+      .get('/api/v1/delivery-locations/active')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (activeAfter.body.some((loc: { id: string }) => loc.id === warehouse.body.id)) {
+      throw new Error('inactive location still in active list');
+    }
+
+    await request(server)
+      .post('/api/v1/delivery-locations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code: whCode,
+        name: 'Duplicate WH',
+        addressLine1: '1 St',
+        city: 'Hanoi',
+      })
+      .expect(409);
+
     const supplierEmail = `supplier-e2e-${Date.now()}@test.local`;
     const supplierReg = await request(server)
       .post('/api/v1/auth/register')
@@ -426,6 +473,7 @@ async function main(): Promise<void> {
             'item-categories',
             'units-of-measure',
             'item-master',
+            'delivery-locations',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

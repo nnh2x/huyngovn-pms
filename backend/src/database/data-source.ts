@@ -24,6 +24,7 @@ import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
+import { DeliveryLocation } from './entities/delivery-location.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -60,6 +61,7 @@ export const AppDataSource = new DataSource({
     ItemMaster,
     UnitOfMeasure,
     UomConversion,
+    DeliveryLocation,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
