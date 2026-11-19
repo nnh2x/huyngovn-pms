@@ -68,6 +68,7 @@ import { PurchaseRequisitionLine } from './database/entities/purchase-requisitio
 import { PrBudgetReservation } from './database/entities/pr-budget-reservation.entity';
 import { PoBudgetCommitment } from './database/entities/po-budget-commitment.entity';
 import { BudgetConsumption } from './database/entities/budget-consumption.entity';
+import { BudgetRelease } from './database/entities/budget-release.entity';
 import { PoBudgetCommitmentsModule } from './modules/po-budget-commitments/po-budget-commitments.module';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
@@ -140,6 +141,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
               PrBudgetReservation,
               PoBudgetCommitment,
               BudgetConsumption,
+              BudgetRelease,
             ],
             synchronize: true,
             dropSchema: true,

@@ -453,7 +453,7 @@ export class PurchaseRequisitionsService {
     });
     const deltas = active.map((r) => ({
       budgetAccountId: r.budgetAccountId,
-      delta: subMoney('0.00', r.amount),
+      delta: subMoney('0.00', subMoney(asMoney(r.amount), asMoney(r.committedAmount))),
     }));
     await this.applyReserveDeltas(manager, tenantId, deltas, user);
     for (const row of active) {
