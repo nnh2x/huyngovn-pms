@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { BudgetConsumption } from '../../database/entities/budget-consumption.entity';
 import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
@@ -17,6 +18,7 @@ import { PoBudgetCommitmentsService } from './po-budget-commitments.service';
       PurchaseRequisitionLine,
       PrBudgetReservation,
       BudgetAccount,
+      BudgetConsumption,
     ]),
     CommonServicesModule,
   ],
