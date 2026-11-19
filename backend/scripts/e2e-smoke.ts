@@ -153,6 +153,33 @@ async function main(): Promise<void> {
       .send({ code: catRoot.body.code, name: 'Duplicate' })
       .expect(409);
 
+    const uomEa = await request(server)
+      .post('/api/v1/units-of-measure')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: 'EA', name: 'Each', decimalPrecision: 0 })
+      .expect(201);
+
+    const uomBox = await request(server)
+      .post('/api/v1/units-of-measure')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: 'BOX', name: 'Box' })
+      .expect(201);
+
+    const conversion = await request(server)
+      .post('/api/v1/units-of-measure/conversions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fromUomId: uomBox.body.id, toUomId: uomEa.body.id, factor: 12 })
+      .expect(201);
+    if (Number(conversion.body.factor) !== 12) {
+      throw new Error('uom conversion factor mismatch');
+    }
+
+    await request(server)
+      .post('/api/v1/units-of-measure')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: 'EA', name: 'Duplicate EA' })
+      .expect(409);
+
     const item = await request(server)
       .post('/api/v1/items')
       .set('Authorization', `Bearer ${token}`)
@@ -397,6 +424,7 @@ async function main(): Promise<void> {
             'number-sequence',
             'company-profile',
             'item-categories',
+            'units-of-measure',
             'item-master',
             'supplier-registration',
             'buyer-supplier-relationship',
