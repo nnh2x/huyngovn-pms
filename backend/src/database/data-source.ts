@@ -11,6 +11,8 @@ import { OutboxMessage } from './entities/outbox-message.entity';
 import { StoredDocument } from './entities/stored-document.entity';
 import { CompanyProfile } from './entities/company-profile.entity';
 import { CompanyBankAccount } from './entities/company-bank-account.entity';
+import { OrgUnit } from './entities/org-unit.entity';
+import { EmployeeOrgMembership } from './entities/employee-org-membership.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -34,6 +36,8 @@ export const AppDataSource = new DataSource({
     StoredDocument,
     CompanyProfile,
     CompanyBankAccount,
+    OrgUnit,
+    EmployeeOrgMembership,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
