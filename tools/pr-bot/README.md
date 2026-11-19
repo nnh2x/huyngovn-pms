@@ -31,7 +31,7 @@ PR_NUMBER=1 npm run bot:pipeline
 | Secret | Dùng cho |
 |--------|----------|
 | `JIRA_EMAIL` | Đóng ticket |
-| `JIRA_API_TOKEN` | Đóng ticket |
+| `JIRA_API_TOKEN` | Đóng ticket (**bắt buộc** — tạo tại [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens)) |
 | `PMS_BOT_GH_TOKEN` (optional) | PAT `repo` — cho phép **APPROVE** PR từ Actions (mặc định `GITHUB_TOKEN` chỉ được gửi **comment**) |
 
 `GITHUB_TOKEN`: merge/review comment. Formal APPROVE trên Actions cần PAT hoặc bot comment-only (checks vẫn chạy).

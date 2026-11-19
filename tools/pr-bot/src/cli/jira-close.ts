@@ -12,10 +12,26 @@ if (!Number.isInteger(prNumber) || prNumber <= 0) {
   process.exit(1);
 }
 
+function prContextFromEnv(): {
+  title: string;
+  url: string;
+  headRefName: string;
+} | null {
+  const url = process.env.GITHUB_PR_URL;
+  const title = process.env.GITHUB_PR_TITLE;
+  if (!url || !title) return null;
+  return {
+    title,
+    url,
+    headRefName: process.env.GITHUB_HEAD_REF ?? "",
+  };
+}
+
 async function main(): Promise<void> {
   const config = loadBotConfig();
   const root = repoRoot();
-  const pr = getPullRequest(root, prNumber);
+  const fromEvent = prContextFromEnv();
+  const pr = fromEvent ?? getPullRequest(root, prNumber);
 
   const issueKey =
     issueOverride ??

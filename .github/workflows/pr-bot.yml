@@ -46,3 +46,15 @@ jobs:
           GH_TOKEN: ${{ secrets.PMS_BOT_GH_TOKEN || github.token }}
           BOT_AUTO_MERGE: "true"
         run: npm run bot:merge
+
+      - name: Jira comment + Done
+        if: success()
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_PR_TITLE: ${{ github.event.pull_request.title }}
+          GITHUB_PR_URL: ${{ github.event.pull_request.html_url }}
+          GITHUB_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          JIRA_BASE_URL: https://huyngovn.atlassian.net
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: npm run bot:jira-close
