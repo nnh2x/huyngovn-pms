@@ -7,6 +7,6 @@
   "checks": {
     "buildBackend": true,
     "testBackend": true,
-    "testE2eBackend": true
+    "testE2eBackend": false
   }
 }

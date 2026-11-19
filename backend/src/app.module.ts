@@ -1,12 +1,18 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { AppBootstrap } from './database/entities/app-bootstrap.entity';
+import { RefreshSession } from './database/entities/refresh-session.entity';
+import { User } from './database/entities/user.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
+import { RolesGuard } from './modules/auth/roles.guard';
 
 @Module({
   imports: [
@@ -35,7 +41,7 @@ import { MetaModule } from './meta/meta.module';
           return {
             type: 'better-sqlite3' as const,
             database: ':memory:',
-            entities: [AppBootstrap],
+            entities: [AppBootstrap, User, RefreshSession],
             synchronize: true,
             dropSchema: true,
           };
@@ -63,8 +69,13 @@ import { MetaModule } from './meta/meta.module';
         };
       },
     }),
+    AuthModule,
     HealthModule,
     MetaModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule {}

@@ -13,7 +13,16 @@ export type AppConfiguration = {
     ssl: boolean;
   };
   logLevel: string;
+  auth: {
+    accessSecret: string;
+    refreshSecret: string;
+    accessTtlSeconds: number;
+    refreshTtlSeconds: number;
+    bcryptRounds: number;
+  };
 };
+
+const testDefaults = process.env.NODE_ENV === 'test';
 
 export default (): AppConfiguration => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -33,4 +42,19 @@ export default (): AppConfiguration => ({
     ssl: (process.env.DB_SSL ?? 'false') === 'true',
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
+  auth: {
+    accessSecret:
+      process.env.JWT_ACCESS_SECRET ??
+      (testDefaults
+        ? 'test-access-secret-min-32-chars-long!!'
+        : 'change-me-access-secret-min-32-chars'),
+    refreshSecret:
+      process.env.JWT_REFRESH_SECRET ??
+      (testDefaults
+        ? 'test-refresh-secret-min-32-chars-long!'
+        : 'change-me-refresh-secret-min-32-chars'),
+    accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900),
+    refreshTtlSeconds: Number(process.env.JWT_REFRESH_TTL_SECONDS ?? 604_800),
+    bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 12),
+  },
 });
