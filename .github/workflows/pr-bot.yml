@@ -33,13 +33,16 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.PMS_BOT_GH_TOKEN || github.token }}
+          BOT_ALLOW_ACTIONS_APPROVE: ${{ secrets.PMS_BOT_GH_TOKEN != '' }}
         run: npm run bot:review
 
       - name: Bot merge (squash)
         if: success()
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PMS_BOT_GH_TOKEN || github.token }}
           BOT_AUTO_MERGE: "true"
         run: npm run bot:merge

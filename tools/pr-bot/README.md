@@ -32,8 +32,9 @@ PR_NUMBER=1 npm run bot:pipeline
 |--------|----------|
 | `JIRA_EMAIL` | Đóng ticket |
 | `JIRA_API_TOKEN` | Đóng ticket |
+| `PMS_BOT_GH_TOKEN` (optional) | PAT `repo` — cho phép **APPROVE** PR từ Actions (mặc định `GITHUB_TOKEN` chỉ được gửi **comment**) |
 
-`GITHUB_TOKEN` có sẵn cho review/merge.
+`GITHUB_TOKEN`: merge/review comment. Formal APPROVE trên Actions cần PAT hoặc bot comment-only (checks vẫn chạy).
 
 ## Cấu hình
 
