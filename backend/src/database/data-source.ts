@@ -37,6 +37,7 @@ import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.en
 import { PrBudgetReservation } from './entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { PoBudgetCommitment } from './entities/po-budget-commitment.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -88,6 +89,7 @@ export const AppDataSource = new DataSource({
     PurchaseRequisition,
     PurchaseRequisitionLine,
     PrBudgetReservation,
+    PoBudgetCommitment,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

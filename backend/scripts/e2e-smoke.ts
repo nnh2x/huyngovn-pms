@@ -4,7 +4,11 @@
  */
 import 'reflect-metadata';
 import '../test/setup-e2e-env';
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -196,7 +200,10 @@ async function main(): Promise<void> {
       .get(`/api/v1/items/${item.body.id}/snapshot`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (snap.body.itemCode !== item.body.itemCode || snap.body.name !== item.body.name) {
+    if (
+      snap.body.itemCode !== item.body.itemCode ||
+      snap.body.name !== item.body.name
+    ) {
       throw new Error('item snapshot mismatch');
     }
 
@@ -218,7 +225,11 @@ async function main(): Promise<void> {
       .get('/api/v1/delivery-locations/active')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (!activeList.body.some((loc: { id: string }) => loc.id === warehouse.body.id)) {
+    if (
+      !activeList.body.some(
+        (loc: { id: string }) => loc.id === warehouse.body.id,
+      )
+    ) {
       throw new Error('active delivery locations missing warehouse');
     }
 
@@ -232,7 +243,11 @@ async function main(): Promise<void> {
       .get('/api/v1/delivery-locations/active')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (activeAfter.body.some((loc: { id: string }) => loc.id === warehouse.body.id)) {
+    if (
+      activeAfter.body.some(
+        (loc: { id: string }) => loc.id === warehouse.body.id,
+      )
+    ) {
       throw new Error('inactive location still in active list');
     }
 
@@ -481,7 +496,10 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: submitKey })
       .expect(201);
-    if (submitted.body.status !== 'submitted' || submitted.body.reservations.length !== 2) {
+    if (
+      submitted.body.status !== 'submitted' ||
+      submitted.body.reservations.length !== 2
+    ) {
       throw new Error('PR submit reserve failed');
     }
 
@@ -508,8 +526,16 @@ async function main(): Promise<void> {
       .send({
         lineVersion: submitted.body.lineVersion,
         lines: [
-          { lineNumber: 1, budgetAccountId: budgetDefault.body.id, amount: '900.00' },
-          { lineNumber: 2, budgetAccountId: budgetDefault.body.id, amount: '400.00' },
+          {
+            lineNumber: 1,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '900.00',
+          },
+          {
+            lineNumber: 2,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '400.00',
+          },
         ],
       })
       .expect(200);
@@ -536,6 +562,106 @@ async function main(): Promise<void> {
       .expect(200);
     if (String(availAfterRelease.body.reservedAmount) !== '0.00') {
       throw new Error('PR reject should release reserved budget');
+    }
+
+    const commitPr = await request(server)
+      .post('/api/v1/purchase-requisitions')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fiscalPeriodId: openPeriod.id,
+        lines: [
+          {
+            lineNumber: 1,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '1000.00',
+          },
+          {
+            lineNumber: 2,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '300.00',
+          },
+        ],
+      })
+      .expect(201);
+    const commitPrSubmitted = await request(server)
+      .post(`/api/v1/purchase-requisitions/${commitPr.body.id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `commit-pr-submit-${Date.now()}` })
+      .expect(201);
+
+    await request(server)
+      .post(
+        `/api/v1/purchase-requisitions/${commitPr.body.id}/po-budget-commitments`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        purchaseOrderReference: 'PO-SPLIT-1',
+        idempotencyKey: `po-commit-1-${Date.now()}`,
+        lines: [
+          {
+            purchaseRequisitionLineId: commitPrSubmitted.body.lines[0].id,
+            amount: '600.00',
+          },
+        ],
+      })
+      .expect(201);
+
+    const finalCommitKey = `po-commit-2-${Date.now()}`;
+    const finalCommit = await request(server)
+      .post(
+        `/api/v1/purchase-requisitions/${commitPr.body.id}/po-budget-commitments`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        purchaseOrderReference: 'PO-SPLIT-2',
+        idempotencyKey: finalCommitKey,
+        finalize: true,
+        lines: [
+          {
+            purchaseRequisitionLineId: commitPrSubmitted.body.lines[0].id,
+            amount: '400.00',
+          },
+          {
+            purchaseRequisitionLineId: commitPrSubmitted.body.lines[1].id,
+            amount: '400.00',
+          },
+        ],
+      })
+      .expect(201);
+    if (finalCommit.body.length !== 2)
+      throw new Error('PO split commitment failed');
+
+    await request(server)
+      .post(
+        `/api/v1/purchase-requisitions/${commitPr.body.id}/po-budget-commitments`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        purchaseOrderReference: 'PO-SPLIT-2',
+        idempotencyKey: finalCommitKey,
+        finalize: true,
+        lines: [
+          {
+            purchaseRequisitionLineId: commitPrSubmitted.body.lines[0].id,
+            amount: '400.00',
+          },
+          {
+            purchaseRequisitionLineId: commitPrSubmitted.body.lines[1].id,
+            amount: '400.00',
+          },
+        ],
+      })
+      .expect(201);
+
+    const availAfterCommit = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      String(availAfterCommit.body.reservedAmount) !== '0.00' ||
+      String(availAfterCommit.body.committedAmount) !== '1400.00'
+    ) {
+      throw new Error('PO commitment balances mismatch');
     }
 
     if (
@@ -565,7 +691,9 @@ async function main(): Promise<void> {
         legalName: 'E2E Supplier Ltd',
         taxId: `SUP-TAX-${Date.now()}`,
         legalAddress: '456 Vendor Rd',
-        contacts: [{ name: 'NCC Contact', email: 'ncc@test.local', isPrimary: true }],
+        contacts: [
+          { name: 'NCC Contact', email: 'ncc@test.local', isPrimary: true },
+        ],
       })
       .expect(201);
 
@@ -584,7 +712,10 @@ async function main(): Promise<void> {
         }
       });
 
-    const supplierOnlyTenantId = await seedTenant(moduleRef, 'E2E Supplier Tenant');
+    const supplierOnlyTenantId = await seedTenant(
+      moduleRef,
+      'E2E Supplier Tenant',
+    );
     const sharedTaxId = `LINK-TAX-${Date.now()}`;
     const supplierOnlyReg = await request(server)
       .post('/api/v1/auth/register')
@@ -687,7 +818,10 @@ async function main(): Promise<void> {
       .get('/api/v1/buyer-suppliers/me/buyer')
       .set('Authorization', `Bearer ${buyer2Token}`)
       .expect(200);
-    if (buyer2List.body.length !== 1 || buyer2List.body[0].categories[0] !== 'other-buyer-cat') {
+    if (
+      buyer2List.body.length !== 1 ||
+      buyer2List.body[0].categories[0] !== 'other-buyer-cat'
+    ) {
       throw new Error('buyer2 isolated list failed');
     }
 
@@ -780,6 +914,7 @@ async function main(): Promise<void> {
             'budget-allocation',
             'budget-availability',
             'pr-budget-reserve',
+            'po-budget-commit',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

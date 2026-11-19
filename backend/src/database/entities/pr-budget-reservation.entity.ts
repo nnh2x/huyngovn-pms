@@ -9,7 +9,8 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type PrBudgetReservationStatus = 'active' | 'released';
-export type PrBudgetReleaseReason = 'cancel' | 'recall' | 'reject' | 'adjust' | 'submit';
+export type PrBudgetReleaseReason =
+  'cancel' | 'recall' | 'reject' | 'adjust' | 'submit' | 'commit';
 
 @Entity({ name: 'pr_budget_reservations' })
 @Index(['purchaseRequisitionLineId'], {
@@ -36,13 +37,27 @@ export class PrBudgetReservation {
   @Column({ type: 'decimal', precision: 18, scale: 2 })
   amount!: string;
 
+  @Column({
+    name: 'committed_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+  })
+  committedAmount!: string;
+
   @Column({ type: 'varchar', length: 16, default: 'active' })
   status!: PrBudgetReservationStatus;
 
   @Column({ name: 'line_version', type: 'int' })
   lineVersion!: number;
 
-  @Column({ name: 'release_reason', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'release_reason',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   releaseReason!: PrBudgetReleaseReason | null;
 
   @Column({ name: 'released_at', type: timestampColumnType, nullable: true })
