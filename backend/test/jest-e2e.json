@@ -9,9 +9,12 @@
   },
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      { "tsconfig": "<rootDir>/tsconfig.e2e.json", "diagnostics": false }
+    ]
   },
   "transformIgnorePatterns": [
-    "/node_modules/(?!(@nestjs|typeorm|nestjs-pino|class-transformer|class-validator|reflect-metadata)/)"
+    "node_modules/(?!(.*\\.mjs$|@nestjs|typeorm|nestjs-pino|class-transformer|class-validator|reflect-metadata|rxjs|uuid|tslib)/)"
   ]
 }

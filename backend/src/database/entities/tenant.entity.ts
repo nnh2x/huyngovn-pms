@@ -8,6 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { TenantMembership } from './tenant-membership.entity';
+import { timestampColumnType } from '../column-types';
 import { User } from './user.entity';
 
 export type TenantStatus = 'active' | 'suspended';
@@ -33,9 +34,9 @@ export class Tenant {
   @OneToMany(() => TenantMembership, (m) => m.tenant)
   memberships!: TenantMembership[];
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
   updatedAt!: Date;
 }

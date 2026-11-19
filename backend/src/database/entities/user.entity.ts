@@ -12,6 +12,7 @@ import {
 import type { UserRole } from '../../modules/auth/auth.types';
 import { RefreshSession } from './refresh-session.entity';
 import { TenantMembership } from './tenant-membership.entity';
+import { timestampColumnType } from '../column-types';
 import { Tenant } from './tenant.entity';
 
 @Entity({ name: 'users' })
@@ -43,9 +44,9 @@ export class User {
   @OneToMany(() => TenantMembership, (m) => m.user)
   memberships!: TenantMembership[];
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
   updatedAt!: Date;
 }

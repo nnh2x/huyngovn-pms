@@ -1,0 +1,40 @@
+name: PMS E2E Smoke
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pms-e2e-${{ github.event.pull_request.number || 'manual' }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build backend
+        run: npm run build:be
+
+      - name: Unit tests
+        run: npm run test:be
+
+      - name: E2E smoke (auth, tenant, health)
+        env:
+          NODE_ENV: test
+          JEST_NO_WATCHMAN: "1"
+        run: npm run e2e:smoke -w backend

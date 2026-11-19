@@ -5,6 +5,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { timestampColumnType } from '../column-types';
 
 /** Placeholder schema for PMS-16 migration smoke tests. */
 @Entity({ name: 'app_bootstrap' })
@@ -23,9 +24,9 @@ export class AppBootstrap {
   })
   schemaVersion!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
   updatedAt!: Date;
 }
