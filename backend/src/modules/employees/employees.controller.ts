@@ -1,0 +1,43 @@
+import { Body, Controller, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { CreateDelegationDto } from './dto/create-delegation.dto';
+import { UpsertEmployeeProfileDto } from './dto/upsert-employee-profile.dto';
+import { EmployeesService } from './employees.service';
+
+@ApiTags('employees')
+@ApiBearerAuth()
+@Controller('employees')
+export class EmployeesController {
+  constructor(private readonly employees: EmployeesService) {}
+
+  @Post('profiles')
+  @Roles('platform_admin', 'buyer')
+  upsertProfile(
+    @Body() dto: UpsertEmployeeProfileDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.employees.upsertProfile(dto, user);
+  }
+
+  @Patch('users/:id/account-status/:status')
+  @Roles('platform_admin', 'buyer')
+  setStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('status') status: 'active' | 'inactive',
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.employees.setAccountStatus(id, status, user);
+  }
+
+  @Post('delegations')
+  @Roles('platform_admin', 'buyer')
+  createDelegation(
+    @Body() dto: CreateDelegationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.employees.createDelegation(dto, user);
+  }
+}

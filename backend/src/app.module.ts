@@ -18,12 +18,15 @@ import { CompanyProfile } from './database/entities/company-profile.entity';
 import { CompanyBankAccount } from './database/entities/company-bank-account.entity';
 import { OrgUnit } from './database/entities/org-unit.entity';
 import { EmployeeOrgMembership } from './database/entities/employee-org-membership.entity';
+import { EmployeeProfile } from './database/entities/employee-profile.entity';
+import { ApprovalDelegation } from './database/entities/approval-delegation.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
+import { EmployeesModule } from './modules/employees/employees.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
@@ -69,6 +72,8 @@ import { RolesGuard } from './modules/auth/roles.guard';
               CompanyBankAccount,
               OrgUnit,
               EmployeeOrgMembership,
+              EmployeeProfile,
+              ApprovalDelegation,
             ],
             synchronize: true,
             dropSchema: true,
@@ -102,6 +107,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
     TenantsModule,
     CompanyProfileModule,
     OrganizationModule,
+    EmployeesModule,
     HealthModule,
     MetaModule,
   ],

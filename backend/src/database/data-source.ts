@@ -13,6 +13,8 @@ import { CompanyProfile } from './entities/company-profile.entity';
 import { CompanyBankAccount } from './entities/company-bank-account.entity';
 import { OrgUnit } from './entities/org-unit.entity';
 import { EmployeeOrgMembership } from './entities/employee-org-membership.entity';
+import { EmployeeProfile } from './entities/employee-profile.entity';
+import { ApprovalDelegation } from './entities/approval-delegation.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -38,6 +40,8 @@ export const AppDataSource = new DataSource({
     CompanyBankAccount,
     OrgUnit,
     EmployeeOrgMembership,
+    EmployeeProfile,
+    ApprovalDelegation,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
