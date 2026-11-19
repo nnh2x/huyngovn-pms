@@ -34,6 +34,9 @@ import { BudgetAccountPolicyRevision } from './entities/budget-account-policy-re
 import { BudgetAccount } from './entities/budget-account.entity';
 import { BudgetAdjustmentLedgerEntry } from './entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.entity';
+import { PrBudgetReservation } from './entities/pr-budget-reservation.entity';
+import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -82,6 +85,9 @@ export const AppDataSource = new DataSource({
     BudgetAccountPolicyRevision,
     BudgetAdjustmentRequest,
     BudgetAdjustmentLedgerEntry,
+    PurchaseRequisition,
+    PurchaseRequisitionLine,
+    PrBudgetReservation,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

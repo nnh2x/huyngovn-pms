@@ -62,6 +62,10 @@ import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
 import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.module';
 import { BudgetAllocationModule } from './modules/budget-allocation/budget-allocation.module';
 import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
+import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
+import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
+import { PurchaseRequisitionLine } from './database/entities/purchase-requisition-line.entity';
+import { PrBudgetReservation } from './database/entities/pr-budget-reservation.entity';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 
@@ -128,6 +132,9 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
               BudgetAccountPolicyRevision,
               BudgetAdjustmentRequest,
               BudgetAdjustmentLedgerEntry,
+              PurchaseRequisition,
+              PurchaseRequisitionLine,
+              PrBudgetReservation,
             ],
             synchronize: true,
             dropSchema: true,
@@ -175,6 +182,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
     BudgetAccountsModule,
     BudgetAllocationModule,
     BudgetAvailabilityModule,
+    PurchaseRequisitionsModule,
     HealthModule,
     MetaModule,
   ],
