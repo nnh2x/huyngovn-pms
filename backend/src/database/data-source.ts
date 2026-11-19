@@ -32,6 +32,8 @@ import { CostCenterBudgetManager } from './entities/cost-center-budget-manager.e
 import { CostCenterOrgUnit } from './entities/cost-center-org-unit.entity';
 import { BudgetAccountPolicyRevision } from './entities/budget-account-policy-revision.entity';
 import { BudgetAccount } from './entities/budget-account.entity';
+import { BudgetAdjustmentLedgerEntry } from './entities/budget-adjustment-ledger-entry.entity';
+import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -78,6 +80,8 @@ export const AppDataSource = new DataSource({
     CostCenterBudgetManager,
     BudgetAccount,
     BudgetAccountPolicyRevision,
+    BudgetAdjustmentRequest,
+    BudgetAdjustmentLedgerEntry,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

@@ -1,0 +1,51 @@
+const MONEY_RE = /^\d+(\.\d{1,2})?$/;
+
+export function parseMoney(value: string | number, field = 'amount'): string {
+  const trimmed =
+    typeof value === 'number' ? value.toFixed(2) : String(value).trim();
+  if (!MONEY_RE.test(trimmed)) {
+    throw new Error(`Invalid ${field}`);
+  }
+  const [whole, frac = ''] = trimmed.split('.');
+  const padded = `${whole}.${(frac + '00').slice(0, 2)}`;
+  return padded;
+}
+
+export function moneyToCents(value: string): bigint {
+  const normalized = parseMoney(value);
+  const [whole, frac] = normalized.split('.');
+  return BigInt(whole) * 100n + BigInt(frac);
+}
+
+export function centsToMoney(cents: bigint): string {
+  const neg = cents < 0n;
+  const abs = neg ? -cents : cents;
+  const whole = abs / 100n;
+  const frac = (abs % 100n).toString().padStart(2, '0');
+  return `${neg ? '-' : ''}${whole}.${frac}`;
+}
+
+export function addMoney(a: string, b: string): string {
+  return centsToMoney(moneyToCents(a) + moneyToCents(b));
+}
+
+export function subMoney(a: string, b: string): string {
+  return centsToMoney(moneyToCents(a) - moneyToCents(b));
+}
+
+export function compareMoney(a: string, b: string): -1 | 0 | 1 {
+  const ca = moneyToCents(a);
+  const cb = moneyToCents(b);
+  if (ca < cb) return -1;
+  if (ca > cb) return 1;
+  return 0;
+}
+
+export function isPositiveMoney(value: string): boolean {
+  return moneyToCents(value) > 0n;
+}
+
+export function asMoney(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '0.00';
+  return parseMoney(value);
+}
