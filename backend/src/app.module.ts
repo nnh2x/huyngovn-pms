@@ -56,7 +56,10 @@ import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measur
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
+import { BudgetAccount } from './database/entities/budget-account.entity';
+import { BudgetAccountPolicyRevision } from './database/entities/budget-account-policy-revision.entity';
 import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
+import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.module';
 
 @Module({
   imports: [
@@ -117,6 +120,8 @@ import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
               CostCenter,
               CostCenterOrgUnit,
               CostCenterBudgetManager,
+              BudgetAccount,
+              BudgetAccountPolicyRevision,
             ],
             synchronize: true,
             dropSchema: true,
@@ -161,6 +166,7 @@ import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
     ProcurementConfigModule,
     FiscalModule,
     CostCentersModule,
+    BudgetAccountsModule,
     HealthModule,
     MetaModule,
   ],
