@@ -1,0 +1,43 @@
+name: PMS PR Agent Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-agent-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  agent-review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Agent code review (LLM)
+        env:
+          AGENT_REVIEW_SKIP_IF_NO_KEY: "true"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          AGENT_REVIEW_API_KEY: ${{ secrets.AGENT_REVIEW_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AGENT_REVIEW_MODEL: ${{ secrets.AGENT_REVIEW_MODEL }}
+          AGENT_REVIEW_BASE_URL: ${{ secrets.AGENT_REVIEW_BASE_URL }}
+          AGENT_REVIEW_MAX_DIFF_CHARS: ${{ secrets.AGENT_REVIEW_MAX_DIFF_CHARS }}
+        run: npm run agent:review

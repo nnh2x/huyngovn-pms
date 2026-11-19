@@ -7,7 +7,8 @@
     "backend",
     "frontend",
     "tools/jira",
-    "tools/pr-bot"
+    "tools/pr-bot",
+    "tools/pr-agent"
   ],
   "scripts": {
     "dev:be": "npm run start:dev -w backend",
@@ -24,7 +25,8 @@
     "bot:review": "npm run review -w @pms/pr-bot",
     "bot:merge": "npm run merge -w @pms/pr-bot",
     "bot:jira-close": "npm run jira-close -w @pms/pr-bot",
-    "bot:pipeline": "npm run pipeline -w @pms/pr-bot"
+    "bot:pipeline": "npm run pipeline -w @pms/pr-bot",
+    "agent:review": "npm run review -w @pms/pr-agent"
   },
   "engines": {
     "node": ">=20"

@@ -34,6 +34,7 @@ async function bootstrap(): Promise<void> {
     .setTitle('PMS API')
     .setDescription('Purchasing Management System — project PMS')
     .setVersion('0.1.0')
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup(`${apiPrefix}/docs`, app, document);

@@ -21,5 +21,6 @@
 ## After implementation
 
 - Add Jira comment with summary + PR link when available.
-- **PMS PR Bot** (`.github/workflows/`) can approve, merge, and transition Jira to Done after merge — see `tools/pr-bot/README.md`.
+- **PMS PR Bot** (`.github/workflows/pr-bot.yml`) — CI gate, optional auto-merge, Jira on merge — `tools/pr-bot/README.md`.
+- **PMS PR Agent** (`.github/workflows/pr-agent-review.yml`) — LLM advisory review on each PR update — `tools/pr-agent/README.md` (secret `XAI_API_KEY` / `AGENT_REVIEW_API_KEY`).
 - Do not change Jira workflow/status unless the user asks (bot is explicit automation).
