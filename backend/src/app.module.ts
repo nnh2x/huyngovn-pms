@@ -20,6 +20,10 @@ import { OrgUnit } from './database/entities/org-unit.entity';
 import { EmployeeOrgMembership } from './database/entities/employee-org-membership.entity';
 import { EmployeeProfile } from './database/entities/employee-profile.entity';
 import { ApprovalDelegation } from './database/entities/approval-delegation.entity';
+import { SupplierProfile } from './database/entities/supplier-profile.entity';
+import { SupplierContact } from './database/entities/supplier-contact.entity';
+import { SupplierBankAccount } from './database/entities/supplier-bank-account.entity';
+import { SupplierDocumentLink } from './database/entities/supplier-document-link.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -27,6 +31,7 @@ import { CommonServicesModule } from './modules/common-services/common-services.
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { EmployeesModule } from './modules/employees/employees.module';
+import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
@@ -74,6 +79,10 @@ import { RolesGuard } from './modules/auth/roles.guard';
               EmployeeOrgMembership,
               EmployeeProfile,
               ApprovalDelegation,
+              SupplierProfile,
+              SupplierContact,
+              SupplierBankAccount,
+              SupplierDocumentLink,
             ],
             synchronize: true,
             dropSchema: true,
@@ -108,6 +117,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
     CompanyProfileModule,
     OrganizationModule,
     EmployeesModule,
+    SuppliersModule,
     HealthModule,
     MetaModule,
   ],
