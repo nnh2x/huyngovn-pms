@@ -26,6 +26,7 @@ import { SupplierBankAccount } from './database/entities/supplier-bank-account.e
 import { SupplierDocumentLink } from './database/entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './database/entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './database/entities/item-category.entity';
+import { ItemMaster } from './database/entities/item-master.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -41,6 +42,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
 import { SupplierPortalGuard } from './modules/auth/supplier-portal.guard';
 import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.module';
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
+import { ItemsModule } from './modules/items/items.module';
 
 @Module({
   imports: [
@@ -91,6 +93,7 @@ import { ItemCategoriesModule } from './modules/item-categories/item-categories.
               SupplierDocumentLink,
               BuyerSupplierRelationship,
               ItemCategory,
+              ItemMaster,
             ],
             synchronize: true,
             dropSchema: true,
@@ -129,6 +132,7 @@ import { ItemCategoriesModule } from './modules/item-categories/item-categories.
     BuyerSuppliersModule,
     SupplierPortalModule,
     ItemCategoriesModule,
+    ItemsModule,
     HealthModule,
     MetaModule,
   ],

@@ -21,6 +21,7 @@ import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './entities/item-category.entity';
+import { ItemMaster } from './entities/item-master.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -54,6 +55,7 @@ export const AppDataSource = new DataSource({
     SupplierDocumentLink,
     BuyerSupplierRelationship,
     ItemCategory,
+    ItemMaster,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
