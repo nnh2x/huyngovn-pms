@@ -16,6 +16,7 @@
     "build:be": "npm run build -w backend",
     "build:fe": "npm run build -w frontend",
     "test:be": "npm run test -w backend",
+    "e2e:smoke": "npm run e2e:smoke -w backend",
     "jira:ping": "npm run jira:ping -w @pms/jira-tools",
     "jira:list": "npm run jira:list -w @pms/jira-tools",
     "jira:show": "npm run jira:show -w @pms/jira-tools",

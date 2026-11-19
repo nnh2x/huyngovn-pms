@@ -1,3 +1,4 @@
+import './setup-e2e-env.js';
 import {
   INestApplication,
   ValidationPipe,
@@ -7,8 +8,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
-
-process.env.NODE_ENV = 'test';
 
 describe('App (e2e)', () => {
   let app: INestApplication<App>;

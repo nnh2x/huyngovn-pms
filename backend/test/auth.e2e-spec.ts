@@ -1,18 +1,18 @@
+import './setup-e2e-env.js';
 import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { randomUUID } from 'node:crypto';
-
-process.env.NODE_ENV = 'test';
+import { seedActiveTenant } from './e2e-helpers';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
-  const tenantId = randomUUID();
+  let tenantId: string;
+  let moduleFixture: TestingModule;
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+    moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
@@ -27,6 +27,7 @@ describe('Auth (e2e)', () => {
       }),
     );
     await app.init();
+    tenantId = await seedActiveTenant(app, moduleFixture);
   });
 
   afterEach(async () => {

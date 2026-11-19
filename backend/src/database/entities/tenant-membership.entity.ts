@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Tenant } from './tenant.entity';
+import { timestampColumnType } from '../column-types';
 import { User } from './user.entity';
 
 @Entity({ name: 'tenant_memberships' })
@@ -32,6 +33,6 @@ export class TenantMembership {
   @JoinColumn({ name: 'user_id' })
   user!: User;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
   createdAt!: Date;
 }
