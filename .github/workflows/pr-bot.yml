@@ -34,7 +34,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
-        run: npm run bot:review -w @pms/pr-bot
+        run: npm run bot:review
 
       - name: Bot merge (squash)
         if: success()
@@ -42,4 +42,4 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
           BOT_AUTO_MERGE: "true"
-        run: npm run bot:merge -w @pms/pr-bot
+        run: npm run bot:merge
