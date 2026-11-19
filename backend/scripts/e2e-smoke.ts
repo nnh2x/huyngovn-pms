@@ -35,12 +35,15 @@ async function bootstrap(): Promise<{
   return { app, moduleRef };
 }
 
-async function seedTenant(moduleRef: TestingModule): Promise<string> {
+async function seedTenant(
+  moduleRef: TestingModule,
+  label = 'E2E Tenant',
+): Promise<string> {
   const repo = moduleRef.get<Repository<Tenant>>(getRepositoryToken(Tenant));
   const tenant = await repo.save(
     repo.create({
-      slug: `e2e-${Date.now()}`,
-      name: 'E2E Tenant',
+      slug: `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: label,
       status: 'active',
     }),
   );
@@ -166,6 +169,121 @@ async function main(): Promise<void> {
         }
       });
 
+    const supplierOnlyTenantId = await seedTenant(moduleRef, 'E2E Supplier Tenant');
+    const sharedTaxId = `LINK-TAX-${Date.now()}`;
+    const supplierOnlyReg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        email: `supplier-only-${Date.now()}@test.local`,
+        password,
+        role: 'supplier',
+        tenantId: supplierOnlyTenantId,
+      })
+      .expect(201);
+    const supplierOnlyToken = supplierOnlyReg.body.accessToken as string;
+
+    const crossProfile = await request(server)
+      .post('/api/v1/suppliers/register')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        legalName: 'Cross-tenant Supplier',
+        taxId: sharedTaxId,
+        legalAddress: '789 Link Ave',
+      })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/suppliers/me/submit')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(201);
+
+    const adminReg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        email: `admin-e2e-${Date.now()}@test.local`,
+        password,
+        role: 'platform_admin',
+      })
+      .expect(201);
+    const adminToken = adminReg.body.accessToken as string;
+
+    await request(server)
+      .post(`/api/v1/suppliers/${crossProfile.body.id}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(201);
+
+    const invite = await request(server)
+      .post('/api/v1/buyer-suppliers/invite')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        supplierTaxId: sharedTaxId,
+        categories: ['general'],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/buyer-suppliers/${invite.body.id}/accept`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(201)
+      .expect((res) => {
+        if (res.body.status !== 'active') {
+          throw new Error('link not active after accept');
+        }
+      });
+
+    const buyerList = await request(server)
+      .get('/api/v1/buyer-suppliers/me/buyer')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!Array.isArray(buyerList.body) || buyerList.body.length !== 1) {
+      throw new Error('buyer list should contain one relationship');
+    }
+    if (buyerList.body[0].categories[0] !== 'general') {
+      throw new Error('buyer categories not isolated');
+    }
+
+    const buyer2TenantId = await seedTenant(moduleRef, 'E2E Buyer Two');
+    const buyer2Reg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        email: `buyer2-e2e-${Date.now()}@test.local`,
+        password,
+        role: 'buyer',
+        tenantId: buyer2TenantId,
+      })
+      .expect(201);
+    const buyer2Token = buyer2Reg.body.accessToken as string;
+
+    const invite2 = await request(server)
+      .post('/api/v1/buyer-suppliers/invite')
+      .set('Authorization', `Bearer ${buyer2Token}`)
+      .send({
+        supplierTaxId: sharedTaxId,
+        categories: ['other-buyer-cat'],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/buyer-suppliers/${invite2.body.id}/accept`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(201);
+
+    const buyer2List = await request(server)
+      .get('/api/v1/buyer-suppliers/me/buyer')
+      .set('Authorization', `Bearer ${buyer2Token}`)
+      .expect(200);
+    if (buyer2List.body.length !== 1 || buyer2List.body[0].categories[0] !== 'other-buyer-cat') {
+      throw new Error('buyer2 isolated list failed');
+    }
+
+    const buyer1Again = await request(server)
+      .get('/api/v1/buyer-suppliers/me/buyer')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (buyer1Again.body[0].categories[0] !== 'general') {
+      throw new Error('buyer1 categories overwritten by buyer2');
+    }
+
     console.log(
       JSON.stringify(
         {
@@ -178,6 +296,7 @@ async function main(): Promise<void> {
             'number-sequence',
             'company-profile',
             'supplier-registration',
+            'buyer-supplier-relationship',
           ],
         },
         null,

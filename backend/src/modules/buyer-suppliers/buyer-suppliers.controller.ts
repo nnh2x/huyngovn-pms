@@ -1,0 +1,60 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { BuyerSuppliersService } from './buyer-suppliers.service';
+import { InviteSupplierDto } from './dto/invite-supplier.dto';
+import { UpdateCategoriesDto } from './dto/update-categories.dto';
+import { UpdateLinkStatusDto } from './dto/update-link-status.dto';
+
+@ApiTags('buyer-suppliers')
+@ApiBearerAuth()
+@Controller('buyer-suppliers')
+export class BuyerSuppliersController {
+  constructor(private readonly buyerSuppliers: BuyerSuppliersService) {}
+
+  @Post('invite')
+  @Roles('buyer', 'platform_admin')
+  invite(@Body() dto: InviteSupplierDto, @CurrentUser() user: RequestUser) {
+    return this.buyerSuppliers.invite(dto, user);
+  }
+
+  @Get('me/buyer')
+  @Roles('buyer', 'platform_admin')
+  listForBuyer(@CurrentUser() user: RequestUser) {
+    return this.buyerSuppliers.listForBuyer(user);
+  }
+
+  @Get('me/supplier')
+  @Roles('supplier', 'platform_admin')
+  listForSupplier(@CurrentUser() user: RequestUser) {
+    return this.buyerSuppliers.listForSupplier(user);
+  }
+
+  @Post(':id/accept')
+  @Roles('supplier', 'platform_admin')
+  accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+    return this.buyerSuppliers.accept(id, user);
+  }
+
+  @Patch(':id/status')
+  @Roles('buyer', 'platform_admin')
+  updateStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateLinkStatusDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.updateStatus(id, dto.action, user);
+  }
+
+  @Patch(':id/categories')
+  @Roles('buyer', 'platform_admin')
+  updateCategories(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCategoriesDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.updateCategories(id, dto.categories, user);
+  }
+}
