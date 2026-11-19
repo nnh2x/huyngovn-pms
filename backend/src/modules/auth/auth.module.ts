@@ -6,12 +6,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import type { AppConfiguration } from '../../config/configuration';
 import { RefreshSession } from '../../database/entities/refresh-session.entity';
 import { User } from '../../database/entities/user.entity';
+import { TenantsModule } from '../tenants/tenants.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 
 @Module({
   imports: [
+    TenantsModule,
     TypeOrmModule.forFeature([User, RefreshSession]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
