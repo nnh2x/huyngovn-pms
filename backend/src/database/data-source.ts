@@ -26,6 +26,8 @@ import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
 import { DeliveryLocation } from './entities/delivery-location.entity';
 import { ProcurementConfig } from './entities/procurement-config.entity';
+import { FiscalYear } from './entities/fiscal-year.entity';
+import { FiscalPeriod } from './entities/fiscal-period.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -64,6 +66,8 @@ export const AppDataSource = new DataSource({
     UomConversion,
     DeliveryLocation,
     ProcurementConfig,
+    FiscalYear,
+    FiscalPeriod,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

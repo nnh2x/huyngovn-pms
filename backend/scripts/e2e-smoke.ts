@@ -266,6 +266,34 @@ async function main(): Promise<void> {
     if (procCfgGet.body.id !== procCfgPatch.body.id) {
       throw new Error('procurement config id changed on patch');
     }
+    const fy = await request(server)
+      .post('/api/v1/fiscal/years')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code: `FY-E2E-${Date.now()}`,
+        startsOn: '2025-01-01',
+        endsOn: '2025-12-31',
+      })
+      .expect(201);
+    if (!Array.isArray(fy.body.periods) || fy.body.periods.length !== 12) {
+      throw new Error('expected 12 fiscal periods');
+    }
+    const jan = fy.body.periods[0];
+    await request(server)
+      .post(`/api/v1/fiscal/periods/${jan.id}/close`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+    await request(server)
+      .get('/api/v1/fiscal/validate-date')
+      .query({ date: '2025-01-15' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+    await request(server)
+      .get('/api/v1/fiscal/validate-date')
+      .query({ date: '2025-02-15' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -502,6 +530,7 @@ async function main(): Promise<void> {
             'item-master',
             'delivery-locations',
             'procurement-config',
+            'fiscal-year',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
