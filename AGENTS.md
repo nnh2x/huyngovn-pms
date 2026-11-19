@@ -1,0 +1,24 @@
+# Agent instructions — huyngovn-pms
+
+## Context
+
+- Jira Cloud: `https://huyngovn.atlassian.net`
+- Project key: **PMS**
+- Repo: monorepo `backend/` (NestJS), `frontend/` (Vite), `tools/jira/` (CLI)
+
+## Before coding
+
+1. Read the Jira issue (MCP Atlassian or `npm run jira:show -- PMS-xxx`).
+2. Branch name must include issue key: `feature/PMS-123-short-title`.
+3. Commit message prefix: `PMS-123: ...`
+
+## Conventions
+
+- No secrets in code; use `.env` only (never commit).
+- Business logic: NestJS modules under `backend/src/`; UI under `frontend/src/`.
+- Prefer small PRs mapped 1:1 to Jira sub-tasks when possible.
+
+## After implementation
+
+- Add Jira comment with summary + PR link when available.
+- Do not change Jira workflow/status unless the user asks.

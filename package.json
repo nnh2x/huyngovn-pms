@@ -1,0 +1,27 @@
+{
+  "name": "huyngovn-pms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PMS monorepo — NestJS backend, React frontend, Jira tooling",
+  "workspaces": [
+    "backend",
+    "frontend",
+    "tools/jira"
+  ],
+  "scripts": {
+    "dev:be": "npm run start:dev -w backend",
+    "dev:fe": "npm run dev -w frontend",
+    "build:be": "npm run build -w backend",
+    "build:fe": "npm run build -w frontend",
+    "test:be": "npm run test -w backend",
+    "jira:ping": "npm run jira:ping -w @pms/jira-tools",
+    "jira:list": "npm run jira:list -w @pms/jira-tools",
+    "jira:show": "npm run jira:show -w @pms/jira-tools",
+    "jira:comment": "npm run jira:comment -w @pms/jira-tools",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "npm run migration:run -w backend"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

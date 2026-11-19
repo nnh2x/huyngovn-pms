@@ -1,0 +1,70 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoggerModule } from 'nestjs-pino';
+import configuration from './config/configuration';
+import { validateEnv } from './config/env.validation';
+import { AppBootstrap } from './database/entities/app-bootstrap.entity';
+import { HealthModule } from './health/health.module';
+import { MetaModule } from './meta/meta.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnv,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: {
+          level: config.get<string>('logLevel', { infer: true }) ?? 'info',
+          transport:
+            config.get<string>('nodeEnv', { infer: true }) === 'development'
+              ? { target: 'pino-pretty', options: { singleLine: true } }
+              : undefined,
+        },
+      }),
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const nodeEnv = config.get<string>('nodeEnv', { infer: true });
+        if (nodeEnv === 'test') {
+          return {
+            type: 'better-sqlite3' as const,
+            database: ':memory:',
+            entities: [AppBootstrap],
+            synchronize: true,
+            dropSchema: true,
+          };
+        }
+
+        const db = config.get<ReturnType<typeof configuration>['db']>('db', {
+          infer: true,
+        });
+        if (!db) {
+          throw new Error('Database configuration is missing');
+        }
+        return {
+          type: 'postgres' as const,
+          host: db.host,
+          port: db.port,
+          username: db.username,
+          password: db.password,
+          database: db.name,
+          ssl: db.ssl ? { rejectUnauthorized: false } : false,
+          autoLoadEntities: true,
+          entities: [AppBootstrap],
+          migrations: [`${__dirname}/database/migrations/*.{ts,js}`],
+          migrationsRun: false,
+          synchronize: false,
+        };
+      },
+    }),
+    HealthModule,
+    MetaModule,
+  ],
+})
+export class AppModule {}
