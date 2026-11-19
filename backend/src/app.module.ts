@@ -27,6 +27,8 @@ import { SupplierDocumentLink } from './database/entities/supplier-document-link
 import { BuyerSupplierRelationship } from './database/entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './database/entities/item-category.entity';
 import { ItemMaster } from './database/entities/item-master.entity';
+import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
+import { UomConversion } from './database/entities/uom-conversion.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -43,6 +45,7 @@ import { SupplierPortalGuard } from './modules/auth/supplier-portal.guard';
 import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.module';
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
 import { ItemsModule } from './modules/items/items.module';
+import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
 
 @Module({
   imports: [
@@ -94,6 +97,8 @@ import { ItemsModule } from './modules/items/items.module';
               BuyerSupplierRelationship,
               ItemCategory,
               ItemMaster,
+              UnitOfMeasure,
+              UomConversion,
             ],
             synchronize: true,
             dropSchema: true,
@@ -133,6 +138,7 @@ import { ItemsModule } from './modules/items/items.module';
     SupplierPortalModule,
     ItemCategoriesModule,
     ItemsModule,
+    UnitsOfMeasureModule,
     HealthModule,
     MetaModule,
   ],

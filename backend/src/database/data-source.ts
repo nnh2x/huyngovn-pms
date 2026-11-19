@@ -22,6 +22,8 @@ import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
+import { UnitOfMeasure } from './entities/unit-of-measure.entity';
+import { UomConversion } from './entities/uom-conversion.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -56,6 +58,8 @@ export const AppDataSource = new DataSource({
     BuyerSupplierRelationship,
     ItemCategory,
     ItemMaster,
+    UnitOfMeasure,
+    UomConversion,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
