@@ -284,6 +284,65 @@ async function main(): Promise<void> {
       throw new Error('buyer1 categories overwritten by buyer2');
     }
 
+    const salesEmail = `sales-${Date.now()}@test.local`;
+    await request(server)
+      .post('/api/v1/supplier-portal/team')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        email: salesEmail,
+        password,
+        portalRole: 'sales',
+      })
+      .expect(201);
+
+    const salesLogin = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: salesEmail, password })
+      .expect(201);
+    const salesToken = salesLogin.body.accessToken as string;
+
+    await request(server)
+      .get('/api/v1/suppliers/me')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(200);
+
+    await request(server)
+      .post('/api/v1/supplier-portal/team')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({
+        email: `blocked-${Date.now()}@test.local`,
+        password,
+        portalRole: 'delivery',
+      })
+      .expect(403);
+
+    const deliveryEmail = `delivery-${Date.now()}@test.local`;
+    await request(server)
+      .post('/api/v1/supplier-portal/team')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        email: deliveryEmail,
+        password,
+        portalRole: 'delivery',
+      })
+      .expect(201);
+
+    const deliveryLogin = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: deliveryEmail, password })
+      .expect(201);
+    const deliveryToken = deliveryLogin.body.accessToken as string;
+
+    await request(server)
+      .post('/api/v1/suppliers/register')
+      .set('Authorization', `Bearer ${deliveryToken}`)
+      .send({
+        legalName: 'Should Fail',
+        taxId: `BAD-${Date.now()}`,
+        legalAddress: 'Nowhere',
+      })
+      .expect(403);
+
     console.log(
       JSON.stringify(
         {
@@ -297,6 +356,7 @@ async function main(): Promise<void> {
             'company-profile',
             'supplier-registration',
             'buyer-supplier-relationship',
+            'supplier-portal-accounts',
           ],
         },
         null,

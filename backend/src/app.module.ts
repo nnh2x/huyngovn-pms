@@ -37,6 +37,8 @@ import { BuyerSuppliersModule } from './modules/buyer-suppliers/buyer-suppliers.
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
+import { SupplierPortalGuard } from './modules/auth/supplier-portal.guard';
+import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.module';
 
 @Module({
   imports: [
@@ -122,12 +124,14 @@ import { RolesGuard } from './modules/auth/roles.guard';
     EmployeesModule,
     SuppliersModule,
     BuyerSuppliersModule,
+    SupplierPortalModule,
     HealthModule,
     MetaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: SupplierPortalGuard },
   ],
 })
 export class AppModule {}

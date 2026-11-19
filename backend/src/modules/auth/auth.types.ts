@@ -1,3 +1,5 @@
+import type { SupplierPortalRole } from './supplier-portal.types';
+
 export type UserRole = 'platform_admin' | 'buyer' | 'supplier';
 
 export type JwtPayload = {
@@ -5,7 +7,10 @@ export type JwtPayload = {
   email: string;
   role: UserRole;
   tenantId: string | null;
+  supplierPortalRole?: SupplierPortalRole | null;
 };
+
+export type { SupplierPortalRole };
 
 export type AuthTokens = {
   accessToken: string;

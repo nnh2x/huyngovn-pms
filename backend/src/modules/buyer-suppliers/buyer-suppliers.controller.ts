@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { BuyerSuppliersService } from './buyer-suppliers.service';
@@ -34,6 +35,7 @@ export class BuyerSuppliersController {
 
   @Post(':id/accept')
   @Roles('supplier', 'platform_admin')
+  @SupplierPortalRoles('admin', 'sales')
   accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
     return this.buyerSuppliers.accept(id, user);
   }
