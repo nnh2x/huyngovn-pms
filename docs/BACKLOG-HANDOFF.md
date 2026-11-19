@@ -18,7 +18,7 @@
 ## Quy trình (lặp lại mỗi ticket)
 
 1. `git checkout main && git pull origin main`
-2. `npm run jira:show -- PMS-xxx` (hoặc MCP Jira)
+2. `npm run jira:show -- PMS-xxx` + Confluence FRD/SRS (RTM) → `docs/specs/PMS-xxx-*.md` (xem `AGENTS.md`)
 3. Branch: `feature/PMS-xxx-short-title`
 4. Implement: entity + migration (+1e5 timestamp), module Nest, `app.module.ts` (SQLite entities), `data-source.ts`, e2e smoke tối thiểu
 5. `npm run build:be && npm run test:be && npm run e2e:smoke`
