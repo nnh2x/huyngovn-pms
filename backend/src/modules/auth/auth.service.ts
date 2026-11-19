@@ -47,6 +47,7 @@ export class AuthService {
       role: dto.role,
       accountStatus: 'active',
       tenantId: dto.role === 'platform_admin' ? null : (dto.tenantId ?? null),
+      supplierPortalRole: dto.role === 'supplier' ? 'admin' : null,
     });
     await this.users.save(user);
     if (user.tenantId) {
@@ -105,6 +106,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       tenantId: user.tenantId,
+      supplierPortalRole: user.supplierPortalRole,
     };
   }
 

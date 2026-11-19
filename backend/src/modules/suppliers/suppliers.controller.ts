@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { RegisterSupplierDto } from './dto/register-supplier.dto';
@@ -14,6 +15,7 @@ export class SuppliersController {
 
   @Post('register')
   @Roles('supplier', 'platform_admin')
+  @SupplierPortalRoles('admin', 'sales')
   register(@Body() dto: RegisterSupplierDto, @CurrentUser() user: RequestUser) {
     return this.suppliers.register(dto, user);
   }
@@ -26,6 +28,7 @@ export class SuppliersController {
 
   @Post('me/submit')
   @Roles('supplier')
+  @SupplierPortalRoles('admin', 'sales')
   submit(@CurrentUser() user: RequestUser) {
     return this.suppliers.submit(user);
   }
