@@ -40,6 +40,7 @@ import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PoBudgetCommitment } from './entities/po-budget-commitment.entity';
 import { BudgetConsumption } from './entities/budget-consumption.entity';
 import { BudgetRelease } from './entities/budget-release.entity';
+import { BudgetLedgerEntry } from './entities/budget-ledger-entry.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -94,6 +95,7 @@ export const AppDataSource = new DataSource({
     PoBudgetCommitment,
     BudgetConsumption,
     BudgetRelease,
+    BudgetLedgerEntry,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

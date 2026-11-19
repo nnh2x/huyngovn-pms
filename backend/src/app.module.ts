@@ -72,6 +72,8 @@ import { BudgetRelease } from './database/entities/budget-release.entity';
 import { PoBudgetCommitmentsModule } from './modules/po-budget-commitments/po-budget-commitments.module';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
+import { BudgetLedgerEntry } from './database/entities/budget-ledger-entry.entity';
+import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module';
 
 @Module({
   imports: [
@@ -142,6 +144,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
               PoBudgetCommitment,
               BudgetConsumption,
               BudgetRelease,
+              BudgetLedgerEntry,
             ],
             synchronize: true,
             dropSchema: true,
@@ -191,6 +194,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
     BudgetAvailabilityModule,
     PurchaseRequisitionsModule,
     PoBudgetCommitmentsModule,
+    BudgetLedgerModule,
     HealthModule,
     MetaModule,
   ],
