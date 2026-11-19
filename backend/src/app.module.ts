@@ -14,10 +14,13 @@ import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
 import { OutboxMessage } from './database/entities/outbox-message.entity';
 import { StoredDocument } from './database/entities/stored-document.entity';
+import { CompanyProfile } from './database/entities/company-profile.entity';
+import { CompanyBankAccount } from './database/entities/company-bank-account.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
+import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
@@ -59,6 +62,8 @@ import { RolesGuard } from './modules/auth/roles.guard';
               NumberSequence,
               OutboxMessage,
               StoredDocument,
+              CompanyProfile,
+              CompanyBankAccount,
             ],
             synchronize: true,
             dropSchema: true,
@@ -90,6 +95,7 @@ import { RolesGuard } from './modules/auth/roles.guard';
     AuthModule,
     CommonServicesModule,
     TenantsModule,
+    CompanyProfileModule,
     HealthModule,
     MetaModule,
   ],
