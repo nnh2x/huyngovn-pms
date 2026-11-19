@@ -342,6 +342,63 @@ async function main(): Promise<void> {
       throw new Error('cost center budget manager assignment failed');
     }
 
+    const openPeriod = fy.body.periods[1];
+    const budgetDefault = await request(server)
+      .post('/api/v1/budget-accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fiscalPeriodId: openPeriod.id,
+        code: `BUD-${Date.now()}`,
+        name: 'Tenant default policy',
+        approvalThresholdAmount: '1000.00',
+        overspendPolicy: 'block',
+      })
+      .expect(201);
+
+    const budgetScoped = await request(server)
+      .post('/api/v1/budget-accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fiscalPeriodId: openPeriod.id,
+        costCenterId: ccRoot.body.id,
+        itemCategoryId: catRoot.body.id,
+        code: `BUD-SC-${Date.now()}`,
+        name: 'CC+category policy',
+        approvalThresholdAmount: '25000.00',
+        overspendPolicy: 'warn',
+      })
+      .expect(201);
+
+    const resolved = await request(server)
+      .post('/api/v1/budget-accounts/resolve')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fiscalPeriodId: openPeriod.id,
+        costCenterId: ccRoot.body.id,
+        itemCategoryId: catRoot.body.id,
+      })
+      .expect(201);
+    if (resolved.body.budgetAccountId !== budgetScoped.body.id) {
+      throw new Error('budget policy resolve should pick scoped account');
+    }
+
+    await request(server)
+      .patch(`/api/v1/budget-accounts/${budgetDefault.body.id}/policy`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        approvalThresholdAmount: '2000.00',
+        overspendPolicy: 'allow_with_approval',
+      })
+      .expect(200);
+
+    const revs = await request(server)
+      .get(`/api/v1/budget-accounts/${budgetDefault.body.id}/revisions`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!Array.isArray(revs.body) || revs.body.length < 2) {
+      throw new Error('budget policy revisions missing');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -580,6 +637,7 @@ async function main(): Promise<void> {
             'procurement-config',
             'fiscal-year',
             'cost-center',
+            'budget-policies',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
