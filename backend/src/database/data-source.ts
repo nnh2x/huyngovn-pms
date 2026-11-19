@@ -28,6 +28,7 @@ import { DeliveryLocation } from './entities/delivery-location.entity';
 import { ProcurementConfig } from './entities/procurement-config.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { FiscalPeriod } from './entities/fiscal-period.entity';
+import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
 
@@ -68,6 +69,7 @@ export const AppDataSource = new DataSource({
     ProcurementConfig,
     FiscalYear,
     FiscalPeriod,
+    CostCenter,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',
