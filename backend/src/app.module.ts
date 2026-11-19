@@ -74,6 +74,9 @@ import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustme
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 import { BudgetLedgerEntry } from './database/entities/budget-ledger-entry.entity';
 import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module';
+import { ApprovalWorkflowDefinition } from './database/entities/approval-workflow-definition.entity';
+import { ApprovalWorkflowStep } from './database/entities/approval-workflow-step.entity';
+import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-workflows.module';
 
 @Module({
   imports: [
@@ -145,6 +148,8 @@ import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module
               BudgetConsumption,
               BudgetRelease,
               BudgetLedgerEntry,
+              ApprovalWorkflowDefinition,
+              ApprovalWorkflowStep,
             ],
             synchronize: true,
             dropSchema: true,
@@ -195,6 +200,7 @@ import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module
     PurchaseRequisitionsModule,
     PoBudgetCommitmentsModule,
     BudgetLedgerModule,
+    ApprovalWorkflowsModule,
     HealthModule,
     MetaModule,
   ],
