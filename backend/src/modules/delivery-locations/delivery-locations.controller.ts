@@ -1,0 +1,49 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { DeliveryLocationsService } from './delivery-locations.service';
+import { CreateDeliveryLocationDto } from './dto/create-delivery-location.dto';
+import { UpdateDeliveryLocationDto } from './dto/update-delivery-location.dto';
+
+@ApiTags('delivery-locations')
+@ApiBearerAuth()
+@Controller('delivery-locations')
+export class DeliveryLocationsController {
+  constructor(private readonly locations: DeliveryLocationsService) {}
+
+  @Post()
+  @Roles('buyer', 'platform_admin')
+  create(@Body() dto: CreateDeliveryLocationDto, @CurrentUser() user: RequestUser) {
+    return this.locations.create(dto, user);
+  }
+
+  @Get()
+  @Roles('buyer', 'supplier', 'platform_admin')
+  list(@CurrentUser() user: RequestUser) {
+    return this.locations.list(user);
+  }
+
+  @Get('active')
+  @Roles('buyer', 'supplier', 'platform_admin')
+  listActive(@CurrentUser() user: RequestUser) {
+    return this.locations.listActive(user);
+  }
+
+  @Get(':id')
+  @Roles('buyer', 'supplier', 'platform_admin')
+  getOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+    return this.locations.getOne(id, user);
+  }
+
+  @Patch(':id')
+  @Roles('buyer', 'platform_admin')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDeliveryLocationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.locations.update(id, dto, user);
+  }
+}

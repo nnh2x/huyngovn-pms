@@ -29,6 +29,7 @@ import { ItemCategory } from './database/entities/item-category.entity';
 import { ItemMaster } from './database/entities/item-master.entity';
 import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
 import { UomConversion } from './database/entities/uom-conversion.entity';
+import { DeliveryLocation } from './database/entities/delivery-location.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -46,6 +47,7 @@ import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
 import { ItemsModule } from './modules/items/items.module';
 import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
+import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
 
 @Module({
   imports: [
@@ -99,6 +101,7 @@ import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measur
               ItemMaster,
               UnitOfMeasure,
               UomConversion,
+              DeliveryLocation,
             ],
             synchronize: true,
             dropSchema: true,
@@ -139,6 +142,7 @@ import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measur
     ItemCategoriesModule,
     ItemsModule,
     UnitsOfMeasureModule,
+    DeliveryLocationsModule,
     HealthModule,
     MetaModule,
   ],
