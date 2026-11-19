@@ -36,6 +36,8 @@ import { FiscalPeriod } from './database/entities/fiscal-period.entity';
 import { CostCenterBudgetManager } from './database/entities/cost-center-budget-manager.entity';
 import { CostCenterOrgUnit } from './database/entities/cost-center-org-unit.entity';
 import { CostCenter } from './database/entities/cost-center.entity';
+import { BudgetAccount } from './database/entities/budget-account.entity';
+import { BudgetAccountPolicyRevision } from './database/entities/budget-account-policy-revision.entity';
 import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -57,6 +59,7 @@ import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-l
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
 import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
+import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.module';
 
 @Module({
   imports: [
@@ -117,6 +120,8 @@ import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
               CostCenter,
               CostCenterOrgUnit,
               CostCenterBudgetManager,
+              BudgetAccount,
+              BudgetAccountPolicyRevision,
             ],
             synchronize: true,
             dropSchema: true,
@@ -161,6 +166,7 @@ import { CostCentersModule } from './modules/cost-centers/cost-centers.module';
     ProcurementConfigModule,
     FiscalModule,
     CostCentersModule,
+    BudgetAccountsModule,
     HealthModule,
     MetaModule,
   ],
