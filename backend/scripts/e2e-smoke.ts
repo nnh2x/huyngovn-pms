@@ -816,6 +816,60 @@ async function main(): Promise<void> {
       committedAmount: '1080.00',
     });
 
+    const wfGeneric = await request(server)
+      .post('/api/v1/approval-workflows')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        name: 'E2E PR generic',
+        steps: [{ stepIndex: 1, approverRole: 'buyer' }],
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/approval-workflows/${wfGeneric.body.id}/activate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const wfScoped = await request(server)
+      .post('/api/v1/approval-workflows')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        name: 'E2E PR scoped',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
+        minAmount: '1000.00',
+        steps: [
+          { stepIndex: 1, approverRole: 'buyer' },
+          { stepIndex: 2, approverRole: 'buyer' },
+          { stepIndex: 2, approverRole: 'platform_admin' },
+        ],
+      })
+      .expect(201);
+    if (wfScoped.body.steps.length !== 3) {
+      throw new Error('approval workflow steps mismatch');
+    }
+    const wfActive = await request(server)
+      .post(`/api/v1/approval-workflows/${wfScoped.body.id}/activate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+    if (wfActive.body.status !== 'active') {
+      throw new Error('approval workflow not activated');
+    }
+    const wfMatch = await request(server)
+      .post('/api/v1/approval-workflows/match')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        amount: '5000.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
+      })
+      .expect(201);
+    if (wfMatch.body.id !== wfScoped.body.id) {
+      throw new Error('approval workflow match should prefer scoped rule');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -1074,6 +1128,8 @@ async function main(): Promise<void> {
             'po-budget-commit',
             'budget-consumption',
             'budget-release',
+            'budget-ledger',
+            'approval-workflow-definitions',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
