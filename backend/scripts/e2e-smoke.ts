@@ -93,9 +93,32 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .expect(403);
 
+    const seq1 = await request(server)
+      .post('/api/v1/common/sequences/PR/next')
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    const seq2 = await request(server)
+      .post('/api/v1/common/sequences/PR/next')
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    if (seq1.body.value !== 1 || seq2.body.value !== 2) {
+      throw new Error('sequence increment failed');
+    }
+
     console.log(
       JSON.stringify(
-        { ok: true, checks: ['meta', 'health', 'auth', 'tenant-scope'] },
+        {
+          ok: true,
+          checks: [
+            'meta',
+            'health',
+            'auth',
+            'tenant-scope',
+            'number-sequence',
+          ],
+        },
         null,
         2,
       ),

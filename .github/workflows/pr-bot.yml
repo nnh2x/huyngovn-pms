@@ -31,6 +31,8 @@ jobs:
 
       - name: Bot review (checks + GitHub review)
         env:
+          NODE_ENV: test
+          JEST_NO_WATCHMAN: "1"
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}

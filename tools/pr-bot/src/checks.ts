@@ -60,6 +60,20 @@ export function runRepoChecks(config: BotConfig): CheckStep[] {
     });
   }
 
+  if (config.checks.e2eSmokeBackend) {
+    const smoke = run(
+      "npm",
+      ["run", "e2e:smoke", "-w", "backend"],
+      root,
+      { NODE_ENV: "test", JEST_NO_WATCHMAN: "1", CI: "true" },
+    );
+    steps.push({
+      name: "e2e:smoke (backend)",
+      ok: smoke.ok,
+      detail: smoke.ok ? undefined : smoke.stderr.slice(-2000),
+    });
+  }
+
   return steps;
 }
 

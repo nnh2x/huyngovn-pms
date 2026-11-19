@@ -2,7 +2,7 @@
 
 Tự động hóa theo quy ước branch `feature/PMS-xxx-*`:
 
-1. **Review** — `npm ci`, `build:be`, `test:be`, e2e; heuristic secret scan; `gh pr review` APPROVE hoặc REQUEST_CHANGES  
+1. **Review** — `npm ci`, `build:be`, `test:be`, `e2e:smoke` (mặc định); heuristic secret scan; `gh pr review` APPROVE hoặc REQUEST_CHANGES  
 2. **Merge** — squash + xóa branch (bật trong `bot.config.json`)  
 3. **Jira** — sau khi PR merged: comment + chuyển trạng thái **Done**
 
@@ -42,7 +42,7 @@ PR_NUMBER=1 npm run bot:pipeline
 
 - `autoMerge` — `false` nếu chỉ muốn review, merge tay  
 - `jiraDoneTransition` — mặc định `"Done"` (PMS workflow)  
-- `checks` — bật/tắt build/test
+- `checks` — bật/tắt build/test; `e2eSmokeBackend` chạy `npm run e2e:smoke -w backend`
 
 ## Lưu ý
 

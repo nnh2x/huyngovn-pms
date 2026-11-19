@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -15,14 +24,17 @@ export class TenantsController {
   @Post()
   @Roles('platform_admin')
   @ApiOkResponse({ description: 'Create tenant' })
-  create(@Body() dto: CreateTenantDto) {
-    return this.tenants.create(dto);
+  create(
+    @Body() dto: CreateTenantDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.tenants.create(dto, user.sub);
   }
 
   @Get()
   @Roles('platform_admin')
-  list() {
-    return this.tenants.listAll();
+  list(@Query() query: PaginationQueryDto) {
+    return this.tenants.listAll(query);
   }
 
   @Get('me')
