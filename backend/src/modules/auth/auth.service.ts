@@ -45,6 +45,7 @@ export class AuthService {
       email: dto.email.toLowerCase(),
       passwordHash,
       role: dto.role,
+      accountStatus: 'active',
       tenantId: dto.role === 'platform_admin' ? null : (dto.tenantId ?? null),
     });
     await this.users.save(user);
@@ -61,6 +62,9 @@ export class AuthService {
     if (!user) throw new UnauthorizedException('Invalid credentials');
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
+    if (user.accountStatus === 'inactive') {
+      throw new ForbiddenException('Account is inactive');
+    }
     return this.issueTokens(user);
   }
 
@@ -76,6 +80,9 @@ export class AuthService {
     });
     if (!session?.user) {
       throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (session.user.accountStatus === 'inactive') {
+      throw new ForbiddenException('Account is inactive');
     }
     session.revokedAt = new Date();
     await this.sessions.save(session);

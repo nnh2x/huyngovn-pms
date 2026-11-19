@@ -30,6 +30,9 @@ export class User {
   @Column({ type: 'varchar', length: 32 })
   role!: UserRole;
 
+  @Column({ name: 'account_status', type: 'varchar', length: 16, default: 'active' })
+  accountStatus!: 'active' | 'inactive';
+
   @Index()
   @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
   tenantId!: string | null;
