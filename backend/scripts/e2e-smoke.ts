@@ -444,12 +444,46 @@ async function main(): Promise<void> {
       .post('/api/v1/budget-availability/check')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        lines: [{ budgetAccountId: budgetDefault.body.id, amount: '500.00' }],
+        lines: [
+          { lineKey: 'l1', budgetAccountId: budgetDefault.body.id, amount: '500.00' },
+          { lineKey: 'l2', budgetAccountId: budgetDefault.body.id, amount: '250.00' },
+        ],
       })
       .expect(201);
-    if (check.body.allSufficient !== true) {
+    if (check.body.allSufficient !== true || check.body.lines.length !== 2) {
       throw new Error('budget availability check should pass');
     }
+
+    const reserveKey = `e2e-budget-reserve-${Date.now()}`;
+    await request(server)
+      .post('/api/v1/budget-availability/check')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        mode: 'reserve',
+        idempotencyKey: reserveKey,
+        lines: [{ budgetAccountId: budgetDefault.body.id, amount: '750.00' }],
+      })
+      .expect(201);
+
+    const afterReserve = await request(server)
+      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      String(afterReserve.body.reservedAmount) !== '750.00' ||
+      String(afterReserve.body.availableAmount) !== '9750.00'
+    ) {
+      throw new Error('budget availability after reserve mismatch');
+    }
+
+    await request(server)
+      .post('/api/v1/budget-availability/check')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        mode: 'reserve',
+        lines: [{ budgetAccountId: budgetDefault.body.id, amount: '99999.00' }],
+      })
+      .expect(409);
 
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||

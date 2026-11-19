@@ -64,6 +64,7 @@ import { BudgetAllocationModule } from './modules/budget-allocation/budget-alloc
 import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
 import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
+import { BudgetCommitment } from './database/entities/budget-commitment.entity';
 
 @Module({
   imports: [
@@ -128,6 +129,7 @@ import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-r
               BudgetAccountPolicyRevision,
               BudgetAdjustmentRequest,
               BudgetAdjustmentLedgerEntry,
+              BudgetCommitment,
             ],
             synchronize: true,
             dropSchema: true,

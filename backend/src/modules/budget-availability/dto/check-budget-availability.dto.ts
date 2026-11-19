@@ -1,15 +1,24 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsEnum,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
 export class BudgetAvailabilityLineDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  lineKey?: string;
+
   @ApiProperty()
   @IsUUID()
   budgetAccountId!: string;
@@ -27,4 +36,27 @@ export class CheckBudgetAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => BudgetAvailabilityLineDto)
   lines!: BudgetAvailabilityLineDto[];
+
+  @ApiPropertyOptional({ enum: ['dry_run', 'reserve'], default: 'dry_run' })
+  @IsOptional()
+  @IsEnum(['dry_run', 'reserve'])
+  mode?: 'dry_run' | 'reserve';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  referenceType?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  referenceId?: string;
 }
