@@ -26,9 +26,9 @@ PR_NUMBER=2 npm run agent:review
 
 ## GitHub Actions
 
-Workflow `.github/workflows/pr-agent-review.yml` — map **secrets** (không commit `.env`):
+Workflow `.github/workflows/pr-agent-review.yml` — **bắt buộc** secret (nếu không có, workflow **skip** review, không fail):
 
-- `XAI_API_KEY` hoặc `AGENT_REVIEW_API_KEY`
+- `XAI_API_KEY` hoặc `AGENT_REVIEW_API_KEY` (repository secret)
 - Tuỳ chọn: `AGENT_REVIEW_MODEL`, `AGENT_REVIEW_BASE_URL` (repository secrets/variables)
 
 Local dùng file `.env`; CI chỉ dùng env inject từ GitHub.

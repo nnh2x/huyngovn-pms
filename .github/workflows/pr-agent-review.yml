@@ -29,7 +29,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Skip (no LLM API key)
+        if: ${{ secrets.XAI_API_KEY == '' && secrets.AGENT_REVIEW_API_KEY == '' && secrets.OPENAI_API_KEY == '' }}
+        run: |
+          echo "::notice::PR Agent skipped — add repository secret XAI_API_KEY (Grok) to enable LLM review."
+
       - name: Agent code review (LLM)
+        if: ${{ secrets.XAI_API_KEY != '' || secrets.AGENT_REVIEW_API_KEY != '' || secrets.OPENAI_API_KEY != '' }}
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
