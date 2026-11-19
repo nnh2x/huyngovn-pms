@@ -153,6 +153,26 @@ async function main(): Promise<void> {
       .send({ code: catRoot.body.code, name: 'Duplicate' })
       .expect(409);
 
+    const item = await request(server)
+      .post('/api/v1/items')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        itemCode: `ITEM-${Date.now()}`,
+        name: 'E2E Catalog Item',
+        categoryId: catRoot.body.id,
+        defaultUomCode: 'EA',
+        defaultTaxRate: 8,
+      })
+      .expect(201);
+
+    const snap = await request(server)
+      .get(`/api/v1/items/${item.body.id}/snapshot`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (snap.body.itemCode !== item.body.itemCode || snap.body.name !== item.body.name) {
+      throw new Error('item snapshot mismatch');
+    }
+
     const supplierEmail = `supplier-e2e-${Date.now()}@test.local`;
     const supplierReg = await request(server)
       .post('/api/v1/auth/register')
@@ -377,6 +397,7 @@ async function main(): Promise<void> {
             'number-sequence',
             'company-profile',
             'item-categories',
+            'item-master',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
