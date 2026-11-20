@@ -7,61 +7,35 @@
 
 | Mục | Giá trị |
 |-----|---------|
-| **Done (Task)** | PMS-16 … **PMS-39** (24 task) |
-| **Tiếp theo (Codex)** | **PMS-40** — Immutable Budget Ledger & Reconciliation |
-| **Tiếp theo (Cursor)** | **PMS-41** — sau khi PMS-40 lên `main` |
-| **`origin/main`** | `82f29b3` (PR #28 — PMS-39) |
-| **PR mở** | Không |
-| **Migration mới nhất** | `1731992200000-BudgetRelease.ts` → lần sau dùng **`1731992300000`** |
-| **FE** | Shell Vite (health/meta); chưa ticket UI |
+| **Task PMS-16 … PMS-101** | **Done** |
+| **Epic còn To Do** | PMS-12, PMS-14, PMS-15 (con đều Done — có thể đóng epic) |
+| **`origin/main`** | `e9163f7` (PR #72 — PMS-72–74) |
+| **PR mở** | Không (sau merge inbox FE) |
+| **Migration mới nhất** | `1731994400000-InAppNotification.ts` → lần sau **`1731994500000`** |
+| **FE** | Portal buyer/supplier live API; inbox bell wired (PMS-73 FE) |
+
+## Việc tiếp theo (gợi ý)
+
+1. Đóng epic PMS-12 / PMS-14 / PMS-15 trên Jira.
+2. Postgres local: `npm run db:up` rồi `npm run db:migrate`.
+3. Hardening / vận hành: notification preferences, email channel, performance tests (ngoài scope task hiện tại).
+4. Tạo epic/ticket mới nếu mở rộng (ERP export, mobile, v.v.).
 
 ## Quy trình (lặp lại mỗi ticket)
 
 1. `git checkout main && git pull origin main`
-2. `npm run jira:show -- PMS-xxx` + Confluence FRD/SRS (RTM) → `docs/specs/PMS-xxx-*.md` (xem `AGENTS.md`)
+2. `npm run jira:show -- PMS-xxx` + Confluence FRD/SRS → `docs/specs/PMS-xxx-*.md`
 3. Branch: `feature/PMS-xxx-short-title`
-4. Implement: entity + migration (+1e5 timestamp), module Nest, `app.module.ts` (SQLite entities), `data-source.ts`, e2e smoke tối thiểu
-5. `npm run build:be && npm run test:be && npm run e2e:smoke`
-6. Commit: `PMS-xxx: ...` → push → `gh pr create --base main`
-7. Chờ **PMS PR Bot** squash merge + Jira Done — **một PR tại một thời điểm**
-
-## Đã có trên `main` (gần đây)
-
-| Key | Module / ghi chú | PR |
-|-----|------------------|-----|
-| PMS-32 | `cost-centers` | #19 |
-| PMS-33 | `budget-accounts`, policy resolve | #20 |
-| PMS-34 | `budget-allocation`, ledger điều chỉnh | #22 |
-| PMS-35 | `budget-availability` | #23 |
-| PMS-36 | `purchase-requisitions`, `pr_budget_reservations` | #25 |
-| PMS-37 | `po-budget-commitments` commit | #26 |
-| PMS-38 | `budget_consumptions`, consume API | #27 |
-| PMS-39 | budget release / refund | #28 |
-
-## Lộ trình còn lại (To Do)
-
-- **PMS-40:** immutable budget ledger & reconciliation (Codex — đang queue)  
-- **PMS-41–44:** approval workflow (+ UI PMS-44 nếu cần)  
-- **PMS-45–48:** PR list/search & lifecycle (một phần đã có ở PMS-36 — đọc Jira trước khi trùng code)  
-- **PMS-49–55:** RFQ/RFP → award  
-- **PMS-56–59:** PO  
-- **PMS-60–65:** fulfillment, invoice, payment  
-- **PMS-66–69:** PO amend/cancel  
-- **PMS-70–74:** dashboard, reports, audit, notification, test harness  
+4. Implement + `npm run build:be && npm run test:be && npm run e2e:smoke`
+5. Commit `PMS-xxx: ...` → push → `gh pr create --base main`
+6. Squash merge + Jira Done
 
 ## Lệnh hữu ích
 
 ```bash
 cd /Users/huy.ngo/Documents/Project/huyngovn-pms
 git pull origin main
-npm run jira:show -- PMS-40
-npm run db:migrate -w backend   # Postgres local sau merge
+npm run db:up && npm run db:migrate
+npm run test:security
+npm run e2e:smoke
 ```
-
-## Ghi chú
-
-- PR trùng đã đóng: #21 (PMS-33), #24 (PMS-35).  
-- Lane: **tuần tự** — Codex PMS-40 → Cursor PMS-41+; FE từ PMS-44.
-- Chi tiết owner/PR: `docs/CODEX-LANE.md`.
-
-**Bắt đầu tiếp:** Codex **PMS-40** trên `main` `82f29b3`; Cursor chờ PMS-40 merge.
