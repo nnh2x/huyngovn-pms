@@ -25,7 +25,12 @@ export class GoodsReturnLine {
   @Column({ name: 'goods_receipt_line_id', type: 'uuid' })
   goodsReceiptLineId!: string;
 
-  @Column({ name: 'quantity_returned', type: 'decimal', precision: 18, scale: 4 })
+  @Column({
+    name: 'quantity_returned',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+  })
   quantityReturned!: string;
 
   @Column({

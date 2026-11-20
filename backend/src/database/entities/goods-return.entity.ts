@@ -11,9 +11,7 @@ import { timestampColumnType } from '../column-types';
 export type GoodsReturnStatus = 'draft' | 'submitted' | 'cancelled';
 
 export type GoodsReturnSupplierResponseStatus =
-  | 'pending'
-  | 'accepted'
-  | 'rejected';
+  'pending' | 'accepted' | 'rejected';
 
 @Entity({ name: 'goods_returns' })
 @Index(['tenantId', 'documentNumber'], { unique: true })

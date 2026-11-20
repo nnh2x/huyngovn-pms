@@ -24,7 +24,10 @@ export class GoodsReturnsController {
 
   @Get(':id')
   @Roles('buyer', 'platform_admin', 'supplier')
-  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: RequestUser) {
+  get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.returns.get(id, user);
   }
 

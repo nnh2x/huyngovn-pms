@@ -285,7 +285,8 @@ export class GoodsReturnsService {
       throw new BadRequestException('Supplier already responded');
     }
 
-    const eventType = dto.action === 'accept' ? 'supplier_accept' : 'supplier_reject';
+    const eventType =
+      dto.action === 'accept' ? 'supplier_accept' : 'supplier_reject';
     const nextStatus = dto.action === 'accept' ? 'accepted' : 'rejected';
 
     const event = await this.events.save(
