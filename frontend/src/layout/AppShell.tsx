@@ -15,6 +15,7 @@ export function AppShell({
   const { session, setSession } = useAuth();
   const portal = session?.portal ?? 'buyer';
   const items = navForPortal(portal);
+  const portalLabel = portal === 'buyer' ? 'Buyer portal' : 'Supplier portal';
 
   const groups = new Map<string, typeof items>();
   for (const item of items) {
@@ -30,7 +31,7 @@ export function AppShell({
           <span className="app-brand__mark">PMS</span>
           <span className="app-brand__sub">Enterprise Procurement</span>
         </div>
-        <span className="app-portal-pill">{portal} portal</span>
+        <span className="app-portal-pill">{portalLabel}</span>
         <nav className="app-nav">
           {Array.from(groups.entries()).map(([group, groupItems]) => (
             <div key={group || 'nav'}>
@@ -55,7 +56,9 @@ export function AppShell({
       </aside>
       <div className="app-main">
         <header className="app-topbar">
-          <span className="app-health">
+          <span className="app-topbar__portal">{portalLabel}</span>
+          <span className={`app-health app-health--${health}`} role="status">
+            <span className="app-health__dot" aria-hidden="true" />
             API {health}
             {meta ? ` · ${meta.name} ${meta.version}` : ''}
           </span>

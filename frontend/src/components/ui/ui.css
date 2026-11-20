@@ -28,7 +28,7 @@
 
 .ui-btn--primary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .ui-btn--primary:hover:not(:disabled) {
@@ -47,7 +47,7 @@
 
 .ui-btn--danger {
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .ui-badge {
@@ -82,7 +82,7 @@
 .ui-badge--closed,
 .ui-badge--withdrawn,
 .ui-badge--declined {
-  background: #ece8e1;
+  background: var(--color-neutral-bg);
   color: var(--color-ink-muted);
 }
 
@@ -99,6 +99,8 @@
 .ui-stat__value {
   font-family: var(--font-display);
   font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .ui-stat__hint {
@@ -131,7 +133,11 @@
   text-transform: none;
   color: var(--color-ink-subtle);
   font-weight: 600;
-  background: #f9f6f1;
+  background: var(--table-header-bg);
+}
+
+.ui-table tbody tr:hover {
+  background: var(--color-surface);
 }
 
 .ui-table tr:last-child td {
@@ -163,7 +169,7 @@
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--color-surface-raised);
 }
 
 .ui-page-header {
