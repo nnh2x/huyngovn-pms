@@ -35,6 +35,17 @@ export type TenantDirectoryUser = {
   accountStatus: 'active' | 'inactive';
 };
 
+export type DelegationListItem = {
+  id: string;
+  delegatorUserId: string;
+  delegateUserId: string;
+  delegatorEmail: string;
+  delegateEmail: string;
+  startsAt: string;
+  endsAt: string;
+  scope: string;
+};
+
 @Injectable()
 export class EmployeesService {
   constructor(
@@ -149,6 +160,34 @@ export class EmployeesService {
       resourceId: target.id,
     });
     return { id: target.id, accountStatus: target.accountStatus };
+  }
+
+  async listDelegations(user: RequestUser): Promise<DelegationListItem[]> {
+    const tenantId = this.requireTenant(user);
+    const rows = await this.delegations.find({
+      where: { tenantId },
+      order: { startsAt: 'DESC' },
+    });
+    if (rows.length === 0) return [];
+    const userIds = new Set<string>();
+    for (const row of rows) {
+      userIds.add(row.delegatorUserId);
+      userIds.add(row.delegateUserId);
+    }
+    const directory = await this.users.find({
+      where: { id: In([...userIds]) },
+    });
+    const emailById = new Map(directory.map((u) => [u.id, u.email]));
+    return rows.map((row) => ({
+      id: row.id,
+      delegatorUserId: row.delegatorUserId,
+      delegateUserId: row.delegateUserId,
+      delegatorEmail: emailById.get(row.delegatorUserId) ?? row.delegatorUserId,
+      delegateEmail: emailById.get(row.delegateUserId) ?? row.delegateUserId,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      scope: row.scope,
+    }));
   }
 
   async createDelegation(dto: CreateDelegationDto, actor: RequestUser) {

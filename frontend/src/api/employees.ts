@@ -46,6 +46,40 @@ export function upsertEmployeeProfile(
   });
 }
 
+export type ApprovalDelegationRow = {
+  id: string;
+  delegatorUserId: string;
+  delegateUserId: string;
+  delegatorEmail: string;
+  delegateEmail: string;
+  startsAt: string;
+  endsAt: string;
+  scope: string;
+};
+
+export function listApprovalDelegations(
+  token: string,
+): Promise<ApprovalDelegationRow[]> {
+  return apiFetch('/employees/delegations', { token });
+}
+
+export function createApprovalDelegation(
+  token: string,
+  body: {
+    delegatorUserId: string;
+    delegateUserId: string;
+    startsAt: string;
+    endsAt: string;
+    scope?: string;
+  },
+): Promise<unknown> {
+  return apiFetch('/employees/delegations', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export function setEmployeeAccountStatus(
   token: string,
   userId: string,

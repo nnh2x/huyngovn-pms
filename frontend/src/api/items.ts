@@ -22,3 +22,21 @@ export function createItem(
     body: JSON.stringify(body),
   });
 }
+
+export function updateItem(
+  token: string,
+  id: string,
+  body: {
+    name?: string;
+    itemType?: 'goods' | 'service';
+    categoryId?: string | null;
+    defaultUomCode?: string | null;
+    status?: 'active' | 'inactive';
+  },
+): Promise<ItemMaster> {
+  return apiFetch(`/items/${id}`, {
+    token,
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}

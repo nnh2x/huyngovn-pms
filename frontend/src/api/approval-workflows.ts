@@ -54,4 +54,41 @@ export function activateApprovalWorkflow(
   });
 }
 
+export type ApprovalWorkflowDetail = ApprovalWorkflowRow & {
+  steps: { stepIndex: number; approverRole: string }[];
+};
+
+export function getApprovalWorkflow(
+  token: string,
+  id: string,
+): Promise<ApprovalWorkflowDetail> {
+  return apiFetch(`/approval-workflows/${id}`, { token });
+}
+
+export function newVersionApprovalWorkflow(
+  token: string,
+  id: string,
+): Promise<ApprovalWorkflowDetail> {
+  return apiFetch(`/approval-workflows/${id}/new-version`, {
+    token,
+    method: 'POST',
+  });
+}
+
+export function matchApprovalWorkflow(
+  token: string,
+  body: {
+    documentType: ApprovalDocumentType;
+    amount: string;
+    orgUnitId?: string;
+    costCenterId?: string;
+  },
+): Promise<ApprovalWorkflowDetail | null> {
+  return apiFetch('/approval-workflows/match', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export { DOC_TYPES as APPROVAL_DOCUMENT_TYPES };

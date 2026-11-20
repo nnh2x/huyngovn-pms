@@ -15,6 +15,23 @@ export function getCompanyProfile(token: string): Promise<CompanyProfile> {
   return apiFetch('/company-profile/me', { token });
 }
 
+export function createCompanyProfile(
+  token: string,
+  body: {
+    legalName: string;
+    taxId: string;
+    legalAddressLine1: string;
+    legalCity: string;
+    legalCountry?: string;
+  },
+): Promise<CompanyProfile> {
+  return apiFetch('/company-profile', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export function updateCompanyProfile(
   token: string,
   id: string,

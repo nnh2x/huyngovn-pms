@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createItemCategory, listItemCategories } from '../../api/item-categories';
-import { createItem, listItems } from '../../api/items';
+import { createItem, listItems, updateItem } from '../../api/items';
+import { listUnitsOfMeasure } from '../../api/units-of-measure';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -17,6 +18,7 @@ export function BuyerItemMasterPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('items');
   const [items, setItems] = useState<ItemMaster[]>([]);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
+  const [uomOptions, setUomOptions] = useState<{ code: string; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -35,12 +37,20 @@ export function BuyerItemMasterPage() {
     setLoading(true);
     setError(null);
     try {
-      const [itemRows, catRows] = await Promise.all([
+      const [itemRows, catRows, uoms] = await Promise.all([
         listItems(session.token),
         listItemCategories(session.token),
+        listUnitsOfMeasure(session.token),
       ]);
       setItems(itemRows);
       setCategories(catRows);
+      const activeUoms = uoms.filter((u) => u.status === 'active');
+      setUomOptions(activeUoms.map((u) => ({ code: u.code, name: u.name })));
+      if (activeUoms[0]) {
+        setUom((prev) =>
+          activeUoms.some((u) => u.code === prev) ? prev : activeUoms[0].code,
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
     } finally {
@@ -98,6 +108,20 @@ export function BuyerItemMasterPage() {
   const categoryName = (id: string | null) =>
     categories.find((c) => c.id === id)?.name ?? '—';
 
+  async function toggleItemStatus(row: ItemMaster): Promise<void> {
+    if (!session?.token) return;
+    const next = row.status === 'active' ? 'inactive' : 'active';
+    setBusy(true);
+    try {
+      await updateItem(session.token, row.id, { status: next });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <TabStrip
@@ -122,6 +146,7 @@ export function BuyerItemMasterPage() {
                     <th>Category</th>
                     <th>UOM</th>
                     <th>Status</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -138,6 +163,16 @@ export function BuyerItemMasterPage() {
                       <td>{row.defaultUomCode ?? '—'}</td>
                       <td>
                         <Badge status={row.status} />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="ui-btn ui-btn--ghost"
+                          disabled={busy}
+                          onClick={() => void toggleItemStatus(row)}
+                        >
+                          {row.status === 'active' ? 'Inactivate' : 'Activate'}
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -200,7 +235,13 @@ export function BuyerItemMasterPage() {
               </label>
               <label>
                 Default UOM
-                <input value={uom} onChange={(e) => setUom(e.target.value)} />
+                <select value={uom} onChange={(e) => setUom(e.target.value)}>
+                  {uomOptions.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.code} — {opt.name}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
             <div className="ui-form-actions" style={{ marginTop: '1rem' }}>

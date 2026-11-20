@@ -14,6 +14,9 @@
 | Procurement | `/procurement-config` |
 | Suppliers | `/buyer-suppliers/me/buyer` (existing page) |
 | Approval workflows | `GET/POST /approval-workflows`, `POST …/activate` |
-| Employees | `GET /employees/profiles`, `GET /employees/directory-users`, `POST /employees/profiles` |
+| Employees | profiles, directory, delegations list/create, account status |
+| Items (hub tab) | create, **PATCH** inactive/active, UOM picker from catalog |
+
+**FE depth (PMS-105 follow-up):** UOM conversions + inactivate; fiscal year create; company create; workflow multi-step / new-version / match; supplier invite + suspend; item catalog toggle.
 
 Route: `/buyer/master/*` with layout + tab nav; `/buyer/items` redirects to hub.

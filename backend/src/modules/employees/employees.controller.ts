@@ -52,6 +52,12 @@ export class EmployeesController {
     return this.employees.setAccountStatus(id, status, user);
   }
 
+  @Get('delegations')
+  @Roles('platform_admin', 'buyer')
+  listDelegations(@CurrentUser() user: RequestUser) {
+    return this.employees.listDelegations(user);
+  }
+
   @Post('delegations')
   @Roles('platform_admin', 'buyer')
   createDelegation(

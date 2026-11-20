@@ -18,3 +18,14 @@ export type FiscalYear = {
 export function listFiscalYears(token: string): Promise<FiscalYear[]> {
   return apiFetch('/fiscal/years', { token });
 }
+
+export function createFiscalYear(
+  token: string,
+  body: { code: string; startsOn: string; endsOn: string },
+): Promise<FiscalYear> {
+  return apiFetch('/fiscal/years', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
