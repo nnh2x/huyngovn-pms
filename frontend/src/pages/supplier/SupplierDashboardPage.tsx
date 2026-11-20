@@ -14,7 +14,12 @@ export function SupplierDashboardPage() {
       />
       <div className="ui-grid-4">
         {supplierKpis.map((k) => (
-          <StatCard key={k.id} stat={k} />
+          <StatCard
+            key={k.id}
+            label={k.label}
+            value={k.value}
+            hint={k.hint}
+          />
         ))}
       </div>
     </>

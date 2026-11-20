@@ -7,6 +7,7 @@ import { BuyerApprovalsPage } from './pages/buyer/BuyerApprovalsPage';
 import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
 import { BuyerPlaceholderPage } from './pages/buyer/BuyerPlaceholderPage';
 import { BuyerPurchaseRequisitionsPage } from './pages/buyer/BuyerPurchaseRequisitionsPage';
+import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseRequisitionDetailPage';
 import { BuyerSourcingPage } from './pages/buyer/BuyerSourcingPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
 import { SupplierInvitationsPage } from './pages/supplier/SupplierInvitationsPage';
@@ -49,6 +50,10 @@ function AppRoutes() {
             <Route
               path="purchase-requisitions"
               element={<BuyerPurchaseRequisitionsPage />}
+            />
+            <Route
+              path="purchase-requisitions/:id"
+              element={<BuyerPurchaseRequisitionDetailPage />}
             />
             <Route path="approvals" element={<BuyerApprovalsPage />} />
             <Route path="sourcing" element={<BuyerSourcingPage />} />
