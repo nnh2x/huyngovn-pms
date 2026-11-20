@@ -167,13 +167,14 @@ export class ApprovalInstancesService {
 
   async inbox(user: RequestUser): Promise<ApprovalInstanceTask[]> {
     const tenantId = this.requireTenant(user);
-    return this.tasks.find({
-      where: {
-        tenantId,
-        approverRole: user.role,
-        status: 'pending',
-      },
-      order: { createdAt: 'ASC' },
-    });
+    return this.tasks
+      .createQueryBuilder('task')
+      .where('task.tenantId = :tenantId', { tenantId })
+      .andWhere('task.status = :status', { status: 'pending' })
+      .andWhere('(task.approverRole = :role OR task.delegatedToRole = :role)', {
+        role: user.role,
+      })
+      .orderBy('task.createdAt', 'ASC')
+      .getMany();
   }
 }

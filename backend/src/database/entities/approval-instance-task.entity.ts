@@ -30,6 +30,14 @@ export class ApprovalInstanceTask {
   @Column({ name: 'approver_role', type: 'varchar', length: 64 })
   approverRole!: string;
 
+  @Column({
+    name: 'delegated_to_role',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  delegatedToRole!: string | null;
+
   @Column({ type: 'varchar', length: 16, default: 'waiting' })
   status!: ApprovalTaskStatus;
 

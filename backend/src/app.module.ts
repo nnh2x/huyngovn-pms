@@ -78,6 +78,7 @@ import { ApprovalWorkflowDefinition } from './database/entities/approval-workflo
 import { ApprovalWorkflowStep } from './database/entities/approval-workflow-step.entity';
 import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-workflows.module';
 import { ApprovalInstance } from './database/entities/approval-instance.entity';
+import { ApprovalInstanceEvent } from './database/entities/approval-instance-event.entity';
 import { ApprovalInstanceTask } from './database/entities/approval-instance-task.entity';
 import { ApprovalInstancesModule } from './modules/approval-instances/approval-instances.module';
 
@@ -154,6 +155,7 @@ import { ApprovalInstancesModule } from './modules/approval-instances/approval-i
               ApprovalWorkflowDefinition,
               ApprovalWorkflowStep,
               ApprovalInstance,
+              ApprovalInstanceEvent,
               ApprovalInstanceTask,
             ],
             synchronize: true,
