@@ -1,5 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Divider,
+  Form,
+  Input,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   createSourcingEvent,
   listEligiblePrLines,
@@ -7,7 +21,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { EligiblePrLine } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
 
@@ -48,8 +61,7 @@ export function BuyerCreateRfqPage() {
     }
   }
 
-  async function onSubmit(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onSubmit(): Promise<void> {
     if (!session?.token) return;
     const chosen = lines.filter((l) => l.selected);
     if (chosen.length === 0) {
@@ -87,6 +99,53 @@ export function BuyerCreateRfqPage() {
     }
   }
 
+  const lineColumns: TableColumnsType<LineDraft> = useMemo(
+    () => [
+      {
+        title: '',
+        key: 'selected',
+        width: 48,
+        render: (_, line) => (
+          <Checkbox
+            checked={line.selected}
+            onChange={(e) =>
+              setLines((prev) =>
+                prev.map((r) =>
+                  r.purchaseRequisitionLineId === line.purchaseRequisitionLineId
+                    ? { ...r, selected: e.target.checked }
+                    : r,
+                ),
+              )
+            }
+          />
+        ),
+      },
+      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      { title: 'Line amount', dataIndex: 'lineAmount' },
+      { title: 'Remaining', dataIndex: 'remainingAmount' },
+      {
+        title: 'Source amount',
+        key: 'amount',
+        render: (_, line) => (
+          <Input
+            value={line.amount}
+            onChange={(e) =>
+              setLines((prev) =>
+                prev.map((r) =>
+                  r.purchaseRequisitionLineId === line.purchaseRequisitionLineId
+                    ? { ...r, amount: e.target.value }
+                    : r,
+                ),
+              )
+            }
+            style={{ width: 128 }}
+          />
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <>
       <PageHeader
@@ -94,153 +153,100 @@ export function BuyerCreateRfqPage() {
         title="Create RFQ / RFP"
         description="Source approved purchase requisition lines into a new event"
         actions={
-          <Link to="/buyer/sourcing" className="ui-btn ui-btn--ghost">
-            Cancel
+          <Link to="/buyer/sourcing">
+            <Button>Cancel</Button>
           </Link>
         }
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
 
-      <form className="ui-data-panel" onSubmit={(ev) => void onSubmit(ev)}>
-        <div className="ui-form-grid">
-          <label>
-            Purchase requisition ID
-            <input
-              value={prId}
-              onChange={(e) => setPrId(e.target.value)}
-              placeholder="UUID from PR detail"
-              required
-            />
-          </label>
-          <div className="ui-form-actions">
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              disabled={loadingLines}
-              onClick={() => void loadLines()}
-            >
-              {loadingLines ? 'Loading…' : 'Load eligible lines'}
-            </button>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Card bordered={false}>
+        <Form layout="vertical" onFinish={() => void onSubmit()}>
+          <Space align="start" wrap style={{ width: '100%' }}>
+            <Form.Item label="Purchase requisition ID" required style={{ flex: 1, minWidth: 280 }}>
+              <Input
+                value={prId}
+                onChange={(e) => setPrId(e.target.value)}
+                placeholder="UUID from PR detail"
+              />
+            </Form.Item>
+            <Form.Item label=" " colon={false}>
+              <Button loading={loadingLines} onClick={() => void loadLines()}>
+                Load eligible lines
+              </Button>
+            </Form.Item>
+          </Space>
+
+          <Divider />
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: 16,
+            }}
+          >
+            <Form.Item label="Event type" required>
+              <Select
+                value={eventType}
+                onChange={(v) => setEventType(v as 'rfq' | 'rfp')}
+                options={[
+                  { value: 'rfq', label: 'RFQ' },
+                  { value: 'rfp', label: 'RFP' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label="Title" required>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+            </Form.Item>
+            <Form.Item label="Response deadline" required>
+              <Input
+                type="datetime-local"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+              />
+            </Form.Item>
           </div>
-        </div>
 
-        <hr
-          style={{
-            margin: '1rem 0',
-            border: 0,
-            borderTop: '1px solid var(--ui-border)',
-          }}
-        />
-
-        <div className="ui-form-grid">
-          <label>
-            Event type
-            <select
-              value={eventType}
-              onChange={(e) =>
-                setEventType(e.target.value as 'rfq' | 'rfp')
-              }
-            >
-              <option value="rfq">RFQ</option>
-              <option value="rfp">RFP</option>
-            </select>
-          </label>
-          <label>
-            Title
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </label>
-          <label>
-            Response deadline
-            <input
-              type="datetime-local"
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-              required
-            />
-          </label>
           {eventType === 'rfp' ? (
-            <label className="ui-form-span-2">
-              Evaluation criteria
-              <textarea
+            <Form.Item label="Evaluation criteria" required>
+              <Input.TextArea
                 value={evaluationCriteria}
                 onChange={(e) => setEvaluationCriteria(e.target.value)}
                 rows={3}
               />
-            </label>
+            </Form.Item>
           ) : null}
-        </div>
 
-        {lines.length > 0 ? (
-          <div className="ui-table-wrap" style={{ marginTop: '1rem' }}>
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th />
-                  <th>#</th>
-                  <th>Line amount</th>
-                  <th>Remaining</th>
-                  <th>Source amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((line) => (
-                  <tr key={line.purchaseRequisitionLineId}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={line.selected}
-                        onChange={(e) =>
-                          setLines((prev) =>
-                            prev.map((r) =>
-                              r.purchaseRequisitionLineId ===
-                              line.purchaseRequisitionLineId
-                                ? { ...r, selected: e.target.checked }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                    </td>
-                    <td>{line.lineNumber}</td>
-                    <td>{line.lineAmount}</td>
-                    <td>{line.remainingAmount}</td>
-                    <td>
-                      <input
-                        value={line.amount}
-                        onChange={(e) =>
-                          setLines((prev) =>
-                            prev.map((r) =>
-                              r.purchaseRequisitionLineId ===
-                              line.purchaseRequisitionLineId
-                                ? { ...r, amount: e.target.value }
-                                : r,
-                            ),
-                          )
-                        }
-                        style={{ width: '8rem' }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+          {lines.length > 0 ? (
+            <>
+              <Typography.Title level={5}>Eligible lines</Typography.Title>
+              <Table
+                rowKey="purchaseRequisitionLineId"
+                size="middle"
+                pagination={false}
+                columns={lineColumns}
+                dataSource={lines}
+                scroll={{ x: 'max-content' }}
+              />
+            </>
+          ) : null}
 
-        <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-          <button
-            type="submit"
-            className="ui-btn ui-btn--primary"
-            disabled={submitting || lines.length === 0}
-          >
-            {submitting ? 'Creating…' : 'Create event'}
-          </button>
-        </div>
-      </form>
+          <Form.Item style={{ marginTop: 16 }}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={submitting}
+              disabled={lines.length === 0}
+            >
+              Create event
+            </Button>
+          </Form.Item>
+        </Form>
+      </Card>
     </>
   );
 }

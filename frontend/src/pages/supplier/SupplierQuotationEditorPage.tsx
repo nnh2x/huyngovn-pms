@@ -1,5 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Skeleton,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
+import dayjs from 'dayjs';
 import { getInvitationQuoteForm } from '../../api/sourcing-invitations';
 import {
   createSupplierQuotation,
@@ -8,10 +29,9 @@ import {
   updateSupplierQuotationDraft,
 } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { QuoteFormContext, SupplierQuotationDetail } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 type LineInput = {
   sourcingEventLineId: string;
@@ -32,11 +52,13 @@ export function SupplierQuotationEditorPage() {
   const [formCtx, setFormCtx] = useState<QuoteFormContext | null>(null);
   const [currency, setCurrency] = useState('VND');
   const [validityDate, setValidityDate] = useState('2030-12-31');
-  const [leadTimeDays, setLeadTimeDays] = useState('14');
+  const [leadTimeDays, setLeadTimeDays] = useState(14);
   const [lines, setLines] = useState<LineInput[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'submit' | null>(null);
+
+  const editable = quote?.status === 'draft' || isCreate;
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -63,7 +85,7 @@ export function SupplierQuotationEditorPage() {
         setQuote(detail);
         setCurrency(detail.currency);
         setValidityDate(detail.validityDate.slice(0, 10));
-        setLeadTimeDays(String(detail.leadTimeDays ?? 0));
+        setLeadTimeDays(detail.leadTimeDays ?? 0);
         setLines(
           detail.lines.map((l, index) => ({
             sourcingEventLineId: l.sourcingEventLineId,
@@ -120,7 +142,7 @@ export function SupplierQuotationEditorPage() {
     }
   }
 
-  async function submit(): Promise<void> {
+  async function submitQuotation(): Promise<void> {
     if (!session?.token || !quote?.id) return;
     setBusy('submit');
     setError(null);
@@ -134,129 +156,153 @@ export function SupplierQuotationEditorPage() {
     }
   }
 
-  async function onSubmit(e: FormEvent): Promise<void> {
-    e.preventDefault();
-    await saveDraft();
+  const lineColumns: TableColumnsType<LineInput> = useMemo(
+    () => [
+      { title: '#', dataIndex: 'lineNumber', key: 'lineNumber', width: 56 },
+      {
+        title: 'Event line budget',
+        dataIndex: 'amount',
+        key: 'amount',
+      },
+      {
+        title: 'Unit price',
+        key: 'unitPrice',
+        render: (_, line) => (
+          <Input
+            value={line.unitPrice}
+            onChange={(e) =>
+              setLines((prev) =>
+                prev.map((r) =>
+                  r.sourcingEventLineId === line.sourcingEventLineId
+                    ? { ...r, unitPrice: e.target.value }
+                    : r,
+                ),
+              )
+            }
+            disabled={!editable}
+            aria-label={`Unit price line ${line.lineNumber}`}
+          />
+        ),
+      },
+    ],
+    [editable],
+  );
+
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 10 }} />;
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
-
   const title = quote?.documentNumber ?? formCtx?.documentNumber ?? 'New quotation';
+  const description =
+    formCtx?.title ??
+    (quote ? `Event ${quote.sourcingEventId.slice(0, 8)}…` : 'Compose quote lines before deadline');
 
   return (
     <>
       <PageHeader
         kicker="Supplier / Quotations"
         title={title}
-        description={
-          formCtx?.title ?? quote
-            ? `Event ${quote!.sourcingEventId.slice(0, 8)}…`
-            : 'Compose quote lines before deadline'
-        }
+        description={description}
         actions={
-          <>
-            <Link to="/supplier/quotations" className="ui-btn ui-btn--ghost">
-              Back to list
+          <Space wrap>
+            <Link to="/supplier/quotations">
+              <Button>Back to list</Button>
             </Link>
             {quote?.status === 'draft' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
+              <Button
+                type="primary"
+                loading={busy === 'submit'}
                 disabled={busy !== null}
-                onClick={() => void submit()}
+                onClick={() => void submitQuotation()}
               >
-                {busy === 'submit' ? 'Submitting…' : 'Submit quotation'}
-              </button>
+                Submit quotation
+              </Button>
             ) : null}
-          </>
+          </Space>
         }
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {quote ? (
-        <p>
-          <Badge status={quote.status} /> Total: {quote.totalAmount}
-        </p>
+
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <form className="ui-data-panel" onSubmit={(e) => void onSubmit(e)}>
-        <div className="ui-form-grid">
-          <label>
-            Currency
-            <input
-              value={currency}
-              maxLength={3}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-              disabled={quote?.status !== 'draft' && !isCreate}
-            />
-          </label>
-          <label>
-            Validity date
-            <input
-              type="date"
-              value={validityDate}
-              onChange={(e) => setValidityDate(e.target.value)}
-              disabled={quote?.status !== 'draft' && !isCreate}
-            />
-          </label>
-          <label>
-            Lead time (days)
-            <input
-              type="number"
-              min={0}
-              value={leadTimeDays}
-              onChange={(e) => setLeadTimeDays(e.target.value)}
-              disabled={quote?.status !== 'draft' && !isCreate}
-            />
-          </label>
-        </div>
+      {quote ? (
+        <Space style={{ marginBottom: 16 }}>
+          <StatusTag status={quote.status} />
+          <Typography.Text>Total: {quote.totalAmount}</Typography.Text>
+        </Space>
+      ) : null}
 
-        <div className="ui-table-wrap" style={{ marginTop: '1rem' }}>
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Event line budget</th>
-                <th>Unit price</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => (
-                <tr key={line.sourcingEventLineId}>
-                  <td>{line.lineNumber}</td>
-                  <td>{line.amount}</td>
-                  <td>
-                    <input
-                      value={line.unitPrice}
-                      onChange={(e) =>
-                        setLines((prev) =>
-                          prev.map((r) =>
-                            r.sourcingEventLineId === line.sourcingEventLineId
-                              ? { ...r, unitPrice: e.target.value }
-                              : r,
-                          ),
-                        )
-                      }
-                      disabled={quote?.status !== 'draft' && !isCreate}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Card bordered={false}>
+        <Form layout="vertical" onFinish={() => void saveDraft()}>
+          <FormFieldsGrid>
+            <Form.Item label="Currency">
+              <Input
+                value={currency}
+                maxLength={3}
+                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                disabled={!editable}
+              />
+            </Form.Item>
+            <Form.Item label="Validity date">
+              <DatePicker
+                style={{ width: '100%' }}
+                value={validityDate ? dayjs(validityDate) : null}
+                onChange={(d) =>
+                  setValidityDate(d ? d.format('YYYY-MM-DD') : '')
+                }
+                disabled={!editable}
+              />
+            </Form.Item>
+            <Form.Item label="Lead time (days)">
+              <InputNumber
+                min={0}
+                style={{ width: '100%' }}
+                value={leadTimeDays}
+                onChange={(v) => setLeadTimeDays(typeof v === 'number' ? v : 0)}
+                disabled={!editable}
+              />
+            </Form.Item>
+          </FormFieldsGrid>
 
-        {(quote?.status === 'draft' || isCreate) && (
-          <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-            <button
-              type="submit"
-              className="ui-btn ui-btn--primary"
-              disabled={busy !== null}
-            >
-              {busy === 'save' ? 'Saving…' : 'Save draft'}
-            </button>
-          </div>
-        )}
-      </form>
+          <Table
+            rowKey="sourcingEventLineId"
+            size="middle"
+            pagination={false}
+            columns={lineColumns}
+            dataSource={lines}
+            style={{ marginTop: 16 }}
+            scroll={{ x: 'max-content' }}
+          />
+
+          {editable ? (
+            <Form.Item style={{ marginTop: 16, marginBottom: 0 }}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={busy === 'save'}
+                disabled={busy !== null}
+              >
+                Save draft
+              </Button>
+            </Form.Item>
+          ) : null}
+        </Form>
+      </Card>
     </>
+  );
+}
+
+function FormFieldsGrid({ children }: { children: ReactNode }) {
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: 16,
+      }}
+    >
+      {children}
+    </div>
   );
 }

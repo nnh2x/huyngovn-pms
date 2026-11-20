@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Empty, Table } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listSourcingEvents } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SourcingEventListItem } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 type Props = {
   kicker: string;
@@ -22,6 +23,8 @@ export function BuyerSourcingHubPage({
 }: Props) {
   const { session } = useAuth();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,44 +45,67 @@ export function BuyerSourcingHubPage({
     void load();
   }, [load]);
 
+  const columns: TableColumnsType<SourcingEventListItem> = [
+    {
+      title: 'Event',
+      dataIndex: 'documentNumber',
+      key: 'event',
+    },
+    {
+      title: 'Title',
+      dataIndex: 'title',
+      key: 'title',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: '',
+      key: 'actions',
+      render: (_, row) => (
+        <Link to={`/buyer/sourcing/${row.id}?tab=${defaultTab}`}>
+          <Button type="link" size="small">
+            Open
+          </Button>
+        </Link>
+      ),
+    },
+  ];
+
   return (
     <>
       <PageHeader kicker={kicker} title={title} description={description} />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
-      <section className="ui-data-panel">
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th>Title</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.documentNumber}</td>
-                  <td>{row.title}</td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>
-                    <Link
-                      to={`/buyer/sourcing/${row.id}?tab=${defaultTab}`}
-                      className="ui-btn ui-btn--ghost"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+
+      <Card bordered={false}>
+        {error ? (
+          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        ) : null}
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          locale={{ emptyText: <Empty description="No sourcing events" /> }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: rows.length,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} events`,
+            onChange: (p, size) => {
+              setPage(p);
+              setPageSize(size);
+            },
+          }}
+        />
+      </Card>
     </>
   );
 }

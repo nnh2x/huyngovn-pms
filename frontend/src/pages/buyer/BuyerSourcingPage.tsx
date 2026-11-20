@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Input,
+  Segmented,
+  Table,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listSourcingEvents } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { TabStrip } from '../../components/ui/TabStrip';
 import type { SourcingEventListItem } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 const TABS = [
-  { id: 'all', label: 'All events' },
-  { id: 'rfq', label: 'RFQ' },
-  { id: 'rfp', label: 'RFP' },
+  { value: 'all', label: 'All events' },
+  { value: 'rfq', label: 'RFQ' },
+  { value: 'rfp', label: 'RFP' },
 ] as const;
 
 function formatDate(iso: string): string {
@@ -29,10 +38,11 @@ export function BuyerSourcingPage() {
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] =
-    useState<(typeof TABS)[number]['id']>('all');
+    useState<(typeof TABS)[number]['value']>('all');
   const [search, setSearch] = useState('');
 
   const load = useCallback(async () => {
@@ -40,7 +50,7 @@ export function BuyerSourcingPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listSourcingEvents(session.token, { page, limit: 20 });
+      const res = await listSourcingEvents(session.token, { page, limit: pageSize });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -49,21 +59,80 @@ export function BuyerSourcingPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page]);
+  }, [session?.token, page, pageSize]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const filtered = rows.filter((row) => {
-    if (activeTab !== 'all' && row.eventType !== activeTab) return false;
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      row.documentNumber.toLowerCase().includes(q) ||
-      row.title.toLowerCase().includes(q)
-    );
-  });
+  const filtered = useMemo(() => {
+    return rows.filter((row) => {
+      if (activeTab !== 'all' && row.eventType !== activeTab) return false;
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        row.documentNumber.toLowerCase().includes(q) ||
+        row.title.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, activeTab, search]);
+
+  const columns: TableColumnsType<SourcingEventListItem> = [
+    {
+      title: 'Code',
+      dataIndex: 'documentNumber',
+      key: 'code',
+      render: (num: string, row) => (
+        <Link to={`/buyer/sourcing/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
+      ),
+    },
+    {
+      title: 'Title',
+      dataIndex: 'title',
+      key: 'title',
+    },
+    {
+      title: 'Type',
+      dataIndex: 'eventType',
+      key: 'type',
+      render: (t: string) => t.toUpperCase(),
+    },
+    {
+      title: 'Response deadline',
+      dataIndex: 'responseDeadline',
+      key: 'deadline',
+      render: (iso: string) => formatDate(iso),
+    },
+    {
+      title: 'Quotations',
+      key: 'quotations',
+      render: (_, row) =>
+        row.quotationsOpenedAt ? (
+          <StatusTag status="open" label="Open" />
+        ) : (
+          <span style={{ color: 'var(--ant-color-text-secondary)' }}>Not opened</span>
+        ),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: '',
+      key: 'actions',
+      render: (_, row) => (
+        <Link to={`/buyer/sourcing/${row.id}`}>
+          <Button type="link" size="small">
+            Open
+          </Button>
+        </Link>
+      ),
+    },
+  ];
 
   return (
     <>
@@ -72,112 +141,60 @@ export function BuyerSourcingPage() {
         title="RFQ / RFP"
         description="Create and manage sourcing events from approved purchase requisitions"
         actions={
-          <Link to="/buyer/sourcing/new" className="ui-btn ui-btn--primary">
-            Create event
+          <Link to="/buyer/sourcing/new">
+            <Button type="primary">Create event</Button>
           </Link>
         }
       />
-      <TabStrip
-        tabs={[...TABS]}
-        activeId={activeTab}
-        onChange={(id) => setActiveTab(id as (typeof TABS)[number]['id'])}
+
+      <Segmented
+        value={activeTab}
+        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
+        onChange={(value) =>
+          setActiveTab(value as (typeof TABS)[number]['value'])
+        }
+        style={{ marginBottom: 16 }}
       />
 
-      <section className="ui-data-panel">
-        <div className="ui-data-panel__controls">
-          <label className="ui-search-surface">
-            <span aria-hidden="true">⌕</span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by code or title…"
-              aria-label="Search sourcing events"
-            />
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
-            onClick={() => void load()}
-          >
-            Refresh
-          </button>
-        </div>
+      <Card bordered={false}>
+        <FilterBar>
+          <Input.Search
+            allowClear
+            placeholder="Search by code or title…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 220, maxWidth: 320 }}
+            aria-label="Search sourcing events"
+          />
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
 
-        {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-        {loading ? <p className="ui-muted">Loading…</p> : null}
-
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Response deadline</th>
-                <th>Quotations</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <Link to={`/buyer/sourcing/${row.id}`} className="ui-link">
-                      <strong>{row.documentNumber}</strong>
-                    </Link>
-                  </td>
-                  <td>{row.title}</td>
-                  <td>{row.eventType.toUpperCase()}</td>
-                  <td>{formatDate(row.responseDeadline)}</td>
-                  <td>
-                    {row.quotationsOpenedAt ? (
-                      <Badge status="open" label="Open" />
-                    ) : (
-                      <span className="ui-muted">Not opened</span>
-                    )}
-                  </td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>
-                    <Link
-                      to={`/buyer/sourcing/${row.id}`}
-                      className="ui-btn ui-btn--ghost"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {total > 20 ? (
-          <div className="ui-pagination">
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              ‹ Previous
-            </button>
-            <span className="ui-muted">
-              Page {page} · {total} events
-            </span>
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={page * 20 >= total}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next ›
-            </button>
-          </div>
+        {error ? (
+          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
         ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={filtered}
+          locale={{ emptyText: <Empty description="No sourcing events" /> }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} events`,
+            onChange: (p, size) => {
+              setPage(p);
+              setPageSize(size);
+            },
+          }}
+        />
+      </Card>
     </>
   );
 }

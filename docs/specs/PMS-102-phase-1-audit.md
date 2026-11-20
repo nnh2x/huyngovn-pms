@@ -31,10 +31,13 @@
 | PR | Scope |
 |----|--------|
 | #74 | antd theme + shell + PageContainer |
-| phase 4 | PR list + detail Ant Table/Form; shared PageHeader, StatusTag, FilterBar |
+| #75 | PR list + detail; PageHeader, StatusTag, FilterBar |
+| #76+ | PO list/detail; full workspace migration (buyer + supplier + master + login) |
 
-## Phase 4 — PR (done on branch)
+## Phase 4 — complete (2026-11-20)
 
-- `BuyerPurchaseRequisitionsPage`: Segmented, Statistic, FilterBar, Table pagination
-- `BuyerPurchaseRequisitionDetailPage`: Descriptions, Table lines, Result/Skeleton states
-- `PageHeader` → Ant Typography/Flex (all pages using PageHeader benefit)
+- Shell, dashboard, approvals inbox, PR/PO, sourcing, GRN, invoice, budget, reports
+- Master data hub (`MasterDataPanels`, `BuyerMasterDataLayout`, item master)
+- Supplier portal mirror (dashboard, invitations, quotations, PO)
+- Shared primitives: `Badge` → StatusTag, `StatCard`/`TabStrip` → Ant, notification utility bar
+- `ui.css` no longer imported from `App.tsx` (file retained for deprecation only)

@@ -1,5 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Form,
+  Input,
+  Result,
+  Skeleton,
+  Space,
+  Table,
+  Timeline,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   createInvoicePaymentRequest,
   listInvoicePaymentRequests,
@@ -12,13 +27,12 @@ import {
 } from '../../api/supplier-invoices';
 import type { PaymentRequest } from '../../api/payment-requests';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type {
   InvoiceMatchRun,
   SupplierInvoiceDetail,
 } from '../../types/supplier-invoice';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -29,6 +43,8 @@ function formatMoney(v: string, currency: string): string {
     maximumFractionDigits: 0,
   }).format(n);
 }
+
+type InvoiceLineRow = SupplierInvoiceDetail['lines'][number];
 
 export function BuyerSupplierInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -123,21 +139,84 @@ export function BuyerSupplierInvoiceDetailPage() {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
+  const lineColumns: TableColumnsType<InvoiceLineRow> = useMemo(
+    () => [
+      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      {
+        title: 'Line total',
+        dataIndex: 'lineTotal',
+        align: 'right',
+        render: (v) => formatMoney(v, invoice?.currency ?? 'VND'),
+      },
+    ],
+    [invoice?.currency],
+  );
+
+  const paymentColumns: TableColumnsType<PaymentRequest> = useMemo(
+    () => [
+      {
+        title: 'Amount',
+        dataIndex: 'paymentAmount',
+        render: (v) => formatMoney(v, invoice?.currency ?? 'VND'),
+      },
+      {
+        title: 'Reference',
+        dataIndex: 'paymentReference',
+        render: (v) => v ?? '—',
+      },
+      {
+        title: 'Status',
+        dataIndex: 'status',
+        render: (status) => <StatusTag status={status} />,
+      },
+      {
+        title: '',
+        key: 'actions',
+        render: (_, p) =>
+          p.status === 'draft' ? (
+            <Button
+              size="small"
+              loading={paymentBusy}
+              onClick={() => void postPayment(p.id)}
+            >
+              Post
+            </Button>
+          ) : null,
+      },
+    ],
+    [invoice?.currency, paymentBusy],
+  );
+
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 10 }} />;
+  }
+
   if (error && !invoice) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">{error}</p>
-        <Link to="/buyer/invoice-matching">← Invoices</Link>
-      </>
+      <Result
+        status="error"
+        title="Could not load invoice"
+        subTitle={error}
+        extra={
+          <Link to="/buyer/invoice-matching">
+            <Button type="primary">All invoices</Button>
+          </Link>
+        }
+      />
     );
   }
+
   if (!invoice) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">Not found</p>
-        <Link to="/buyer/invoice-matching">← Invoices</Link>
-      </>
+      <Result
+        status="404"
+        title="Not found"
+        extra={
+          <Link to="/buyer/invoice-matching">
+            <Button type="primary">All invoices</Button>
+          </Link>
+        }
+      />
     );
   }
 
@@ -148,158 +227,121 @@ export function BuyerSupplierInvoiceDetailPage() {
         title={invoice.supplierInvoiceNumber}
         description="PO · GRN · invoice line comparison"
         actions={
-          <>
-            <Link to="/buyer/invoice-matching" className="ui-btn ui-btn--ghost">
-              All invoices
-            </Link>
+          <Space wrap>
             {invoice.status === 'submitted' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
-                disabled={matchBusy}
-                onClick={() => void runMatch()}
-              >
-                {matchBusy ? 'Running…' : 'Run 3-way match'}
-              </button>
+              <Button type="primary" loading={matchBusy} onClick={() => void runMatch()}>
+                Run 3-way match
+              </Button>
             ) : null}
-          </>
+            <Link to="/buyer/invoice-matching">
+              <Button>All invoices</Button>
+            </Link>
+          </Space>
         }
       />
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
 
-      <section className="ui-data-panel">
-        <dl className="ui-dl">
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <Badge status={invoice.status} />
-            </dd>
-          </div>
-          <div>
-            <dt>Total</dt>
-            <dd>{formatMoney(invoice.totalAmount, invoice.currency)}</dd>
-          </div>
-          <div>
-            <dt>Purchase order</dt>
-            <dd>
-              <Link
-                to={`/buyer/purchase-orders/${invoice.purchaseOrderId}`}
-                className="ui-link"
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 16,
+          }}
+        >
+          <Card title="Invoice header" size="small" bordered={false}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label="Status">
+                <StatusTag status={invoice.status} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Total">
+                {formatMoney(invoice.totalAmount, invoice.currency)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Purchase order">
+                <Link to={`/buyer/purchase-orders/${invoice.purchaseOrderId}`}>
+                  Open PO
+                </Link>
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+        </div>
+
+        <Card title="Invoice lines" bordered={false}>
+          <Table
+            rowKey="id"
+            size="middle"
+            pagination={false}
+            columns={lineColumns}
+            dataSource={invoice.lines}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
+
+        <Card title="Payment requests" bordered={false}>
+          <Form layout="vertical" style={{ maxWidth: 640 }}>
+            <Form.Item label="Amount" required>
+              <Input
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+              />
+            </Form.Item>
+            <Form.Item label="Reference">
+              <Input
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                placeholder="Optional"
+              />
+            </Form.Item>
+            <Form.Item>
+              <Button
+                type="primary"
+                loading={paymentBusy}
+                onClick={() => void createPayment()}
               >
-                Open PO
-              </Link>
-            </dd>
-          </div>
-        </dl>
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Line total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoice.lines.map((line) => (
-                <tr key={line.id}>
-                  <td>{line.lineNumber}</td>
-                  <td>{formatMoney(line.lineTotal, invoice.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <h2 className="ui-section-title">Payment requests</h2>
-        <div className="ui-form-grid" style={{ marginBottom: '1rem' }}>
-          <label>
-            Amount
-            <input
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(e.target.value)}
+                Create payment request
+              </Button>
+            </Form.Item>
+          </Form>
+          {payments.length === 0 ? (
+            <Typography.Text type="secondary">No payment requests yet.</Typography.Text>
+          ) : (
+            <Table
+              rowKey="id"
+              size="middle"
+              pagination={false}
+              columns={paymentColumns}
+              dataSource={payments}
+              scroll={{ x: 'max-content' }}
             />
-          </label>
-          <label>
-            Reference
-            <input
-              value={paymentRef}
-              onChange={(e) => setPaymentRef(e.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--primary"
-            disabled={paymentBusy}
-            onClick={() => void createPayment()}
-          >
-            Create payment request
-          </button>
-        </div>
-        {payments.length === 0 ? (
-          <p className="ui-muted">No payment requests yet.</p>
-        ) : (
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Amount</th>
-                  <th>Reference</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>{formatMoney(p.paymentAmount, invoice.currency)}</td>
-                    <td>{p.paymentReference ?? '—'}</td>
-                    <td>
-                      <Badge status={p.status} />
-                    </td>
-                    <td>
-                      {p.status === 'draft' ? (
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost"
-                          disabled={paymentBusy}
-                          onClick={() => void postPayment(p.id)}
-                        >
-                          Post
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          )}
+        </Card>
 
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <h2 className="ui-section-title">Match runs</h2>
-        {runs.length === 0 ? (
-          <p className="ui-muted">No match runs yet.</p>
-        ) : (
-          <ul className="approval-inbox__timeline">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <Badge status={run.status} />
-                <span>
-                  {run.lines.length} line{run.lines.length === 1 ? '' : 's'}
-                </span>
-                <time className="ui-muted">
-                  {new Date(run.createdAt).toLocaleString()}
-                </time>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <Card title="Match runs" bordered={false}>
+          {runs.length === 0 ? (
+            <Typography.Text type="secondary">No match runs yet.</Typography.Text>
+          ) : (
+            <Timeline
+              items={runs.map((run) => ({
+                key: run.id,
+                children: (
+                  <Space>
+                    <StatusTag status={run.status} />
+                    <span>
+                      {run.lines.length} line{run.lines.length === 1 ? '' : 's'}
+                    </span>
+                    <Typography.Text type="secondary">
+                      {new Date(run.createdAt).toLocaleString()}
+                    </Typography.Text>
+                  </Space>
+                ),
+              }))}
+            />
+          )}
+        </Card>
+      </Space>
     </>
   );
 }

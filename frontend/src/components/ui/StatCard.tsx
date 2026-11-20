@@ -1,4 +1,4 @@
-import './ui.css';
+import { Card, Statistic, Typography } from 'antd';
 
 export function StatCard({
   label,
@@ -10,10 +10,13 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <article className="ui-card ui-stat">
-      <span className="ui-stat__label">{label}</span>
-      <span className="ui-stat__value">{value}</span>
-      {hint ? <span className="ui-stat__hint">{hint}</span> : null}
-    </article>
+    <Card bordered={false} size="small">
+      <Statistic title={label} value={value} />
+      {hint ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {hint}
+        </Typography.Text>
+      ) : null}
+    </Card>
   );
 }

@@ -1,0 +1,101 @@
+name: PMS UI Smoke (Playwright)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pms-ui-${{ github.event.pull_request.number || 'manual' }}
+  cancel-in-progress: true
+
+jobs:
+  ui-smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pms
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 15432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pms"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build backend
+        run: npm run build:be
+
+      - name: Migrate database
+        env:
+          DB_HOST: localhost
+          DB_PORT: 15432
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          DB_NAME: pms
+          DB_SSL: "false"
+          NODE_ENV: development
+        run: npm run db:migrate
+
+      - name: Install Playwright Chromium
+        run: npm run ui-agent:install
+
+      - name: Build frontend
+        run: npm run build:fe
+
+      - name: Start backend
+        env:
+          DB_HOST: localhost
+          DB_PORT: 15432
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          DB_NAME: pms
+          DB_SSL: "false"
+          NODE_ENV: development
+          PORT: 3000
+          CORS_ORIGINS: http://localhost:4173
+        run: |
+          npm run start:prod -w backend &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/v1/health && break
+            sleep 2
+          done
+
+      - name: Serve frontend
+        run: |
+          npm run preview -w frontend -- --host 127.0.0.1 --port 4173 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4173/ && break
+            sleep 2
+          done
+
+      - name: UI smoke test
+        env:
+          PMS_FE_URL: http://127.0.0.1:4173
+          PMS_API_URL: http://localhost:3000/api/v1
+          DB_HOST: localhost
+          DB_PORT: 15432
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          DB_NAME: pms
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+        run: npm run test:ui

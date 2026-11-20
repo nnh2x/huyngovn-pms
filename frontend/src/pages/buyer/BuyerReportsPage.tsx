@@ -1,12 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Input,
+  List,
+  Pagination,
+  Row,
+  Skeleton,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listAuditEvents } from '../../api/audit';
 import { getProcurementDashboard } from '../../api/procurement-dashboard';
 import { useAuth } from '../../context/AuthContext';
+import { FilterBar } from '../../components/layout/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import type { AuditEvent } from '../../api/audit';
 import type { ProcurementDashboard } from '../../types/procurement-dashboard';
-import '../../components/ui/ui.css';
+
+const AUDIT_PAGE_SIZE = 25;
 
 function formatMoney(v: string): string {
   const n = Number(v);
@@ -19,7 +35,14 @@ function formatMoney(v: string): string {
 }
 
 function auditToCsv(rows: AuditEvent[]): string {
-  const header = ['id', 'action', 'resourceType', 'resourceId', 'actorUserId', 'createdAt'];
+  const header = [
+    'id',
+    'action',
+    'resourceType',
+    'resourceId',
+    'actorUserId',
+    'createdAt',
+  ];
   const escape = (v: string | null) => {
     const s = v ?? '';
     if (s.includes(',') || s.includes('"')) {
@@ -48,19 +71,22 @@ function auditToCsv(rows: AuditEvent[]): string {
 export function BuyerReportsPage() {
   const { session } = useAuth();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
+  const [dashLoading, setDashLoading] = useState(true);
   const [auditRows, setAuditRows] = useState<AuditEvent[]>([]);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditResourceType, setAuditResourceType] = useState('');
   const [auditAction, setAuditAction] = useState('');
+  const [auditLoading, setAuditLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadAudit = useCallback(async () => {
     if (!session?.token) return;
+    setAuditLoading(true);
     try {
       const res = await listAuditEvents(session.token, {
         page: auditPage,
-        limit: 25,
+        limit: AUDIT_PAGE_SIZE,
         resourceType: auditResourceType.trim() || undefined,
         action: auditAction.trim() || undefined,
       });
@@ -68,16 +94,21 @@ export function BuyerReportsPage() {
       setAuditTotal(res.meta.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Audit load failed');
+    } finally {
+      setAuditLoading(false);
     }
   }, [session?.token, auditPage, auditResourceType, auditAction]);
 
   useEffect(() => {
     if (!session?.token) return;
+    setDashLoading(true);
     void (async () => {
       try {
         setDash(await getProcurementDashboard(session.token));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load');
+      } finally {
+        setDashLoading(false);
       }
     })();
   }, [session?.token]);
@@ -85,6 +116,38 @@ export function BuyerReportsPage() {
   useEffect(() => {
     void loadAudit();
   }, [loadAudit]);
+
+  const auditColumns: TableColumnsType<AuditEvent> = useMemo(
+    () => [
+      {
+        title: 'Time',
+        dataIndex: 'createdAt',
+        key: 'time',
+        render: (iso: string) => new Date(iso).toLocaleString(),
+      },
+      { title: 'Action', dataIndex: 'action', key: 'action' },
+      {
+        title: 'Resource',
+        key: 'resource',
+        render: (_, row) => (
+          <Typography.Text type="secondary">
+            {row.resourceType}
+            {row.resourceId ? ` · ${row.resourceId.slice(0, 8)}…` : ''}
+          </Typography.Text>
+        ),
+      },
+      {
+        title: 'Actor',
+        key: 'actor',
+        render: (_, row) => (
+          <Typography.Text type="secondary">
+            {row.actorUserId?.slice(0, 8) ?? '—'}…
+          </Typography.Text>
+        ),
+      },
+    ],
+    [],
+  );
 
   function downloadCsv(): void {
     const blob = new Blob([auditToCsv(auditRows)], {
@@ -105,129 +168,114 @@ export function BuyerReportsPage() {
         title="Reports & KPIs"
         description="Dashboard KPIs plus audit log export"
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {!dash ? <p className="ui-muted">Loading dashboard…</p> : null}
-      {dash ? (
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      {dashLoading ? (
+        <Skeleton active paragraph={{ rows: 2 }} style={{ marginBottom: 16 }} />
+      ) : dash ? (
         <>
-          <div className="ui-grid-4">
-            <StatCard
-              label="Purchase requisitions"
-              value={String(dash.purchaseRequisitions.total)}
-              hint="All statuses"
-            />
-            <StatCard
-              label="Purchase orders"
-              value={String(dash.purchaseOrders.total)}
-              hint="All statuses"
-            />
-            <StatCard
-              label="Issued PO value"
-              value={formatMoney(dash.purchaseOrders.issuedTotalAmount)}
-              hint="Issued only"
-            />
-            <StatCard
-              label="Open shipments"
-              value={String(dash.delivery.openShipments)}
-              hint="Fulfillment"
-            />
-          </div>
-          <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-            <h2 className="ui-section-title">Spend by supplier</h2>
-            <ul className="approval-inbox__timeline">
-              {dash.spend.bySupplier.map((row) => (
-                <li key={row.supplierTenantId}>
+          <Row gutter={[16, 16]}>
+            <Col xs={24} sm={12} lg={6}>
+              <StatCard
+                label="Purchase requisitions"
+                value={String(dash.purchaseRequisitions.total)}
+                hint="All statuses"
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <StatCard
+                label="Purchase orders"
+                value={String(dash.purchaseOrders.total)}
+                hint="All statuses"
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <StatCard
+                label="Issued PO value"
+                value={formatMoney(dash.purchaseOrders.issuedTotalAmount)}
+                hint="Issued only"
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <StatCard
+                label="Open shipments"
+                value={String(dash.delivery.openShipments)}
+                hint="Fulfillment"
+              />
+            </Col>
+          </Row>
+          <Card
+            title="Spend by supplier"
+            bordered={false}
+            style={{ marginTop: 16 }}
+          >
+            <List
+              dataSource={dash.spend.bySupplier}
+              renderItem={(row) => (
+                <List.Item>
                   {row.supplierTenantId.slice(0, 8)}… —{' '}
                   {formatMoney(row.totalAmount)} ({row.orderCount} POs)
-                </li>
-              ))}
-            </ul>
-          </section>
+                </List.Item>
+              )}
+            />
+          </Card>
         </>
       ) : null}
 
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <div className="ui-data-panel__controls">
-          <h2 className="ui-section-title">Audit log</h2>
-          <div className="ui-form__row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input
-              className="ui-input"
-              placeholder="Resource type"
-              value={auditResourceType}
-              onChange={(e) => {
-                setAuditPage(1);
-                setAuditResourceType(e.target.value);
-              }}
-            />
-            <input
-              className="ui-input"
-              placeholder="Action contains"
-              value={auditAction}
-              onChange={(e) => {
-                setAuditPage(1);
-                setAuditAction(e.target.value);
-              }}
-            />
-          </div>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
+      <Card title="Audit log" bordered={false} style={{ marginTop: 16 }}>
+        <FilterBar>
+          <Input
+            allowClear
+            placeholder="Resource type"
+            value={auditResourceType}
+            onChange={(e) => {
+              setAuditPage(1);
+              setAuditResourceType(e.target.value);
+            }}
+            style={{ width: 180 }}
+          />
+          <Input
+            allowClear
+            placeholder="Action contains"
+            value={auditAction}
+            onChange={(e) => {
+              setAuditPage(1);
+              setAuditAction(e.target.value);
+            }}
+            style={{ width: 180 }}
+          />
+          <Button
             disabled={auditRows.length === 0}
             onClick={downloadCsv}
           >
             Export page to CSV
-          </button>
-        </div>
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Action</th>
-                <th>Resource</th>
-                <th>Actor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {auditRows.map((row) => (
-                <tr key={row.id}>
-                  <td>{new Date(row.createdAt).toLocaleString()}</td>
-                  <td>{row.action}</td>
-                  <td className="ui-muted">
-                    {row.resourceType}
-                    {row.resourceId ? ` · ${row.resourceId.slice(0, 8)}…` : ''}
-                  </td>
-                  <td className="ui-muted">
-                    {row.actorUserId?.slice(0, 8) ?? '—'}…
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {auditTotal > 25 ? (
-          <div className="ui-pagination">
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={auditPage <= 1}
-              onClick={() => setAuditPage((p) => p - 1)}
-            >
-              ‹ Previous
-            </button>
-            <span className="ui-muted">
-              Page {auditPage} · {auditTotal} events
-            </span>
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={auditPage * 25 >= auditTotal}
-              onClick={() => setAuditPage((p) => p + 1)}
-            >
-              Next ›
-            </button>
-          </div>
+          </Button>
+        </FilterBar>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={auditLoading}
+          columns={auditColumns}
+          dataSource={auditRows}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+
+        {auditTotal > AUDIT_PAGE_SIZE ? (
+          <Pagination
+            style={{ marginTop: 16 }}
+            current={auditPage}
+            pageSize={AUDIT_PAGE_SIZE}
+            total={auditTotal}
+            showSizeChanger={false}
+            onChange={(p) => setAuditPage(p)}
+            showTotal={(total) => `Page ${auditPage} · ${total} events`}
+          />
         ) : null}
-      </section>
+      </Card>
     </>
   );
 }

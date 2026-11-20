@@ -1,5 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Form,
+  Input,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listBudgetAccounts } from '../../api/budget-accounts';
 import { listItems } from '../../api/items';
 import type { ItemMaster } from '../../types/item';
@@ -10,7 +23,6 @@ import {
 } from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
-import '../../components/ui/ui.css';
 
 type LineDraft = {
   lineNumber: number;
@@ -119,8 +131,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
     );
   }
 
-  async function onSubmit(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onSubmit(): Promise<void> {
     if (!session?.token || !fiscalPeriodId) return;
     if (lines.some((l) => !l.budgetAccountId || !l.amount)) {
       setError('Each line needs a budget account and amount.');
@@ -151,6 +162,91 @@ export function BuyerCreatePurchaseRequisitionPage() {
     }
   }
 
+  const activeCatalog = useMemo(
+    () => catalogItems.filter((i) => i.status === 'active'),
+    [catalogItems],
+  );
+
+  const lineColumns: TableColumnsType<LineDraft> = useMemo(
+    () => [
+      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      {
+        title: 'Catalog item',
+        key: 'item',
+        width: 220,
+        render: (_, line, index) => (
+          <Select
+            value={line.itemMasterId || undefined}
+            onChange={(v) => onItemPick(index, v ?? '')}
+            allowClear
+            placeholder="Free text"
+            options={[
+              { value: '', label: '— Free text —' },
+              ...activeCatalog.map((i) => ({
+                value: i.id,
+                label: `${i.itemCode} — ${i.name}`,
+              })),
+            ]}
+            style={{ width: '100%' }}
+          />
+        ),
+      },
+      {
+        title: 'Budget account',
+        key: 'budget',
+        width: 220,
+        render: (_, line, index) => (
+          <Select
+            value={line.budgetAccountId || undefined}
+            onChange={(v) =>
+              setLines((prev) =>
+                prev.map((r, i) =>
+                  i === index ? { ...r, budgetAccountId: v } : r,
+                ),
+              )
+            }
+            options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+            style={{ width: '100%' }}
+          />
+        ),
+      },
+      {
+        title: 'Amount',
+        key: 'amount',
+        width: 120,
+        render: (_, line, index) => (
+          <Input
+            value={line.amount}
+            onChange={(e) =>
+              setLines((prev) =>
+                prev.map((r, i) =>
+                  i === index ? { ...r, amount: e.target.value } : r,
+                ),
+              )
+            }
+          />
+        ),
+      },
+      {
+        title: 'Description',
+        key: 'description',
+        render: (_, line, index) => (
+          <Input
+            value={line.description}
+            onChange={(e) =>
+              setLines((prev) =>
+                prev.map((r, i) =>
+                  i === index ? { ...r, description: e.target.value } : r,
+                ),
+              )
+            }
+          />
+        ),
+      },
+    ],
+    [accounts, activeCatalog],
+  );
+
   return (
     <>
       <PageHeader
@@ -158,151 +254,80 @@ export function BuyerCreatePurchaseRequisitionPage() {
         title="New purchase requisition"
         description="Draft with budget-backed lines on an open fiscal period"
         actions={
-          <>
-            <Link to="/buyer/master/items" className="ui-btn ui-btn--ghost">
-              Item catalog
+          <Space wrap>
+            <Link to="/buyer/master/items">
+              <Button>Item catalog</Button>
             </Link>
-            <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
-              Cancel
+            <Link to="/buyer/purchase-requisitions">
+              <Button>Cancel</Button>
             </Link>
-          </>
+          </Space>
         }
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
 
-      <form className="ui-data-panel" onSubmit={(ev) => void onSubmit(ev)}>
-        <div className="ui-form-grid">
-          <label>
-            Fiscal period
-            <select
-              value={fiscalPeriodId}
-              onChange={(e) => setFiscalPeriodId(e.target.value)}
-              required
-            >
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Period {p.periodNumber} ({p.startDate} → {p.endDate})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Title
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-        </div>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
 
-        <div className="ui-table-wrap" style={{ marginTop: '1rem' }}>
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Catalog item</th>
-                <th>Budget account</th>
-                <th>Amount</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line, index) => (
-                <tr key={line.lineNumber}>
-                  <td>{line.lineNumber}</td>
-                  <td>
-                    <select
-                      value={line.itemMasterId}
-                      onChange={(e) => onItemPick(index, e.target.value)}
-                    >
-                      <option value="">— Free text —</option>
-                      {catalogItems
-                        .filter((i) => i.status === 'active')
-                        .map((i) => (
-                          <option key={i.id} value={i.id}>
-                            {i.itemCode} — {i.name}
-                          </option>
-                        ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select
-                      value={line.budgetAccountId}
-                      onChange={(e) =>
-                        setLines((prev) =>
-                          prev.map((r, i) =>
-                            i === index
-                              ? { ...r, budgetAccountId: e.target.value }
-                              : r,
-                          ),
-                        )
-                      }
-                    >
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      value={line.amount}
-                      onChange={(e) =>
-                        setLines((prev) =>
-                          prev.map((r, i) =>
-                            i === index ? { ...r, amount: e.target.value } : r,
-                          ),
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      value={line.description}
-                      onChange={(e) =>
-                        setLines((prev) =>
-                          prev.map((r, i) =>
-                            i === index
-                              ? { ...r, description: e.target.value }
-                              : r,
-                          ),
-                        )
-                      }
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
-            onClick={addLine}
+      <Card bordered={false}>
+        <Form layout="vertical" onFinish={() => void onSubmit()}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 16,
+            }}
           >
-            Add line
-          </button>
-          <label>
-            <input
-              type="checkbox"
+            <Form.Item label="Fiscal period" required>
+              <Select
+                value={fiscalPeriodId || undefined}
+                onChange={setFiscalPeriodId}
+                options={periods.map((p) => ({
+                  value: p.id,
+                  label: `Period ${p.periodNumber} (${p.startDate} → ${p.endDate})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item label="Title">
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Optional"
+              />
+            </Form.Item>
+          </div>
+
+          <Typography.Title level={5} style={{ marginTop: 16 }}>
+            Lines
+          </Typography.Title>
+          <Table
+            rowKey="lineNumber"
+            size="middle"
+            pagination={false}
+            columns={lineColumns}
+            dataSource={lines}
+            scroll={{ x: 'max-content' }}
+          />
+
+          <Space style={{ marginTop: 16 }} wrap>
+            <Button onClick={addLine}>Add line</Button>
+            <Checkbox
               checked={alsoSubmit}
               onChange={(e) => setAlsoSubmit(e.target.checked)}
-            />{' '}
-            Submit for approval after save
-          </label>
-          <button
-            type="submit"
-            className="ui-btn ui-btn--primary"
-            disabled={busy || periods.length === 0}
-          >
-            {busy ? 'Saving…' : 'Create requisition'}
-          </button>
-        </div>
-      </form>
+            >
+              Submit for approval after save
+            </Checkbox>
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={busy}
+              disabled={periods.length === 0}
+            >
+              Create requisition
+            </Button>
+          </Space>
+        </Form>
+      </Card>
     </>
   );
 }

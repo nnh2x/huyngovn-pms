@@ -1,0 +1,24 @@
+{
+  "name": "@pms/ui-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright UI agent — tour & auto-click explorer for PMS",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/run.ts",
+    "bootstrap": "tsx src/bootstrap-tenant.ts",
+    "test": "tsx src/smoke-test.ts",
+    "install:browsers": "PLAYWRIGHT_BROWSERS_PATH=../../.playwright-browsers playwright install chromium"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^24.19.2",
+    "playwright": "^1.49.1",
+    "tsx": "^4.19.2",
+    "typescript": "~5.7.2"
+  }
+}

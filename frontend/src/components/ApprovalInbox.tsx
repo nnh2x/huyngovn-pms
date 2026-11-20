@@ -1,7 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Flex,
+  Input,
+  Row,
+  Space,
+  Table,
+  Tag,
+  Timeline,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { apiFetch } from '../api/client';
-import { Badge } from './ui/Badge';
+import { FilterBar } from './layout/FilterBar';
+import { StatusTag } from './layout/StatusTag';
 import { StatCard } from './ui/StatCard';
 import { TabStrip } from './ui/TabStrip';
 import type {
@@ -9,8 +26,6 @@ import type {
   ApprovalInstance,
   ApprovalTask,
 } from '../types/approval';
-import './ui/ui.css';
-import '../styles/legacy-inbox.css';
 
 type AuthSession = {
   token: string;
@@ -201,6 +216,35 @@ export function ApprovalInbox({
   const docHref =
     detail && documentLink(detail.documentType, detail.documentId);
 
+  const columns: TableColumnsType<ApprovalTask> = [
+    {
+      title: 'Approval task',
+      key: 'task',
+      render: (_, task) => (
+        <Button type="link" onClick={() => void openTask(task)}>
+          Step {task.stepIndex} · {task.approverRole}
+        </Button>
+      ),
+    },
+    {
+      title: 'Source document',
+      key: 'instance',
+      render: (_, task) => (
+        <Typography.Text type="secondary">
+          Instance {task.instanceId.slice(0, 8)}…
+        </Typography.Text>
+      ),
+    },
+    { title: 'Approver role', dataIndex: 'approverRole', key: 'role' },
+    { title: 'Step', dataIndex: 'stepIndex', key: 'step', width: 72 },
+    {
+      title: 'Decision status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+  ];
+
   if (variant === 'legacy') {
     return (
       <LegacyInboxLayout
@@ -225,25 +269,17 @@ export function ApprovalInbox({
   }
 
   return (
-    <div className="approval-inbox">
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {!embedded ? (
-        <header className="approval-inbox__standalone-header">
-          <p className="ui-muted">
+        <Flex justify="space-between" align="center">
+          <Typography.Text type="secondary">
             Signed in as <strong>{session.email}</strong>
-          </p>
-          <div className="ui-page-header__actions">
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              onClick={() => void loadInbox()}
-            >
-              Refresh
-            </button>
-            <button type="button" className="ui-btn ui-btn--ghost" onClick={onSignOut}>
-              Sign out
-            </button>
-          </div>
-        </header>
+          </Typography.Text>
+          <Space>
+            <Button onClick={() => void loadInbox()}>Refresh</Button>
+            <Button onClick={onSignOut}>Sign out</Button>
+          </Space>
+        </Flex>
       ) : null}
 
       <TabStrip
@@ -254,206 +290,162 @@ export function ApprovalInbox({
         }
       />
 
-      <div className="ui-grid-4">
+      <Row gutter={[16, 16]}>
         {kpis.map((k) => (
-          <StatCard key={k.label} label={k.label} value={k.value} hint={k.hint} />
+          <Col xs={24} sm={12} lg={6} key={k.label}>
+            <StatCard label={k.label} value={k.value} hint={k.hint} />
+          </Col>
         ))}
-      </div>
+      </Row>
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
+      {error ? <Alert type="error" message={error} showIcon /> : null}
 
-      <section className="ui-data-panel approval-inbox__panel">
-        <div className="ui-data-panel__controls">
-          <label className="ui-search-surface">
-            <span aria-hidden="true">⌕</span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by document, owner or reference…"
-              aria-label="Search approval tasks"
-              disabled={activeTab === 'history'}
-            />
-          </label>
-          <button
-            type="button"
-            className="ui-chip ui-chip--neutral"
-            onClick={() => void loadInbox()}
-          >
-            Refresh
-          </button>
-        </div>
+      <Card bordered={false}>
+        <FilterBar>
+          <Input.Search
+            allowClear
+            placeholder="Search by document, owner or reference…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            disabled={activeTab === 'history'}
+            style={{ minWidth: 240, maxWidth: 360 }}
+          />
+          <Button onClick={() => void loadInbox()}>Refresh</Button>
+        </FilterBar>
 
-        {loading ? <p className="ui-muted">Loading…</p> : null}
         {activeTab === 'history' ? (
-          <p className="ui-muted">
+          <Typography.Text type="secondary">
             Completed decisions will appear here when audit/history API is
             wired (out of scope for PMS-89).
-          </p>
-        ) : null}
-        {!loading && activeTab !== 'history' && filteredInbox.length === 0 ? (
-          <p className="ui-muted">No pending approvals in this queue.</p>
-        ) : null}
-
-        {activeTab !== 'history' ? (
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Approval task</th>
-                  <th>Source document</th>
-                  <th>Approver role</th>
-                  <th>Step</th>
-                  <th>Decision status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredInbox.map((task) => (
-                  <tr
-                    key={task.id}
-                    className={
-                      selectedTaskId === task.id
-                        ? 'approval-inbox__row is-selected'
-                        : 'approval-inbox__row'
-                    }
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className="approval-inbox__row-btn"
-                        onClick={() => void openTask(task)}
-                      >
-                        Step {task.stepIndex} · {task.approverRole}
-                      </button>
-                    </td>
-                    <td className="ui-muted">
-                      Instance {task.instanceId.slice(0, 8)}…
-                    </td>
-                    <td>{task.approverRole}</td>
-                    <td>{task.stepIndex}</td>
-                    <td>
-                      <Badge status={task.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="ui-data-panel approval-inbox__decision">
-        <h2 className="ui-section-title">Approval decision detail</h2>
-        {!detail || !selectedTask ? (
-          <p className="ui-muted">Select a task to review document context.</p>
+          </Typography.Text>
         ) : (
-          <>
-            <div className="approval-inbox__stages" aria-label="Workflow steps">
+          <Table
+            rowKey="id"
+            size="middle"
+            loading={loading}
+            columns={columns}
+            dataSource={filteredInbox}
+            rowClassName={(row) =>
+              selectedTaskId === row.id ? 'ant-table-row-selected' : ''
+            }
+            locale={{
+              emptyText: <Empty description="No pending approvals in this queue" />,
+            }}
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+          />
+        )}
+      </Card>
+
+      <Card title="Approval decision detail" bordered={false}>
+        {!detail || !selectedTask ? (
+          <Typography.Text type="secondary">
+            Select a task to review document context.
+          </Typography.Text>
+        ) : (
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Space wrap aria-label="Workflow steps">
               {detail.tasks.map((t) => (
-                <div key={t.id} className="approval-inbox__stage">
-                  <span className="ui-chip ui-chip--brand">
-                    {String(t.stepIndex).padStart(2, '0')}
-                  </span>
-                  <span>{t.approverRole}</span>
-                  <Badge status={t.status} />
-                </div>
+                <Tag key={t.id}>
+                  {String(t.stepIndex).padStart(2, '0')} · {t.approverRole}{' '}
+                  <StatusTag status={t.status} />
+                </Tag>
               ))}
-            </div>
-            <div className="approval-inbox__context">
-              <article className="approval-inbox__context-card">
-                <p className="approval-inbox__context-label">Source document</p>
-                <p className="approval-inbox__context-title">
-                  {formatDocumentLabel(
-                    detail.documentType,
-                    detail.documentId,
-                  )}
-                </p>
-                <p className="ui-muted">
-                  Workflow {detail.workflowName} · amount {detail.amount}
-                </p>
-                {docHref ? (
-                  <Link to={docHref} className="ui-btn ui-btn--ghost">
-                    Open document
-                  </Link>
-                ) : null}
-              </article>
-              <article className="approval-inbox__context-card">
-                <p className="approval-inbox__context-label">
-                  Approver eligibility
-                </p>
-                <p className="ui-muted">
-                  Role {selectedTask.approverRole}
-                  {selectedTask.delegatedToRole
-                    ? ` · delegated to ${selectedTask.delegatedToRole}`
-                    : ''}
-                </p>
-                <span className="ui-chip ui-chip--brand">
-                  {canAct
-                    ? 'Awaiting authorized decision'
-                    : 'View only'}
-                </span>
-              </article>
-            </div>
+            </Space>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Card size="small" title="Source document" bordered={false}>
+                  <Typography.Paragraph>
+                    {formatDocumentLabel(detail.documentType, detail.documentId)}
+                  </Typography.Paragraph>
+                  <Typography.Text type="secondary">
+                    Workflow {detail.workflowName} · amount {detail.amount}
+                  </Typography.Text>
+                  {docHref ? (
+                    <div style={{ marginTop: 8 }}>
+                      <Link to={docHref}>
+                        <Button size="small">Open document</Button>
+                      </Link>
+                    </div>
+                  ) : null}
+                </Card>
+              </Col>
+              <Col xs={24} md={12}>
+                <Card size="small" title="Approver eligibility" bordered={false}>
+                  <Typography.Text type="secondary">
+                    Role {selectedTask.approverRole}
+                    {selectedTask.delegatedToRole
+                      ? ` · delegated to ${selectedTask.delegatedToRole}`
+                      : ''}
+                  </Typography.Text>
+                  <div style={{ marginTop: 8 }}>
+                    <Tag color={canAct ? 'processing' : 'default'}>
+                      {canAct
+                        ? 'Awaiting authorized decision'
+                        : 'View only'}
+                    </Tag>
+                  </div>
+                </Card>
+              </Col>
+            </Row>
 
             {events.length > 0 ? (
-              <ul className="approval-inbox__timeline">
-                {events.map((ev) => (
-                  <li key={ev.id}>
-                    <strong>{ev.actionType}</strong>
-                    {ev.comment ? ` — ${ev.comment}` : ''}
-                    <time className="ui-muted">
-                      {new Date(ev.createdAt).toLocaleString()}
-                    </time>
-                  </li>
-                ))}
-              </ul>
+              <Timeline
+                items={events.map((ev) => ({
+                  key: ev.id,
+                  children: (
+                    <>
+                      <Typography.Text strong>{ev.actionType}</Typography.Text>
+                      {ev.comment ? ` — ${ev.comment}` : ''}
+                      <br />
+                      <Typography.Text type="secondary">
+                        {new Date(ev.createdAt).toLocaleString()}
+                      </Typography.Text>
+                    </>
+                  ),
+                }))}
+              />
             ) : null}
 
-            <label className="ui-field approval-inbox__comment">
-              <span>Decision comment</span>
-              <textarea
+            <div>
+              <Typography.Text>Decision comment</Typography.Text>
+              <Input.TextArea
+                rows={3}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                rows={3}
                 placeholder="Required for return / reject"
+                style={{ marginTop: 8 }}
               />
-            </label>
+            </div>
 
             {canAct ? (
-              <div className="approval-inbox__actions">
-                <button
-                  type="button"
-                  className="ui-btn ui-btn--primary"
-                  disabled={actionBusy}
+              <Space>
+                <Button
+                  type="primary"
+                  loading={actionBusy}
                   onClick={() => void runAction('approve')}
                 >
                   Approve
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn ui-btn--ghost"
-                  disabled={actionBusy}
-                  onClick={() => void runAction('return')}
-                >
+                </Button>
+                <Button loading={actionBusy} onClick={() => void runAction('return')}>
                   Return for changes
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn ui-btn--danger"
-                  disabled={actionBusy}
+                </Button>
+                <Button
+                  danger
+                  loading={actionBusy}
                   onClick={() => void runAction('reject')}
                 >
                   Reject
-                </button>
-              </div>
+                </Button>
+              </Space>
             ) : null}
-          </>
+          </Space>
         )}
-      </section>
-    </div>
+      </Card>
+    </Space>
   );
 }
 
-/** Standalone / legacy two-column layout (pre–Figma v2). */
 function LegacyInboxLayout({
   session,
   embedded,
@@ -490,141 +482,121 @@ function LegacyInboxLayout({
   canAct: boolean;
 }) {
   return (
-    <div className="workspace">
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {!embedded ? (
-        <header className="workspace-header">
+        <Flex justify="space-between" align="flex-start">
           <div>
-            <p className="eyebrow">Approval inbox</p>
-            <h1>Pending tasks</h1>
-            <p className="lede">
+            <Typography.Text type="secondary">Approval inbox</Typography.Text>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              Pending tasks
+            </Typography.Title>
+            <Typography.Text>
               Signed in as <strong>{session.email}</strong>
-            </p>
+            </Typography.Text>
           </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              onClick={() => void onRefresh()}
-            >
-              Refresh
-            </button>
-            <button type="button" className="ui-btn ui-btn--ghost" onClick={onSignOut}>
-              Sign out
-            </button>
-          </div>
-        </header>
+          <Space>
+            <Button onClick={() => void onRefresh()}>Refresh</Button>
+            <Button onClick={onSignOut}>Sign out</Button>
+          </Space>
+        </Flex>
       ) : (
-        <div className="ui-page-header__actions" style={{ marginBottom: '0.75rem' }}>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
-            onClick={() => void onRefresh()}
-          >
-            Refresh
-          </button>
-        </div>
+        <Button onClick={() => void onRefresh()}>Refresh</Button>
       )}
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      <div className="inbox-grid">
-        <section className="panel">
-          <h2>Your queue</h2>
-          {loading ? <p className="ui-muted">Loading…</p> : null}
-          {!loading && inbox.length === 0 ? (
-            <p className="ui-muted">No pending approvals.</p>
-          ) : null}
-          <ul className="task-list">
-            {inbox.map((task) => (
-              <li key={task.id}>
-                <button
-                  type="button"
-                  className={
-                    selectedTaskId === task.id ? 'task active' : 'task'
-                  }
-                  onClick={() => void onOpenTask(task)}
-                >
-                  <span className="task-title">
-                    Step {task.stepIndex} · {task.approverRole}
-                  </span>
-                  <span className="task-meta">
-                    Instance {task.instanceId.slice(0, 8)}…
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="panel detail">
-          <h2>Detail</h2>
-          {!detail ? (
-            <p className="ui-muted">Select a task.</p>
-          ) : (
-            <>
-              <dl className="ui-dl">
-                <div>
-                  <dt>Workflow</dt>
-                  <dd>{detail.workflowName}</dd>
-                </div>
-                <div>
-                  <dt>Document</dt>
-                  <dd>
-                    {detail.documentType} / {detail.documentId.slice(0, 8)}…
-                  </dd>
-                </div>
-                <div>
-                  <dt>Status</dt>
-                  <dd>{detail.status}</dd>
-                </div>
-              </dl>
-              {events.length > 0 ? (
-                <ul className="approval-inbox__timeline">
-                  {events.map((ev) => (
-                    <li key={ev.id}>
-                      <strong>{ev.actionType}</strong>
-                      {ev.comment ? ` — ${ev.comment}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {canAct ? (
-                <div className="action-box">
-                  <textarea
-                    value={comment}
-                    onChange={(e) => onComment(e.target.value)}
-                    rows={2}
-                    placeholder="Comment"
+      {error ? <Alert type="error" message={error} showIcon /> : null}
+      <Row gutter={16}>
+        <Col xs={24} lg={10}>
+          <Card title="Your queue" bordered={false}>
+            {loading ? (
+              <Typography.Text type="secondary">Loading…</Typography.Text>
+            ) : null}
+            {!loading && inbox.length === 0 ? (
+              <Empty description="No pending approvals" />
+            ) : (
+              <Space direction="vertical" style={{ width: '100%' }}>
+                {inbox.map((task) => (
+                  <Button
+                    key={task.id}
+                    type={selectedTaskId === task.id ? 'primary' : 'default'}
+                    block
+                    style={{ height: 'auto', textAlign: 'left' }}
+                    onClick={() => void onOpenTask(task)}
+                  >
+                    <div>Step {task.stepIndex} · {task.approverRole}</div>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      Instance {task.instanceId.slice(0, 8)}…
+                    </Typography.Text>
+                  </Button>
+                ))}
+              </Space>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={14}>
+          <Card title="Detail" bordered={false}>
+            {!detail ? (
+              <Typography.Text type="secondary">Select a task.</Typography.Text>
+            ) : (
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Typography.Text>
+                  <strong>Workflow:</strong> {detail.workflowName}
+                </Typography.Text>
+                <Typography.Text>
+                  <strong>Document:</strong> {detail.documentType} /{' '}
+                  {detail.documentId.slice(0, 8)}…
+                </Typography.Text>
+                <Typography.Text>
+                  <strong>Status:</strong> <StatusTag status={detail.status} />
+                </Typography.Text>
+                {events.length > 0 ? (
+                  <Timeline
+                    items={events.map((ev) => ({
+                      key: ev.id,
+                      children: (
+                        <>
+                          <Typography.Text strong>{ev.actionType}</Typography.Text>
+                          {ev.comment ? ` — ${ev.comment}` : ''}
+                        </>
+                      ),
+                    }))}
                   />
-                  <div className="approval-inbox__actions">
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn--primary"
-                      disabled={actionBusy}
-                      onClick={() => void onRunAction('approve')}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn--ghost"
-                      disabled={actionBusy}
-                      onClick={() => void onRunAction('return')}
-                    >
-                      Return
-                    </button>
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn--danger"
-                      disabled={actionBusy}
-                      onClick={() => void onRunAction('reject')}
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-            </>
-          )}
-        </section>
-      </div>
-    </div>
+                ) : null}
+                {canAct ? (
+                  <>
+                    <Input.TextArea
+                      value={comment}
+                      onChange={(e) => onComment(e.target.value)}
+                      rows={2}
+                      placeholder="Comment"
+                    />
+                    <Space>
+                      <Button
+                        type="primary"
+                        loading={actionBusy}
+                        onClick={() => void onRunAction('approve')}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        loading={actionBusy}
+                        onClick={() => void onRunAction('return')}
+                      >
+                        Return
+                      </Button>
+                      <Button
+                        danger
+                        loading={actionBusy}
+                        onClick={() => void onRunAction('reject')}
+                      >
+                        Reject
+                      </Button>
+                    </Space>
+                  </>
+                ) : null}
+              </Space>
+            )}
+          </Card>
+        </Col>
+      </Row>
+    </Space>
   );
 }

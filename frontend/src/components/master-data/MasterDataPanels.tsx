@@ -58,9 +58,23 @@ import {
   setEmployeeAccountStatus,
   upsertEmployeeProfile,
 } from '../../api/employees';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../ui/Badge';
-import '../../components/ui/ui.css';
 
 function useToken() {
   const { session } = useAuth();
@@ -156,27 +170,22 @@ export function MasterDataUomPanel() {
           r.code,
           r.name,
           <Badge key={r.id} status={r.status} />,
-          <button
+          <Button
             key={`${r.id}-t`}
-            type="button"
-            className="ui-btn ui-btn--ghost"
+            type="default"
             disabled={busy}
             onClick={() => void toggleUom(r.id, r.status)}
           >
             {r.status === 'active' ? 'Inactivate' : 'Activate'}
-          </button>,
+          </Button>,
         ])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add UOM
-        </button>
+        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add UOM</Button>
       </MiniForm>
-      <h3 className="ui-section-title" style={{ marginTop: '1.5rem' }}>
-        Conversions
-      </h3>
+      <SectionTitle>Conversions</SectionTitle>
       <DataTable
         headers={['From', 'To', 'Factor']}
         rows={conversions.map((c) => [
@@ -186,32 +195,10 @@ export function MasterDataUomPanel() {
         ])}
       />
       <MiniForm onSubmit={submitConversion} busy={busy}>
-        <select value={fromUomId} onChange={(e) => setFromUomId(e.target.value)} required>
-          {rows.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.code}
-            </option>
-          ))}
-        </select>
-        <select value={toUomId} onChange={(e) => setToUomId(e.target.value)} required>
-          {rows.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.code}
-            </option>
-          ))}
-        </select>
-        <input
-          type="number"
-          step="any"
-          min={0}
-          placeholder="Factor"
-          value={factor}
-          onChange={(e) => setFactor(e.target.value)}
-          required
-        />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add conversion
-        </button>
+        <Select value={fromUomId} onChange={setFromUomId} style={{ minWidth: 100 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+        <Select value={toUomId} onChange={setToUomId} style={{ minWidth: 100 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+        <InputNumber min={0} placeholder="Factor" value={Number(factor) || 0} onChange={(v) => setFactor(v != null ? String(v) : '1')} style={{ minWidth: 100 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add conversion</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -272,13 +259,11 @@ export function MasterDataLocationsPanel() {
         ])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <input placeholder="Address" value={address} onChange={(e) => setAddress(e.target.value)} required />
-        <input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add location
-        </button>
+        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Address" value={address} onChange={(e) => setAddress(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} required style={{ minWidth: 120 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add location</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -324,11 +309,9 @@ export function MasterDataCostCentersPanel() {
         rows={rows.map((r) => [r.code, r.name, <Badge key={r.id} status={r.status} />])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add cost center
-        </button>
+        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add cost center</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -376,15 +359,10 @@ export function MasterDataOrgPanel() {
         rows={rows.map((r) => [r.type, r.code, r.name])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-          <option value="department">Department</option>
-          <option value="branch">Branch</option>
-        </select>
-        <input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add unit
-        </button>
+        <Select value={type} onChange={(v) => setType(v as typeof type)} style={{ minWidth: 140 }} options={[{ value: 'department', label: 'Department' }, { value: 'branch', label: 'Branch' }]} />
+        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add unit</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -482,34 +460,23 @@ export function MasterDataFiscalBudgetPanel() {
         ])}
       />
       <MiniForm onSubmit={submitYear} busy={busy}>
-        <input placeholder="Year code (FY2026)" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required />
-        <input type="date" value={fyStart} onChange={(e) => setFyStart(e.target.value)} required />
-        <input type="date" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Create fiscal year
-        </button>
+        <Input placeholder="Year code (FY2026)" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input type="date" value={fyStart} onChange={(e) => setFyStart(e.target.value)} required />
+        <Input type="date" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} required />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Create fiscal year</Button>
       </MiniForm>
-      <label className="ui-field">
-        Open period
-        <select value={periodId} onChange={(e) => setPeriodId(e.target.value)}>
-          {openPeriods.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Form.Item label="Open period" style={{ marginTop: 16, maxWidth: 320 }}>
+        <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
+      </Form.Item>
       <DataTable
         headers={['Code', 'Name']}
         rows={accounts.map((a) => [a.code, a.name])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <input placeholder="Budget code" value={code} onChange={(e) => setCode(e.target.value)} required />
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <input placeholder="Threshold" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy || !periodId}>
-          Add budget account
-        </button>
+        <Input placeholder="Budget code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Input placeholder="Threshold" value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ minWidth: 120 }} />
+        <Button type="primary" htmlType="submit" disabled={busy || !periodId} loading={busy}>Add budget account</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -586,51 +553,27 @@ export function MasterDataCompanyPanel() {
   return (
     <MasterPanel title="Company profile (PMS-20)" error={error}>
       {missing && !profile ? (
-        <form className="ui-form-grid" onSubmit={(e) => void createProfile(e)}>
-          <p className="ui-muted">No company profile yet — create one for this tenant.</p>
-          <label>
-            Legal name
-            <input value={legalName} onChange={(e) => setLegalName(e.target.value)} required />
-          </label>
-          <label>
-            Tax ID
-            <input value={taxId} onChange={(e) => setTaxId(e.target.value)} required />
-          </label>
-          <label>
-            Address
-            <input value={address} onChange={(e) => setAddress(e.target.value)} required />
-          </label>
-          <label>
-            City
-            <input value={city} onChange={(e) => setCity(e.target.value)} required />
-          </label>
-          <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-            Create company profile
-          </button>
+        <form onSubmit={(e) => void createProfile(e)} style={{ maxWidth: 480 }}>
+          <Form layout="vertical" component={false}>
+            <Typography.Text type="secondary">No company profile yet — create one for this tenant.</Typography.Text>
+            <Form.Item label="Legal name" required><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
+            <Form.Item label="Tax ID" required><Input value={taxId} onChange={(e) => setTaxId(e.target.value)} /></Form.Item>
+            <Form.Item label="Address" required><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Form.Item>
+            <Form.Item label="City" required><Input value={city} onChange={(e) => setCity(e.target.value)} /></Form.Item>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>Create company profile</Button>
+          </Form>
         </form>
       ) : !profile ? (
-        <p className="ui-muted">Loading…</p>
+        <Typography.Text type="secondary">Loading…</Typography.Text>
       ) : (
-        <form className="ui-form-grid" onSubmit={(e) => void save(e)}>
-          <label>
-            Legal name
-            <input value={legalName} onChange={(e) => setLegalName(e.target.value)} />
-          </label>
-          <label>
-            Tax ID
-            <input value={taxId} onChange={(e) => setTaxId(e.target.value)} />
-          </label>
-          <label>
-            Address
-            <input value={address} onChange={(e) => setAddress(e.target.value)} />
-          </label>
-          <label>
-            City
-            <input value={city} onChange={(e) => setCity(e.target.value)} />
-          </label>
-          <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
+        <form onSubmit={(e) => void save(e)} style={{ maxWidth: 480 }}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label="Legal name"><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
+            <Form.Item label="Tax ID"><Input value={taxId} onChange={(e) => setTaxId(e.target.value)} /></Form.Item>
+            <Form.Item label="Address"><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Form.Item>
+            <Form.Item label="City"><Input value={city} onChange={(e) => setCity(e.target.value)} /></Form.Item>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          </Form>
         </form>
       )}
     </MasterPanel>
@@ -676,31 +619,16 @@ export function MasterDataProcurementConfigPanel() {
   return (
     <MasterPanel title="Procurement config (PMS-30)" error={error}>
       {cfg ? (
-        <form className="ui-form-grid" onSubmit={(e) => void save(e)}>
-          <label>
-            Default currency
-            <input
-              maxLength={3}
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-            />
-          </label>
-          <label>
-            Payment terms (days)
-            <input
-              type="number"
-              min={0}
-              value={paymentDays}
-              onChange={(e) => setPaymentDays(e.target.value)}
-            />
-          </label>
-          <p className="ui-muted">Incoterm: {cfg.defaultIncoterm}</p>
-          <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-            Save defaults
-          </button>
+        <form onSubmit={(e) => void save(e)} style={{ maxWidth: 480 }}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label="Default currency"><Input maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></Form.Item>
+            <Form.Item label="Payment terms (days)"><InputNumber min={0} value={Number(paymentDays)} onChange={(v) => setPaymentDays(v != null ? String(v) : '0')} style={{ width: '100%' }} /></Form.Item>
+            <Typography.Text type="secondary">Incoterm: {cfg.defaultIncoterm}</Typography.Text>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy} style={{ marginTop: 16 }}>Save defaults</Button>
+          </Form>
         </form>
       ) : (
-        <p className="ui-muted">Loading…</p>
+        <Typography.Text type="secondary">Loading…</Typography.Text>
       )}
     </MasterPanel>
   );
@@ -790,52 +718,26 @@ export function MasterDataEmployeesPanel() {
           r.email,
           r.jobTitle ?? '—',
           <Badge key={`${r.id}-st`} status={r.accountStatus} />,
-          <button
+          <Button
             key={`${r.id}-btn`}
-            type="button"
-            className="ui-btn ui-btn--ghost"
+            type="default"
             disabled={busy}
             onClick={() => void toggleStatus(r.userId, r.accountStatus)}
           >
             {r.accountStatus === 'active' ? 'Deactivate' : 'Activate'}
-          </button>,
+          </Button>,
         ])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <label className="ui-field">
-          User
-          <select value={userId} onChange={(e) => setUserId(e.target.value)} required>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.email} ({u.role})
-              </option>
-            ))}
-          </select>
-        </label>
-        <input
-          placeholder="Employee code"
-          value={employeeCode}
-          onChange={(e) => setEmployeeCode(e.target.value)}
-          required
-        />
-        <input
-          placeholder="Full name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          required
-        />
-        <input
-          placeholder="Job title (optional)"
-          value={jobTitle}
-          onChange={(e) => setJobTitle(e.target.value)}
-        />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Save profile
-        </button>
+        <Form.Item label="User" style={{ marginBottom: 0 }}>
+          <Select value={userId} onChange={setUserId} style={{ minWidth: 220 }} options={users.map((u) => ({ value: u.id, label: `${u.email} (${u.role})` }))} />
+        </Form.Item>
+        <Input placeholder="Employee code" value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} required style={{ minWidth: 140 }} />
+        <Input placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={{ minWidth: 140 }} />
+        <Input placeholder="Job title (optional)" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} style={{ minWidth: 140 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Save profile</Button>
       </MiniForm>
-      <h3 className="ui-section-title" style={{ marginTop: '1.5rem' }}>
-        Approval delegations
-      </h3>
+      <SectionTitle>Approval delegations</SectionTitle>
       <DataTable
         headers={['Delegator', 'Delegate', 'Start', 'End', 'Scope']}
         rows={delegations.map((d) => [
@@ -870,25 +772,11 @@ export function MasterDataEmployeesPanel() {
         }}
         busy={busy}
       >
-        <select value={delegatorId} onChange={(e) => setDelegatorId(e.target.value)} required>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              Delegator: {u.email}
-            </option>
-          ))}
-        </select>
-        <select value={delegateId} onChange={(e) => setDelegateId(e.target.value)} required>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              Delegate: {u.email}
-            </option>
-          ))}
-        </select>
-        <input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
-        <input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Add delegation
-        </button>
+        <Select value={delegatorId} onChange={setDelegatorId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: `Delegator: ${u.email}` }))} />
+        <Select value={delegateId} onChange={setDelegateId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: `Delegate: ${u.email}` }))} />
+        <Input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
+        <Input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add delegation</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -987,103 +875,59 @@ export function MasterDataApprovalWorkflowsPanel() {
           r.name,
           String(r.version),
           <Badge key={r.id} status={r.status} />,
-          <span key={`${r.id}-actions`} style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              onClick={() => setDetailId(r.id)}
-            >
+          <Space key={`${r.id}-actions`} wrap size="small">
+            <Button type="default" onClick={() => setDetailId(r.id)}>
               Steps
-            </button>
+            </Button>
             {r.status === 'draft' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
-                disabled={busy}
-                onClick={() => void activate(r.id)}
-              >
+              <Button type="primary" disabled={busy} onClick={() => void activate(r.id)}>
                 Activate
-              </button>
+              </Button>
             ) : null}
             {r.status === 'active' || r.status === 'retired' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--ghost"
-                disabled={busy}
-                onClick={() => void bumpVersion(r.id)}
-              >
+              <Button type="default" disabled={busy} onClick={() => void bumpVersion(r.id)}>
                 New version
-              </button>
+              </Button>
             ) : null}
-          </span>,
+          </Space>,
         ])}
       />
       {detail ? (
-        <p className="ui-muted" style={{ marginTop: '0.75rem' }}>
+        <Typography.Text type="secondary" style={{ marginTop: '0.75rem' }}>
           Steps for v{detail.version}:{' '}
           {detail.steps
             .sort((a, b) => a.stepIndex - b.stepIndex)
             .map((s) => `${s.stepIndex}:${s.approverRole}`)
             .join(' → ')}
-        </p>
+        </Typography.Text>
       ) : null}
       <MiniForm onSubmit={submit} busy={busy}>
-        <label className="ui-field">
-          Document type
-          <select
+        <Form.Item label="Document type" style={{ marginBottom: 0 }}>
+          <Select
             value={documentType}
-            onChange={(e) =>
-              setDocumentType(e.target.value as (typeof APPROVAL_DOCUMENT_TYPES)[number])
-            }
-          >
-            {APPROVAL_DOCUMENT_TYPES.map((d) => (
-              <option key={d} value={d}>
-                {d.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <input placeholder="Workflow name" value={name} onChange={(e) => setName(e.target.value)} required />
+            onChange={(v) => setDocumentType(v as (typeof APPROVAL_DOCUMENT_TYPES)[number])}
+            style={{ minWidth: 200 }}
+            options={APPROVAL_DOCUMENT_TYPES.map((d) => ({ value: d, label: d.replace(/_/g, ' ') }))}
+          />
+        </Form.Item>
+        <Input placeholder="Workflow name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
         {steps.map((step, idx) => (
-          <div key={idx} className="ui-form-grid" style={{ gridColumn: '1 / -1' }}>
-            <input
-              type="number"
-              min={1}
-              value={step.stepIndex}
-              onChange={(e) => {
-                const next = [...steps];
-                next[idx] = { ...next[idx], stepIndex: Number(e.target.value) };
-                setSteps(next);
-              }}
-            />
-            <input
-              placeholder="Approver role"
-              value={step.approverRole}
-              onChange={(e) => {
-                const next = [...steps];
-                next[idx] = { ...next[idx], approverRole: e.target.value };
-                setSteps(next);
-              }}
-              required
-            />
-          </div>
+          <Flex key={idx} gap="small" wrap="wrap" style={{ width: "100%" }}>
+            <InputNumber min={1} value={step.stepIndex} onChange={(v) => { const next = [...steps]; next[idx] = { ...next[idx], stepIndex: v ?? 1 }; setSteps(next); }} />
+            <Input placeholder="Approver role" value={step.approverRole} onChange={(e) => { const next = [...steps]; next[idx] = { ...next[idx], approverRole: e.target.value }; setSteps(next); }} required style={{ minWidth: 140 }} />
+          </Flex>
         ))}
-        <button
-          type="button"
-          className="ui-btn ui-btn--ghost"
+        <Button
+          type="default"
           onClick={() =>
             setSteps((s) => [...s, { stepIndex: s.length + 1, approverRole: 'buyer' }])
           }
         >
           + Step
-        </button>
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Create draft
-        </button>
+        </Button>
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Create draft</Button>
       </MiniForm>
-      <h3 className="ui-section-title" style={{ marginTop: '1.5rem' }}>
-        Match tester
-      </h3>
+      <SectionTitle>Match tester</SectionTitle>
       <MiniForm
         onSubmit={async (e) => {
           e.preventDefault();
@@ -1103,11 +947,9 @@ export function MasterDataApprovalWorkflowsPanel() {
         }}
         busy={busy}
       >
-        <input value={matchAmount} onChange={(e) => setMatchAmount(e.target.value)} placeholder="Amount" />
-        <button type="submit" className="ui-btn ui-btn--ghost" disabled={busy}>
-          Run match
-        </button>
-        {matchResult ? <p className="ui-muted">Result: {matchResult}</p> : null}
+        <Input value={matchAmount} onChange={(e) => setMatchAmount(e.target.value)} placeholder="Amount" style={{ minWidth: 120 }} />
+        <Button type="default" htmlType="submit" disabled={busy}>Run match</Button>
+        {matchResult ? <Typography.Text type="secondary">Result: {matchResult}</Typography.Text> : null}
       </MiniForm>
     </MasterPanel>
   );
@@ -1164,10 +1006,9 @@ export function MasterDataSuppliersPanel() {
           <Badge key={r.id} status={r.status} />,
           r.categories.join(', ') || '—',
           r.status === 'suspended' ? (
-            <button
+            <Button
               key={`${r.id}-on`}
-              type="button"
-              className="ui-btn ui-btn--ghost"
+              type="default"
               disabled={busy}
               onClick={() =>
                 void (async () => {
@@ -1185,12 +1026,11 @@ export function MasterDataSuppliersPanel() {
               }
             >
               Activate
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               key={`${r.id}-off`}
-              type="button"
-              className="ui-btn ui-btn--ghost"
+              type="default"
               disabled={busy}
               onClick={() =>
                 void (async () => {
@@ -1208,29 +1048,15 @@ export function MasterDataSuppliersPanel() {
               }
             >
               Suspend
-            </button>
+            </Button>
           ),
         ])}
       />
       <MiniForm onSubmit={invite} busy={busy}>
-        <input
-          placeholder="Supplier tenant UUID (optional)"
-          value={supplierTenantId}
-          onChange={(e) => setSupplierTenantId(e.target.value)}
-        />
-        <input
-          placeholder="Supplier tax ID (optional)"
-          value={supplierTaxId}
-          onChange={(e) => setSupplierTaxId(e.target.value)}
-        />
-        <input
-          placeholder="Categories (comma-separated)"
-          value={categories}
-          onChange={(e) => setCategories(e.target.value)}
-        />
-        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-          Invite supplier
-        </button>
+        <Input placeholder="Supplier tenant UUID (optional)" value={supplierTenantId} onChange={(e) => setSupplierTenantId(e.target.value)} style={{ minWidth: 180 }} />
+        <Input placeholder="Supplier tax ID (optional)" value={supplierTaxId} onChange={(e) => setSupplierTaxId(e.target.value)} style={{ minWidth: 180 }} />
+        <Input placeholder="Categories (comma-separated)" value={categories} onChange={(e) => setCategories(e.target.value)} style={{ minWidth: 180 }} />
+        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Invite supplier</Button>
       </MiniForm>
     </MasterPanel>
   );
@@ -1246,13 +1072,16 @@ function MasterPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="ui-data-panel">
-      <h2 className="ui-section-title">{title}</h2>
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
+    <Card title={title} bordered={false} style={{ marginBottom: 16 }}>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
       {children}
-    </section>
+    </Card>
   );
 }
+
+type DataTableRow = Record<string, ReactNode> & { key: string };
 
 function DataTable({
   headers,
@@ -1261,28 +1090,27 @@ function DataTable({
   headers: string[];
   rows: (string | ReactNode)[][];
 }) {
+  const columns: TableColumnsType<DataTableRow> = headers.map((h, j) => ({
+    title: h || ' ',
+    key: h || `col-${j}`,
+    dataIndex: `c${j}`,
+    render: (_, record) => record[`c${j}`],
+  }));
+  const dataSource: DataTableRow[] = rows.map((cells, i) => {
+    const row: DataTableRow = { key: String(i) };
+    cells.forEach((cell, j) => {
+      row[`c${j}`] = cell;
+    });
+    return row;
+  });
   return (
-    <div className="ui-table-wrap">
-      <table className="ui-table">
-        <thead>
-          <tr>
-            {headers.map((h) => (
-              <th key={h}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, i) => (
-            <tr key={i}>
-              {cells.map((cell, j) => (
-                <td key={j}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 ? <p className="ui-muted">No rows yet.</p> : null}
-    </div>
+    <Table<DataTableRow>
+      columns={columns}
+      dataSource={dataSource}
+      pagination={false}
+      size="small"
+      locale={{ emptyText: <Empty description="No rows yet." /> }}
+    />
   );
 }
 
@@ -1295,12 +1123,18 @@ function MiniForm({
   busy: boolean;
 }) {
   return (
-    <form
-      className="ui-form-grid"
-      style={{ marginTop: '1rem' }}
-      onSubmit={(e) => void onSubmit(e)}
-    >
-      {children}
+    <form style={{ marginTop: 16 }} onSubmit={(e) => void onSubmit(e)}>
+      <Flex wrap gap="small" align="flex-end">
+        {children}
+      </Flex>
     </form>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <Typography.Title level={5} style={{ marginTop: 24 }}>
+      {children}
+    </Typography.Title>
   );
 }

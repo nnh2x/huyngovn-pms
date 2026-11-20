@@ -45,9 +45,6 @@ import { SupplierPurchaseOrdersPage } from './pages/supplier/SupplierPurchaseOrd
 import { SupplierPurchaseOrderDetailPage } from './pages/supplier/SupplierPurchaseOrderDetailPage';
 import { PortalGate } from './routes/PortalGate';
 import { RequireAuth } from './routes/RequireAuth';
-import './components/ui/ui.css';
-import './pages/shared/page-widgets.css';
-
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 type ApiMeta = { product: string; name: string; version: string };

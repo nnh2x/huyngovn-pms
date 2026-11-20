@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Form, Input, Table } from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   inviteBuyerSupplier,
   listBuyerSuppliers,
@@ -6,19 +8,20 @@ import {
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
-import '../../components/ui/ui.css';
 
 export function BuyerSuppliersPage() {
   const { session } = useAuth();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
-  const [supplierTenantId, setSupplierTenantId] = useState('');
-  const [supplierTaxId, setSupplierTaxId] = useState('');
-  const [categories, setCategories] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [form] = Form.useForm<{
+    supplierTenantId: string;
+    supplierTaxId: string;
+    categories: string;
+  }>();
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -36,29 +39,69 @@ export function BuyerSuppliersPage() {
     void load();
   }, [load]);
 
-  async function onInvite(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  const toggleStatus = useCallback(async (
+    row: BuyerSupplierLink,
+    action: 'activate' | 'suspend',
+  ): Promise<void> => {
     if (!session?.token) return;
     setBusy(true);
+    setError(null);
     try {
-      await inviteBuyerSupplier(session.token, {
-        supplierTenantId: supplierTenantId.trim() || undefined,
-        supplierTaxId: supplierTaxId.trim() || undefined,
-        categories: categories
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean),
-      });
-      setSupplierTenantId('');
-      setSupplierTaxId('');
-      setCategories('');
+      await updateBuyerSupplierStatus(session.token, row.id, action);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invite failed');
+      setError(err instanceof Error ? err.message : 'Update failed');
     } finally {
       setBusy(false);
     }
-  }
+  }, [session?.token, load]);
+
+  const columns: TableColumnsType<BuyerSupplierLink> = useMemo(
+    () => [
+      {
+        title: 'Supplier tenant',
+        dataIndex: 'supplierTenantId',
+        key: 'tenant',
+        render: (id: string) => `${id.slice(0, 8)}…`,
+      },
+      {
+        title: 'Status',
+        dataIndex: 'status',
+        key: 'status',
+        render: (s: string) => <StatusTag status={s} />,
+      },
+      {
+        title: 'Categories',
+        dataIndex: 'categories',
+        key: 'categories',
+        render: (cats: string[]) => cats.join(', ') || '—',
+      },
+      {
+        title: '',
+        key: 'actions',
+        render: (_, row) =>
+          row.status === 'suspended' ? (
+            <Button
+              size="small"
+              disabled={busy}
+              onClick={() => void toggleStatus(row, 'activate')}
+            >
+              Activate
+            </Button>
+          ) : (
+            <Button
+              size="small"
+              danger
+              disabled={busy}
+              onClick={() => void toggleStatus(row, 'suspend')}
+            >
+              Suspend
+            </Button>
+          ),
+      },
+    ],
+    [busy, toggleStatus],
+  );
 
   return (
     <>
@@ -67,106 +110,72 @@ export function BuyerSuppliersPage() {
         title="Buyer–supplier links"
         description="Registered relationships and onboarding status"
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
-      <section className="ui-data-panel">
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Supplier tenant</th>
-                <th>Status</th>
-                <th>Categories</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.supplierTenantId.slice(0, 8)}…</td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>{row.categories.join(', ') || '—'}</td>
-                  <td>
-                    {row.status === 'suspended' ? (
-                      <button
-                        type="button"
-                        className="ui-btn ui-btn--ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          void (async () => {
-                            if (!session?.token) return;
-                            setBusy(true);
-                            try {
-                              await updateBuyerSupplierStatus(session.token, row.id, 'activate');
-                              await load();
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Update failed');
-                            } finally {
-                              setBusy(false);
-                            }
-                          })()
-                        }
-                      >
-                        Activate
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="ui-btn ui-btn--ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          void (async () => {
-                            if (!session?.token) return;
-                            setBusy(true);
-                            try {
-                              await updateBuyerSupplierStatus(session.token, row.id, 'suspend');
-                              await load();
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Update failed');
-                            } finally {
-                              setBusy(false);
-                            }
-                          })()
-                        }
-                      >
-                        Suspend
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <form className="ui-data-panel" style={{ marginTop: '1rem' }} onSubmit={(e) => void onInvite(e)}>
-        <h2 className="ui-section-title">Invite supplier</h2>
-        <div className="ui-form-grid">
-          <label>
-            Supplier tenant ID
-            <input value={supplierTenantId} onChange={(e) => setSupplierTenantId(e.target.value)} />
-          </label>
-          <label>
-            Tax ID (if no tenant ID)
-            <input value={supplierTaxId} onChange={(e) => setSupplierTaxId(e.target.value)} />
-          </label>
-          <label>
-            Categories
-            <input
-              value={categories}
-              onChange={(e) => setCategories(e.target.value)}
-              placeholder="electronics, logistics"
-            />
-          </label>
-        </div>
-        <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-          <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-            Send invite
-          </button>
-        </div>
-      </form>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Card bordered={false}>
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+
+      <Card title="Invite supplier" bordered={false} style={{ marginTop: 16 }}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={async (values) => {
+            if (!session?.token) return;
+            setBusy(true);
+            setError(null);
+            try {
+              await inviteBuyerSupplier(session.token, {
+                supplierTenantId: values.supplierTenantId?.trim() || undefined,
+                supplierTaxId: values.supplierTaxId?.trim() || undefined,
+                categories: (values.categories ?? '')
+                  .split(',')
+                  .map((c) => c.trim())
+                  .filter(Boolean),
+              });
+              form.resetFields();
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Invite failed');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 16,
+            }}
+          >
+            <Form.Item name="supplierTenantId" label="Supplier tenant ID">
+              <Input />
+            </Form.Item>
+            <Form.Item name="supplierTaxId" label="Tax ID (if no tenant ID)">
+              <Input />
+            </Form.Item>
+            <Form.Item name="categories" label="Categories">
+              <Input placeholder="electronics, logistics" />
+            </Form.Item>
+          </div>
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Button type="primary" htmlType="submit" loading={busy}>
+              Send invite
+            </Button>
+          </Form.Item>
+        </Form>
+      </Card>
     </>
   );
 }

@@ -1,5 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Result,
+  Skeleton,
+  Space,
+  Table,
+  Tabs,
+  Typography,
+} from 'antd';
+import type { TableColumnsType, TabsProps } from 'antd';
 import {
   getEvaluationResults,
   getQuotationComparison,
@@ -11,9 +24,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { TabStrip } from '../../components/ui/TabStrip';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type {
   QuotationComparison,
@@ -21,21 +33,20 @@ import type {
   SourcingEvaluationResult,
   SourcingEventDetail,
 } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
-const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'suppliers', label: 'Suppliers' },
-  { id: 'quotes', label: 'Quote comparison' },
-  { id: 'evaluation', label: 'Evaluation' },
-  { id: 'award', label: 'Award' },
+const TAB_KEYS = [
+  'overview',
+  'suppliers',
+  'quotes',
+  'evaluation',
+  'award',
 ] as const;
+type TabKey = (typeof TAB_KEYS)[number];
 
 export function BuyerSourcingEventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab =
-    (searchParams.get('tab') as (typeof TABS)[number]['id']) || 'overview';
+  const tab = (searchParams.get('tab') as TabKey) || 'overview';
   const { session } = useAuth();
   const [event, setEvent] = useState<SourcingEventDetail | null>(null);
   const [comparison, setComparison] = useState<QuotationComparison | null>(null);
@@ -92,15 +103,183 @@ export function BuyerSourcingEventDetailPage() {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
+  const eventLineColumns: TableColumnsType<SourcingEventDetail['lines'][number]> =
+    useMemo(
+      () => [
+        { title: '#', dataIndex: 'lineNumber', width: 56 },
+        { title: 'Description', dataIndex: 'description' },
+        { title: 'Amount', dataIndex: 'amount', align: 'right' },
+      ],
+      [],
+    );
+
+  const quoteColumns: TableColumnsType<
+    NonNullable<QuotationComparison>['quotations'][number]
+  > = useMemo(
+    () => [
+      { title: 'Quote', dataIndex: 'documentNumber' },
+      { title: 'Total', dataIndex: 'totalAmount', align: 'right' },
+      {
+        title: 'Price rank',
+        dataIndex: 'priceRank',
+        render: (v) => v ?? '—',
+      },
+      {
+        title: 'Supplier',
+        dataIndex: 'supplierTenantId',
+        render: (v: string) => (
+          <Typography.Text type="secondary">{v.slice(0, 8)}…</Typography.Text>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const evalColumns: TableColumnsType<SourcingEvaluationResult> = useMemo(
+    () => [
+      {
+        title: 'Rank',
+        key: 'rank',
+        width: 72,
+        render: (_, __, index) => index + 1,
+      },
+      { title: 'Quote', dataIndex: 'documentNumber' },
+      { title: 'Weighted score', dataIndex: 'weightedTotal', align: 'right' },
+    ],
+    [],
+  );
+
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 10 }} />;
+  }
+
   if (!event) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">{error ?? 'Not found'}</p>
-        <Link to="/buyer/sourcing">← Events</Link>
-      </>
+      <Result
+        status="error"
+        title="Could not load sourcing event"
+        subTitle={error ?? 'Not found'}
+        extra={
+          <Link to="/buyer/sourcing">
+            <Button type="primary">All events</Button>
+          </Link>
+        }
+      />
     );
   }
+
+  const overviewPanel = (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Card title="Event summary" size="small" bordered={false}>
+        <Descriptions column={1} size="small">
+          <Descriptions.Item label="Type">
+            {event.eventType.toUpperCase()}
+          </Descriptions.Item>
+          <Descriptions.Item label="Status">
+            <StatusTag status={event.status} />
+          </Descriptions.Item>
+          <Descriptions.Item label="Response deadline">
+            {new Date(event.responseDeadline).toLocaleString()}
+          </Descriptions.Item>
+          <Descriptions.Item label="Total">{event.totalAmount}</Descriptions.Item>
+        </Descriptions>
+      </Card>
+      <Card title="Lines" bordered={false}>
+        <Table
+          rowKey="id"
+          size="middle"
+          pagination={false}
+          columns={eventLineColumns}
+          dataSource={event.lines}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+      {eventPos.length > 0 ? (
+        <Card title="Purchase orders from this event" bordered={false}>
+          <Space direction="vertical">
+            {eventPos.map((po) => (
+              <Space key={po.id}>
+                <Link to={`/buyer/purchase-orders/${po.id}`}>
+                  {po.documentNumber}
+                </Link>
+                <StatusTag status={po.status} />
+              </Space>
+            ))}
+          </Space>
+        </Card>
+      ) : null}
+    </Space>
+  );
+
+  const quotesPanel = (
+    <Card bordered={false}>
+      {!comparison?.quotationsOpenedAt ? (
+        <Typography.Text type="secondary">
+          Quotations not opened yet — comparison available after opening.
+        </Typography.Text>
+      ) : (
+        <Table
+          rowKey="quotationId"
+          size="middle"
+          pagination={false}
+          columns={quoteColumns}
+          dataSource={comparison.quotations}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
+    </Card>
+  );
+
+  const evaluationPanel = (
+    <Card bordered={false}>
+      {results.length === 0 ? (
+        <Typography.Text type="secondary">No scored quotations yet.</Typography.Text>
+      ) : (
+        <Table
+          rowKey="quotationId"
+          size="middle"
+          pagination={false}
+          columns={evalColumns}
+          dataSource={results}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
+    </Card>
+  );
+
+  const tabItems: TabsProps['items'] = [
+    { key: 'overview', label: 'Overview', children: overviewPanel },
+    {
+      key: 'suppliers',
+      label: 'Suppliers',
+      children:
+        session?.token != null ? (
+          <SourcingSuppliersPanel
+            token={session.token}
+            eventId={event.id}
+            onError={setError}
+          />
+        ) : null,
+    },
+    { key: 'quotes', label: 'Quote comparison', children: quotesPanel },
+    { key: 'evaluation', label: 'Evaluation', children: evaluationPanel },
+    {
+      key: 'award',
+      label: 'Award',
+      children:
+        session?.token != null ? (
+          <SourcingAwardPanel
+            token={session.token}
+            event={event}
+            comparison={comparison}
+            award={award}
+            onUpdated={setAward}
+            onError={setError}
+            onPurchaseOrdersCreated={() => void load()}
+          />
+        ) : null,
+    },
+  ];
 
   return (
     <>
@@ -109,171 +288,28 @@ export function BuyerSourcingEventDetailPage() {
         title={event.documentNumber}
         description={event.title}
         actions={
-          <>
+          <Space wrap>
             {!event.quotationsOpenedAt ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
-                disabled={openBusy}
-                onClick={() => void openQuotations()}
-              >
-                {openBusy ? 'Opening…' : 'Open quotations'}
-              </button>
+              <Button type="primary" loading={openBusy} onClick={() => void openQuotations()}>
+                Open quotations
+              </Button>
             ) : null}
-            <Link to="/buyer/sourcing" className="ui-btn ui-btn--ghost">
-              All events
+            <Link to="/buyer/sourcing">
+              <Button>All events</Button>
             </Link>
-          </>
+          </Space>
         }
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      <TabStrip
-        tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
-        activeId={tab}
+
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Tabs
+        activeKey={tab}
         onChange={(next) => setSearchParams({ tab: next })}
+        items={tabItems}
       />
-      {tab === 'overview' ? (
-        <section className="ui-data-panel">
-          <dl className="ui-dl">
-            <div>
-              <dt>Type</dt>
-              <dd>{event.eventType.toUpperCase()}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <Badge status={event.status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Response deadline</dt>
-              <dd>{new Date(event.responseDeadline).toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Total</dt>
-              <dd>{event.totalAmount}</dd>
-            </div>
-          </dl>
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Description</th>
-                  <th>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {event.lines.map((line) => (
-                  <tr key={line.id}>
-                    <td>{line.lineNumber}</td>
-                    <td>{line.description}</td>
-                    <td>{line.amount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {eventPos.length > 0 ? (
-            <>
-              <h2 className="ui-section-title" style={{ marginTop: '1rem' }}>
-                Purchase orders from this event
-              </h2>
-              <ul className="approval-inbox__timeline">
-                {eventPos.map((po) => (
-                  <li key={po.id}>
-                    <Link
-                      to={`/buyer/purchase-orders/${po.id}`}
-                      className="ui-link"
-                    >
-                      {po.documentNumber}
-                    </Link>{' '}
-                    <Badge status={po.status} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </section>
-      ) : null}
-      {tab === 'suppliers' && session?.token ? (
-        <SourcingSuppliersPanel
-          token={session.token}
-          eventId={event.id}
-          onError={setError}
-        />
-      ) : null}
-      {tab === 'quotes' ? (
-        <section className="ui-data-panel">
-          {!comparison?.quotationsOpenedAt ? (
-            <p className="ui-muted">
-              Quotations not opened yet — comparison available after opening.
-            </p>
-          ) : (
-            <div className="ui-table-wrap">
-              <table className="ui-table">
-                <thead>
-                  <tr>
-                    <th>Quote</th>
-                    <th>Total</th>
-                    <th>Price rank</th>
-                    <th>Supplier</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.quotations.map((q) => (
-                    <tr key={q.quotationId}>
-                      <td>{q.documentNumber}</td>
-                      <td>{q.totalAmount}</td>
-                      <td>{q.priceRank ?? '—'}</td>
-                      <td className="ui-muted">{q.supplierTenantId.slice(0, 8)}…</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : null}
-      {tab === 'evaluation' ? (
-        <section className="ui-data-panel">
-          {results.length === 0 ? (
-            <p className="ui-muted">No scored quotations yet.</p>
-          ) : (
-            <div className="ui-table-wrap">
-              <table className="ui-table">
-                <thead>
-                  <tr>
-                    <th>Rank</th>
-                    <th>Quote</th>
-                    <th>Weighted score</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((r, i) => (
-                    <tr key={r.quotationId}>
-                      <td>{i + 1}</td>
-                      <td>{r.documentNumber}</td>
-                      <td>{r.weightedTotal}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : null}
-      {tab === 'award' && session?.token ? (
-        <SourcingAwardPanel
-          token={session.token}
-          event={event}
-          comparison={comparison}
-          award={award}
-          onUpdated={setAward}
-          onError={setError}
-          onPurchaseOrdersCreated={() => void load()}
-        />
-      ) : null}
     </>
   );
 }

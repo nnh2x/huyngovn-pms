@@ -1,6 +1,8 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Menu } from 'antd';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
-import '../components/ui/ui.css';
+
+const BASE = '/buyer/master';
 
 const LINKS = [
   { to: 'items', label: 'Items' },
@@ -17,6 +19,13 @@ const LINKS = [
 ] as const;
 
 export function BuyerMasterDataLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const activeKey = location.pathname.startsWith(BASE)
+    ? location.pathname.slice(BASE.length + 1).split('/')[0] || 'items'
+    : 'items';
+
   return (
     <>
       <PageHeader
@@ -24,24 +33,17 @@ export function BuyerMasterDataLayout() {
         title="Tenant master data"
         description="Catalog, org structure, fiscal/budget setup, and procurement defaults"
       />
-      <nav
-        className="ui-data-panel__controls"
-        style={{ marginBottom: '1rem', flexWrap: 'wrap' }}
+      <Menu
+        mode="horizontal"
+        selectedKeys={[activeKey]}
+        items={LINKS.map((link) => ({
+          key: link.to,
+          label: link.label,
+        }))}
+        onClick={({ key }) => navigate(key)}
+        style={{ marginBottom: 16, lineHeight: 'unset', flexWrap: 'wrap' }}
         aria-label="Master data sections"
-      >
-        {LINKS.map((link) => (
-          <NavLink
-            key={link.to}
-            to={link.to}
-            className={({ isActive }) =>
-              isActive ? 'ui-btn ui-btn--primary' : 'ui-btn ui-btn--ghost'
-            }
-            end={false}
-          >
-            {link.label}
-          </NavLink>
-        ))}
-      </nav>
+      />
       <Outlet />
     </>
   );

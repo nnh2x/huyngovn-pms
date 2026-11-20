@@ -1,4 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Card,
+  Checkbox,
+  Empty,
+  Flex,
+  Spin,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listBuyerSuppliers } from '../../api/buyer-suppliers';
 import {
   inviteSuppliersToSourcingEvent,
@@ -45,7 +56,7 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [token, eventId]);
+  }, [token, eventId, onError]);
 
   useEffect(() => {
     void load();
@@ -77,7 +88,35 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading suppliers…</p>;
+  const inviteColumns: TableColumnsType<SourcingEventInvitation> = useMemo(
+    () => [
+      {
+        title: 'Supplier',
+        dataIndex: 'supplierTenantId',
+        key: 'supplier',
+        render: (id: string) => (
+          <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
+        ),
+      },
+      {
+        title: 'Status',
+        key: 'status',
+        render: (_, row) => <Badge status={row.status} />,
+      },
+      {
+        title: 'Responded',
+        dataIndex: 'respondedAt',
+        key: 'respondedAt',
+        render: (respondedAt: string | null) =>
+          respondedAt ? new Date(respondedAt).toLocaleString() : '—',
+      },
+    ],
+    [],
+  );
+
+  if (loading) {
+    return <Spin tip="Loading suppliers…" style={{ display: 'block', margin: '1rem 0' }} />;
+  }
 
   const invitedLinkIds = new Set(
     invites.map((i) => i.buyerSupplierRelationshipId),
@@ -85,83 +124,54 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const pendingLinks = links.filter((l) => !invitedLinkIds.has(l.id));
 
   return (
-    <section className="ui-data-panel">
-      <h2 className="ui-section-title">Invitations</h2>
+    <Card bordered={false}>
+      <Typography.Title level={5} style={{ marginTop: 0 }}>
+        Invitations
+      </Typography.Title>
       {invites.length === 0 ? (
-        <p className="ui-muted">No suppliers invited yet.</p>
+        <Empty description="No suppliers invited yet." />
       ) : (
-        <InviteTable invites={invites} />
+        <Table<SourcingEventInvitation>
+          columns={inviteColumns}
+          dataSource={invites}
+          rowKey="id"
+          pagination={false}
+          size="small"
+        />
       )}
 
-      <h2 className="ui-section-title" style={{ marginTop: '1.25rem' }}>
+      <Typography.Title level={5} style={{ marginTop: 20 }}>
         Invite suppliers
-      </h2>
+      </Typography.Title>
       {pendingLinks.length === 0 ? (
-        <p className="ui-muted">All active supplier links already invited.</p>
+        <Typography.Text type="secondary">
+          All active supplier links already invited.
+        </Typography.Text>
       ) : (
         <>
-          <ul className="approval-inbox__timeline">
+          <Flex vertical gap="small">
             {pendingLinks.map((link) => (
-              <li key={link.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(link.id)}
-                    onChange={() => toggle(link.id)}
-                  />{' '}
-                  {link.supplierTenantId.slice(0, 8)}…
-                  <span className="ui-muted"> · link {link.id.slice(0, 8)}…</span>
-                </label>
-              </li>
+              <Checkbox
+                key={link.id}
+                checked={selected.has(link.id)}
+                onChange={() => toggle(link.id)}
+              >
+                {link.supplierTenantId.slice(0, 8)}…
+                <Typography.Text type="secondary"> · link {link.id.slice(0, 8)}…</Typography.Text>
+              </Checkbox>
             ))}
-          </ul>
-          <div className="ui-form-actions" style={{ marginTop: '0.75rem' }}>
-            <button
-              type="button"
-              className="ui-btn ui-btn--primary"
-              disabled={busy || selected.size === 0}
-              onClick={() => void sendInvites()}
-            >
-              {busy ? 'Sending…' : 'Send invitations'}
-            </button>
-          </div>
+          </Flex>
+          <Button
+            type="primary"
+            disabled={busy || selected.size === 0}
+            loading={busy}
+            onClick={() => void sendInvites()}
+            style={{ marginTop: 12 }}
+          >
+            Send invitations
+          </Button>
         </>
       )}
-    </section>
-  );
-}
-
-function InviteTable({
-  invites,
-}: {
-  invites: SourcingEventInvitation[];
-}) {
-  return (
-    <div className="ui-table-wrap">
-      <table className="ui-table">
-        <thead>
-          <tr>
-            <th>Supplier</th>
-            <th>Status</th>
-            <th>Responded</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invites.map((row) => (
-            <tr key={row.id}>
-              <td className="ui-muted">{row.supplierTenantId.slice(0, 8)}…</td>
-              <td>
-                <Badge status={row.status} />
-              </td>
-              <td>
-                {row.respondedAt
-                  ? new Date(row.respondedAt).toLocaleString()
-                  : '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    </Card>
   );
 }

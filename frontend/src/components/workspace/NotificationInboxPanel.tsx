@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Badge, Button, List, Space, Typography } from 'antd';
+import { BellOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import {
   listNotificationInbox,
@@ -6,6 +8,7 @@ import {
   processNotificationOutbox,
   type InAppNotification,
 } from '../../api/notifications';
+import './workspace.css';
 
 export function NotificationInboxPanel() {
   const { session } = useAuth();
@@ -86,23 +89,18 @@ export function NotificationInboxPanel() {
 
   return (
     <div className="workspace-notify" ref={rootRef}>
-      <button
-        type="button"
-        className="workspace-utility__bell workspace-utility__bell--active"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label={
-          unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
-        }
-        onClick={() => setOpen((v) => !v)}
-      >
-        🔔
-        {unread > 0 ? (
-          <span className="workspace-notify__badge" aria-hidden="true">
-            {unread > 9 ? '9+' : unread}
-          </span>
-        ) : null}
-      </button>
+      <Badge count={unread} size="small" offset={[-2, 2]}>
+        <Button
+          type="text"
+          icon={<BellOutlined />}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={
+            unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+          }
+          onClick={() => setOpen((v) => !v)}
+        />
+      </Badge>
       {open ? (
         <div
           className="workspace-notify__panel"
@@ -111,53 +109,66 @@ export function NotificationInboxPanel() {
         >
           <div className="workspace-notify__head">
             <strong>Inbox</strong>
-            <div className="workspace-notify__actions">
+            <Space size="small" className="workspace-notify__actions">
               {session?.portal === 'buyer' ? (
-                <button
-                  type="button"
-                  className="ui-chip ui-chip--neutral"
-                  disabled={syncing}
+                <Button
+                  size="small"
+                  loading={syncing}
                   onClick={() => void onSyncOutbox()}
                 >
-                  {syncing ? 'Syncing…' : 'Sync outbox'}
-                </button>
+                  Sync outbox
+                </Button>
               ) : null}
-              <button
-                type="button"
-                className="ui-chip ui-chip--neutral"
-                disabled={loading}
-                onClick={() => void load()}
-              >
+              <Button size="small" loading={loading} onClick={() => void load()}>
                 Refresh
-              </button>
-            </div>
+              </Button>
+            </Space>
           </div>
-          {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-          {loading && rows.length === 0 ? (
-            <p className="ui-muted">Loading…</p>
+          {error ? (
+            <Alert
+              type="error"
+              message={error}
+              showIcon
+              style={{ marginBottom: 8 }}
+            />
           ) : null}
-          {!loading && rows.length === 0 ? (
-            <p className="ui-muted">No notifications yet.</p>
-          ) : null}
-          <ul className="workspace-notify__list">
-            {rows.map((row) => (
-              <li key={row.id}>
+          <List
+            loading={loading && rows.length === 0}
+            locale={{ emptyText: 'No notifications yet.' }}
+            dataSource={rows}
+            renderItem={(row) => (
+              <List.Item
+                className={
+                  row.readAt ? '' : 'workspace-notify__item--unread'
+                }
+              >
                 <button
                   type="button"
-                  className={`workspace-notify__item${row.readAt ? '' : ' workspace-notify__item--unread'}`}
+                  className="workspace-notify__item"
                   onClick={() => {
                     if (!row.readAt) void onMarkRead(row.id);
                   }}
                 >
-                  <span className="workspace-notify__title">{row.title}</span>
-                  <span className="workspace-notify__body">{row.body}</span>
-                  <span className="workspace-notify__time">
+                  <Typography.Text strong className="workspace-notify__title">
+                    {row.title}
+                  </Typography.Text>
+                  <Typography.Paragraph
+                    type="secondary"
+                    className="workspace-notify__body"
+                    style={{ marginBottom: 4 }}
+                  >
+                    {row.body}
+                  </Typography.Paragraph>
+                  <Typography.Text
+                    type="secondary"
+                    className="workspace-notify__time"
+                  >
                     {new Date(row.createdAt).toLocaleString()}
-                  </span>
+                  </Typography.Text>
                 </button>
-              </li>
-            ))}
-          </ul>
+              </List.Item>
+            )}
+          />
         </div>
       ) : null}
     </div>
