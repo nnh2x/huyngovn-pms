@@ -2318,6 +2318,22 @@ async function main(): Promise<void> {
       })
       .expect(400);
 
+    const procurementDashboard = await request(server)
+      .get('/api/v1/procurement-dashboard')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      (procurementDashboard.body.purchaseOrders?.total ?? 0) < 1 ||
+      !procurementDashboard.body.spend?.bySupplier?.length
+    ) {
+      throw new Error('procurement dashboard metrics mismatch');
+    }
+
+    await request(server)
+      .get('/api/v1/procurement-dashboard')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(403);
+
     await request(server)
       .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
       .set('Authorization', `Bearer ${token}`)
@@ -2591,6 +2607,7 @@ async function main(): Promise<void> {
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
+            'procurement-dashboard',
           ],
         },
         null,
