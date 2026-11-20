@@ -13,5 +13,7 @@
 | Company | `/company-profile/me` |
 | Procurement | `/procurement-config` |
 | Suppliers | `/buyer-suppliers/me/buyer` (existing page) |
+| Approval workflows | `GET/POST /approval-workflows`, `POST …/activate` |
+| Employees | `GET /employees/profiles`, `GET /employees/directory-users`, `POST /employees/profiles` |
 
 Route: `/buyer/master/*` with layout + tab nav; `/buyer/items` redirects to hub.

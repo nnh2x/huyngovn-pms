@@ -11,6 +11,8 @@ const LINKS = [
   { to: 'fiscal-budget', label: 'Fiscal & budget' },
   { to: 'company', label: 'Company' },
   { to: 'procurement', label: 'Procurement' },
+  { to: 'approvals', label: 'Approval workflows' },
+  { to: 'employees', label: 'Employees' },
   { to: 'suppliers', label: 'Suppliers' },
 ] as const;
 

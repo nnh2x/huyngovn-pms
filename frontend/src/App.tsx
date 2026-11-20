@@ -10,8 +10,10 @@ import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
 import { BuyerBudgetPage } from './pages/buyer/BuyerBudgetPage';
 import { BuyerReportsPage } from './pages/buyer/BuyerReportsPage';
 import {
+  MasterDataApprovalWorkflowsPanel,
   MasterDataCompanyPanel,
   MasterDataCostCentersPanel,
+  MasterDataEmployeesPanel,
   MasterDataFiscalBudgetPanel,
   MasterDataLocationsPanel,
   MasterDataOrgPanel,
@@ -152,6 +154,8 @@ function AppRoutes() {
                 <Route path="fiscal-budget" element={<MasterDataFiscalBudgetPanel />} />
                 <Route path="company" element={<MasterDataCompanyPanel />} />
                 <Route path="procurement" element={<MasterDataProcurementConfigPanel />} />
+                <Route path="approvals" element={<MasterDataApprovalWorkflowsPanel />} />
+                <Route path="employees" element={<MasterDataEmployeesPanel />} />
                 <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
               </Route>
               <Route path="budget" element={<BuyerBudgetPage />} />

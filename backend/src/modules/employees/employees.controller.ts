@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -19,6 +20,18 @@ import { EmployeesService } from './employees.service';
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
+
+  @Get('profiles')
+  @Roles('platform_admin', 'buyer')
+  listProfiles(@CurrentUser() user: RequestUser) {
+    return this.employees.listProfiles(user);
+  }
+
+  @Get('directory-users')
+  @Roles('platform_admin', 'buyer')
+  listDirectoryUsers(@CurrentUser() user: RequestUser) {
+    return this.employees.listDirectoryUsers(user);
+  }
 
   @Post('profiles')
   @Roles('platform_admin', 'buyer')

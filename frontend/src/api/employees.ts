@@ -1,0 +1,58 @@
+import { apiFetch } from './client';
+
+export type EmployeeProfileRow = {
+  id: string;
+  userId: string;
+  employeeCode: string;
+  fullName: string;
+  jobTitle: string | null;
+  reportsToUserId: string | null;
+  email: string;
+  role: string;
+  accountStatus: 'active' | 'inactive';
+};
+
+export type TenantDirectoryUser = {
+  id: string;
+  email: string;
+  role: string;
+  accountStatus: 'active' | 'inactive';
+};
+
+export function listEmployeeProfiles(token: string): Promise<EmployeeProfileRow[]> {
+  return apiFetch('/employees/profiles', { token });
+}
+
+export function listEmployeeDirectoryUsers(
+  token: string,
+): Promise<TenantDirectoryUser[]> {
+  return apiFetch('/employees/directory-users', { token });
+}
+
+export function upsertEmployeeProfile(
+  token: string,
+  body: {
+    userId: string;
+    employeeCode: string;
+    fullName: string;
+    jobTitle?: string;
+    reportsToUserId?: string;
+  },
+): Promise<unknown> {
+  return apiFetch('/employees/profiles', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function setEmployeeAccountStatus(
+  token: string,
+  userId: string,
+  status: 'active' | 'inactive',
+): Promise<{ id: string; accountStatus: string }> {
+  return apiFetch(`/employees/users/${userId}/account-status/${status}`, {
+    token,
+    method: 'PATCH',
+  });
+}

@@ -22,7 +22,19 @@ import {
   patchProcurementConfig,
 } from '../../api/procurement-config';
 import { createUnitOfMeasure, listUnitsOfMeasure } from '../../api/units-of-measure';
+import {
+  APPROVAL_DOCUMENT_TYPES,
+  activateApprovalWorkflow,
+  createApprovalWorkflow,
+  listApprovalWorkflows,
+} from '../../api/approval-workflows';
 import { listBuyerSuppliers } from '../../api/buyer-suppliers';
+import {
+  listEmployeeDirectoryUsers,
+  listEmployeeProfiles,
+  setEmployeeAccountStatus,
+  upsertEmployeeProfile,
+} from '../../api/employees';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../ui/Badge';
 import '../../components/ui/ui.css';
@@ -465,6 +477,234 @@ export function MasterDataProcurementConfigPanel() {
       ) : (
         <p className="ui-muted">Loading…</p>
       )}
+    </MasterPanel>
+  );
+}
+
+export function MasterDataEmployeesPanel() {
+  const token = useToken();
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
+  const [userId, setUserId] = useState('');
+  const [employeeCode, setEmployeeCode] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    const [profiles, directory] = await Promise.all([
+      listEmployeeProfiles(token),
+      listEmployeeDirectoryUsers(token),
+    ]);
+    setRows(profiles);
+    setUsers(directory);
+  }, [token]);
+
+  useEffect(() => {
+    void load().catch((e) => setError(String(e)));
+  }, [load]);
+
+  useEffect(() => {
+    if (!userId && users[0]) setUserId(users[0].id);
+  }, [users, userId]);
+
+  async function submit(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (!token || !userId) return;
+    setBusy(true);
+    try {
+      await upsertEmployeeProfile(token, {
+        userId,
+        employeeCode: employeeCode.trim(),
+        fullName: fullName.trim(),
+        jobTitle: jobTitle.trim() || undefined,
+      });
+      setEmployeeCode('');
+      setFullName('');
+      setJobTitle('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleStatus(uid: string, current: 'active' | 'inactive'): Promise<void> {
+    if (!token) return;
+    const next = current === 'active' ? 'inactive' : 'active';
+    setBusy(true);
+    try {
+      await setEmployeeAccountStatus(token, uid, next);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <MasterPanel title="Employees (directory)" error={error}>
+      <DataTable
+        headers={['Code', 'Name', 'Email', 'Job title', 'Account', '']}
+        rows={rows.map((r) => [
+          r.employeeCode,
+          r.fullName,
+          r.email,
+          r.jobTitle ?? '—',
+          <Badge key={`${r.id}-st`} status={r.accountStatus} />,
+          <button
+            key={`${r.id}-btn`}
+            type="button"
+            className="ui-btn ui-btn--ghost"
+            disabled={busy}
+            onClick={() => void toggleStatus(r.userId, r.accountStatus)}
+          >
+            {r.accountStatus === 'active' ? 'Deactivate' : 'Activate'}
+          </button>,
+        ])}
+      />
+      <MiniForm onSubmit={submit} busy={busy}>
+        <label className="ui-field">
+          User
+          <select value={userId} onChange={(e) => setUserId(e.target.value)} required>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.email} ({u.role})
+              </option>
+            ))}
+          </select>
+        </label>
+        <input
+          placeholder="Employee code"
+          value={employeeCode}
+          onChange={(e) => setEmployeeCode(e.target.value)}
+          required
+        />
+        <input
+          placeholder="Full name"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          required
+        />
+        <input
+          placeholder="Job title (optional)"
+          value={jobTitle}
+          onChange={(e) => setJobTitle(e.target.value)}
+        />
+        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
+          Save profile
+        </button>
+      </MiniForm>
+    </MasterPanel>
+  );
+}
+
+export function MasterDataApprovalWorkflowsPanel() {
+  const token = useToken();
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof listApprovalWorkflows>>>([]);
+  const [name, setName] = useState('');
+  const [documentType, setDocumentType] =
+    useState<(typeof APPROVAL_DOCUMENT_TYPES)[number]>('purchase_requisition');
+  const [approverRole, setApproverRole] = useState('buyer');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    setRows(await listApprovalWorkflows(token));
+  }, [token]);
+
+  useEffect(() => {
+    void load().catch((e) => setError(String(e)));
+  }, [load]);
+
+  async function submit(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    try {
+      await createApprovalWorkflow(token, {
+        documentType,
+        name: name.trim(),
+        steps: [{ stepIndex: 1, approverRole: approverRole.trim() }],
+      });
+      setName('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function activate(id: string): Promise<void> {
+    if (!token) return;
+    setBusy(true);
+    try {
+      await activateApprovalWorkflow(token, id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Activate failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <MasterPanel title="Approval workflows" error={error}>
+      <DataTable
+        headers={['Document', 'Name', 'Ver', 'Status', '']}
+        rows={rows.map((r) => [
+          r.documentType.replace(/_/g, ' '),
+          r.name,
+          String(r.version),
+          <Badge key={r.id} status={r.status} />,
+          r.status === 'draft' ? (
+            <button
+              key={`${r.id}-act`}
+              type="button"
+              className="ui-btn ui-btn--primary"
+              disabled={busy}
+              onClick={() => void activate(r.id)}
+            >
+              Activate
+            </button>
+          ) : (
+            '—'
+          ),
+        ])}
+      />
+      <MiniForm onSubmit={submit} busy={busy}>
+        <label className="ui-field">
+          Document type
+          <select
+            value={documentType}
+            onChange={(e) =>
+              setDocumentType(e.target.value as (typeof APPROVAL_DOCUMENT_TYPES)[number])
+            }
+          >
+            {APPROVAL_DOCUMENT_TYPES.map((d) => (
+              <option key={d} value={d}>
+                {d.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input placeholder="Workflow name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input
+          placeholder="Approver role (step 1)"
+          value={approverRole}
+          onChange={(e) => setApproverRole(e.target.value)}
+          required
+        />
+        <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
+          Create draft
+        </button>
+      </MiniForm>
     </MasterPanel>
   );
 }
