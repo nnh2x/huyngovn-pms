@@ -7,6 +7,7 @@ const STATUS_CLASS: Record<string, string> = {
   approved: 'ui-badge--approved',
   submitted: 'ui-badge--submitted',
   accepted: 'ui-badge--accepted',
+  acknowledged: 'ui-badge--accepted',
   open: 'ui-badge--open',
   invited: 'ui-badge--pending',
   closed: 'ui-badge--closed',

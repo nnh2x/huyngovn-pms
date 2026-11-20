@@ -1,0 +1,58 @@
+import { apiFetch } from './client';
+import type { Paginated } from '../types/purchase-requisition';
+import type {
+  DeliveryShipment,
+  GoodsReceipt,
+  PoChangeHistory,
+  PurchaseOrderDetail,
+  PurchaseOrderListItem,
+} from '../types/purchase-order';
+
+export function listPurchaseOrders(
+  token: string,
+  params: { page?: number; limit?: number } = {},
+): Promise<Paginated<PurchaseOrderListItem>> {
+  const search = new URLSearchParams();
+  if (params.page) search.set('page', String(params.page));
+  if (params.limit) search.set('limit', String(params.limit));
+  const qs = search.toString();
+  return apiFetch(`/purchase-orders${qs ? `?${qs}` : ''}`, { token });
+}
+
+export function listMyPurchaseOrders(
+  token: string,
+): Promise<PurchaseOrderListItem[]> {
+  return apiFetch('/purchase-orders/mine', { token });
+}
+
+export function getPurchaseOrder(
+  token: string,
+  id: string,
+): Promise<PurchaseOrderDetail> {
+  return apiFetch(`/purchase-orders/${id}`, { token });
+}
+
+export function getPoChangeHistory(
+  token: string,
+  id: string,
+): Promise<PoChangeHistory> {
+  return apiFetch(`/purchase-orders/${id}/change-history`, { token });
+}
+
+export function listPoDeliveryShipments(
+  token: string,
+  purchaseOrderId: string,
+): Promise<DeliveryShipment[]> {
+  return apiFetch(`/purchase-orders/${purchaseOrderId}/delivery-shipments`, {
+    token,
+  });
+}
+
+export function listPoGoodsReceipts(
+  token: string,
+  purchaseOrderId: string,
+): Promise<GoodsReceipt[]> {
+  return apiFetch(`/purchase-orders/${purchaseOrderId}/goods-receipts`, {
+    token,
+  });
+}

@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -37,6 +38,7 @@ import {
 import { PoAmendmentsService } from './po-amendments.service';
 import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
 import { PoChangeHistoryService } from './po-change-history.service';
+import { ListPurchaseOrdersQueryDto } from './dto/list-purchase-orders-query.dto';
 
 @ApiTags('purchase-orders')
 @ApiBearerAuth()
@@ -55,6 +57,21 @@ export class PurchaseOrdersController {
     private readonly poCancellation: PurchaseOrderCancellationService,
     private readonly poChangeHistory: PoChangeHistoryService,
   ) {}
+
+  @Get('mine')
+  @Roles('supplier')
+  listMine(@CurrentUser() user: RequestUser) {
+    return this.service.listForSupplier(user);
+  }
+
+  @Get()
+  @Roles('buyer', 'platform_admin')
+  list(
+    @Query() query: ListPurchaseOrdersQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.list(user, query.page ?? 1, query.limit ?? 20);
+  }
 
   @Get(':id')
   @Roles('buyer', 'platform_admin', 'supplier')
