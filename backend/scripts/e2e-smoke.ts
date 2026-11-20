@@ -655,6 +655,18 @@ async function main(): Promise<void> {
       throw new Error('RFQ sourcing event create failed');
     }
 
+    const sourcingList = await request(server)
+      .get('/api/v1/sourcing-events')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !sourcingList.body.data?.some(
+        (row: { id: string }) => row.id === sourcing.body.id,
+      )
+    ) {
+      throw new Error('sourcing events list missing created RFQ');
+    }
+
     await request(server)
       .post('/api/v1/sourcing-events')
       .set('Authorization', `Bearer ${token}`)
@@ -1448,6 +1460,14 @@ async function main(): Promise<void> {
       throw new Error('invitation accept missing respondedAt');
     }
 
+    const quoteMineBefore = await request(server)
+      .get('/api/v1/supplier-quotations/mine')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+    if (!Array.isArray(quoteMineBefore.body)) {
+      throw new Error('supplier quotations mine must return array');
+    }
+
     const sel1 = sourcing.body.lines[0].id;
     const sel2 = sourcing.body.lines[1].id;
     const quote = await request(server)
@@ -1477,6 +1497,16 @@ async function main(): Promise<void> {
       String(quote.body.totalAmount) !== '800.00'
     ) {
       throw new Error('supplier quotation draft failed');
+    }
+
+    const quoteMine = await request(server)
+      .get('/api/v1/supplier-quotations/mine')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+    if (
+      !quoteMine.body.some((row: { id: string }) => row.id === quote.body.id)
+    ) {
+      throw new Error('supplier quotations mine missing draft quote');
     }
 
     const submitQuoteKey = `quote-submit-${Date.now()}`;

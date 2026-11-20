@@ -23,6 +23,12 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
 export class SupplierQuotationsController {
   constructor(private readonly service: SupplierQuotationsService) {}
 
+  @Get('mine')
+  @Roles('supplier')
+  listMine(@CurrentUser() user: RequestUser) {
+    return this.service.listMine(user);
+  }
+
   @Post()
   @Roles('supplier')
   create(
