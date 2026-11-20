@@ -20,4 +20,6 @@
 
 **PMS-103:** PR create wizard + GRN compose from issued PO list.
 
-**Still optional:** RFQ attachments, evaluation scoring UI, quotation revise/clarifications, PR date-range export chips.
+**PMS-104:** Item catalog UI (`/buyer/items`) + PR line item picker (closes PMS-27 FE gap).
+
+**Still optional:** Item edit/inactivate UI, UOM admin UI, RFQ attachments, evaluation scoring UI.

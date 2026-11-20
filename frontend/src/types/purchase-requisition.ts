@@ -24,6 +24,7 @@ export type PurchaseRequisitionLine = {
   quantity: string | null;
   unitPrice: string | null;
   budgetAccountId: string;
+  itemMasterId: string | null;
   neededByDate: string | null;
 };
 

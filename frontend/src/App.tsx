@@ -22,6 +22,7 @@ import { BuyerPurchaseOrdersPage } from './pages/buyer/BuyerPurchaseOrdersPage';
 import { BuyerPurchaseOrderDetailPage } from './pages/buyer/BuyerPurchaseOrderDetailPage';
 import { BuyerGoodsReceiptsPage } from './pages/buyer/BuyerGoodsReceiptsPage';
 import { BuyerGoodsReceiptDetailPage } from './pages/buyer/BuyerGoodsReceiptDetailPage';
+import { BuyerItemMasterPage } from './pages/buyer/BuyerItemMasterPage';
 import { BuyerInvoiceMatchingPage } from './pages/buyer/BuyerInvoiceMatchingPage';
 import { BuyerSupplierInvoiceDetailPage } from './pages/buyer/BuyerSupplierInvoiceDetailPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
@@ -129,6 +130,7 @@ function AppRoutes() {
                 path="invoice-matching/:id"
                 element={<BuyerSupplierInvoiceDetailPage />}
               />
+              <Route path="items" element={<BuyerItemMasterPage />} />
               <Route path="budget" element={<BuyerBudgetPage />} />
               <Route path="reports" element={<BuyerReportsPage />} />
               <Route path="suppliers" element={<BuyerSuppliersPage />} />

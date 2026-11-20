@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { listBudgetAccounts } from '../../api/budget-accounts';
+import { listItems } from '../../api/items';
+import type { ItemMaster } from '../../types/item';
 import { listFiscalYears, type FiscalPeriod } from '../../api/fiscal';
 import {
   createPurchaseRequisition,
@@ -13,6 +15,7 @@ import '../../components/ui/ui.css';
 type LineDraft = {
   lineNumber: number;
   budgetAccountId: string;
+  itemMasterId: string;
   amount: string;
   description: string;
 };
@@ -30,10 +33,19 @@ export function BuyerCreatePurchaseRequisitionPage() {
     {
       lineNumber: 1,
       budgetAccountId: '',
+      itemMasterId: '',
       amount: '1000.00',
       description: 'Line 1',
     },
   ]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void listItems(session.token)
+      .then(setCatalogItems)
+      .catch(() => setCatalogItems([]));
+  }, [session?.token]);
+  const [catalogItems, setCatalogItems] = useState<ItemMaster[]>([]);
   const [alsoSubmit, setAlsoSubmit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,10 +97,26 @@ export function BuyerCreatePurchaseRequisitionPage() {
       {
         lineNumber: prev.length + 1,
         budgetAccountId: accounts[0]?.id ?? '',
+        itemMasterId: '',
         amount: '500.00',
         description: `Line ${prev.length + 1}`,
       },
     ]);
+  }
+
+  function onItemPick(index: number, itemId: string): void {
+    const item = catalogItems.find((i) => i.id === itemId);
+    setLines((prev) =>
+      prev.map((l, i) =>
+        i === index
+          ? {
+              ...l,
+              itemMasterId: itemId,
+              description: item ? `${item.itemCode} — ${item.name}` : l.description,
+            }
+          : l,
+      ),
+    );
   }
 
   async function onSubmit(e: FormEvent): Promise<void> {
@@ -109,6 +137,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
           budgetAccountId: l.budgetAccountId,
           amount: l.amount,
           description: l.description.trim() || undefined,
+          itemMasterId: l.itemMasterId || undefined,
         })),
       });
       if (alsoSubmit) {
@@ -129,9 +158,14 @@ export function BuyerCreatePurchaseRequisitionPage() {
         title="New purchase requisition"
         description="Draft with budget-backed lines on an open fiscal period"
         actions={
-          <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
-            Cancel
-          </Link>
+          <>
+            <Link to="/buyer/items" className="ui-btn ui-btn--ghost">
+              Item catalog
+            </Link>
+            <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
+              Cancel
+            </Link>
+          </>
         }
       />
       {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
@@ -167,6 +201,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
             <thead>
               <tr>
                 <th>#</th>
+                <th>Catalog item</th>
                 <th>Budget account</th>
                 <th>Amount</th>
                 <th>Description</th>
@@ -176,6 +211,21 @@ export function BuyerCreatePurchaseRequisitionPage() {
               {lines.map((line, index) => (
                 <tr key={line.lineNumber}>
                   <td>{line.lineNumber}</td>
+                  <td>
+                    <select
+                      value={line.itemMasterId}
+                      onChange={(e) => onItemPick(index, e.target.value)}
+                    >
+                      <option value="">— Free text —</option>
+                      {catalogItems
+                        .filter((i) => i.status === 'active')
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.itemCode} — {i.name}
+                          </option>
+                        ))}
+                    </select>
+                  </td>
                   <td>
                     <select
                       value={line.budgetAccountId}
