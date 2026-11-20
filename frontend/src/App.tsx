@@ -97,7 +97,7 @@ function AppRoutes() {
                   <BuyerPlaceholderPage
                     title="Goods receipts"
                     description="Warehouse receive against PO lines."
-                    ticket="PMS-92"
+                    ticket="GRN backlog"
                   />
                 }
               />
