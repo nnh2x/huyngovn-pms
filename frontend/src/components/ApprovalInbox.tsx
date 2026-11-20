@@ -4,15 +4,22 @@ import type {
   ApprovalEvent,
   ApprovalInstance,
   ApprovalTask,
-  AuthSession,
 } from '../types/approval';
+import '../components/ui/ui.css';
+
+type AuthSession = {
+  token: string;
+  tenantId: string;
+  email: string;
+};
 
 type Props = {
   session: AuthSession;
   onSignOut: () => void;
+  embedded?: boolean;
 };
 
-export function ApprovalInbox({ session, onSignOut }: Props) {
+export function ApprovalInbox({ session, onSignOut, embedded }: Props) {
   const { token } = session;
   const [inbox, setInbox] = useState<ApprovalTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,25 +107,41 @@ export function ApprovalInbox({ session, onSignOut }: Props) {
 
   return (
     <div className="workspace">
-      <header className="workspace-header">
-        <div>
-          <p className="eyebrow">Approval inbox</p>
-          <h1>Pending tasks</h1>
-          <p className="lede">
-            Signed in as <strong>{session.email}</strong>
-          </p>
-        </div>
-        <div className="actions">
-          <button type="button" className="ghost" onClick={() => void loadInbox()}>
+      {!embedded ? (
+        <header className="workspace-header">
+          <div>
+            <p className="eyebrow">Approval inbox</p>
+            <h1>Pending tasks</h1>
+            <p className="lede">
+              Signed in as <strong>{session.email}</strong>
+            </p>
+          </div>
+          <div className="actions">
+            <button
+              type="button"
+              className="ui-btn ui-btn--ghost"
+              onClick={() => void loadInbox()}
+            >
+              Refresh
+            </button>
+            <button type="button" className="ui-btn ui-btn--ghost" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </header>
+      ) : (
+        <div className="actions" style={{ marginBottom: '0.75rem' }}>
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost"
+            onClick={() => void loadInbox()}
+          >
             Refresh
           </button>
-          <button type="button" className="ghost" onClick={onSignOut}>
-            Sign out
-          </button>
         </div>
-      </header>
+      )}
 
-      {error ? <p className="error banner">{error}</p> : null}
+      {error ? <p className="banner">{error}</p> : null}
 
       <div className="inbox-grid">
         <section className="panel">
@@ -220,6 +243,7 @@ export function ApprovalInbox({ session, onSignOut }: Props) {
                   <div className="actions">
                     <button
                       type="button"
+                      className="ui-btn ui-btn--primary"
                       disabled={actionBusy}
                       onClick={() => void runAction('approve')}
                     >
@@ -227,7 +251,7 @@ export function ApprovalInbox({ session, onSignOut }: Props) {
                     </button>
                     <button
                       type="button"
-                      className="ghost"
+                      className="ui-btn ui-btn--ghost"
                       disabled={actionBusy}
                       onClick={() => void runAction('return')}
                     >
@@ -235,7 +259,7 @@ export function ApprovalInbox({ session, onSignOut }: Props) {
                     </button>
                     <button
                       type="button"
-                      className="danger"
+                      className="ui-btn ui-btn--danger"
                       disabled={actionBusy}
                       onClick={() => void runAction('reject')}
                     >
