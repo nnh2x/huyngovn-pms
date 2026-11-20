@@ -5,7 +5,8 @@
 | Field | Value |
 |--------|--------|
 | File key | `WSo5AAyaBBgDAkOQYkkxtM` |
-| Entry node | `1:260` (`node-id=1-260`) |
+| **Working frame (2026-11-20)** | [`18:424`](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/PMS-%E2%80%94-Enterprise-Procurement-UX-UI-%C2%B7-Buyer---Supplier-Portal?node-id=18-424) (`node-id=18-424`) — dùng cho Codex **PMS-87** parity pass |
+| Catalog / overview | `1:260` (`node-id=1-260`) |
 
 ## MCP (Cursor)
 

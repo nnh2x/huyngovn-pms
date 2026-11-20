@@ -4,7 +4,12 @@
 
 ## Figma
 
-[Buyer + Supplier Portal](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/) — see `docs/design/FIGMA.md`
+| Link | Node |
+|------|------|
+| [Portal file (frame hiện tại)](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/PMS-%E2%80%94-Enterprise-Procurement-UX-UI-%C2%B7-Buyer---Supplier-Portal?node-id=18-424) | `18:424` |
+| [File root](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/) | — |
+
+Chi tiết MCP + keys: `docs/design/FIGMA.md`
 
 ## FE approach (this repo)
 

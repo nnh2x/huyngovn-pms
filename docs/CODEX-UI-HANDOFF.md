@@ -3,7 +3,7 @@
 **Owner lane:** **Codex** (frontend only) · Cursor giữ backend **PR #46** đến khi merge.
 
 **Epic:** [PMS-75](https://huyngovn.atlassian.net/browse/PMS-75)  
-**Figma:** [WSo5AAyaBBgDAkOQYkkxtM](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/) · entry `1:260` · chi tiết `docs/design/FIGMA.md`  
+**Figma:** frame [`18:424`](https://www.figma.com/design/WSo5AAyaBBgDAkOQYkkxtM/PMS-%E2%80%94-Enterprise-Procurement-UX-UI-%C2%B7-Buyer---Supplier-Portal?node-id=18-424) (`fileKey=WSo5AAyaBBgDAkOQYkkxtM`); catalog `1:260` · `docs/design/FIGMA.md`
 **FE trên `main`:** shell buyer/supplier (#40) · mocks · `npm run dev:fe`
 
 ## Quy tắc Codex (UI)
@@ -37,7 +37,7 @@ Docs: docs/design/FIGMA.md, docs/specs/PMS-75-figma-portal-ui.md
 Task:
 1. git checkout main && git pull origin main
 2. Branch feature/PMS-87-figma-tokens-shell
-3. So khớp frontend/src/styles/tokens.css, layout/AppShell.tsx, nav-config.ts với Figma file WSo5AAyaBBgDAkOQYkkxtM (MCP nếu có).
+3. So khớp tokens/shell/nav với Figma node **18:424** (URL trong FIGMA.md); MCP: fileKey WSo5AAyaBBgDAkOQYkkxtM, nodeId 18:424.
 4. Chuẩn hóa ui components (Badge, StatCard, PageHeader, tables) — không đổi routing.
 5. npm run build -w frontend
 6. Commit PMS-87: ... → push (PR sau khi user xác nhận #46 đã merge hoặc user cho phép PR FE song song)
