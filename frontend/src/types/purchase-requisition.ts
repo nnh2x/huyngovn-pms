@@ -1,4 +1,4 @@
-export type PrListBudgetStatus = 'none' | 'partial' | 'full';
+export type PrListBudgetStatus = 'none' | 'reserved' | 'released';
 
 export type PurchaseRequisitionListItem = {
   id: string;

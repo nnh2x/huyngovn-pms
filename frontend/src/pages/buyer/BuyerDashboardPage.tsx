@@ -2,12 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getProcurementDashboard } from '../../api/procurement-dashboard';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import {
-  buyerKpis,
-  pipelineStages,
-  recentActivity,
-} from '../../data/mock/dashboard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -39,7 +33,7 @@ export function BuyerDashboardPage() {
     useState<(typeof OVERVIEW_TABS)[number]['id']>('overview');
 
   useEffect(() => {
-    if (!session?.token || useMocks) return;
+    if (!session?.token) return;
     void (async () => {
       try {
         const data = await getProcurementDashboard(session.token);
@@ -50,31 +44,8 @@ export function BuyerDashboardPage() {
     })();
   }, [session?.token]);
 
-  const kpis = useMocks
+  const kpis = dash
     ? [
-        {
-          label: 'Open purchase requests',
-          value: buyerKpis[0]?.value ?? '—',
-          hint: buyerKpis[0]?.hint,
-        },
-        {
-          label: 'Pending approvals',
-          value: buyerKpis[1]?.value ?? '—',
-          hint: buyerKpis[1]?.hint,
-        },
-        {
-          label: 'Active purchase orders',
-          value: buyerKpis[2]?.value ?? '—',
-          hint: buyerKpis[2]?.hint,
-        },
-        {
-          label: 'Budget utilization',
-          value: buyerKpis[3]?.value ?? '—',
-          hint: buyerKpis[3]?.hint,
-        },
-      ]
-    : dash
-      ? [
           {
             label: 'Open purchase requests',
             value: String(dash.purchaseRequisitions.total),
@@ -102,10 +73,8 @@ export function BuyerDashboardPage() {
         ? [{ label: 'Dashboard', value: '—', hint: error }]
         : [{ label: 'Dashboard', value: '…', hint: 'Loading' }];
 
-  const pipeline = useMocks
-    ? pipelineStages
-    : dash
-      ? [
+  const pipeline = dash
+    ? [
           {
             id: 'pr',
             label: 'PR',
@@ -170,16 +139,7 @@ export function BuyerDashboardPage() {
           </section>
           <section className="ui-data-panel">
             <h2 className="ui-section-title">Spend by supplier</h2>
-            {useMocks ? (
-              <ul className="activity-list">
-                {recentActivity.map((a) => (
-                  <li key={a.id}>
-                    <time>{a.time}</time>
-                    <p>{a.text}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : dash && dash.spend.bySupplier.length > 0 ? (
+            {dash && dash.spend.bySupplier.length > 0 ? (
               <ul className="activity-list">
                 {dash.spend.bySupplier.slice(0, 5).map((s) => (
                   <li key={s.supplierTenantId}>

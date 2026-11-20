@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listPurchaseOrders } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockPurchaseOrders } from '../../data/mock/procurement';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -42,28 +40,9 @@ export function BuyerPurchaseOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockPurchaseOrders.map((m) => ({
-            id: m.id,
-            documentNumber: m.documentNumber,
-            status: m.status,
-            approvalStatus: 'approved',
-            supplierConfirmationStatus: m.supplierConfirmationStatus,
-            supplierTenantId: 'mock-supplier',
-            currency: 'VND',
-            totalAmount: m.totalAmount,
-            issuedAt: m.status === 'issued' ? new Date().toISOString() : null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          })),
-        );
-        setTotal(mockPurchaseOrders.length);
-      } else {
-        const res = await listPurchaseOrders(session.token, { page, limit: 20 });
-        setRows(res.data);
-        setTotal(res.meta.total);
-      }
+      const res = await listPurchaseOrders(session.token, { page, limit: 20 });
+      setRows(res.data);
+      setTotal(res.meta.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load POs');
       setRows([]);
@@ -168,7 +147,7 @@ export function BuyerPurchaseOrdersPage() {
           </table>
         </div>
 
-        {!useMocks && total > 20 ? (
+        {total > 20 ? (
           <div className="ui-pagination">
             <button
               type="button"

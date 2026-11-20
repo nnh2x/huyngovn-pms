@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { listOrgUnits } from '../../api/organization';
 import { listPurchaseRequisitions } from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockPurchaseRequisitions } from '../../data/mock/procurement';
+import { downloadTextFile, rowsToCsv } from '../../utils/csv';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -56,8 +56,22 @@ export function BuyerPurchaseRequisitionsPage() {
   const [status, setStatus] = useState('');
   const [activeTab, setActiveTab] =
     useState<(typeof PR_TABS)[number]['id']>('all');
+  const [orgUnitId, setOrgUnitId] = useState('');
+  const [createdFrom, setCreatedFrom] = useState('');
+  const [createdTo, setCreatedTo] = useState('');
+  const [orgUnits, setOrgUnits] = useState<{ id: string; code: string; name: string }[]>([]);
+  const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void listOrgUnits(session.token, { limit: 200 })
+      .then((res) =>
+        setOrgUnits(res.data.map((u) => ({ id: u.id, code: u.code, name: u.name }))),
+      )
+      .catch(() => undefined);
+  }, [session?.token]);
 
   useEffect(() => {
     if (activeTab === 'drafts') setStatus('draft');
@@ -70,38 +84,57 @@ export function BuyerPurchaseRequisitionsPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockPurchaseRequisitions.map((m) => ({
-            id: m.id,
-            documentNumber: m.number,
-            status: m.status,
-            fiscalPeriodId: '',
-            createdByUserId: '',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            totalAmount: m.amount.replace(/\D/g, '') + '.00',
-            budgetStatus: 'none',
-          })),
-        );
-        setTotal(mockPurchaseRequisitions.length);
-      } else {
-        const res = await listPurchaseRequisitions(session.token, {
-          page,
-          limit: 20,
-          q: q.trim() || undefined,
-          status: status || undefined,
-        });
-        setRows(res.data);
-        setTotal(res.meta.total);
-      }
+      const res = await listPurchaseRequisitions(session.token, {
+        page,
+        limit: 20,
+        q: q.trim() || undefined,
+        status: status || undefined,
+        orgUnitId: orgUnitId || undefined,
+        createdFrom: createdFrom || undefined,
+        createdTo: createdTo || undefined,
+      });
+      setRows(res.data);
+      setTotal(res.meta.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load PRs');
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, q, status]);
+  }, [session?.token, page, q, status, orgUnitId, createdFrom, createdTo]);
+
+  async function exportCsv(): Promise<void> {
+    if (!session?.token) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await listPurchaseRequisitions(session.token, {
+        page: 1,
+        limit: 500,
+        q: q.trim() || undefined,
+        status: status || undefined,
+        orgUnitId: orgUnitId || undefined,
+        createdFrom: createdFrom || undefined,
+        createdTo: createdTo || undefined,
+      });
+      const csv = rowsToCsv(
+        ['documentNumber', 'status', 'totalAmount', 'budgetStatus', 'createdAt', 'updatedAt'],
+        res.data.map((r) => [
+          r.documentNumber,
+          r.status,
+          r.totalAmount,
+          r.budgetStatus,
+          r.createdAt,
+          r.updatedAt,
+        ]),
+      );
+      downloadTextFile(`purchase-requisitions-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -110,22 +143,20 @@ export function BuyerPurchaseRequisitionsPage() {
   const summaryKpis = [
     {
       label: 'Drafts',
-      value: String(
-        rows.filter((r) => r.status === 'draft').length || (useMocks ? 1 : 0),
-      ),
-      hint: useMocks ? 'Sample' : 'Current page',
+      value: String(rows.filter((r) => r.status === 'draft').length),
+      hint: 'On this page',
     },
     {
       label: 'Awaiting approval',
       value: String(
         rows.filter((r) => r.status === 'pending_approval').length,
       ),
-      hint: useMocks ? 'Sample' : 'Current page',
+      hint: 'On this page',
     },
     {
       label: 'Approved',
       value: String(rows.filter((r) => r.status === 'approved').length),
-      hint: useMocks ? 'Sample' : 'Current page',
+      hint: 'On this page',
     },
     {
       label: 'In list',
@@ -199,15 +230,49 @@ export function BuyerPurchaseRequisitionsPage() {
               </option>
             ))}
           </select>
+          <input
+            type="date"
+            className="ui-filter-select"
+            value={createdFrom}
+            onChange={(e) => {
+              setCreatedFrom(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Created from"
+          />
+          <input
+            type="date"
+            className="ui-filter-select"
+            value={createdTo}
+            onChange={(e) => {
+              setCreatedTo(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Created to"
+          />
+          <select
+            className="ui-filter-select"
+            value={orgUnitId}
+            onChange={(e) => {
+              setOrgUnitId(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Org unit"
+          >
+            <option value="">Org: All</option>
+            {orgUnits.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.code} — {u.name}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             className="ui-chip ui-chip--neutral"
-            disabled
+            disabled={exporting}
+            onClick={() => void exportCsv()}
           >
-            Date range
-          </button>
-          <button type="button" className="ui-chip ui-chip--neutral" disabled>
-            Export
+            {exporting ? 'Exporting…' : 'Export CSV'}
           </button>
           <button
             type="button"
@@ -232,6 +297,7 @@ export function BuyerPurchaseRequisitionsPage() {
                 <th>Requester / department</th>
                 <th>Need by</th>
                 <th>Estimated total</th>
+                <th>Budget</th>
                 <th>Status</th>
                 <th>Updated</th>
               </tr>
@@ -248,6 +314,9 @@ export function BuyerPurchaseRequisitionsPage() {
                   <td className="ui-muted">—</td>
                   <td>{formatMoney(row.totalAmount)}</td>
                   <td>
+                    <Badge status={row.budgetStatus} />
+                  </td>
+                  <td>
                     <Badge status={row.status} />
                   </td>
                   <td>{formatDate(row.updatedAt)}</td>
@@ -257,7 +326,7 @@ export function BuyerPurchaseRequisitionsPage() {
           </table>
         </div>
 
-        {!useMocks && total > 20 ? (
+        {total > 20 ? (
           <div className="ui-pagination">
             <button
               type="button"
@@ -279,13 +348,7 @@ export function BuyerPurchaseRequisitionsPage() {
               Next ›
             </button>
           </div>
-        ) : (
-          <p className="ui-muted">
-            {useMocks
-              ? 'Showing sample records • No live data connected'
-              : null}
-          </p>
-        )}
+        ) : null}
       </section>
     </>
   );

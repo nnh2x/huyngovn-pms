@@ -4,11 +4,8 @@ import { listMyPurchaseOrders } from '../../api/purchase-orders';
 import { listSupplierInvitationInbox } from '../../api/sourcing-invitations';
 import { listMySupplierQuotations } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { supplierKpis } from '../../data/mock/dashboard';
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { MockBanner } from '../shared/MockBanner';
 import '../../components/ui/ui.css';
 
 export function SupplierDashboardPage() {
@@ -18,7 +15,7 @@ export function SupplierDashboardPage() {
   const [orders, setOrders] = useState(0);
 
   useEffect(() => {
-    if (!session?.token || useMocks) return;
+    if (!session?.token) return;
     void (async () => {
       try {
         const [inv, quotes, pos] = await Promise.all([
@@ -35,32 +32,29 @@ export function SupplierDashboardPage() {
     })();
   }, [session?.token]);
 
-  const kpis = useMocks
-    ? supplierKpis
-    : [
-        {
-          id: 'inv',
-          label: 'Pending invitations',
-          value: String(invitations),
-          hint: 'Sourcing inbox',
-        },
-        {
-          id: 'quotes',
-          label: 'Quotations',
-          value: String(quotations),
-          hint: 'All revisions',
-        },
-        {
-          id: 'po',
-          label: 'Issued POs',
-          value: String(orders),
-          hint: 'Fulfillment',
-        },
-      ];
+  const kpis = [
+    {
+      id: 'inv',
+      label: 'Pending invitations',
+      value: String(invitations),
+      hint: 'Sourcing inbox',
+    },
+    {
+      id: 'quotes',
+      label: 'Quotations',
+      value: String(quotations),
+      hint: 'All revisions',
+    },
+    {
+      id: 'po',
+      label: 'Issued POs',
+      value: String(orders),
+      hint: 'Fulfillment',
+    },
+  ];
 
   return (
     <>
-      {useMocks ? <MockBanner /> : null}
       <PageHeader
         title="Supplier dashboard"
         description="Live counts from portal APIs"

@@ -1,18 +1,18 @@
 # PMS-86 — FE-11 Replace mocks with APIs (closure)
 
 **Issue:** [PMS-86](https://huyngovn.atlassian.net/browse/PMS-86)  
-**Status:** Complete after PMS-96 (mock flag optional for demos only)
+**Status:** List pages API-only after PMS-45 FE (Nov 2026). `VITE_USE_MOCKS` no longer swaps list/dashboard data.
 
-| Area | API wired | Mock (`VITE_USE_MOCKS`) |
-|------|-----------|---------------------------|
-| Auth, PR, approvals, sourcing list | Yes | Partial PR/sourcing/dashboard |
-| Sourcing detail / eval / compare / award | Yes (PMS-96) | No on detail |
-| Supplier portal invitations, quotes, PO, ACK | Yes | Partial list |
-| PO buyer/supplier, confirmations | Yes | Partial PO list |
-| GRN workspace + create/post | Yes | No |
-| Invoice matching | Yes | No |
-| Budget ledger, suppliers, reports | Yes (PMS-96) | No |
-| Supplier dashboard counts | Yes (PMS-96) | Mock KPIs when flag on |
+| Area | API wired |
+|------|-----------|
+| Auth, PR (filters/export), approvals, sourcing list | Yes |
+| Sourcing detail / eval / compare / award | Yes (PMS-96) |
+| Supplier portal invitations, quotes, PO, ACK | Yes |
+| PO buyer/supplier, confirmations | Yes |
+| GRN workspace + create/post | Yes |
+| Invoice matching | Yes |
+| Budget ledger, suppliers, reports | Yes |
+| Supplier dashboard counts | Yes |
 
 **PMS-97–101:** RFQ create, quotation editor, award, payments, audit export (done).
 
