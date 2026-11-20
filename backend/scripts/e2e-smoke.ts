@@ -2007,12 +2007,14 @@ async function main(): Promise<void> {
         lines: [
           {
             purchaseOrderLineId: poLineA.id,
+            quantity: '1.0000',
             unitPrice: '400.00',
             taxAmount: '0.00',
             lineTotal: '400.00',
           },
           {
             purchaseOrderLineId: poLineB.id,
+            quantity: '1.0000',
             unitPrice: '400.00',
             taxAmount: '0.00',
             lineTotal: '400.00',
@@ -2075,6 +2077,25 @@ async function main(): Promise<void> {
     if (invList.body.length !== 1 || invList.body[0].status !== 'submitted') {
       throw new Error('supplier invoice list mismatch');
     }
+
+    const matchKey = `inv-match-${Date.now()}`;
+    const matchRun = await request(server)
+      .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/match-runs`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: matchKey })
+      .expect(201);
+    if (
+      matchRun.body.status !== 'matched' ||
+      matchRun.body.lines?.length !== 2
+    ) {
+      throw new Error('three-way match mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/match-runs`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: matchKey })
+      .expect(201);
 
     await request(server)
       .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
