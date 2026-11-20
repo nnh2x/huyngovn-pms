@@ -101,6 +101,13 @@ import { SourcingEventAwardLine } from './database/entities/sourcing-event-award
 import { PurchaseOrder } from './database/entities/purchase-order.entity';
 import { PurchaseOrderLine } from './database/entities/purchase-order-line.entity';
 import { PurchaseOrderGeneration } from './database/entities/purchase-order-generation.entity';
+import { PurchaseOrderIssuedVersion } from './database/entities/purchase-order-issued-version.entity';
+import { PurchaseOrderIssuedVersionLine } from './database/entities/purchase-order-issued-version-line.entity';
+import { GoodsReceiptLine } from './database/entities/goods-receipt-line.entity';
+import { GoodsReceipt } from './database/entities/goods-receipt.entity';
+import { PoDeliveryShipmentLine } from './database/entities/po-delivery-shipment-line.entity';
+import { PoDeliveryShipment } from './database/entities/po-delivery-shipment.entity';
+import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
 
 @Module({
   imports: [
@@ -188,6 +195,13 @@ import { PurchaseOrderGeneration } from './database/entities/purchase-order-gene
               PurchaseOrder,
               PurchaseOrderLine,
               PurchaseOrderGeneration,
+              PurchaseOrderIssuedVersion,
+              PurchaseOrderIssuedVersionLine,
+              PurchaseOrderConfirmationEvent,
+              PoDeliveryShipment,
+              PoDeliveryShipmentLine,
+              GoodsReceipt,
+              GoodsReceiptLine,
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,

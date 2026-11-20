@@ -98,7 +98,9 @@ export class PoBudgetCommitmentsService {
     });
     const batchKey = `purchase-order:${purchaseOrderId}:${dto.idempotencyKey}`;
     if (existing.length > 0) {
-      if (existing.every((row) => row.idempotencyKey.startsWith(`${batchKey}:`))) {
+      if (
+        existing.every((row) => row.idempotencyKey.startsWith(`${batchKey}:`))
+      ) {
         return existing;
       }
       throw new ConflictException('Purchase order budget already committed');

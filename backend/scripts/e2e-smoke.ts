@@ -1752,6 +1752,191 @@ async function main(): Promise<void> {
       throw new Error('PO budget commitment list mismatch');
     }
 
+    const poId = poBatch.body.purchaseOrders[0].id;
+    const poWf = await request(server)
+      .post('/api/v1/approval-workflows')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_order',
+        name: 'E2E PO approval',
+        steps: [{ stepIndex: 1, approverRole: 'buyer' }],
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/approval-workflows/${poWf.body.id}/activate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const poSubmitKey = `po-submit-${Date.now()}`;
+    const submittedPo = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poSubmitKey })
+      .expect(201);
+
+    const poInbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const poApproveTask = poInbox.body.find(
+      (t: { instanceId?: string }) =>
+        t.instanceId === submittedPo.body.approvalInstanceId,
+    );
+    if (!poApproveTask?.id) throw new Error('PO approval inbox task missing');
+    await request(server)
+      .post(`/api/v1/approval-instances/tasks/${poApproveTask.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `po-approve-${Date.now()}` })
+      .expect(201);
+
+    const issueKey = `po-issue-${Date.now()}`;
+    const issued = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/issue`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: issueKey })
+      .expect(201);
+    if (
+      !issued.body.pdfSource?.lines ||
+      issued.body.pdfSource.lines.length !== 2
+    ) {
+      throw new Error('PO issued snapshot mismatch');
+    }
+
+    await request(server)
+      .get(`/api/v1/purchase-orders/${poId}`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+
+    const ackKey = `po-ack-${Date.now()}`;
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-confirmation`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ action: 'acknowledge', idempotencyKey: ackKey })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-confirmation`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ action: 'acknowledge', idempotencyKey: ackKey })
+      .expect(201);
+
+    const poEvents = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}/confirmation-events`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      poEvents.body.length !== 1 ||
+      poEvents.body[0].eventType !== 'acknowledge'
+    ) {
+      throw new Error('PO confirmation timeline mismatch');
+    }
+
+    const poLinesForFulfillment = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const poLineA = poLinesForFulfillment.body.lines[0];
+    const poLineB = poLinesForFulfillment.body.lines[1];
+    if (!poLineA?.id || !poLineB?.id) {
+      throw new Error('PO lines missing for fulfillment');
+    }
+
+    const shipKey = `po-ship-${Date.now()}`;
+    const shipment = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/delivery-shipments`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: shipKey,
+        carrier: 'E2E Carrier',
+        waybillNumber: 'WB-E2E-1',
+        lines: [
+          { purchaseOrderLineId: poLineA.id, quantity: '1.0000' },
+          { purchaseOrderLineId: poLineB.id, quantity: '1.0000' },
+        ],
+      })
+      .expect(201);
+    if (shipment.body.lines?.length !== 2) {
+      throw new Error('delivery shipment line count mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/delivery-shipments`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: shipKey,
+        carrier: 'E2E Carrier',
+        lines: [{ purchaseOrderLineId: poLineA.id, quantity: '1.0000' }],
+      })
+      .expect(201);
+
+    await request(server)
+      .patch(`/api/v1/delivery-shipments/${shipment.body.id}/tracking`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ trackingStatus: 'in_transit', status: 'in_transit' })
+      .expect(200);
+
+    const grnCreateKey = `grn-create-${Date.now()}`;
+    const grnDraft = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/goods-receipts`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: grnCreateKey,
+        deliveryLocationId: warehouse.body.id,
+        deliveryShipmentId: shipment.body.id,
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            quantityAccepted: '1.0000',
+          },
+          {
+            purchaseOrderLineId: poLineB.id,
+            quantityAccepted: '1.0000',
+          },
+        ],
+      })
+      .expect(201);
+    if (grnDraft.body.status !== 'draft') {
+      throw new Error('GRN draft status mismatch');
+    }
+
+    const grnPostKey = `grn-post-${Date.now()}`;
+    const grnPosted = await request(server)
+      .post(`/api/v1/goods-receipts/${grnDraft.body.id}/post`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: grnPostKey })
+      .expect(201);
+    if (grnPosted.body.status !== 'posted' || !grnPosted.body.postedAt) {
+      throw new Error('GRN post mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/goods-receipts/${grnDraft.body.id}/post`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: grnPostKey })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/goods-receipts`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `grn-over-${Date.now()}`,
+        deliveryLocationId: warehouse.body.id,
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            quantityAccepted: '0.5000',
+          },
+        ],
+      })
+      .expect(201)
+      .then(async (res) => {
+        await request(server)
+          .post(`/api/v1/goods-receipts/${res.body.id}/post`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ idempotencyKey: `grn-over-post-${Date.now()}` })
+          .expect(400);
+      });
+
     await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)

@@ -78,6 +78,14 @@ export class PurchaseOrdersService {
   }
 
   async get(id: string, user: RequestUser) {
+    if (user.role === 'supplier') {
+      if (!user.tenantId) throw new ForbiddenException();
+      const order = await this.orders.findOne({
+        where: { id, supplierTenantId: user.tenantId, status: 'issued' },
+      });
+      if (!order) throw new NotFoundException('Purchase order not found');
+      return this.mapOrderResponse(order);
+    }
     const tenantId = this.requireBuyer(user);
     const order = await this.orders.findOne({ where: { id, tenantId } });
     if (!order) throw new NotFoundException('Purchase order not found');

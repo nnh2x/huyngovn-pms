@@ -12,6 +12,20 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { PoBudgetCommitmentsService } from '../po-budget-commitments/po-budget-commitments.service';
 import { CommitPurchaseOrderBudgetDto } from './dto/commit-purchase-order-budget.dto';
+import {
+  IssuePurchaseOrderDto,
+  SubmitPurchaseOrderDto,
+} from './dto/submit-purchase-order.dto';
+import {
+  BuyerPoConfirmationRespondDto,
+  SupplierPoConfirmationDto,
+} from './dto/supplier-po-confirmation.dto';
+import { CreateDeliveryShipmentDto } from './dto/create-delivery-shipment.dto';
+import { CreateGoodsReceiptDto } from './dto/create-goods-receipt.dto';
+import { GoodsReceiptsService } from './goods-receipts.service';
+import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
+import { PurchaseOrderConfirmationService } from './purchase-order-confirmation.service';
+import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 
 @ApiTags('purchase-orders')
@@ -21,10 +35,14 @@ export class PurchaseOrdersController {
   constructor(
     private readonly service: PurchaseOrdersService,
     private readonly budget: PoBudgetCommitmentsService,
+    private readonly lifecycle: PurchaseOrderLifecycleService,
+    private readonly confirmation: PurchaseOrderConfirmationService,
+    private readonly deliveryShipments: PoDeliveryShipmentsService,
+    private readonly goodsReceipts: GoodsReceiptsService,
   ) {}
 
   @Get(':id')
-  @Roles('buyer', 'platform_admin')
+  @Roles('buyer', 'platform_admin', 'supplier')
   get(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
@@ -49,5 +67,101 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.budget.listForPurchaseOrder(id, user);
+  }
+
+  @Post(':id/submit')
+  @Roles('buyer', 'platform_admin')
+  submit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitPurchaseOrderDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.lifecycle.submit(id, dto, user);
+  }
+
+  @Post(':id/issue')
+  @Roles('buyer', 'platform_admin')
+  issue(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: IssuePurchaseOrderDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.lifecycle.issue(id, dto, user);
+  }
+
+  @Get(':id/issued-snapshot')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  issuedSnapshot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.lifecycle.getIssuedSnapshot(id, user);
+  }
+
+  @Post(':id/supplier-confirmation')
+  @Roles('supplier')
+  supplierConfirmation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SupplierPoConfirmationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.confirmation.supplierAction(id, dto, user);
+  }
+
+  @Post(':id/confirmation/respond')
+  @Roles('buyer', 'platform_admin')
+  buyerConfirmationRespond(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: BuyerPoConfirmationRespondDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.confirmation.buyerRespond(id, dto, user);
+  }
+
+  @Get(':id/confirmation-events')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  confirmationEvents(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.confirmation.listEvents(id, user);
+  }
+
+  @Post(':id/delivery-shipments')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  createDeliveryShipment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateDeliveryShipmentDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.deliveryShipments.create(id, dto, user);
+  }
+
+  @Get(':id/delivery-shipments')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  listDeliveryShipments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.deliveryShipments.listForPurchaseOrder(id, user);
+  }
+
+  @Post(':id/goods-receipts')
+  @Roles('buyer', 'platform_admin')
+  createGoodsReceipt(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateGoodsReceiptDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.goodsReceipts.create(id, dto, user);
+  }
+
+  @Get(':id/goods-receipts')
+  @Roles('buyer', 'platform_admin')
+  listGoodsReceipts(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.goodsReceipts.listForPurchaseOrder(id, user);
   }
 }

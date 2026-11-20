@@ -8,7 +8,14 @@ import {
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
 
-export type PurchaseOrderStatus = 'draft';
+export type PurchaseOrderStatus =
+  'draft' | 'pending_approval' | 'approved' | 'issued' | 'cancelled';
+
+export type PurchaseOrderApprovalStatus =
+  'none' | 'pending' | 'approved' | 'rejected' | 'returned';
+
+export type PurchaseOrderSupplierConfirmationStatus =
+  'pending' | 'acknowledged' | 'rejected' | 'change_requested';
 
 @Entity({ name: 'purchase_orders' })
 @Index(['tenantId', 'documentNumber'], { unique: true })
@@ -67,6 +74,39 @@ export class PurchaseOrder {
     nullable: true,
   })
   budgetCommittedAt!: Date | null;
+
+  @Column({ name: 'approval_instance_id', type: 'uuid', nullable: true })
+  approvalInstanceId!: string | null;
+
+  @Column({
+    name: 'approval_status',
+    type: 'varchar',
+    length: 24,
+    default: 'none',
+  })
+  approvalStatus!: PurchaseOrderApprovalStatus;
+
+  @Column({
+    name: 'submit_idempotency_key',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
+  submitIdempotencyKey!: string | null;
+
+  @Column({ name: 'issued_version_number', type: 'int', nullable: true })
+  issuedVersionNumber!: number | null;
+
+  @Column({ name: 'issued_at', type: timestampColumnType, nullable: true })
+  issuedAt!: Date | null;
+
+  @Column({
+    name: 'supplier_confirmation_status',
+    type: 'varchar',
+    length: 32,
+    default: 'pending',
+  })
+  supplierConfirmationStatus!: PurchaseOrderSupplierConfirmationStatus;
 
   @Column({ name: 'created_by_user_id', type: 'uuid' })
   createdByUserId!: string;
