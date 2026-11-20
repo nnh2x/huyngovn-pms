@@ -117,6 +117,9 @@ import { InvoiceMatchRunLine } from './database/entities/invoice-match-run-line.
 import { InvoiceMatchRun } from './database/entities/invoice-match-run.entity';
 import { SupplierInvoiceLine } from './database/entities/supplier-invoice-line.entity';
 import { PaymentRequest } from './database/entities/payment-request.entity';
+import { PoAmendmentEvent } from './database/entities/po-amendment-event.entity';
+import { PoAmendmentRequestLine } from './database/entities/po-amendment-request-line.entity';
+import { PoAmendmentRequest } from './database/entities/po-amendment-request.entity';
 import { SupplierInvoice } from './database/entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
 
@@ -219,6 +222,9 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               SupplierInvoice,
               SupplierInvoiceLine,
               PaymentRequest,
+              PoAmendmentRequest,
+              PoAmendmentRequestLine,
+              PoAmendmentEvent,
               InvoiceMatchRun,
               InvoiceMatchRunLine,
               SupplierQuotationEvaluationScore,

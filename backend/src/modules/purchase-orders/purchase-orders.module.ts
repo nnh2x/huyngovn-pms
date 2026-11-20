@@ -22,6 +22,11 @@ import { ProcurementConfig } from '../../database/entities/procurement-config.en
 import { PurchaseOrderConfirmationEvent } from '../../database/entities/purchase-order-confirmation-event.entity';
 import { PurchaseOrderIssuedVersionLine } from '../../database/entities/purchase-order-issued-version-line.entity';
 import { PurchaseOrderIssuedVersion } from '../../database/entities/purchase-order-issued-version.entity';
+import { PoAmendmentEvent } from '../../database/entities/po-amendment-event.entity';
+import { PoAmendmentRequestLine } from '../../database/entities/po-amendment-request-line.entity';
+import { PoAmendmentRequest } from '../../database/entities/po-amendment-request.entity';
+import { PaymentRequest } from '../../database/entities/payment-request.entity';
+import { SupplierInvoice } from '../../database/entities/supplier-invoice.entity';
 import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
 import { PoBudgetCommitmentsModule } from '../po-budget-commitments/po-budget-commitments.module';
 import { SupplierInvoicesModule } from '../supplier-invoices/supplier-invoices.module';
@@ -35,6 +40,9 @@ import { GoodsReturnsService } from './goods-returns.service';
 import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import { PoAmendmentsController } from './po-amendments.controller';
+import { PoAmendmentsService } from './po-amendments.service';
+import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
 
 @Module({
   imports: [
@@ -60,6 +68,11 @@ import { PurchaseOrdersService } from './purchase-orders.service';
       GoodsReturnEvent,
       ProcurementConfig,
       ApprovalInstance,
+      PoAmendmentRequest,
+      PoAmendmentRequestLine,
+      PoAmendmentEvent,
+      SupplierInvoice,
+      PaymentRequest,
     ]),
     CommonServicesModule,
     PoBudgetCommitmentsModule,
@@ -71,6 +84,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
     DeliveryShipmentsController,
     GoodsReceiptsController,
     GoodsReturnsController,
+    PoAmendmentsController,
   ],
   providers: [
     PurchaseOrdersService,
@@ -79,6 +93,8 @@ import { PurchaseOrdersService } from './purchase-orders.service';
     PoDeliveryShipmentsService,
     GoodsReceiptsService,
     GoodsReturnsService,
+    PoAmendmentsService,
+    PurchaseOrderCancellationService,
   ],
   exports: [PurchaseOrdersService],
 })

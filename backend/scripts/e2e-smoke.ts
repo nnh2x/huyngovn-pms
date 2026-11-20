@@ -1841,6 +1841,122 @@ async function main(): Promise<void> {
       throw new Error('PO lines missing for fulfillment');
     }
 
+    const qtyA = String(poLineA.quantity ?? '1.0000');
+    const qtyB = String(poLineB.quantity ?? '1.0000');
+    const priceA = String(poLineA.unitPrice);
+    const priceB = String(poLineB.unitPrice);
+
+    const amendCreate = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/amendments`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        reason: 'E2E payment terms update',
+        paymentTerms: 'Net 45',
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            quantity: qtyA,
+            unitPrice: priceA,
+          },
+          {
+            purchaseOrderLineId: poLineB.id,
+            quantity: qtyB,
+            unitPrice: priceB,
+          },
+        ],
+      })
+      .expect(201);
+  if (amendCreate.body.status !== 'draft' || amendCreate.body.amendmentNumber !== 1) {
+      throw new Error('PO amendment draft mismatch');
+    }
+
+    const amendSubmitKey = `po-amend-submit-${Date.now()}`;
+    const amendSubmitted = await request(server)
+      .post(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: amendSubmitKey })
+      .expect(201);
+
+    const amendInbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const amendApproveTask = amendInbox.body.find(
+      (t: { instanceId?: string }) =>
+        t.instanceId === amendSubmitted.body.approvalInstanceId,
+    );
+    if (!amendApproveTask?.id) {
+      throw new Error('PO amendment approval inbox task missing');
+    }
+    await request(server)
+      .post(
+        `/api/v1/approval-instances/tasks/${amendApproveTask.id}/approve`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `po-amend-approve-${Date.now()}` })
+      .expect(201);
+
+    const amendAfterApprove = await request(server)
+      .post(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: amendSubmitKey })
+      .expect(201);
+    if (amendAfterApprove.body.status !== 'pending_supplier') {
+      throw new Error('PO amendment approval sync mismatch');
+    }
+
+    const amendSupKey = `po-amend-sup-${Date.now()}`;
+    await request(server)
+      .post(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/supplier-response`,
+      )
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: amendSupKey, action: 'accept' })
+      .expect(201);
+
+    const amendApplyKey = `po-amend-apply-${Date.now()}`;
+    const amendApplied = await request(server)
+      .post(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: amendApplyKey })
+      .expect(201);
+    if (amendApplied.body.status !== 'applied') {
+      throw new Error('PO amendment apply status mismatch');
+    }
+
+    await request(server)
+      .post(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: amendApplyKey })
+      .expect(201);
+
+    const snapshotV2 = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}/issued-snapshot`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      snapshotV2.body.versionNumber !== 2 ||
+      snapshotV2.body.paymentTerms !== 'Net 45'
+    ) {
+      throw new Error('PO amendment issued snapshot mismatch');
+    }
+
+    const poAfterAmend = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (poAfterAmend.body.paymentTerms !== 'Net 45') {
+      throw new Error('PO amendment payment terms mismatch');
+    }
+
     const shipKey = `po-ship-${Date.now()}`;
     const shipment = await request(server)
       .post(`/api/v1/purchase-orders/${poId}/delivery-shipments`)
@@ -2165,6 +2281,15 @@ async function main(): Promise<void> {
     if (payDone.body.outstanding !== '0.00') {
       throw new Error('payment not fully allocated');
     }
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/cancel`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `po-cancel-blocked-${Date.now()}`,
+        reason: 'Blocked by downstream docs',
+      })
+      .expect(400);
 
     await request(server)
       .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
