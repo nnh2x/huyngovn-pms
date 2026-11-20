@@ -6,7 +6,11 @@ import { SourcingEventAttachment } from '../../database/entities/sourcing-event-
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
+import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
+import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
+import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
 import { SourcingEventsService } from './sourcing-events.service';
 
@@ -19,10 +23,12 @@ import { SourcingEventsService } from './sourcing-events.service';
       PurchaseRequisition,
       PurchaseRequisitionLine,
       StoredDocument,
+      BuyerSupplierRelationship,
+      SourcingEventSupplierInvitation,
     ]),
     CommonServicesModule,
   ],
-  controllers: [SourcingEventsController],
-  providers: [SourcingEventsService],
+  controllers: [SourcingEventsController, SourcingEventInvitationsController],
+  providers: [SourcingEventsService, SourcingEventInvitationsService],
 })
 export class SourcingEventsModule {}

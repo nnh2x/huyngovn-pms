@@ -86,6 +86,7 @@ import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.
 import { SourcingEvent } from './database/entities/sourcing-event.entity';
 import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
 import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
+import { SourcingEventSupplierInvitation } from './database/entities/sourcing-event-supplier-invitation.entity';
 
 @Module({
   imports: [
@@ -166,6 +167,7 @@ import { SourcingEventAttachment } from './database/entities/sourcing-event-atta
               SourcingEvent,
               SourcingEventLine,
               SourcingEventAttachment,
+              SourcingEventSupplierInvitation,
             ],
             synchronize: true,
             dropSchema: true,
