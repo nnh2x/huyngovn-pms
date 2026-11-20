@@ -232,6 +232,37 @@ export class SourcingEventsService {
     return this.get(createdId, user);
   }
 
+  async openQuotations(eventId: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    if (user.role !== 'buyer' && user.role !== 'platform_admin') {
+      throw new ForbiddenException();
+    }
+
+    const event = await this.events.findOne({
+      where: { id: eventId, tenantId },
+    });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+
+    if (!event.quotationsOpenedAt) {
+      const openedAt = new Date();
+      event.quotationsOpenedAt = openedAt;
+      await this.events.save(event);
+      await this.audit.log({
+        tenantId,
+        actorUserId: user.sub,
+        action: 'sourcing_event.quotations_opened',
+        resourceType: 'sourcing_event',
+        resourceId: eventId,
+        metadata: { quotationsOpenedAt: openedAt.toISOString() },
+      });
+    }
+
+    return {
+      sourcingEventId: event.id,
+      quotationsOpenedAt: event.quotationsOpenedAt,
+    };
+  }
+
   async get(id: string, user: RequestUser) {
     const tenantId = this.requireTenant(user);
     const event = await this.events.findOne({ where: { id, tenantId } });

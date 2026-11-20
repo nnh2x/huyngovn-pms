@@ -10,12 +10,14 @@ import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplie
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-evaluation-criterion.entity';
 import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
+import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
 import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
+import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
 
 @Module({
@@ -31,6 +33,7 @@ import { SourcingEventsService } from './sourcing-events.service';
       SourcingEventSupplierInvitation,
       SourcingEvaluationCriterion,
       SupplierQuotation,
+      SupplierQuotationLine,
       SupplierQuotationEvaluationScore,
     ]),
     CommonServicesModule,
@@ -40,6 +43,7 @@ import { SourcingEventsService } from './sourcing-events.service';
     SourcingEventsService,
     SourcingEventInvitationsService,
     SourcingEvaluationService,
+    SourcingQuotationComparisonService,
   ],
 })
 export class SourcingEventsModule {}

@@ -1539,6 +1539,35 @@ async function main(): Promise<void> {
     }
 
     await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/quotation-comparison`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+
+    await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/quotation-comparison`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(403);
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/open-quotations`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const comparison = await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/quotation-comparison`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !comparison.body.quotationsOpenedAt ||
+      comparison.body.lines?.length !== 2 ||
+      comparison.body.quotations?.length !== 1 ||
+      comparison.body.quotations[0].priceRank !== 1 ||
+      comparison.body.quotations[0].totalAmount !== '800.00'
+    ) {
+      throw new Error('quotation comparison matrix mismatch');
+    }
+
+    await request(server)
       .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .send({ idempotencyKey: submitQuoteKey })

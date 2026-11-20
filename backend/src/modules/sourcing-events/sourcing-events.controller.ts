@@ -16,6 +16,7 @@ import { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
 import { SetEvaluationCriteriaDto } from './dto/set-evaluation-criteria.dto';
 import { UpsertQuotationScoresDto } from './dto/upsert-quotation-scores.dto';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
+import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
 
 @ApiTags('sourcing-events')
@@ -25,6 +26,7 @@ export class SourcingEventsController {
   constructor(
     private readonly service: SourcingEventsService,
     private readonly evaluation: SourcingEvaluationService,
+    private readonly comparison: SourcingQuotationComparisonService,
   ) {}
 
   @Post()
@@ -92,5 +94,23 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.evaluation.listResults(id, user);
+  }
+
+  @Post(':id/open-quotations')
+  @Roles('buyer', 'platform_admin')
+  openQuotations(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.openQuotations(id, user);
+  }
+
+  @Get(':id/quotation-comparison')
+  @Roles('buyer', 'platform_admin')
+  quotationComparison(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.comparison.getComparison(id, user);
   }
 }
