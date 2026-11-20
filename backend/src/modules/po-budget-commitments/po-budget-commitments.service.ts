@@ -510,6 +510,187 @@ export class PoBudgetCommitmentsService {
     return saved;
   }
 
+  async releaseOpenForPurchaseOrder(
+    purchaseOrderId: string,
+    params: { reason: string; idempotencyKey: string },
+    user: RequestUser,
+    manager?: EntityManager,
+  ): Promise<BudgetRelease[]> {
+    const tenantId = this.requireTenant(user);
+    const run = async (em: EntityManager) => {
+      const commitments = await em.getRepository(PoBudgetCommitment).find({
+        where: { tenantId, purchaseOrderId },
+        order: { createdAt: 'ASC' },
+      });
+      const releases: BudgetRelease[] = [];
+      for (const commitment of commitments) {
+        const releaseKey = `${params.idempotencyKey}:${commitment.id}`;
+        const row = await this.releaseCommitmentOpenInTransaction(
+          em,
+          tenantId,
+          commitment,
+          releaseKey,
+          params.reason,
+          user.sub,
+        );
+        if (row) releases.push(row);
+      }
+      return releases;
+    };
+    if (manager) return run(manager);
+    return this.dataSource.transaction(run);
+  }
+
+  async releaseReductionForPurchaseOrder(
+    purchaseOrderId: string,
+    params: {
+      reductionAmount: string;
+      reason: string;
+      idempotencyKey: string;
+    },
+    user: RequestUser,
+    manager?: EntityManager,
+  ): Promise<BudgetRelease[]> {
+    const tenantId = this.requireTenant(user);
+    let remaining = asMoney(params.reductionAmount);
+    if (compareMoney(remaining, '0.00') <= 0) return [];
+
+    const run = async (em: EntityManager) => {
+      const commitments = await em.getRepository(PoBudgetCommitment).find({
+        where: { tenantId, purchaseOrderId },
+        order: { createdAt: 'ASC' },
+      });
+      const releases: BudgetRelease[] = [];
+      for (const commitment of commitments) {
+        if (compareMoney(remaining, '0.00') <= 0) break;
+        const eligible = openCommitmentAmount(
+          asMoney(commitment.amount),
+          asMoney(commitment.consumedAmount),
+          asMoney(commitment.releasedAmount),
+        );
+        if (compareMoney(eligible, '0.00') <= 0) continue;
+        const slice =
+          compareMoney(eligible, remaining) < 0 ? eligible : remaining;
+        const releaseKey = `${params.idempotencyKey}:${commitment.id}`;
+        const row = await this.releaseCommitmentAmountInTransaction(
+          em,
+          tenantId,
+          commitment,
+          slice,
+          releaseKey,
+          params.reason,
+          user.sub,
+        );
+        if (row) {
+          releases.push(row);
+          remaining = subMoney(remaining, slice);
+        }
+      }
+      if (compareMoney(remaining, '0.00') > 0) {
+        throw new ConflictException(
+          'Amendment reduction exceeds open PO commitment',
+        );
+      }
+      return releases;
+    };
+    if (manager) return run(manager);
+    return this.dataSource.transaction(run);
+  }
+
+  private async releaseCommitmentOpenInTransaction(
+    manager: EntityManager,
+    tenantId: string,
+    commitment: PoBudgetCommitment,
+    idempotencyKey: string,
+    reason: string,
+    actorUserId: string,
+  ): Promise<BudgetRelease | null> {
+    const eligible = openCommitmentAmount(
+      asMoney(commitment.amount),
+      asMoney(commitment.consumedAmount),
+      asMoney(commitment.releasedAmount),
+    );
+    if (compareMoney(eligible, '0.00') <= 0) return null;
+    return this.releaseCommitmentAmountInTransaction(
+      manager,
+      tenantId,
+      commitment,
+      eligible,
+      idempotencyKey,
+      reason,
+      actorUserId,
+    );
+  }
+
+  private async releaseCommitmentAmountInTransaction(
+    manager: EntityManager,
+    tenantId: string,
+    commitment: PoBudgetCommitment,
+    amount: string,
+    idempotencyKey: string,
+    reason: string,
+    actorUserId: string,
+  ): Promise<BudgetRelease | null> {
+    const releaseRepo = manager.getRepository(BudgetRelease);
+    const existing = await releaseRepo.findOne({
+      where: { tenantId, idempotencyKey },
+    });
+    if (existing) return existing;
+
+    const releaseAmount = parseMoney(amount);
+    if (!isPositiveMoney(releaseAmount)) return null;
+
+    const fresh = await manager.getRepository(PoBudgetCommitment).findOne({
+      where: { id: commitment.id, tenantId },
+      ...this.writeLockOption(),
+    });
+    if (!fresh) return null;
+
+    const eligible = openCommitmentAmount(
+      asMoney(fresh.amount),
+      asMoney(fresh.consumedAmount),
+      asMoney(fresh.releasedAmount),
+    );
+    if (compareMoney(releaseAmount, eligible) > 0) {
+      throw new ConflictException('Release exceeds open commitment');
+    }
+
+    const accountRepo = manager.getRepository(BudgetAccount);
+    const account = await accountRepo.findOne({
+      where: { id: fresh.budgetAccountId, tenantId },
+      ...this.writeLockOption(),
+    });
+    if (!account) throw new ConflictException('Budget account not found');
+    account.committedAmount = subMoney(
+      asMoney(account.committedAmount),
+      releaseAmount,
+    );
+    await accountRepo.save(account);
+
+    fresh.releasedAmount = addMoney(asMoney(fresh.releasedAmount), releaseAmount);
+    await manager.getRepository(PoBudgetCommitment).save(fresh);
+
+    const release = await releaseRepo.save(
+      releaseRepo.create({
+        tenantId,
+        poBudgetCommitmentId: fresh.id,
+        budgetAccountId: fresh.budgetAccountId,
+        amount: releaseAmount,
+        reason: reason.trim(),
+        idempotencyKey,
+      }),
+    );
+    await appendBudgetLedger(manager, account, {
+      eventType: 'release',
+      eventKey: `commitment-release:${idempotencyKey}`,
+      sourceType: 'budget_release',
+      sourceId: release.id,
+      deltas: { committed: `-${releaseAmount}` },
+      userId: actorUserId,
+    });
+    return release;
+  }
+
   private async applyLine(
     manager: EntityManager,
     tenantId: string,

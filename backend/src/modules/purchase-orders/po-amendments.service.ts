@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
-import { addMoney, asMoney } from '../../common/money';
+import { addMoney, asMoney, compareMoney, subMoney } from '../../common/money';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
 import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
 import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
@@ -20,6 +20,7 @@ import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.e
 import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { ApprovalInstancesService } from '../approval-instances/approval-instances.service';
+import { PoBudgetCommitmentsService } from '../po-budget-commitments/po-budget-commitments.service';
 import type { CreateApprovalInstanceDto } from '../approval-instances/dto/create-approval-instance.dto';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
@@ -69,6 +70,7 @@ export class PoAmendmentsService {
     private readonly approval: ApprovalInstancesService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly poBudget: PoBudgetCommitmentsService,
   ) {}
 
   private requireBuyer(user: RequestUser): string {
@@ -555,7 +557,26 @@ export class PoAmendmentsService {
       amendment.status = 'applied';
       amendment.applyIdempotencyKey = dto.idempotencyKey;
       amendment.appliedAt = issuedAt;
-      return reqRepo.save(amendment);
+      const savedAmendment = await reqRepo.save(amendment);
+
+      const reduction = subMoney(
+        asMoney(amendment.baselineTotalAmount),
+        asMoney(amendment.proposedTotalAmount),
+      );
+      if (compareMoney(reduction, '0.00') > 0) {
+        await this.poBudget.releaseReductionForPurchaseOrder(
+          amendment.purchaseOrderId,
+          {
+            reductionAmount: reduction,
+            reason: `PO amendment ${amendment.amendmentNumber}: ${amendment.reason}`,
+            idempotencyKey: `po-amend-release:${dto.idempotencyKey}`,
+          },
+          user,
+          manager,
+        );
+      }
+
+      return savedAmendment;
     });
 
     await this.outbox.enqueue({
