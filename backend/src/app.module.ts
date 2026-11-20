@@ -65,6 +65,7 @@ import { BudgetAvailabilityModule } from './modules/budget-availability/budget-a
 import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 import { InvoiceMatchingModule } from './modules/invoice-matching/invoice-matching.module';
+import { ProcurementDashboardModule } from './modules/procurement-dashboard/procurement-dashboard.module';
 import { PaymentRequestsModule } from './modules/payment-requests/payment-requests.module';
 import { SupplierInvoicesModule } from './modules/supplier-invoices/supplier-invoices.module';
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
@@ -291,6 +292,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     SupplierInvoicesModule,
     PaymentRequestsModule,
     InvoiceMatchingModule,
+    ProcurementDashboardModule,
     HealthModule,
     MetaModule,
   ],
