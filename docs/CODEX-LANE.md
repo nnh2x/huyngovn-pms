@@ -38,13 +38,15 @@ Task:
 
 | Lane | Ticket | Ai | Ghi chú |
 |------|--------|-----|---------|
-| Budget engine | **PMS-37 → PMS-40** | **Codex** | Chuỗi liền mạch; một PR/lần |
-| Approval backend | **PMS-41 → PMS-43** | Cursor | Sau khi PMS-40 merge |
-| Approval UI | **PMS-44** | Codex | `frontend/`, ít đụng migration |
-| PR hardening | **PMS-45 → PMS-48** | Cursor | PMS-36 đã có skeleton PR |
-| RFQ → PO | **PMS-49 → PMS-59** | Xen kê Codex/Cursor | Mỗi ticket một PR, thống nhất lượt merge |
-| Fulfillment / invoice | **PMS-60 → PMS-69** | Codex hoặc Cursor | |
-| Reporting / notify / test | **PMS-70 → PMS-74** | Codex | PMS-74 mở rộng e2e/docs |
+| **UI/UX Figma** | **PMS-87 → PMS-91** | **Codex** | `docs/CODEX-UI-HANDOFF.md` · chỉ `frontend/` |
+| Backend PO/fulfillment | **PMS-58–61** (+ #46) | **Cursor** | Một PR BE; Codex **PMS-91** sau merge |
+| Budget engine | **PMS-37 → PMS-40** | Codex | Done |
+| Approval backend | **PMS-41 → PMS-43** | Cursor | Done |
+| Approval UI | **PMS-44 / PMS-89** | Codex | Wire inbox trong PMS-89 |
+| PR hardening | **PMS-45 → PMS-48** | Cursor | |
+| RFQ → PO BE | **PMS-49 → PMS-59** | Cursor | |
+| Fulfillment BE | **PMS-60 → PMS-69** | Cursor | |
+| Reporting / notify / test | **PMS-70 → PMS-74** | Codex | |
 
 **Tránh:** Codex và Cursor cùng làm PMS-37–40 song song trên hai branch — conflict migration chắc chắn.
 
@@ -58,16 +60,18 @@ Task:
 
 ## Trạng thái giao việc (cập nhật thủ công)
 
-**Cập nhật:** 2026-11-20 · `origin/main` → `82f29b3` (PMS-39 #28)
+**Cập nhật:** 2026-11-20 · BE **PR [#46](https://github.com/nnh2x/huyngovn-pms/pull/46)** open (Cursor)
 
 | Ticket | Owner | PR | Trạng thái |
 |--------|-------|-----|------------|
-| PMS-37 | Codex | [#26](https://github.com/nnh2x/huyngovn-pms/pull/26) | Done (main) |
-| PMS-38 | Codex | [#27](https://github.com/nnh2x/huyngovn-pms/pull/27) | Done (main) |
-| PMS-39 | Codex | [#28](https://github.com/nnh2x/huyngovn-pms/pull/28) | Done (main) |
-| **PMS-40** | **Codex** | — | **Tiếp theo** — lane budget; không PR mở |
-| PMS-41–43 | Cursor | — | Chờ **PMS-40** merge |
-| PMS-44 | Codex | — | FE approval inbox; sau PMS-41–43 API |
+| PMS-75 (Epic) | Codex | [#40](https://github.com/nnh2x/huyngovn-pms/pull/40) | Scaffold on main |
+| **PMS-87** | **Codex** | — | **Bắt đầu** — Figma tokens/shell |
+| PMS-88 | Codex | — | Auth + PR API |
+| PMS-89 | Codex | — | Approval inbox API |
+| PMS-90 | Codex | — | Sourcing + quotations |
+| PMS-91 | Codex | — | PO/fulfillment UI · sau #46 |
+| PMS-86 | Codex | — | Umbrella · đóng khi 87–91 xong |
+| PMS-46…61 | Cursor | #46 | BE stack |
 
 ### Budget engine (Codex PMS-37→40)
 
@@ -80,4 +84,16 @@ PMS-40 ░░░░ Tiếp theo (migration kế: `1731992300000`)
 
 **PR feature mở:** không — có thể queue **PMS-40** tuần tự.
 
-**Frontend:** vẫn shell; PMS-44+ chưa bắt đầu (làm tuần tự sau approval BE).
+**Frontend:** Codex lane **PMS-87→91** — copy prompt từ `docs/CODEX-UI-HANDOFF.md`.
+
+---
+
+## Prompt nhanh — giao Codex UI (PMS-87)
+
+```
+Repo: /Users/huy.ngo/Documents/Project/huyngovn-pms
+Đọc: docs/CODEX-UI-HANDOFF.md + docs/design/FIGMA.md
+Jira: PMS-87 (rồi 88→91 tuần tự)
+Không sửa backend. PR FE chỉ mở khi không conflict rule 1 PR (hoặc sau merge #46).
+Bắt đầu: feature/PMS-87-figma-tokens-shell
+```
