@@ -101,6 +101,18 @@ export function submitBuyerPoConfirmationRespond(
   );
 }
 
+export function cancelPurchaseOrder(
+  token: string,
+  purchaseOrderId: string,
+  body: { idempotencyKey: string; reason: string },
+): Promise<PurchaseOrderDetail> {
+  return apiFetch(`/purchase-orders/${purchaseOrderId}/cancel`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export function createPoGoodsReceipt(
   token: string,
   purchaseOrderId: string,
