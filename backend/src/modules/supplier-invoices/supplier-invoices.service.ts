@@ -47,6 +47,34 @@ export class SupplierInvoicesService {
     return user.tenantId;
   }
 
+  private mapListItem(row: SupplierInvoice) {
+    return {
+      id: row.id,
+      supplierInvoiceNumber: row.supplierInvoiceNumber,
+      status: row.status,
+      purchaseOrderId: row.purchaseOrderId,
+      invoiceDate: row.invoiceDate,
+      currency: row.currency,
+      totalAmount: asMoney(row.totalAmount),
+      submittedAt: row.submittedAt,
+      createdAt: row.createdAt,
+    };
+  }
+
+  async list(user: RequestUser, page = 1, limit = 20) {
+    const tenantId = this.requireBuyer(user);
+    const [rows, total] = await this.invoices.findAndCount({
+      where: { tenantId },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return {
+      data: rows.map((row) => this.mapListItem(row)),
+      meta: { total, page, limit },
+    };
+  }
+
   private async mapInvoice(row: SupplierInvoice) {
     const lines = await this.invoiceLines.find({
       where: { supplierInvoiceId: row.id },

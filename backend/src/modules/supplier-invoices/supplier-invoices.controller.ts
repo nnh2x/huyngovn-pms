@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -13,6 +14,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { CreatePaymentRequestDto } from '../payment-requests/dto/create-payment-request.dto';
 import { PaymentRequestsService } from '../payment-requests/payment-requests.service';
 import { SubmitSupplierInvoiceDto } from './dto/create-supplier-invoice.dto';
+import { ListSupplierInvoicesQueryDto } from './dto/list-supplier-invoices-query.dto';
 import { SupplierInvoicesService } from './supplier-invoices.service';
 
 @ApiTags('supplier-invoices')
@@ -23,6 +25,17 @@ export class SupplierInvoicesController {
     private readonly invoices: SupplierInvoicesService,
     private readonly paymentRequests: PaymentRequestsService,
   ) {}
+
+  @Get()
+  @Roles('buyer', 'platform_admin')
+  list(
+    @Query() query: ListSupplierInvoicesQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    return this.invoices.list(user, page, limit);
+  }
 
   @Get(':id')
   @Roles('buyer', 'platform_admin', 'supplier')

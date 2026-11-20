@@ -2271,6 +2271,18 @@ async function main(): Promise<void> {
       throw new Error('supplier invoice list mismatch');
     }
 
+    const invWorkspaceList = await request(server)
+      .get('/api/v1/supplier-invoices')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !invWorkspaceList.body.data?.some(
+        (row: { id: string }) => row.id === supplierInvoice.body.id,
+      )
+    ) {
+      throw new Error('supplier invoices workspace list missing invoice');
+    }
+
     const matchKey = `inv-match-${Date.now()}`;
     const matchRun = await request(server)
       .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/match-runs`)
@@ -2659,6 +2671,7 @@ async function main(): Promise<void> {
             'supplier-portal-accounts',
             'procurement-dashboard',
             'goods-receipts-list',
+            'supplier-invoices-list',
           ],
         },
         null,

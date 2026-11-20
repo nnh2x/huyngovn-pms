@@ -15,6 +15,7 @@
 | Supplier PO confirmation | Yes (PMS-92) | No |
 | Buyer PO date-change respond | Yes (PMS-93) | No |
 | Goods receipts workspace | Yes (PMS-94) | No |
-| Placeholders | evaluation, invoice, budget, reports, suppliers | — |
+| Invoice matching workspace | Yes (PMS-95) | No |
+| Placeholders | evaluation, budget, reports, suppliers, supplier-quotations compare | — |
 
-**Remaining for future tickets:** evaluation/award UI, invoice matching, GRN create/post forms, supplier dashboard real KPIs, quotation editor.
+**Remaining for future tickets:** evaluation/award UI, GRN create/post forms, supplier dashboard real KPIs, quotation editor, payment requests UI.

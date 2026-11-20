@@ -15,6 +15,8 @@ import { BuyerPurchaseOrdersPage } from './pages/buyer/BuyerPurchaseOrdersPage';
 import { BuyerPurchaseOrderDetailPage } from './pages/buyer/BuyerPurchaseOrderDetailPage';
 import { BuyerGoodsReceiptsPage } from './pages/buyer/BuyerGoodsReceiptsPage';
 import { BuyerGoodsReceiptDetailPage } from './pages/buyer/BuyerGoodsReceiptDetailPage';
+import { BuyerInvoiceMatchingPage } from './pages/buyer/BuyerInvoiceMatchingPage';
+import { BuyerSupplierInvoiceDetailPage } from './pages/buyer/BuyerSupplierInvoiceDetailPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
 import { SupplierInvitationsPage } from './pages/supplier/SupplierInvitationsPage';
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
@@ -101,13 +103,11 @@ function AppRoutes() {
               />
               <Route
                 path="invoice-matching"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Invoice matching"
-                    description="3-way match and exception queue."
-                    ticket="PMS-94"
-                  />
-                }
+                element={<BuyerInvoiceMatchingPage />}
+              />
+              <Route
+                path="invoice-matching/:id"
+                element={<BuyerSupplierInvoiceDetailPage />}
               />
               <Route
                 path="budget"
