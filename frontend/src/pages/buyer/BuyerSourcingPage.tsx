@@ -91,9 +91,9 @@ export function BuyerSourcingPage() {
         title="RFQ / RFP"
         description="Create and manage sourcing events from approved purchase requisitions"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" disabled>
+          <Link to="/buyer/sourcing/new" className="ui-btn ui-btn--primary">
             Create event
-          </button>
+          </Link>
         }
       />
       <TabStrip

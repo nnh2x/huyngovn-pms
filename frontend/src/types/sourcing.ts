@@ -32,6 +32,40 @@ export type SupplierQuotationListItem = {
   updatedAt: string;
 };
 
+export type SupplierQuotationLineDetail = {
+  id: string;
+  sourcingEventLineId: string;
+  unitPrice: string;
+  taxAmount: string;
+  lineTotal: string;
+  quantity: string | null;
+};
+
+export type SupplierQuotationDetail = SupplierQuotationListItem & {
+  currency: string;
+  validityDate: string;
+  leadTimeDays: number | null;
+  lines: SupplierQuotationLineDetail[];
+};
+
+export type QuoteFormContext = {
+  invitationId: string;
+  sourcingEventId: string;
+  documentNumber: string;
+  title: string;
+  responseDeadline: string;
+  lines: { id: string; lineNumber: number; amount: string }[];
+};
+
+export type EligiblePrLine = {
+  purchaseRequisitionId: string;
+  purchaseRequisitionLineId: string;
+  lineNumber: number;
+  lineAmount: string;
+  sourcedAmount: string;
+  remainingAmount: string;
+};
+
 export type SourcingEventLine = {
   id: string;
   lineNumber: number;
@@ -44,19 +78,36 @@ export type SourcingEventDetail = SourcingEventListItem & {
   totalAmount: string;
 };
 
+export type ComparisonLineCell = {
+  quotationId: string;
+  supplierTenantId: string;
+  unitPrice: string;
+  lineTotal: string;
+};
+
+export type ComparisonMatrixLine = {
+  sourcingEventLineId: string;
+  eventLineAmount: string;
+  lowestLineTotalQuotationId: string | null;
+  cells: ComparisonLineCell[];
+};
+
 export type QuotationComparisonRow = {
-  id: string;
+  quotationId: string;
   documentNumber: string;
   supplierTenantId: string;
+  currency: string;
   totalAmount: string;
   priceRank: number | null;
-  status: string;
+  status?: string;
+  weightedTotal: string | null;
 };
 
 export type QuotationComparison = {
   sourcingEventId: string;
   quotationsOpenedAt: string | null;
-  lines: { id: string; lineNumber: number; description: string }[];
+  comparableTotals: boolean;
+  lines: ComparisonMatrixLine[];
   quotations: QuotationComparisonRow[];
 };
 
@@ -71,6 +122,7 @@ export type SourcingEvaluationResult = {
 export type SourcingAwardAllocation = {
   sourcingEventLineId: string;
   supplierQuotationId: string;
+  supplierQuotationLineId: string;
   awardedAmount: string;
 };
 

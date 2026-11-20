@@ -1,5 +1,8 @@
 import { apiFetch } from './client';
-import type { SourcingInvitationInboxItem } from '../types/sourcing';
+import type {
+  QuoteFormContext,
+  SourcingInvitationInboxItem,
+} from '../types/sourcing';
 
 export function listSupplierInvitationInbox(
   token: string,
@@ -26,5 +29,14 @@ export function declineSourcingInvitation(
     method: 'POST',
     token,
     body: JSON.stringify({}),
+  });
+}
+
+export function getInvitationQuoteForm(
+  token: string,
+  invitationId: string,
+): Promise<QuoteFormContext> {
+  return apiFetch(`/sourcing-event-invitations/${invitationId}/quote-form`, {
+    token,
   });
 }

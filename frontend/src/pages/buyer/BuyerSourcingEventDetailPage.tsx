@@ -7,6 +7,7 @@ import {
   getSourcingEvent,
 } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
+import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -151,18 +152,16 @@ export function BuyerSourcingEventDetailPage() {
                     <th>Quote</th>
                     <th>Total</th>
                     <th>Price rank</th>
-                    <th>Status</th>
+                    <th>Supplier</th>
                   </tr>
                 </thead>
                 <tbody>
                   {comparison.quotations.map((q) => (
-                    <tr key={q.id}>
+                    <tr key={q.quotationId}>
                       <td>{q.documentNumber}</td>
                       <td>{q.totalAmount}</td>
                       <td>{q.priceRank ?? '—'}</td>
-                      <td>
-                        <Badge status={q.status} />
-                      </td>
+                      <td className="ui-muted">{q.supplierTenantId.slice(0, 8)}…</td>
                     </tr>
                   ))}
                 </tbody>
@@ -199,41 +198,15 @@ export function BuyerSourcingEventDetailPage() {
           )}
         </section>
       ) : null}
-      {tab === 'award' ? (
-        <section className="ui-data-panel">
-          {!award?.status ? (
-            <p className="ui-muted">No award recorded for this event.</p>
-          ) : (
-            <>
-              <p>
-                <Badge status={award.status} />{' '}
-                {award.totalAwardedAmount
-                  ? `Total awarded: ${award.totalAwardedAmount}`
-                  : null}
-              </p>
-              <div className="ui-table-wrap">
-                <table className="ui-table">
-                  <thead>
-                    <tr>
-                      <th>Event line</th>
-                      <th>Quote</th>
-                      <th>Awarded</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {award.allocations.map((row, i) => (
-                      <tr key={`${row.sourcingEventLineId}-${i}`}>
-                        <td>{row.sourcingEventLineId.slice(0, 8)}…</td>
-                        <td>{row.supplierQuotationId.slice(0, 8)}…</td>
-                        <td>{row.awardedAmount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </section>
+      {tab === 'award' && session?.token ? (
+        <SourcingAwardPanel
+          token={session.token}
+          event={event}
+          comparison={comparison}
+          award={award}
+          onUpdated={setAward}
+          onError={setError}
+        />
       ) : null}
     </>
   );

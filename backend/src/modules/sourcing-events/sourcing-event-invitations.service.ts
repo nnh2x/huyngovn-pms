@@ -12,6 +12,7 @@ import {
   SourcingEventSupplierInvitation,
   type SourcingSupplierInvitationStatus,
 } from '../../database/entities/sourcing-event-supplier-invitation.entity';
+import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
@@ -26,6 +27,8 @@ export class SourcingEventInvitationsService {
     private readonly invitations: Repository<SourcingEventSupplierInvitation>,
     @InjectRepository(SourcingEvent)
     private readonly events: Repository<SourcingEvent>,
+    @InjectRepository(SourcingEventLine)
+    private readonly eventLines: Repository<SourcingEventLine>,
     @InjectRepository(BuyerSupplierRelationship)
     private readonly links: Repository<BuyerSupplierRelationship>,
     @InjectDataSource()
@@ -164,6 +167,37 @@ export class SourcingEventInvitationsService {
       where: { tenantId, sourcingEventId },
       order: { createdAt: 'ASC' },
     });
+  }
+
+  async quoteFormContext(invitationId: string, user: RequestUser) {
+    const supplierTenantId = this.requireSupplierTenant(user);
+    const invitation = await this.invitations.findOne({
+      where: { id: invitationId, supplierTenantId },
+    });
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    if (invitation.status !== 'accepted') {
+      throw new BadRequestException('Invitation must be accepted');
+    }
+    const event = await this.events.findOne({
+      where: { id: invitation.sourcingEventId, tenantId: invitation.tenantId },
+    });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+    const lines = await this.eventLines.find({
+      where: { sourcingEventId: event.id, tenantId: invitation.tenantId },
+      order: { createdAt: 'ASC' },
+    });
+    return {
+      invitationId: invitation.id,
+      sourcingEventId: event.id,
+      documentNumber: event.documentNumber,
+      title: event.title,
+      responseDeadline: event.responseDeadline,
+      lines: lines.map((line, index) => ({
+        id: line.id,
+        lineNumber: index + 1,
+        amount: line.amount,
+      })),
+    };
   }
 
   async supplierInbox(user: RequestUser) {
