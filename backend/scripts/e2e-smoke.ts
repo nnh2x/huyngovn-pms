@@ -1752,6 +1752,85 @@ async function main(): Promise<void> {
       throw new Error('PO budget commitment list mismatch');
     }
 
+    const poId = poBatch.body.purchaseOrders[0].id;
+    const poWf = await request(server)
+      .post('/api/v1/approval-workflows')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_order',
+        name: 'E2E PO approval',
+        steps: [{ stepIndex: 1, approverRole: 'buyer' }],
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/approval-workflows/${poWf.body.id}/activate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
+    const poSubmitKey = `po-submit-${Date.now()}`;
+    const submittedPo = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poSubmitKey })
+      .expect(201);
+
+    const poInbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const poApproveTask = poInbox.body.find(
+      (t: { instanceId?: string }) =>
+        t.instanceId === submittedPo.body.approvalInstanceId,
+    );
+    if (!poApproveTask?.id) throw new Error('PO approval inbox task missing');
+    await request(server)
+      .post(`/api/v1/approval-instances/tasks/${poApproveTask.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `po-approve-${Date.now()}` })
+      .expect(201);
+
+    const issueKey = `po-issue-${Date.now()}`;
+    const issued = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/issue`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: issueKey })
+      .expect(201);
+    if (
+      !issued.body.pdfSource?.lines ||
+      issued.body.pdfSource.lines.length !== 2
+    ) {
+      throw new Error('PO issued snapshot mismatch');
+    }
+
+    await request(server)
+      .get(`/api/v1/purchase-orders/${poId}`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+
+    const ackKey = `po-ack-${Date.now()}`;
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-confirmation`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ action: 'acknowledge', idempotencyKey: ackKey })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-confirmation`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ action: 'acknowledge', idempotencyKey: ackKey })
+      .expect(201);
+
+    const poEvents = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}/confirmation-events`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      poEvents.body.length !== 1 ||
+      poEvents.body[0].eventType !== 'acknowledge'
+    ) {
+      throw new Error('PO confirmation timeline mismatch');
+    }
+
     await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
