@@ -8,7 +8,8 @@
     "frontend",
     "tools/jira",
     "tools/pr-bot",
-    "tools/pr-agent"
+    "tools/pr-agent",
+    "tools/ui-agent"
   ],
   "scripts": {
     "dev:be": "npm run start:dev -w backend",
@@ -19,6 +20,10 @@
     "test:be": "npm run test -w backend",
     "test:security": "npm run test:security -w backend",
     "e2e:smoke": "npm run e2e:smoke -w backend",
+    "ui-agent": "npm run start -w @pms/ui-agent --",
+    "ui-agent:bootstrap": "npm run bootstrap -w @pms/ui-agent",
+    "ui-agent:install": "npm run install:browsers -w @pms/ui-agent",
+    "test:ui": "npm run test -w @pms/ui-agent",
     "jira:ping": "npm run jira:ping -w @pms/jira-tools",
     "jira:list": "npm run jira:list -w @pms/jira-tools",
     "jira:show": "npm run jira:show -w @pms/jira-tools",
