@@ -1,0 +1,323 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import {
+  addMoney,
+  asMoney,
+  compareMoney,
+  isPositiveMoney,
+  parseMoney,
+} from '../../common/money';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { SourcingEventAttachment } from '../../database/entities/sourcing-event-attachment.entity';
+import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
+import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
+import { StoredDocument } from '../../database/entities/stored-document.entity';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { AuditService } from '../common-services/audit.service';
+import { SequencesService } from '../common-services/sequences.service';
+import { assertTenantAccess } from '../tenants/tenant-access';
+import type { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
+import {
+  assertAllocationWithinRemaining,
+  remainingLineAmount,
+} from './line-allocation';
+
+type SourcedTotalRow = {
+  purchaseRequisitionLineId: string;
+  total: string | null;
+};
+
+@Injectable()
+export class SourcingEventsService {
+  constructor(
+    @InjectRepository(SourcingEvent)
+    private readonly events: Repository<SourcingEvent>,
+    @InjectRepository(SourcingEventLine)
+    private readonly eventLines: Repository<SourcingEventLine>,
+    @InjectRepository(SourcingEventAttachment)
+    private readonly eventAttachments: Repository<SourcingEventAttachment>,
+    @InjectRepository(PurchaseRequisition)
+    private readonly prs: Repository<PurchaseRequisition>,
+    @InjectRepository(PurchaseRequisitionLine)
+    private readonly prLines: Repository<PurchaseRequisitionLine>,
+    @InjectRepository(StoredDocument)
+    private readonly storedDocuments: Repository<StoredDocument>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+    private readonly sequences: SequencesService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private requireTenant(user: RequestUser): string {
+    if (!user.tenantId) throw new ForbiddenException('Tenant context required');
+    assertTenantAccess(user.tenantId, user);
+    return user.tenantId;
+  }
+
+  async create(dto: CreateSourcingEventDto, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    if (dto.eventType === 'rfp' && !dto.evaluationCriteria?.trim()) {
+      throw new BadRequestException(
+        'Evaluation criteria is required for RFP events',
+      );
+    }
+
+    const existing = await this.events.findOne({
+      where: { tenantId, idempotencyKey: dto.idempotencyKey },
+    });
+    if (existing) {
+      return this.get(existing.id, user);
+    }
+
+    const deadline = new Date(dto.responseDeadline);
+    if (Number.isNaN(deadline.getTime())) {
+      throw new BadRequestException('Invalid response deadline');
+    }
+
+    const lineIds = dto.lines.map((l) => l.purchaseRequisitionLineId);
+    if (new Set(lineIds).size !== lineIds.length) {
+      throw new BadRequestException('Duplicate purchase requisition line');
+    }
+
+    for (const line of dto.lines) {
+      const amount = parseMoney(line.amount);
+      if (!isPositiveMoney(amount)) {
+        throw new BadRequestException('Line allocation must be positive');
+      }
+    }
+
+    const seq = await this.sequences.next(user, 'sourcing_event');
+    const prefix = dto.eventType === 'rfq' ? 'RFQ' : 'RFP';
+    const documentNumber = `${prefix}-${String(seq.value).padStart(6, '0')}`;
+
+    const createdId = await this.dataSource.transaction(async (manager) => {
+      const prLineRepo = manager.getRepository(PurchaseRequisitionLine);
+      const prRepo = manager.getRepository(PurchaseRequisition);
+      const lines = await prLineRepo.find({
+        where: { tenantId, id: In(lineIds) },
+      });
+      if (lines.length !== lineIds.length) {
+        throw new BadRequestException('Purchase requisition line not found');
+      }
+
+      const prIds = [...new Set(lines.map((l) => l.purchaseRequisitionId))];
+      const prs = await prRepo.find({
+        where: { tenantId, id: In(prIds) },
+      });
+      const prById = new Map(prs.map((p) => [p.id, p]));
+      for (const pr of prs) {
+        if (pr.status !== 'approved') {
+          throw new BadRequestException(
+            'Only approved purchase requisitions can be sourced',
+          );
+        }
+      }
+
+      const sourcedRows: SourcedTotalRow[] = await manager
+        .getRepository(SourcingEventLine)
+        .createQueryBuilder('sel')
+        .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
+        .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
+        .addSelect('SUM(sel.amount)', 'total')
+        .where('sel.tenant_id = :tenantId', { tenantId })
+        .andWhere('se.status = :status', { status: 'draft' })
+        .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
+          lineIds,
+        })
+        .groupBy('sel.purchase_requisition_line_id')
+        .getRawMany();
+
+      const sourcedByLine = new Map(
+        sourcedRows.map((r) => [
+          r.purchaseRequisitionLineId,
+          asMoney(parseMoney(r.total ?? '0')),
+        ]),
+      );
+
+      const amountByLineId = new Map(
+        dto.lines.map((l) => [
+          l.purchaseRequisitionLineId,
+          parseMoney(l.amount),
+        ]),
+      );
+
+      for (const line of lines) {
+        const requested = amountByLineId.get(line.id);
+        if (!requested) continue;
+        const already = sourcedByLine.get(line.id) ?? '0.00';
+        try {
+          assertAllocationWithinRemaining(line.amount, already, requested);
+        } catch {
+          throw new BadRequestException(
+            'Line allocation exceeds remaining PR line amount',
+          );
+        }
+      }
+
+      if (dto.attachments?.length) {
+        const docIds = dto.attachments.map((a) => a.storedDocumentId);
+        if (new Set(docIds).size !== docIds.length) {
+          throw new BadRequestException('Duplicate attachment document');
+        }
+        const docs = await manager.getRepository(StoredDocument).find({
+          where: { tenantId, id: In(docIds) },
+        });
+        if (docs.length !== docIds.length) {
+          throw new BadRequestException('Stored document not found');
+        }
+      }
+
+      const event = await manager.getRepository(SourcingEvent).save(
+        manager.getRepository(SourcingEvent).create({
+          tenantId,
+          documentNumber,
+          eventType: dto.eventType,
+          status: 'draft',
+          title: dto.title.trim(),
+          responseDeadline: deadline,
+          sourcingCriteria: dto.sourcingCriteria?.trim() ?? null,
+          evaluationCriteria: dto.evaluationCriteria?.trim() ?? null,
+          idempotencyKey: dto.idempotencyKey,
+          createdByUserId: user.sub,
+        }),
+      );
+
+      for (const input of dto.lines) {
+        const line = lines.find(
+          (l) => l.id === input.purchaseRequisitionLineId,
+        )!;
+        const pr = prById.get(line.purchaseRequisitionId);
+        if (!pr)
+          throw new BadRequestException('Purchase requisition not found');
+        await manager.getRepository(SourcingEventLine).save(
+          manager.getRepository(SourcingEventLine).create({
+            tenantId,
+            sourcingEventId: event.id,
+            purchaseRequisitionId: line.purchaseRequisitionId,
+            purchaseRequisitionLineId: line.id,
+            amount: parseMoney(input.amount),
+          }),
+        );
+      }
+
+      for (const att of dto.attachments ?? []) {
+        await manager.getRepository(SourcingEventAttachment).save(
+          manager.getRepository(SourcingEventAttachment).create({
+            tenantId,
+            sourcingEventId: event.id,
+            storedDocumentId: att.storedDocumentId,
+            label: att.label?.trim() ?? null,
+          }),
+        );
+      }
+
+      await this.audit.log({
+        tenantId,
+        actorUserId: user.sub,
+        action: 'sourcing_event.created',
+        resourceType: 'sourcing_event',
+        resourceId: event.id,
+      });
+
+      return event.id;
+    });
+
+    return this.get(createdId, user);
+  }
+
+  async get(id: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const event = await this.events.findOne({ where: { id, tenantId } });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+
+    const lines = await this.eventLines.find({
+      where: { sourcingEventId: event.id },
+      order: { createdAt: 'ASC' },
+    });
+    const attachments = await this.eventAttachments.find({
+      where: { sourcingEventId: event.id },
+      order: { createdAt: 'ASC' },
+    });
+
+    const totalAmount = lines.reduce(
+      (acc, row) => addMoney(acc, asMoney(row.amount)),
+      '0.00',
+    );
+
+    return {
+      ...event,
+      lines,
+      attachments,
+      totalAmount,
+    };
+  }
+
+  async listEligibleLines(user: RequestUser, purchaseRequisitionId?: string) {
+    const tenantId = this.requireTenant(user);
+    const qb = this.prLines
+      .createQueryBuilder('line')
+      .innerJoin(
+        PurchaseRequisition,
+        'pr',
+        'pr.id = line.purchase_requisition_id',
+      )
+      .where('line.tenant_id = :tenantId', { tenantId })
+      .andWhere('pr.status = :status', { status: 'approved' });
+
+    if (purchaseRequisitionId) {
+      qb.andWhere('pr.id = :purchaseRequisitionId', { purchaseRequisitionId });
+    }
+
+    const lines = await qb
+      .orderBy('pr.document_number', 'ASC')
+      .addOrderBy('line.line_number', 'ASC')
+      .getMany();
+
+    if (lines.length === 0) return [];
+
+    const lineIds = lines.map((l) => l.id);
+    const sourcedRows: SourcedTotalRow[] = await this.eventLines
+      .createQueryBuilder('sel')
+      .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
+      .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
+      .addSelect('SUM(sel.amount)', 'total')
+      .where('sel.tenant_id = :tenantId', { tenantId })
+      .andWhere('se.status = :status', { status: 'draft' })
+      .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
+        lineIds,
+      })
+      .groupBy('sel.purchase_requisition_line_id')
+      .getRawMany();
+
+    const sourcedByLine = new Map(
+      sourcedRows.map((r) => [
+        r.purchaseRequisitionLineId,
+        asMoney(parseMoney(r.total ?? '0')),
+      ]),
+    );
+
+    return lines
+      .map((line) => {
+        const already = sourcedByLine.get(line.id) ?? '0.00';
+        const remaining = remainingLineAmount(line.amount, already);
+        return {
+          purchaseRequisitionId: line.purchaseRequisitionId,
+          purchaseRequisitionLineId: line.id,
+          lineNumber: line.lineNumber,
+          lineAmount: asMoney(line.amount),
+          sourcedAmount: already,
+          remainingAmount: remaining,
+        };
+      })
+      .filter(
+        (row) => compareMoney(parseMoney(row.remainingAmount), '0.00') > 0,
+      );
+  }
+}

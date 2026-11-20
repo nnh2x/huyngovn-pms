@@ -610,6 +610,90 @@ async function main(): Promise<void> {
       throw new Error('PR not approved after workflow');
     }
 
+    const eligible = await request(server)
+      .get(
+        `/api/v1/sourcing-events/eligible-lines?purchaseRequisitionId=${pr.body.id}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !eligible.body.some(
+        (row: { purchaseRequisitionLineId: string }) =>
+          row.purchaseRequisitionLineId === approvedPr.body.lines[0].id,
+      )
+    ) {
+      throw new Error('eligible PR lines missing after approval');
+    }
+
+    const sourcingKey = `sourcing-rfq-${Date.now()}`;
+    const sourcing = await request(server)
+      .post('/api/v1/sourcing-events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventType: 'rfq',
+        title: 'E2E laptop RFQ',
+        responseDeadline: new Date(Date.now() + 86_400_000).toISOString(),
+        sourcingCriteria: 'Lowest compliant bid',
+        lines: [
+          {
+            purchaseRequisitionLineId: approvedPr.body.lines[0].id,
+            amount: '400.00',
+          },
+          {
+            purchaseRequisitionLineId: approvedPr.body.lines[1].id,
+            amount: '400.00',
+          },
+        ],
+        idempotencyKey: sourcingKey,
+      })
+      .expect(201);
+    if (
+      sourcing.body.eventType !== 'rfq' ||
+      sourcing.body.status !== 'draft' ||
+      String(sourcing.body.totalAmount) !== '800.00'
+    ) {
+      throw new Error('RFQ sourcing event create failed');
+    }
+
+    await request(server)
+      .post('/api/v1/sourcing-events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventType: 'rfq',
+        title: 'E2E over-allocate',
+        responseDeadline: new Date(Date.now() + 86_400_000).toISOString(),
+        lines: [
+          {
+            purchaseRequisitionLineId: approvedPr.body.lines[0].id,
+            amount: '900.00',
+          },
+        ],
+        idempotencyKey: `sourcing-over-${Date.now()}`,
+      })
+      .expect(400);
+
+    await request(server)
+      .post('/api/v1/sourcing-events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventType: 'rfq',
+        title: 'idempotent',
+        responseDeadline: new Date(Date.now() + 86_400_000).toISOString(),
+        lines: [
+          {
+            purchaseRequisitionLineId: approvedPr.body.lines[0].id,
+            amount: '100.00',
+          },
+        ],
+        idempotencyKey: sourcingKey,
+      })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.id !== sourcing.body.id) {
+          throw new Error('sourcing idempotency failed');
+        }
+      });
+
     const rejectPr = await request(server)
       .post('/api/v1/purchase-requisitions')
       .set('Authorization', `Bearer ${token}`)
@@ -1442,6 +1526,7 @@ async function main(): Promise<void> {
             'budget-ledger',
             'approval-workflow-definitions',
             'approval-instances',
+            'sourcing-events',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
