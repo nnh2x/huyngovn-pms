@@ -5,8 +5,6 @@ import {
   submitSupplierQuotation,
 } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockQuotations } from '../../data/mock/procurement';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SupplierQuotationListItem } from '../../types/sourcing';
@@ -34,22 +32,8 @@ export function SupplierQuotationsPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockQuotations.map((m) => ({
-            id: m.id,
-            documentNumber: m.doc,
-            sourcingEventId: m.event,
-            status: m.status,
-            totalAmount: m.total.replace(/\D/g, '') + '.00',
-            revisionNumber: m.version,
-            updatedAt: new Date().toISOString(),
-          })),
-        );
-      } else {
-        const data = await listMySupplierQuotations(session.token);
-        setRows(data);
-      }
+      const data = await listMySupplierQuotations(session.token);
+      setRows(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load quotations');
       setRows([]);
@@ -63,7 +47,7 @@ export function SupplierQuotationsPage() {
   }, [load]);
 
   async function submit(id: string): Promise<void> {
-    if (!session?.token || useMocks) return;
+    if (!session?.token) return;
     setBusyId(id);
     setError(null);
     try {
@@ -127,7 +111,7 @@ export function SupplierQuotationsPage() {
                       >
                         Open
                       </Link>
-                      {row.status === 'draft' && !useMocks ? (
+                      {row.status === 'draft' ? (
                         <button
                           type="button"
                           className="ui-btn ui-btn--primary"

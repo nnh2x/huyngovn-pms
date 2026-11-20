@@ -6,8 +6,6 @@ import {
   listSupplierInvitationInbox,
 } from '../../api/sourcing-invitations';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockInvitations } from '../../data/mock/procurement';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SourcingInvitationInboxItem } from '../../types/sourcing';
@@ -35,27 +33,8 @@ export function SupplierInvitationsPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockInvitations.map((m, i) => ({
-            id: m.id,
-            sourcingEventId: `mock-event-${i}`,
-            buyerSupplierRelationshipId: 'mock-link',
-            supplierTenantId: session.tenantId,
-            status:
-              m.status === 'invited'
-                ? 'pending'
-                : (m.status as SourcingInvitationInboxItem['status']),
-            invitedByUserId: 'mock',
-            respondedAt: null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          })),
-        );
-      } else {
-        const data = await listSupplierInvitationInbox(session.token);
-        setRows(data);
-      }
+      const data = await listSupplierInvitationInbox(session.token);
+      setRows(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load inbox');
       setRows([]);
@@ -72,7 +51,7 @@ export function SupplierInvitationsPage() {
     id: string,
     action: 'accept' | 'decline',
   ): Promise<void> {
-    if (!session?.token || useMocks) return;
+    if (!session?.token) return;
     setBusyId(id);
     setError(null);
     try {
@@ -130,7 +109,7 @@ export function SupplierInvitationsPage() {
                         <button
                           type="button"
                           className="ui-btn ui-btn--primary"
-                          disabled={busyId === row.id || useMocks}
+                          disabled={busyId === row.id}
                           onClick={() => void respond(row.id, 'accept')}
                         >
                           Accept
@@ -138,7 +117,7 @@ export function SupplierInvitationsPage() {
                         <button
                           type="button"
                           className="ui-btn ui-btn--ghost"
-                          disabled={busyId === row.id || useMocks}
+                          disabled={busyId === row.id}
                           onClick={() => void respond(row.id, 'decline')}
                         >
                           Decline
@@ -162,12 +141,6 @@ export function SupplierInvitationsPage() {
         </div>
         {!loading && rows.length === 0 ? (
           <p className="ui-muted">No invitations in your inbox.</p>
-        ) : null}
-        {useMocks ? (
-          <p className="ui-muted">
-            Mock mode — accept/decline disabled. Set VITE_USE_MOCKS=false for
-            live API.
-          </p>
         ) : null}
       </section>
     </>

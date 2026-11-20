@@ -10,6 +10,10 @@ export type ListPrParams = {
   limit?: number;
   status?: string;
   q?: string;
+  orgUnitId?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  requesterUserId?: string;
 };
 
 export function listPurchaseRequisitions(
@@ -21,6 +25,10 @@ export function listPurchaseRequisitions(
   if (params.limit) search.set('limit', String(params.limit));
   if (params.status) search.set('status', params.status);
   if (params.q) search.set('q', params.q);
+  if (params.orgUnitId) search.set('orgUnitId', params.orgUnitId);
+  if (params.createdFrom) search.set('createdFrom', params.createdFrom);
+  if (params.createdTo) search.set('createdTo', params.createdTo);
+  if (params.requesterUserId) search.set('requesterUserId', params.requesterUserId);
   const qs = search.toString();
   return apiFetch(`/purchase-requisitions${qs ? `?${qs}` : ''}`, { token });
 }

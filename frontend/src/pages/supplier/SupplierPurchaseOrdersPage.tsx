@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listMyPurchaseOrders } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockPurchaseOrders } from '../../data/mock/procurement';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
@@ -30,27 +28,7 @@ export function SupplierPurchaseOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockPurchaseOrders
-            .filter((m) => m.status === 'issued')
-            .map((m) => ({
-              id: m.id,
-              documentNumber: m.documentNumber,
-              status: m.status,
-              approvalStatus: 'approved',
-              supplierConfirmationStatus: m.supplierConfirmationStatus,
-              supplierTenantId: session.tenantId,
-              currency: 'VND',
-              totalAmount: m.totalAmount,
-              issuedAt: new Date().toISOString(),
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            })),
-        );
-      } else {
-        setRows(await listMyPurchaseOrders(session.token));
-      }
+      setRows(await listMyPurchaseOrders(session.token));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
       setRows([]);

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listSourcingEvents } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
-import { useMocks } from '../../config/features';
-import { mockSourcingEvents } from '../../data/mock/procurement';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -42,26 +40,9 @@ export function BuyerSourcingPage() {
     setLoading(true);
     setError(null);
     try {
-      if (useMocks) {
-        setRows(
-          mockSourcingEvents.map((m) => ({
-            id: m.id,
-            documentNumber: m.code,
-            eventType: m.type,
-            title: m.title,
-            status: m.status === 'open' ? 'draft' : m.status,
-            responseDeadline: m.deadline,
-            quotationsOpenedAt: m.status === 'open' ? new Date().toISOString() : null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          })),
-        );
-        setTotal(mockSourcingEvents.length);
-      } else {
-        const res = await listSourcingEvents(session.token, { page, limit: 20 });
-        setRows(res.data);
-        setTotal(res.meta.total);
-      }
+      const res = await listSourcingEvents(session.token, { page, limit: 20 });
+      setRows(res.data);
+      setTotal(res.meta.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events');
       setRows([]);
@@ -173,7 +154,7 @@ export function BuyerSourcingPage() {
           </table>
         </div>
 
-        {!useMocks && total > 20 ? (
+        {total > 20 ? (
           <div className="ui-pagination">
             <button
               type="button"
