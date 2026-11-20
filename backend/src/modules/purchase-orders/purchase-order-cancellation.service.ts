@@ -4,8 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Not, Repository } from 'typeorm';
 import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
 import { PaymentRequest } from '../../database/entities/payment-request.entity';
 import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
@@ -14,6 +14,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { PoBudgetCommitmentsService } from '../po-budget-commitments/po-budget-commitments.service';
 import type { CancelPurchaseOrderDto } from './dto/create-po-amendment.dto';
 
 @Injectable()
@@ -29,6 +30,9 @@ export class PurchaseOrderCancellationService {
     private readonly payments: Repository<PaymentRequest>,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+    private readonly poBudget: PoBudgetCommitmentsService,
   ) {}
 
   private requireBuyer(user: RequestUser): string {
@@ -110,11 +114,31 @@ export class PurchaseOrderCancellationService {
       }
     }
 
-    order.status = 'cancelled';
-    order.cancellationReason = dto.reason;
-    order.cancelledAt = new Date();
-    order.cancelIdempotencyKey = dto.idempotencyKey;
-    const saved = await this.orders.save(order);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const orderRepo = manager.getRepository(PurchaseOrder);
+      const locked = await orderRepo.findOne({
+        where: { id: purchaseOrderId, tenantId },
+      });
+      if (!locked) throw new NotFoundException('Purchase order not found');
+
+      locked.status = 'cancelled';
+      locked.cancellationReason = dto.reason;
+      locked.cancelledAt = new Date();
+      locked.cancelIdempotencyKey = dto.idempotencyKey;
+      const cancelled = await orderRepo.save(locked);
+
+      await this.poBudget.releaseOpenForPurchaseOrder(
+        purchaseOrderId,
+        {
+          reason: `PO cancel: ${dto.reason}`,
+          idempotencyKey: `po-cancel-release:${dto.idempotencyKey}`,
+        },
+        user,
+        manager,
+      );
+
+      return cancelled;
+    });
 
     await this.outbox.enqueue({
       idempotencyKey: `purchase-order-cancelled:${order.id}`,
