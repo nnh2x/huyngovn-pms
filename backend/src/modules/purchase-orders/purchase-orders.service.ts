@@ -77,6 +77,56 @@ export class PurchaseOrdersService {
     };
   }
 
+  private mapListItem(order: PurchaseOrder) {
+    return {
+      id: order.id,
+      documentNumber: order.documentNumber,
+      status: order.status,
+      approvalStatus: order.approvalStatus,
+      supplierConfirmationStatus: order.supplierConfirmationStatus,
+      supplierTenantId: order.supplierTenantId,
+      currency: order.currency,
+      totalAmount: asMoney(order.totalAmount),
+      issuedAt: order.issuedAt,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+    };
+  }
+
+  async list(
+    user: RequestUser,
+    page = 1,
+    limit = 20,
+  ): Promise<{
+    data: ReturnType<PurchaseOrdersService['mapListItem']>[];
+    meta: { total: number; page: number; limit: number };
+  }> {
+    const tenantId = this.requireBuyer(user);
+    const [rows, total] = await this.orders.findAndCount({
+      where: { tenantId },
+      order: { updatedAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return {
+      data: rows.map((row) => this.mapListItem(row)),
+      meta: { total, page, limit },
+    };
+  }
+
+  async listForSupplier(user: RequestUser) {
+    if (user.role !== 'supplier') {
+      throw new ForbiddenException();
+    }
+    if (!user.tenantId) throw new ForbiddenException('Tenant context required');
+    const rows = await this.orders.find({
+      where: { supplierTenantId: user.tenantId, status: 'issued' },
+      order: { issuedAt: 'DESC' },
+      take: 100,
+    });
+    return rows.map((row) => this.mapListItem(row));
+  }
+
   async get(id: string, user: RequestUser) {
     if (user.role === 'supplier') {
       if (!user.tenantId) throw new ForbiddenException();

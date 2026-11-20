@@ -1,0 +1,63 @@
+export type PurchaseOrderListItem = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  approvalStatus: string;
+  supplierConfirmationStatus: string;
+  supplierTenantId: string;
+  currency: string;
+  totalAmount: string;
+  issuedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PurchaseOrderLine = {
+  id: string;
+  lineNumber: number;
+  unitPrice: string;
+  taxAmount: string;
+  lineTotal: string;
+};
+
+export type PurchaseOrderDetail = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  approvalStatus: string;
+  supplierConfirmationStatus: string;
+  supplierTenantId: string;
+  currency: string;
+  totalAmount: string;
+  paymentTerms: string | null;
+  issuedAt: string | null;
+  issuedVersionNumber: number | null;
+  lines: PurchaseOrderLine[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PoChangeHistory = {
+  purchaseOrderId: string;
+  documentNumber: string;
+  currentStatus: string;
+  timeline: {
+    occurredAt: string;
+    kind: string;
+    summary: string;
+  }[];
+};
+
+export type DeliveryShipment = {
+  id: string;
+  status: string;
+  plannedShipDate: string | null;
+  carrierName: string | null;
+};
+
+export type GoodsReceipt = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  receivedAt: string | null;
+};

@@ -121,3 +121,28 @@ export const mockQuotations: QuotationRow[] = [
     version: 0,
   },
 ];
+
+export type MockPurchaseOrderRow = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  totalAmount: string;
+  supplierConfirmationStatus: string;
+};
+
+export const mockPurchaseOrders: MockPurchaseOrderRow[] = [
+  {
+    id: 'po-mock-1',
+    documentNumber: 'PO-000047',
+    status: 'issued',
+    totalAmount: '800.00',
+    supplierConfirmationStatus: 'acknowledged',
+  },
+  {
+    id: 'po-mock-2',
+    documentNumber: 'PO-000042',
+    status: 'pending_approval',
+    totalAmount: '1200000.00',
+    supplierConfirmationStatus: 'pending',
+  },
+];

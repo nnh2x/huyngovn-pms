@@ -1837,6 +1837,25 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .expect(200);
 
+    const poList = await request(server)
+      .get('/api/v1/purchase-orders')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !poList.body.data?.some((row: { id: string }) => row.id === poId)
+    ) {
+      throw new Error('purchase orders list missing issued PO');
+    }
+    const supplierPoList = await request(server)
+      .get('/api/v1/purchase-orders/mine')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+    if (
+      !supplierPoList.body.some((row: { id: string }) => row.id === poId)
+    ) {
+      throw new Error('supplier PO mine missing issued order');
+    }
+
     const ackKey = `po-ack-${Date.now()}`;
     await request(server)
       .post(`/api/v1/purchase-orders/${poId}/supplier-confirmation`)

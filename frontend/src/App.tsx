@@ -10,9 +10,13 @@ import { BuyerPlaceholderPage } from './pages/buyer/BuyerPlaceholderPage';
 import { BuyerPurchaseRequisitionsPage } from './pages/buyer/BuyerPurchaseRequisitionsPage';
 import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseRequisitionDetailPage';
 import { BuyerSourcingPage } from './pages/buyer/BuyerSourcingPage';
+import { BuyerPurchaseOrdersPage } from './pages/buyer/BuyerPurchaseOrdersPage';
+import { BuyerPurchaseOrderDetailPage } from './pages/buyer/BuyerPurchaseOrderDetailPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
 import { SupplierInvitationsPage } from './pages/supplier/SupplierInvitationsPage';
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
+import { SupplierPurchaseOrdersPage } from './pages/supplier/SupplierPurchaseOrdersPage';
+import { SupplierPurchaseOrderDetailPage } from './pages/supplier/SupplierPurchaseOrderDetailPage';
 import { PortalGate } from './routes/PortalGate';
 import { RequireAuth } from './routes/RequireAuth';
 import './components/ui/ui.css';
@@ -81,13 +85,11 @@ function AppRoutes() {
               />
               <Route
                 path="purchase-orders"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Purchase order management"
-                    description="PO issuance, revisions, and supplier ACK."
-                    ticket="PMS-91"
-                  />
-                }
+                element={<BuyerPurchaseOrdersPage />}
+              />
+              <Route
+                path="purchase-orders/:id"
+                element={<BuyerPurchaseOrderDetailPage />}
               />
               <Route
                 path="goods-receipts"
@@ -147,13 +149,11 @@ function AppRoutes() {
             <Route path="quotations" element={<SupplierQuotationsPage />} />
             <Route
               path="purchase-orders"
-              element={
-                <BuyerPlaceholderPage
-                  title="Đơn mua hàng"
-                  description="Supplier PO confirmation."
-                  ticket="PMS-85"
-                />
-              }
+              element={<SupplierPurchaseOrdersPage />}
+            />
+            <Route
+              path="purchase-orders/:id"
+              element={<SupplierPurchaseOrderDetailPage />}
             />
           </Route>
         </Route>
