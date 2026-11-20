@@ -53,6 +53,9 @@ import { SourcingEventSupplierInvitation } from './entities/sourcing-event-suppl
 import { SupplierQuotation } from './entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
+import { SupplierQuotationClarification } from './entities/supplier-quotation-clarification.entity';
+import { SupplierQuotationVersion } from './entities/supplier-quotation-version.entity';
+import { SupplierQuotationVersionLine } from './entities/supplier-quotation-version-line.entity';
 import { SourcingEventLine } from './entities/sourcing-event-line.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
@@ -122,6 +125,9 @@ export const AppDataSource = new DataSource({
     SupplierQuotation,
     SupplierQuotationLine,
     SupplierQuotationAttachment,
+    SupplierQuotationClarification,
+    SupplierQuotationVersion,
+    SupplierQuotationVersionLine,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

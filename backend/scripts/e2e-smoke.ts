@@ -1488,12 +1488,99 @@ async function main(): Promise<void> {
     if (submittedQuote.body.status !== 'submitted') {
       throw new Error('quotation submit failed');
     }
+    if (submittedQuote.body.revisionNumber !== 1) {
+      throw new Error('quotation version 1 expected after first submit');
+    }
 
     await request(server)
       .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .send({ idempotencyKey: submitQuoteKey })
       .expect(201);
+
+    const versionsAfterSubmit = await request(server)
+      .get(`/api/v1/supplier-quotations/${quote.body.id}/versions`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+    if (
+      versionsAfterSubmit.body.length !== 1 ||
+      versionsAfterSubmit.body[0].versionNumber !== 1
+    ) {
+      throw new Error('quotation version snapshot missing');
+    }
+
+    await request(server)
+      .patch(`/api/v1/supplier-quotations/${quote.body.id}`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ lines: [{ sourcingEventLineId: sel1, unitPrice: '1.00' }] })
+      .expect(400);
+
+    await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/clarifications`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: 'Please confirm lead time.' })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/clarifications`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ message: 'Lead time is firm at 14 days.' })
+      .expect(201);
+
+    const clarifications = await request(server)
+      .get(`/api/v1/supplier-quotations/${quote.body.id}/clarifications`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (clarifications.body.length !== 2) {
+      throw new Error('quotation clarifications count mismatch');
+    }
+
+    await request(server)
+      .get(`/api/v1/supplier-quotations/${quote.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/revise`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(201);
+
+    await request(server)
+      .patch(`/api/v1/supplier-quotations/${quote.body.id}`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        lines: [
+          {
+            sourcingEventLineId: sel1,
+            unitPrice: '350.00',
+            lineTotal: '350.00',
+          },
+          {
+            sourcingEventLineId: sel2,
+            unitPrice: '350.00',
+            lineTotal: '350.00',
+          },
+        ],
+      })
+      .expect(200);
+
+    const resubmitKey = `quote-submit-rev-${Date.now()}`;
+    const resubmitted = await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: resubmitKey })
+      .expect(201);
+    if (resubmitted.body.revisionNumber !== 2) {
+      throw new Error('quotation version 2 expected after resubmit');
+    }
+
+    const versionsFinal = await request(server)
+      .get(`/api/v1/supplier-quotations/${quote.body.id}/versions`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (versionsFinal.body.length !== 2) {
+      throw new Error('quotation should have two immutable versions');
+    }
 
     await request(server)
       .post('/api/v1/supplier-quotations')

@@ -4,14 +4,17 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
+import { CreateQuotationClarificationDto } from './dto/create-quotation-clarification.dto';
 import { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
 import { SubmitSupplierQuotationDto } from './dto/submit-supplier-quotation.dto';
+import { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation.dto';
 import { SupplierQuotationsService } from './supplier-quotations.service';
 
 @ApiTags('supplier-quotations')
@@ -30,12 +33,22 @@ export class SupplierQuotationsController {
   }
 
   @Get(':id')
-  @Roles('supplier')
+  @Roles('supplier', 'buyer', 'platform_admin')
   get(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.get(id, user);
+  }
+
+  @Patch(':id')
+  @Roles('supplier')
+  updateDraft(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSupplierQuotationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.updateDraft(id, dto, user);
   }
 
   @Post(':id/submit')
@@ -48,6 +61,15 @@ export class SupplierQuotationsController {
     return this.service.submit(id, dto, user);
   }
 
+  @Post(':id/revise')
+  @Roles('supplier')
+  revise(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.revise(id, user);
+  }
+
   @Post(':id/withdraw')
   @Roles('supplier')
   withdraw(
@@ -55,5 +77,33 @@ export class SupplierQuotationsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.withdraw(id, user);
+  }
+
+  @Get(':id/versions')
+  @Roles('supplier', 'buyer', 'platform_admin')
+  listVersions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.listVersions(id, user);
+  }
+
+  @Get(':id/clarifications')
+  @Roles('supplier', 'buyer', 'platform_admin')
+  listClarifications(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.listClarifications(id, user);
+  }
+
+  @Post(':id/clarifications')
+  @Roles('supplier', 'buyer', 'platform_admin')
+  addClarification(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateQuotationClarificationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.addClarification(id, dto, user);
   }
 }

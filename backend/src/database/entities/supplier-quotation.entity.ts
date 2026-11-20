@@ -67,6 +67,9 @@ export class SupplierQuotation {
   @Column({ name: 'created_by_user_id', type: 'uuid' })
   createdByUserId!: string;
 
+  @Column({ name: 'revision_number', type: 'int', default: 0 })
+  revisionNumber!: number;
+
   @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
   createdAt!: Date;
 
