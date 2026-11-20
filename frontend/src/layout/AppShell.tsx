@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { navForPortal } from './nav-config';
+import { ShellStatusProvider, type ShellStatus } from './ShellStatusContext';
 import './shell.css';
 
 type ApiMeta = { name: string; version: string };
@@ -15,7 +16,12 @@ export function AppShell({
   const { session, setSession } = useAuth();
   const portal = session?.portal ?? 'buyer';
   const items = navForPortal(portal);
-  const portalLabel = portal === 'buyer' ? 'Buyer portal' : 'Supplier portal';
+  const workspaceTag =
+    portal === 'buyer' ? 'BUYER WORKSPACE' : 'SUPPLIER WORKSPACE';
+  const shellStatus: ShellStatus = {
+    health,
+    meta: meta ? { name: meta.name, version: meta.version } : null,
+  };
 
   const groups = new Map<string, typeof items>();
   for (const item of items) {
@@ -28,11 +34,15 @@ export function AppShell({
     <div className="app-shell">
       <aside className="app-sidebar" aria-label="Main navigation">
         <div className="app-brand">
-          <span className="app-brand__mark">PMS</span>
-          <span className="app-brand__sub">Enterprise Procurement</span>
+          <span className="app-brand__glyph" aria-hidden="true">
+            ◈
+          </span>
+          <div className="app-brand__text">
+            <span className="app-brand__name">procura</span>
+            <span className="app-brand__workspace">{workspaceTag}</span>
+          </div>
         </div>
-        <span className="app-portal-pill">{portalLabel}</span>
-        <nav className="app-nav">
+        <nav className="app-nav" aria-label="Workspace">
           {Array.from(groups.entries()).map(([group, groupItems]) => (
             <div key={group || 'nav'}>
               {group ? <div className="app-nav__group">{group}</div> : null}
@@ -40,10 +50,16 @@ export function AppShell({
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={({ isActive }) => (isActive ? 'active' : '')}
-                  end
+                  className={({ isActive }) =>
+                    isActive ? 'app-nav__link active' : 'app-nav__link'
+                  }
                 >
-                  {item.label}
+                  {item.icon ? (
+                    <span className="app-nav__icon" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                  ) : null}
+                  <span>{item.label}</span>
                 </NavLink>
               ))}
             </div>
@@ -55,16 +71,13 @@ export function AppShell({
         />
       </aside>
       <div className="app-main">
-        <header className="app-topbar">
-          <span className="app-topbar__portal">{portalLabel}</span>
-          <span className={`app-health app-health--${health}`} role="status">
-            <span className="app-health__dot" aria-hidden="true" />
-            API {health}
-            {meta ? ` · ${meta.name} ${meta.version}` : ''}
-          </span>
-        </header>
-        <main className="app-content" id="main-content">
-          <Outlet />
+        <main
+          className={`app-content app-content--${portal}`}
+          id="main-content"
+        >
+          <ShellStatusProvider value={shellStatus}>
+            <Outlet />
+          </ShellStatusProvider>
         </main>
       </div>
     </div>
@@ -81,8 +94,8 @@ function SidebarFooter({
   return (
     <div className="app-sidebar__footer">
       <span>{sessionEmail}</span>
-      <button type="button" className="ui-btn ui-btn--ghost" onClick={onSignOut}>
-        Đăng xuất
+      <button type="button" className="app-sidebar__signout" onClick={onSignOut}>
+        Sign out
       </button>
     </div>
   );

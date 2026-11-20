@@ -1,0 +1,45 @@
+.workspace-utility {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2.5rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.75rem;
+  color: var(--color-ink-subtle);
+}
+
+.workspace-utility__crumb {
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+
+.workspace-utility__search {
+  color: var(--color-text-placeholder);
+}
+
+.workspace-utility__health {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.workspace-utility__health-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+
+.workspace-utility__health--ok .workspace-utility__health-dot {
+  background: var(--color-success);
+}
+
+.workspace-utility__bell {
+  border: none;
+  background: transparent;
+  cursor: not-allowed;
+  opacity: 0.45;
+  font-size: 1rem;
+  padding: 0;
+}

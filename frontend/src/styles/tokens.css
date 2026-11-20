@@ -48,18 +48,27 @@
   --shadow-sm: 0 1px 2px rgb(15 28 46 / 6%);
   --shadow-md: 0 8px 24px rgb(15 28 46 / 8%);
 
-  --sidebar-width: 15.5rem;
+  --sidebar-width: 14.875rem;
+
+  /* Enterprise v2 workspace (Figma 18:424) */
+  --color-workspace-bg: #f6f8fb;
+  --color-text-placeholder: #8e9aad;
+  --color-chip-brand-bg: #edf3ff;
+  --color-chip-brand-text: #285ee8;
   --topbar-height: 3.25rem;
   --content-max: 72rem;
 
   --focus-ring: 0 0 0 3px rgb(29 79 111 / 35%);
 
   /* Component colors */
-  --sidebar-bg: var(--color-ink);
-  --sidebar-text: #dce6f0;
-  --sidebar-text-muted: #9aadc4;
-  --sidebar-group-text: #7f96b1;
-  --sidebar-hover-bg: rgb(255 255 255 / 8%);
+  --sidebar-bg: #111e34;
+  --sidebar-text: #e8eff8;
+  --sidebar-text-muted: #b7c7da;
+  --sidebar-group-text: #8aa4c2;
+  --sidebar-accent: #90b2ff;
+  --sidebar-nav-active: #243c5b;
+  --sidebar-footer-text: #91a6c0;
+  --sidebar-hover-bg: rgb(255 255 255 / 6%);
   --sidebar-control-bg: rgb(255 255 255 / 6%);
   --sidebar-control-border: rgb(255 255 255 / 28%);
   --sidebar-divider: rgb(255 255 255 / 12%);

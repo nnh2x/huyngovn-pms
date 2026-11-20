@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AppShell } from './layout/AppShell';
+import { BuyerWorkspaceLayout } from './layout/BuyerWorkspaceLayout';
 import { LoginPage } from './pages/LoginPage';
 import { BuyerApprovalsPage } from './pages/buyer/BuyerApprovalsPage';
 import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
@@ -46,47 +47,99 @@ function AppRoutes() {
         <Route element={<AppShell health={health} meta={meta} />}>
           <Route index element={<Navigate to="buyer/dashboard" replace />} />
           <Route path="buyer" element={<PortalGate portal="buyer" />}>
-            <Route path="dashboard" element={<BuyerDashboardPage />} />
-            <Route
-              path="purchase-requisitions"
-              element={<BuyerPurchaseRequisitionsPage />}
-            />
-            <Route
-              path="purchase-requisitions/:id"
-              element={<BuyerPurchaseRequisitionDetailPage />}
-            />
-            <Route path="approvals" element={<BuyerApprovalsPage />} />
-            <Route path="sourcing" element={<BuyerSourcingPage />} />
-            <Route
-              path="budget"
-              element={
-                <BuyerPlaceholderPage
-                  title="Ngân sách"
-                  description="Budget availability & ledger views."
-                  ticket="PMS-84"
-                />
-              }
-            />
-            <Route
-              path="suppliers"
-              element={
-                <BuyerPlaceholderPage
-                  title="Nhà cung cấp"
-                  description="Buyer–supplier relationships & registration."
-                  ticket="PMS-84"
-                />
-              }
-            />
-            <Route
-              path="purchase-orders"
-              element={
-                <BuyerPlaceholderPage
-                  title="Purchase orders"
-                  description="PO issuance & tracking."
-                  ticket="PMS-85"
-                />
-              }
-            />
+            <Route element={<BuyerWorkspaceLayout />}>
+              <Route path="dashboard" element={<BuyerDashboardPage />} />
+              <Route
+                path="purchase-requisitions"
+                element={<BuyerPurchaseRequisitionsPage />}
+              />
+              <Route
+                path="purchase-requisitions/:id"
+                element={<BuyerPurchaseRequisitionDetailPage />}
+              />
+              <Route path="approvals" element={<BuyerApprovalsPage />} />
+              <Route path="sourcing" element={<BuyerSourcingPage />} />
+              <Route
+                path="supplier-quotations"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Supplier quotations"
+                    description="Compare supplier quotes against RFQ lines."
+                    ticket="PMS-89"
+                  />
+                }
+              />
+              <Route
+                path="evaluation"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Evaluation & award"
+                    description="Scoring matrix and award recommendation."
+                    ticket="PMS-90"
+                  />
+                }
+              />
+              <Route
+                path="purchase-orders"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Purchase order management"
+                    description="PO issuance, revisions, and supplier ACK."
+                    ticket="PMS-91"
+                  />
+                }
+              />
+              <Route
+                path="goods-receipts"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Goods receipts"
+                    description="Warehouse receive against PO lines."
+                    ticket="PMS-92"
+                  />
+                }
+              />
+              <Route
+                path="invoice-matching"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Invoice matching"
+                    description="3-way match and exception queue."
+                    ticket="PMS-93"
+                  />
+                }
+              />
+              <Route
+                path="budget"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Budget control"
+                    description="Availability, reservations, and ledger."
+                    ticket="PMS-84"
+                  />
+                }
+              />
+              <Route
+                path="reports"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Reports & audit"
+                    description="Posting events and procurement KPI exports."
+                    ticket="PMS-71"
+                  />
+                }
+              />
+              <Route
+                path="suppliers"
+                element={
+                  <BuyerPlaceholderPage
+                    title="Suppliers"
+                    description="Buyer–supplier relationships & registration."
+                    ticket="PMS-84"
+                  />
+                }
+              />
+            </Route>
           </Route>
           <Route path="supplier" element={<PortalGate portal="supplier" />}>
             <Route path="dashboard" element={<SupplierDashboardPage />} />

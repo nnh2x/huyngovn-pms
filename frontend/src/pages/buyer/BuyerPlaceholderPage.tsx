@@ -1,5 +1,4 @@
 import { PageHeader } from '../../components/ui/PageHeader';
-import { MockBanner } from '../shared/MockBanner';
 import '../../components/ui/ui.css';
 
 export function BuyerPlaceholderPage({
@@ -13,8 +12,11 @@ export function BuyerPlaceholderPage({
 }) {
   return (
     <>
-      <MockBanner />
-      <PageHeader title={title} description={description} />
+      <PageHeader
+        kicker="Procurement / Buyer"
+        title={title}
+        description={description}
+      />
       <div className="ui-card ui-empty">
         <p>Màn hình placeholder theo Figma file.</p>
         <p className="muted">Theo dõi Jira {ticket} để hoàn thiện & ghép BE.</p>

@@ -4,7 +4,6 @@ import { getPurchaseRequisition } from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { MockBanner } from '../shared/MockBanner';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
 import '../shared/page-widgets.css';
 import '../../components/ui/ui.css';
@@ -49,7 +48,6 @@ export function BuyerPurchaseRequisitionDetailPage() {
   if (error || !pr) {
     return (
       <>
-        <MockBanner />
         <p className="ui-alert ui-alert--danger">{error ?? 'Not found'}</p>
         <Link to="/buyer/purchase-requisitions">← Quay lại danh sách</Link>
       </>
@@ -63,19 +61,22 @@ export function BuyerPurchaseRequisitionDetailPage() {
 
   return (
     <>
-      <MockBanner />
       <PageHeader
+        kicker="Procurement / Buyer"
         title={pr.documentNumber}
-        description={pr.title ?? 'Không có tiêu đề'}
+        description={
+          pr.title ??
+          'Purchase requisition detail — line-level budget allocation'
+        }
         actions={
           <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
-            Danh sách PR
+            All requests
           </Link>
         }
       />
 
       <div className="ui-grid-2">
-        <section className="ui-card">
+        <section className="ui-data-panel">
           <h2 className="ui-section-title">Thông tin</h2>
           <dl className="ui-dl">
             <div>
@@ -104,7 +105,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
             </div>
           </dl>
         </section>
-        <section className="ui-card">
+        <section className="ui-data-panel">
           <h2 className="ui-section-title">Tổng giá trị</h2>
           <p className="ui-stat__value" style={{ marginTop: '0.5rem' }}>
             {formatMoney(String(lineTotal))}
@@ -113,7 +114,9 @@ export function BuyerPurchaseRequisitionDetailPage() {
         </section>
       </div>
 
-      <div className="ui-table-wrap" style={{ marginTop: '1rem' }}>
+      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
+        <h2 className="ui-section-title">Line items</h2>
+        <div className="ui-table-wrap">
         <table className="ui-table">
           <thead>
             <tr>
@@ -134,7 +137,8 @@ export function BuyerPurchaseRequisitionDetailPage() {
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </section>
     </>
   );
 }

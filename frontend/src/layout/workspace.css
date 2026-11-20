@@ -1,0 +1,11 @@
+.workspace-canvas {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.workspace-canvas__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
