@@ -13,8 +13,13 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
+import {
+  ApproveSourcingAwardDto,
+  UpsertSourcingAwardDto,
+} from './dto/upsert-sourcing-award.dto';
 import { SetEvaluationCriteriaDto } from './dto/set-evaluation-criteria.dto';
 import { UpsertQuotationScoresDto } from './dto/upsert-quotation-scores.dto';
+import { SourcingAwardService } from './sourcing-award.service';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
 import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
@@ -27,6 +32,7 @@ export class SourcingEventsController {
     private readonly service: SourcingEventsService,
     private readonly evaluation: SourcingEvaluationService,
     private readonly comparison: SourcingQuotationComparisonService,
+    private readonly award: SourcingAwardService,
   ) {}
 
   @Post()
@@ -112,5 +118,43 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.comparison.getComparison(id, user);
+  }
+
+  @Get(':id/award')
+  @Roles('buyer', 'platform_admin')
+  getAward(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.award.getAward(id, user);
+  }
+
+  @Put(':id/award')
+  @Roles('buyer', 'platform_admin')
+  upsertAward(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpsertSourcingAwardDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.award.upsertAward(id, dto, user);
+  }
+
+  @Post(':id/award/approve')
+  @Roles('buyer', 'platform_admin')
+  approveAward(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApproveSourcingAwardDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.award.approveAward(id, dto, user);
+  }
+
+  @Get(':id/award/po-input')
+  @Roles('buyer', 'platform_admin')
+  awardPoInput(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.award.getPoInput(id, user);
   }
 }

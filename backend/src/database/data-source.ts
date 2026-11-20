@@ -52,6 +52,8 @@ import { SourcingEventAttachment } from './entities/sourcing-event-attachment.en
 import { SourcingEventSupplierInvitation } from './entities/sourcing-event-supplier-invitation.entity';
 import { SourcingEvaluationCriterion } from './entities/sourcing-evaluation-criterion.entity';
 import { SupplierQuotationEvaluationScore } from './entities/supplier-quotation-evaluation-score.entity';
+import { SourcingEventAward } from './entities/sourcing-event-award.entity';
+import { SourcingEventAwardLine } from './entities/sourcing-event-award-line.entity';
 import { SupplierQuotation } from './entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
@@ -126,6 +128,8 @@ export const AppDataSource = new DataSource({
     SourcingEventSupplierInvitation,
     SourcingEvaluationCriterion,
     SupplierQuotationEvaluationScore,
+    SourcingEventAward,
+    SourcingEventAwardLine,
     SupplierQuotation,
     SupplierQuotationLine,
     SupplierQuotationAttachment,

@@ -1567,6 +1567,110 @@ async function main(): Promise<void> {
       throw new Error('quotation comparison matrix mismatch');
     }
 
+    const buyerQuoteView = await request(server)
+      .get(`/api/v1/supplier-quotations/${quote.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const quoteLineByEventLine = new Map<
+      string,
+      { id: string; lineTotal: string }
+    >(
+      buyerQuoteView.body.lines.map(
+        (row: {
+          id: string;
+          sourcingEventLineId: string;
+          lineTotal: string;
+        }) => [row.sourcingEventLineId, row],
+      ),
+    );
+    const ql1 = quoteLineByEventLine.get(sel1);
+    const ql2 = quoteLineByEventLine.get(sel2);
+    if (!ql1?.id || !ql2?.id) {
+      throw new Error('quotation lines missing for award');
+    }
+
+    await request(server)
+      .put(`/api/v1/sourcing-events/${sourcing.body.id}/award`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        allocations: [
+          {
+            sourcingEventLineId: sel1,
+            supplierQuotationId: quote.body.id,
+            supplierQuotationLineId: ql1.id,
+            awardedAmount: ql1.lineTotal,
+          },
+          {
+            sourcingEventLineId: sel2,
+            supplierQuotationId: quote.body.id,
+            supplierQuotationLineId: ql2.id,
+            awardedAmount: ql2.lineTotal,
+          },
+        ],
+      })
+      .expect(200);
+
+    await request(server)
+      .put(`/api/v1/sourcing-events/${sourcing.body.id}/award`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        allocations: [
+          {
+            sourcingEventLineId: sel1,
+            supplierQuotationId: quote.body.id,
+            supplierQuotationLineId: ql1.id,
+            awardedAmount: '99999.00',
+          },
+        ],
+      })
+      .expect(400);
+
+    const awardApproveKey = `award-approve-${Date.now()}`;
+    const approvedAward = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/award/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: awardApproveKey })
+      .expect(201);
+    if (
+      approvedAward.body.status !== 'approved' ||
+      approvedAward.body.totalAwardedAmount !== '800.00'
+    ) {
+      throw new Error('sourcing award approval failed');
+    }
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/award/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: awardApproveKey })
+      .expect(201);
+
+    const poInput = await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/award/po-input`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      poInput.body.suppliers?.length !== 1 ||
+      poInput.body.suppliers[0].lines?.length !== 2 ||
+      poInput.body.suppliers[0].totalAmount !== '800.00'
+    ) {
+      throw new Error('award PO input mismatch');
+    }
+
+    await request(server)
+      .put(`/api/v1/sourcing-events/${sourcing.body.id}/award`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        allocations: [
+          {
+            sourcingEventLineId: sel1,
+            supplierQuotationId: quote.body.id,
+            supplierQuotationLineId: ql1.id,
+            awardedAmount: '1.00',
+          },
+        ],
+      })
+      .expect(400);
+
     await request(server)
       .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
