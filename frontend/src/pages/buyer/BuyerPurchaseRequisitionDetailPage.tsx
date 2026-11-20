@@ -1,5 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Result,
+  Skeleton,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listItems } from '../../api/items';
 import {
   getPurchaseRequisition,
@@ -7,11 +19,9 @@ import {
 } from '../../api/purchase-requisitions';
 import type { ItemMaster } from '../../types/item';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
-import '../shared/page-widgets.css';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string): string {
   const n = Number(v);
@@ -22,6 +32,8 @@ function formatMoney(v: string): string {
     maximumFractionDigits: 0,
   }).format(n);
 }
+
+type LineRow = PurchaseRequisitionDetail['lines'][number];
 
 export function BuyerPurchaseRequisitionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -55,22 +67,39 @@ export function BuyerPurchaseRequisitionDetailPage() {
     })();
   }, [session?.token, id]);
 
-  if (loading) {
-    return <p className="ui-muted">Đang tải chi tiết…</p>;
-  }
+  const lineTotal = useMemo(() => {
+    if (!pr) return 0;
+    return pr.lines.reduce((sum, line) => sum + Number(line.amount ?? 0), 0);
+  }, [pr]);
 
-  if (error || !pr) {
-    return (
-      <>
-        <p className="ui-alert ui-alert--danger">{error ?? 'Not found'}</p>
-        <Link to="/buyer/purchase-requisitions">← Quay lại danh sách</Link>
-      </>
-    );
-  }
-
-  const lineTotal = pr.lines.reduce(
-    (sum, line) => sum + Number(line.amount ?? 0),
-    0,
+  const lineColumns: TableColumnsType<LineRow> = useMemo(
+    () => [
+      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      {
+        title: 'Item',
+        key: 'item',
+        render: (_, line) => {
+          const item = catalog.find((i) => i.id === line.itemMasterId);
+          if (item) return `${item.itemCode} — ${item.name}`;
+          if (line.itemMasterId) return `${line.itemMasterId.slice(0, 8)}…`;
+          return '—';
+        },
+      },
+      { title: 'Số lượng', dataIndex: 'quantity', render: (v) => v ?? '—' },
+      {
+        title: 'Đơn giá',
+        dataIndex: 'unitPrice',
+        align: 'right',
+        render: (v) => (v ? formatMoney(String(v)) : '—'),
+      },
+      {
+        title: 'Thành tiền',
+        dataIndex: 'amount',
+        align: 'right',
+        render: (v) => formatMoney(String(v)),
+      },
+    ],
+    [catalog],
   );
 
   async function submit(): Promise<void> {
@@ -87,6 +116,39 @@ export function BuyerPurchaseRequisitionDetailPage() {
     }
   }
 
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 8 }} />;
+  }
+
+  if (error && !pr) {
+    return (
+      <Result
+        status="error"
+        title="Could not load purchase requisition"
+        subTitle={error}
+        extra={
+          <Link to="/buyer/purchase-requisitions">
+            <Button type="primary">Back to list</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (!pr) {
+    return (
+      <Result
+        status="404"
+        title="Not found"
+        extra={
+          <Link to="/buyer/purchase-requisitions">
+            <Button type="primary">Back to list</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -97,102 +159,75 @@ export function BuyerPurchaseRequisitionDetailPage() {
           'Purchase requisition detail — line-level budget allocation'
         }
         actions={
-          <>
+          <Space wrap>
             {pr.status === 'draft' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
-                disabled={submitBusy}
+              <Button
+                type="primary"
+                loading={submitBusy}
                 onClick={() => void submit()}
               >
-                {submitBusy ? 'Submitting…' : 'Submit for approval'}
-              </button>
+                Submit for approval
+              </Button>
             ) : null}
-            <Link
-              to="/buyer/purchase-requisitions"
-              className="ui-btn ui-btn--ghost"
-            >
-              All requests
+            <Link to="/buyer/purchase-requisitions">
+              <Button>All requests</Button>
             </Link>
-          </>
+          </Space>
         }
       />
 
-      <div className="ui-grid-2">
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Thông tin</h2>
-          <dl className="ui-dl">
-            <div>
-              <dt>Trạng thái</dt>
-              <dd>
-                <Badge status={pr.status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Phê duyệt</dt>
-              <dd>
-                <Badge status={pr.approvalStatus} />
-              </dd>
-            </div>
-            <div>
-              <dt>Phiên bản</dt>
-              <dd>Rev {pr.revisionNumber}</dd>
-            </div>
-            <div>
-              <dt>Cần hàng</dt>
-              <dd>{pr.neededByDate ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>Ghi chú</dt>
-              <dd>{pr.notes ?? '—'}</dd>
-            </div>
-          </dl>
-        </section>
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Tổng giá trị</h2>
-          <p className="ui-stat__value" style={{ marginTop: '0.5rem' }}>
-            {formatMoney(String(lineTotal))}
-          </p>
-          <p className="ui-muted">{pr.lines.length} dòng</p>
-        </section>
-      </div>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
 
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <h2 className="ui-section-title">Line items</h2>
-        <div className="ui-table-wrap">
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Item</th>
-              <th>Số lượng</th>
-              <th>Đơn giá</th>
-              <th>Thành tiền</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pr.lines.map((line) => {
-              const item = catalog.find((i) => i.id === line.itemMasterId);
-              return (
-              <tr key={line.id}>
-                <td>{line.lineNumber}</td>
-                <td className="ui-muted">
-                  {item
-                    ? `${item.itemCode} — ${item.name}`
-                    : line.itemMasterId
-                      ? `${line.itemMasterId.slice(0, 8)}…`
-                      : '—'}
-                </td>
-                <td>{line.quantity ?? '—'}</td>
-                <td>{line.unitPrice ? formatMoney(line.unitPrice) : '—'}</td>
-                <td>{formatMoney(line.amount)}</td>
-              </tr>
-            );
-            })}
-          </tbody>
-        </table>
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 16,
+          }}
+        >
+          <Card title="Thông tin" size="small" bordered={false}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label="Trạng thái">
+                <StatusTag status={pr.status} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Phê duyệt">
+                <StatusTag status={pr.approvalStatus} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Phiên bản">
+                Rev {pr.revisionNumber}
+              </Descriptions.Item>
+              <Descriptions.Item label="Cần hàng">
+                {pr.neededByDate ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Ghi chú">
+                {pr.notes ?? '—'}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+          <Card title="Tổng giá trị" size="small" bordered={false}>
+            <Typography.Title level={3} style={{ margin: 0 }}>
+              {formatMoney(String(lineTotal))}
+            </Typography.Title>
+            <Typography.Text type="secondary">
+              {pr.lines.length} dòng
+            </Typography.Text>
+          </Card>
         </div>
-      </section>
+
+        <Card title="Line items" bordered={false}>
+          <Table
+            rowKey="id"
+            size="middle"
+            columns={lineColumns}
+            dataSource={pr.lines}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
+      </Space>
     </>
   );
 }
