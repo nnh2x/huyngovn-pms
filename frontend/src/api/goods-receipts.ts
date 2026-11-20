@@ -22,3 +22,15 @@ export function getGoodsReceipt(
 ): Promise<GoodsReceiptDetail> {
   return apiFetch(`/goods-receipts/${id}`, { token });
 }
+
+export function postGoodsReceipt(
+  token: string,
+  id: string,
+  idempotencyKey: string,
+): Promise<GoodsReceiptDetail> {
+  return apiFetch(`/goods-receipts/${id}/post`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify({ idempotencyKey }),
+  });
+}

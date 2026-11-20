@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getGoodsReceipt } from '../../api/goods-receipts';
+import { getGoodsReceipt, postGoodsReceipt } from '../../api/goods-receipts';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -13,21 +13,38 @@ export function BuyerGoodsReceiptDetailPage() {
   const [grn, setGrn] = useState<GoodsReceiptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [postBusy, setPostBusy] = useState(false);
+
+  async function load(): Promise<void> {
+    if (!session?.token || !id) return;
+    setLoading(true);
+    setError(null);
+    try {
+      setGrn(await getGoodsReceipt(session.token, id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Load failed');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    if (!session?.token || !id) return;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        setGrn(await getGoodsReceipt(session.token, id));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Load failed');
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void load();
   }, [session?.token, id]);
+
+  async function handlePost(): Promise<void> {
+    if (!session?.token || !id) return;
+    setPostBusy(true);
+    setError(null);
+    try {
+      await postGoodsReceipt(session.token, id, crypto.randomUUID());
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Post failed');
+    } finally {
+      setPostBusy(false);
+    }
+  }
 
   if (loading) return <p className="ui-muted">Loading…</p>;
   if (error || !grn) {
@@ -46,9 +63,21 @@ export function BuyerGoodsReceiptDetailPage() {
         title={grn.documentNumber}
         description="Goods receipt lines and posting status"
         actions={
-          <Link to="/buyer/goods-receipts" className="ui-btn ui-btn--ghost">
-            All GRNs
-          </Link>
+          <>
+            <Link to="/buyer/goods-receipts" className="ui-btn ui-btn--ghost">
+              All GRNs
+            </Link>
+            {grn.status === 'draft' ? (
+              <button
+                type="button"
+                className="ui-btn ui-btn--primary"
+                disabled={postBusy}
+                onClick={() => void handlePost()}
+              >
+                {postBusy ? 'Posting…' : 'Post GRN'}
+              </button>
+            ) : null}
+          </>
         }
       />
       <section className="ui-data-panel">

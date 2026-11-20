@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { listActiveDeliveryLocations } from '../../api/delivery-locations';
 import {
+  createPoGoodsReceipt,
   getPoChangeHistory,
   getPurchaseOrder,
   listPoConfirmationEvents,
@@ -32,6 +34,7 @@ function formatMoney(v: string, currency: string): string {
 
 export function BuyerPurchaseOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { session } = useAuth();
   const [po, setPo] = useState<PurchaseOrderDetail | null>(null);
   const [history, setHistory] = useState<PoChangeHistory | null>(null);
@@ -42,6 +45,11 @@ export function BuyerPurchaseOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [respondMessage, setRespondMessage] = useState('');
   const [respondBusy, setRespondBusy] = useState(false);
+  const [locationId, setLocationId] = useState('');
+  const [locations, setLocations] = useState<{ id: string; name: string }[]>(
+    [],
+  );
+  const [grnBusy, setGrnBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -60,6 +68,11 @@ export function BuyerPurchaseOrderDetailPage() {
       setConfirmEvents(events);
       setShipments(ship);
       setReceipts(grn);
+      const locs = await listActiveDeliveryLocations(session.token).catch(
+        () => [],
+      );
+      setLocations(locs);
+      if (locs[0]) setLocationId((prev) => prev || locs[0]!.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
       setPo(null);
@@ -71,6 +84,27 @@ export function BuyerPurchaseOrderDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function createDraftGrn(): Promise<void> {
+    if (!session?.token || !id || !po || !locationId) return;
+    setGrnBusy(true);
+    setError(null);
+    try {
+      const created = await createPoGoodsReceipt(session.token, id, {
+        idempotencyKey: crypto.randomUUID(),
+        deliveryLocationId: locationId,
+        lines: po.lines.map((line) => ({
+          purchaseOrderLineId: line.id,
+          quantityAccepted: '1.0000',
+          quantityRejected: '0.0000',
+        })),
+      });
+      navigate(`/buyer/goods-receipts/${created.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'GRN create failed');
+      setGrnBusy(false);
+    }
+  }
 
   const needsBuyerResponse = po?.supplierConfirmationStatus === 'change_requested';
 
@@ -314,6 +348,37 @@ export function BuyerPurchaseOrderDetailPage() {
           )}
         </section>
       </div>
+
+      {po.status === 'issued' ? (
+        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
+          <h2 className="ui-section-title">Create draft GRN</h2>
+          <p className="ui-muted">
+            One accepted qty per PO line — adjust on GRN detail before posting.
+          </p>
+          <label className="ui-field" style={{ display: 'block' }}>
+            <span>Delivery location</span>
+            <select
+              className="ui-input"
+              value={locationId}
+              onChange={(e) => setLocationId(e.target.value)}
+            >
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary"
+            disabled={grnBusy || !locationId || po.lines.length === 0}
+            onClick={() => void createDraftGrn()}
+          >
+            {grnBusy ? 'Creating…' : 'Create draft GRN'}
+          </button>
+        </section>
+      ) : null}
     </>
   );
 }

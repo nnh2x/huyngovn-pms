@@ -100,3 +100,24 @@ export function submitBuyerPoConfirmationRespond(
     },
   );
 }
+
+export function createPoGoodsReceipt(
+  token: string,
+  purchaseOrderId: string,
+  body: {
+    idempotencyKey: string;
+    deliveryLocationId: string;
+    deliveryShipmentId?: string;
+    lines: {
+      purchaseOrderLineId: string;
+      quantityAccepted: string;
+      quantityRejected?: string;
+    }[];
+  },
+): Promise<{ id: string; documentNumber: string; status: string }> {
+  return apiFetch(`/purchase-orders/${purchaseOrderId}/goods-receipts`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
