@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Input,
+  Segmented,
+  Table,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listPurchaseOrders } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { TabStrip } from '../../components/ui/TabStrip';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
-import '../../components/ui/ui.css';
 
 const TABS = [
-  { id: 'all', label: 'All orders' },
-  { id: 'issued', label: 'Issued' },
-  { id: 'draft', label: 'Draft & approval' },
+  { value: 'all', label: 'All orders' },
+  { value: 'issued', label: 'Issued' },
+  { value: 'draft', label: 'Draft & approval' },
 ] as const;
 
 function formatMoney(v: string, currency: string): string {
@@ -29,18 +38,22 @@ export function BuyerPurchaseOrdersPage() {
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] =
-    useState<(typeof TABS)[number]['id']>('all');
+    useState<(typeof TABS)[number]['value']>('all');
 
   const load = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await listPurchaseOrders(session.token, { page, limit: 20 });
+      const res = await listPurchaseOrders(session.token, {
+        page,
+        limit: pageSize,
+      });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -49,24 +62,65 @@ export function BuyerPurchaseOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page]);
+  }, [session?.token, page, pageSize]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const filtered = rows.filter((row) => {
-    if (activeTab === 'issued' && row.status !== 'issued') return false;
-    if (
-      activeTab === 'draft' &&
-      !['draft', 'pending_approval', 'approved'].includes(row.status)
-    ) {
-      return false;
-    }
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return row.documentNumber.toLowerCase().includes(q);
-  });
+  const filtered = useMemo(() => {
+    return rows.filter((row) => {
+      if (activeTab === 'issued' && row.status !== 'issued') return false;
+      if (
+        activeTab === 'draft' &&
+        !['draft', 'pending_approval', 'approved'].includes(row.status)
+      ) {
+        return false;
+      }
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return row.documentNumber.toLowerCase().includes(q);
+    });
+  }, [rows, activeTab, search]);
+
+  const columns: TableColumnsType<PurchaseOrderListItem> = [
+    {
+      title: 'PO number',
+      dataIndex: 'documentNumber',
+      key: 'documentNumber',
+      render: (num, row) => (
+        <Link to={`/buyer/purchase-orders/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
+      ),
+    },
+    {
+      title: 'Supplier',
+      dataIndex: 'supplierTenantId',
+      key: 'supplier',
+      render: (id: string) => `${id.slice(0, 8)}…`,
+    },
+    {
+      title: 'Total',
+      key: 'total',
+      align: 'right',
+      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+    },
+    {
+      title: 'PO status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: 'Supplier ACK',
+      dataIndex: 'supplierConfirmationStatus',
+      key: 'ack',
+      render: (s: string) => (
+        <StatusTag status={s} label={s.replaceAll('_', ' ')} />
+      ),
+    },
+  ];
 
   return (
     <>
@@ -75,102 +129,59 @@ export function BuyerPurchaseOrdersPage() {
         title="Purchase order management"
         description="Issue, track supplier confirmation, delivery, receipts and revisions"
         actions={
-          <Link to="/buyer/sourcing" className="ui-btn ui-btn--primary">
-            From sourcing / award
+          <Link to="/buyer/sourcing">
+            <Button type="primary">From sourcing / award</Button>
           </Link>
         }
       />
-      <TabStrip
-        tabs={[...TABS]}
-        activeId={activeTab}
-        onChange={(id) => setActiveTab(id as (typeof TABS)[number]['id'])}
+
+      <Segmented
+        value={activeTab}
+        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
+        onChange={(value) =>
+          setActiveTab(value as (typeof TABS)[number]['value'])
+        }
+        style={{ marginBottom: 16 }}
       />
 
-      <section className="ui-data-panel">
-        <div className="ui-data-panel__controls">
-          <label className="ui-search-surface">
-            <span aria-hidden="true">⌕</span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search PO number…"
-              aria-label="Search purchase orders"
-            />
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
-            onClick={() => void load()}
-          >
-            Refresh
-          </button>
-        </div>
+      <Card bordered={false}>
+        <FilterBar>
+          <Input.Search
+            allowClear
+            placeholder="Search PO number…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 220, maxWidth: 320 }}
+          />
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
 
-        {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-        {loading ? <p className="ui-muted">Loading…</p> : null}
-
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>PO number</th>
-                <th>Supplier</th>
-                <th>Total</th>
-                <th>PO status</th>
-                <th>Supplier ACK</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <Link to={`/buyer/purchase-orders/${row.id}`}>
-                      <strong>{row.documentNumber}</strong>
-                    </Link>
-                  </td>
-                  <td className="ui-muted">
-                    {row.supplierTenantId.slice(0, 8)}…
-                  </td>
-                  <td>{formatMoney(row.totalAmount, row.currency)}</td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>
-                    <Badge
-                      status={row.supplierConfirmationStatus}
-                      label={row.supplierConfirmationStatus}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {total > 20 ? (
-          <div className="ui-pagination">
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              ‹ Previous
-            </button>
-            <span className="ui-muted">
-              Page {page} · {total} orders
-            </span>
-            <button
-              type="button"
-              className="ui-chip ui-chip--neutral"
-              disabled={page * 20 >= total}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next ›
-            </button>
-          </div>
+        {error ? (
+          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
         ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={filtered}
+          locale={{ emptyText: <Empty description="No purchase orders" /> }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} orders`,
+            onChange: (p, size) => {
+              setPage(p);
+              setPageSize(size);
+            },
+          }}
+        />
+      </Card>
     </>
   );
 }

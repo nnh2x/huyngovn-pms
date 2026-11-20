@@ -19,6 +19,8 @@ const COLOR_BY_STATUS: Record<string, string> = {
   partial: 'warning',
   full: 'success',
   returned: 'warning',
+  change_requested: 'warning',
+  issued: 'success',
 };
 
 export function StatusTag({

@@ -1,5 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Form,
+  Input,
+  Modal,
+  Result,
+  Select,
+  Skeleton,
+  Space,
+  Table,
+  Timeline,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listActiveDeliveryLocations } from '../../api/delivery-locations';
 import {
   cancelPurchaseOrder,
@@ -12,7 +29,7 @@ import {
   submitBuyerPoConfirmationRespond,
 } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type {
   DeliveryShipment,
@@ -21,7 +38,6 @@ import type {
   PoConfirmationEvent,
   PurchaseOrderDetail,
 } from '../../types/purchase-order';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -109,7 +125,8 @@ export function BuyerPurchaseOrderDetailPage() {
     }
   }
 
-  const needsBuyerResponse = po?.supplierConfirmationStatus === 'change_requested';
+  const needsBuyerResponse =
+    po?.supplierConfirmationStatus === 'change_requested';
 
   const canCancelWholePo =
     po &&
@@ -121,9 +138,6 @@ export function BuyerPurchaseOrderDetailPage() {
     const reason = cancelReason.trim();
     if (!reason) {
       setError('Cancellation reason is required.');
-      return;
-    }
-    if (!window.confirm('Cancel this purchase order? This releases open budget commitment.')) {
       return;
     }
     setCancelBusy(true);
@@ -140,6 +154,16 @@ export function BuyerPurchaseOrderDetailPage() {
     } finally {
       setCancelBusy(false);
     }
+  }
+
+  function confirmCancel(): void {
+    Modal.confirm({
+      title: 'Cancel this purchase order?',
+      content: 'This releases open budget commitment.',
+      okText: 'Cancel PO',
+      okButtonProps: { danger: true },
+      onOk: () => submitCancel(),
+    });
   }
 
   async function submitBuyerResponse(): Promise<void> {
@@ -165,21 +189,60 @@ export function BuyerPurchaseOrderDetailPage() {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
+  const lineColumns: TableColumnsType<PurchaseOrderDetail['lines'][number]> =
+    useMemo(
+      () => [
+        { title: '#', dataIndex: 'lineNumber', width: 56 },
+        {
+          title: 'Unit price',
+          dataIndex: 'unitPrice',
+          align: 'right',
+          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+        },
+        {
+          title: 'Tax',
+          dataIndex: 'taxAmount',
+          align: 'right',
+          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+        },
+        {
+          title: 'Line total',
+          dataIndex: 'lineTotal',
+          align: 'right',
+          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+        },
+      ],
+      [po?.currency],
+    );
+
+  if (loading) return <Skeleton active paragraph={{ rows: 10 }} />;
+
   if (error && !po) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">{error}</p>
-        <Link to="/buyer/purchase-orders">← Back to list</Link>
-      </>
+      <Result
+        status="error"
+        title="Could not load purchase order"
+        subTitle={error}
+        extra={
+          <Link to="/buyer/purchase-orders">
+            <Button type="primary">Back to list</Button>
+          </Link>
+        }
+      />
     );
   }
+
   if (!po) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">Not found</p>
-        <Link to="/buyer/purchase-orders">← Back to list</Link>
-      </>
+      <Result
+        status="404"
+        title="Not found"
+        extra={
+          <Link to="/buyer/purchase-orders">
+            <Button type="primary">Back to list</Button>
+          </Link>
+        }
+      />
     );
   }
 
@@ -194,251 +257,253 @@ export function BuyerPurchaseOrderDetailPage() {
         title={po.documentNumber}
         description="Purchase order detail, fulfillment timeline, and revisions"
         actions={
-          <Link to="/buyer/purchase-orders" className="ui-btn ui-btn--ghost">
-            All orders
+          <Link to="/buyer/purchase-orders">
+            <Button>All orders</Button>
           </Link>
         }
       />
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-
-      <div className="ui-grid-2">
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Order header</h2>
-          <dl className="ui-dl">
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <Badge status={po.status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Approval</dt>
-              <dd>
-                <Badge status={po.approvalStatus} />
-              </dd>
-            </div>
-            <div>
-              <dt>Supplier ACK</dt>
-              <dd>
-                <Badge status={po.supplierConfirmationStatus} />
-              </dd>
-            </div>
-            <div>
-              <dt>Total</dt>
-              <dd>{formatMoney(po.totalAmount, po.currency)}</dd>
-            </div>
-            <div>
-              <dt>Payment terms</dt>
-              <dd>{po.paymentTerms ?? '—'}</dd>
-            </div>
-          </dl>
-        </section>
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Change history</h2>
-          {history && history.timeline.length > 0 ? (
-            <ul className="approval-inbox__timeline">
-              {history.timeline.map((ev, i) => (
-                <li key={`${ev.kind}-${i}`}>
-                  <strong>{ev.kind}</strong> — {ev.summary}
-                  <time className="ui-muted">
-                    {new Date(ev.occurredAt).toLocaleString()}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ui-muted">No timeline events yet.</p>
-          )}
-        </section>
-      </div>
-
-      {needsBuyerResponse ? (
-        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-          <h2 className="ui-section-title">Supplier date change request</h2>
-          {lastDateChange ? (
-            <p className="ui-muted">
-              Supplier proposed delivery{' '}
-              <strong>{lastDateChange.proposedDeliveryDate ?? '—'}</strong>
-              {lastDateChange.message ? ` — “${lastDateChange.message}”` : null}
-            </p>
-          ) : (
-            <p className="ui-muted">
-              Supplier requested a delivery date change. Record your decision or
-              counter-offer below (resets confirmation to pending).
-            </p>
-          )}
-          <label className="ui-field" style={{ display: 'block' }}>
-            <span>Buyer response</span>
-            <textarea
-              className="ui-input"
-              rows={3}
-              value={respondMessage}
-              onChange={(e) => setRespondMessage(e.target.value)}
-              disabled={respondBusy}
-              placeholder="Accept counter-date, reject, or ask supplier to re-ack…"
-            />
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--primary"
-            disabled={respondBusy}
-            onClick={() => void submitBuyerResponse()}
-          >
-            {respondBusy ? 'Sending…' : 'Send response'}
-          </button>
-        </section>
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <h2 className="ui-section-title">Supplier confirmation</h2>
-        {confirmEvents.length === 0 ? (
-          <p className="ui-muted">No confirmation events yet.</p>
-        ) : (
-          <ul className="approval-inbox__timeline">
-            {confirmEvents.map((ev) => (
-              <li key={ev.id}>
-                <strong>{ev.eventType.replaceAll('_', ' ')}</strong>
-                {ev.proposedDeliveryDate ? (
-                  <span> — proposed {ev.proposedDeliveryDate}</span>
-                ) : null}
-                {ev.message ? (
-                  <p className="ui-muted">{ev.message}</p>
-                ) : null}
-                <time className="ui-muted">
-                  {new Date(ev.createdAt).toLocaleString()}
-                </time>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-        <h2 className="ui-section-title">Line items</h2>
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Unit price</th>
-                <th>Tax</th>
-                <th>Line total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {po.lines.map((line) => (
-                <tr key={line.id}>
-                  <td>{line.lineNumber}</td>
-                  <td>{formatMoney(line.unitPrice, po.currency)}</td>
-                  <td>{formatMoney(line.taxAmount, po.currency)}</td>
-                  <td>{formatMoney(line.lineTotal, po.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 16,
+          }}
+        >
+          <Card title="Order header" size="small" bordered={false}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label="Status">
+                <StatusTag status={po.status} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Approval">
+                <StatusTag status={po.approvalStatus} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Supplier ACK">
+                <StatusTag status={po.supplierConfirmationStatus} />
+              </Descriptions.Item>
+              <Descriptions.Item label="Total">
+                {formatMoney(po.totalAmount, po.currency)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Payment terms">
+                {po.paymentTerms ?? '—'}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+          <Card title="Change history" size="small" bordered={false}>
+            {history && history.timeline.length > 0 ? (
+              <Timeline
+                items={history.timeline.map((ev, i) => ({
+                  key: `${ev.kind}-${i}`,
+                  children: (
+                    <>
+                      <Typography.Text strong>{ev.kind}</Typography.Text> —{' '}
+                      {ev.summary}
+                      <br />
+                      <Typography.Text type="secondary">
+                        {new Date(ev.occurredAt).toLocaleString()}
+                      </Typography.Text>
+                    </>
+                  ),
+                }))}
+              />
+            ) : (
+              <Typography.Text type="secondary">
+                No timeline events yet.
+              </Typography.Text>
+            )}
+          </Card>
         </div>
-      </section>
 
-      <div className="ui-grid-2" style={{ marginTop: '1rem' }}>
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Delivery shipments</h2>
-          {shipments.length === 0 ? (
-            <p className="ui-muted">No shipments recorded.</p>
-          ) : (
-            <ul className="approval-inbox__timeline">
-              {shipments.map((s) => (
-                <li key={s.id}>
-                  <Badge status={s.status} />
-                  <span>{s.carrierName ?? 'Carrier TBD'}</span>
-                  <time className="ui-muted">
-                    {s.plannedShipDate
-                      ? new Date(s.plannedShipDate).toLocaleDateString()
-                      : '—'}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="ui-data-panel">
-          <h2 className="ui-section-title">Goods receipts</h2>
-          {receipts.length === 0 ? (
-            <p className="ui-muted">No GRNs posted.</p>
-          ) : (
-            <ul className="approval-inbox__timeline">
-              {receipts.map((g) => (
-                <li key={g.id}>
-                  <strong>{g.documentNumber}</strong>
-                  <Badge status={g.status} />
-                  <time className="ui-muted">
-                    {g.postedAt
-                      ? new Date(g.postedAt).toLocaleString()
-                      : '—'}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+        {needsBuyerResponse ? (
+          <Card title="Supplier date change request" bordered={false}>
+            {lastDateChange ? (
+              <Typography.Paragraph type="secondary">
+                Supplier proposed delivery{' '}
+                <strong>{lastDateChange.proposedDeliveryDate ?? '—'}</strong>
+                {lastDateChange.message
+                  ? ` — “${lastDateChange.message}”`
+                  : null}
+              </Typography.Paragraph>
+            ) : (
+              <Typography.Paragraph type="secondary">
+                Supplier requested a delivery date change. Record your decision
+                or counter-offer below (resets confirmation to pending).
+              </Typography.Paragraph>
+            )}
+            <Form layout="vertical">
+              <Form.Item label="Buyer response">
+                <Input.TextArea
+                  rows={3}
+                  value={respondMessage}
+                  onChange={(e) => setRespondMessage(e.target.value)}
+                  disabled={respondBusy}
+                  placeholder="Accept counter-date, reject, or ask supplier to re-ack…"
+                />
+              </Form.Item>
+              <Button
+                type="primary"
+                loading={respondBusy}
+                onClick={() => void submitBuyerResponse()}
+              >
+                Send response
+              </Button>
+            </Form>
+          </Card>
+        ) : null}
 
-      {canCancelWholePo ? (
-        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-          <h2 className="ui-section-title">Cancel purchase order</h2>
-          <p className="ui-muted">
-            Whole-PO cancel is blocked when GRN is posted, invoices submitted, or payments posted.
-          </p>
-          <label className="ui-field" style={{ display: 'block' }}>
-            <span>Reason</span>
-            <textarea
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              rows={3}
-              required
+        <Card title="Supplier confirmation" bordered={false}>
+          {confirmEvents.length === 0 ? (
+            <Typography.Text type="secondary">
+              No confirmation events yet.
+            </Typography.Text>
+          ) : (
+            <Timeline
+              items={confirmEvents.map((ev) => ({
+                key: ev.id,
+                children: (
+                  <>
+                    <Typography.Text strong>
+                      {ev.eventType.replaceAll('_', ' ')}
+                    </Typography.Text>
+                    {ev.proposedDeliveryDate ? (
+                      <span> — proposed {ev.proposedDeliveryDate}</span>
+                    ) : null}
+                    {ev.message ? (
+                      <Typography.Paragraph type="secondary">
+                        {ev.message}
+                      </Typography.Paragraph>
+                    ) : null}
+                    <Typography.Text type="secondary">
+                      {new Date(ev.createdAt).toLocaleString()}
+                    </Typography.Text>
+                  </>
+                ),
+              }))}
             />
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--danger"
-            disabled={cancelBusy}
-            onClick={() => void submitCancel()}
-          >
-            {cancelBusy ? 'Cancelling…' : 'Cancel PO'}
-          </button>
-        </section>
-      ) : null}
+          )}
+        </Card>
 
-      {po.status === 'issued' ? (
-        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
-          <h2 className="ui-section-title">Create draft GRN</h2>
-          <p className="ui-muted">
-            One accepted qty per PO line — adjust on GRN detail before posting.
-          </p>
-          <label className="ui-field" style={{ display: 'block' }}>
-            <span>Delivery location</span>
-            <select
-              className="ui-input"
-              value={locationId}
-              onChange={(e) => setLocationId(e.target.value)}
-            >
-              {locations.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--primary"
-            disabled={grnBusy || !locationId || po.lines.length === 0}
-            onClick={() => void createDraftGrn()}
-          >
-            {grnBusy ? 'Creating…' : 'Create draft GRN'}
-          </button>
-        </section>
-      ) : null}
+        <Card title="Line items" bordered={false}>
+          <Table
+            rowKey="id"
+            size="middle"
+            pagination={false}
+            columns={lineColumns}
+            dataSource={po.lines}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 16,
+          }}
+        >
+          <Card title="Delivery shipments" size="small" bordered={false}>
+            {shipments.length === 0 ? (
+              <Typography.Text type="secondary">
+                No shipments recorded.
+              </Typography.Text>
+            ) : (
+              <Timeline
+                items={shipments.map((s) => ({
+                  key: s.id,
+                  children: (
+                    <Space direction="vertical" size={0}>
+                      <StatusTag status={s.status} />
+                      <span>{s.carrierName ?? 'Carrier TBD'}</span>
+                      <Typography.Text type="secondary">
+                        {s.plannedShipDate
+                          ? new Date(s.plannedShipDate).toLocaleDateString()
+                          : '—'}
+                      </Typography.Text>
+                    </Space>
+                  ),
+                }))}
+              />
+            )}
+          </Card>
+          <Card title="Goods receipts" size="small" bordered={false}>
+            {receipts.length === 0 ? (
+              <Typography.Text type="secondary">No GRNs posted.</Typography.Text>
+            ) : (
+              <Timeline
+                items={receipts.map((g) => ({
+                  key: g.id,
+                  children: (
+                    <Space direction="vertical" size={0}>
+                      <Typography.Text strong>{g.documentNumber}</Typography.Text>
+                      <StatusTag status={g.status} />
+                      <Typography.Text type="secondary">
+                        {g.postedAt
+                          ? new Date(g.postedAt).toLocaleString()
+                          : '—'}
+                      </Typography.Text>
+                    </Space>
+                  ),
+                }))}
+              />
+            )}
+          </Card>
+        </div>
+
+        {canCancelWholePo ? (
+          <Card title="Cancel purchase order" bordered={false}>
+            <Typography.Paragraph type="secondary">
+              Whole-PO cancel is blocked when GRN is posted, invoices submitted,
+              or payments posted.
+            </Typography.Paragraph>
+            <Form layout="vertical">
+              <Form.Item label="Reason" required>
+                <Input.TextArea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  rows={3}
+                />
+              </Form.Item>
+              <Button danger loading={cancelBusy} onClick={confirmCancel}>
+                Cancel PO
+              </Button>
+            </Form>
+          </Card>
+        ) : null}
+
+        {po.status === 'issued' ? (
+          <Card title="Create draft GRN" bordered={false}>
+            <Typography.Paragraph type="secondary">
+              One accepted qty per PO line — adjust on GRN detail before posting.
+            </Typography.Paragraph>
+            <Form layout="vertical">
+              <Form.Item label="Delivery location">
+                <Select
+                  value={locationId || undefined}
+                  onChange={setLocationId}
+                  options={locations.map((loc) => ({
+                    value: loc.id,
+                    label: loc.name,
+                  }))}
+                  style={{ maxWidth: 400 }}
+                />
+              </Form.Item>
+              <Button
+                type="primary"
+                loading={grnBusy}
+                disabled={!locationId || po.lines.length === 0}
+                onClick={() => void createDraftGrn()}
+              >
+                Create draft GRN
+              </Button>
+            </Form>
+          </Card>
+        ) : null}
+      </Space>
     </>
   );
 }
