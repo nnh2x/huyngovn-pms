@@ -47,6 +47,9 @@ import { ApprovalWorkflowStep } from './entities/approval-workflow-step.entity';
 import { ApprovalInstance } from './entities/approval-instance.entity';
 import { ApprovalInstanceEvent } from './entities/approval-instance-event.entity';
 import { ApprovalInstanceTask } from './entities/approval-instance-task.entity';
+import { SourcingEvent } from './entities/sourcing-event.entity';
+import { SourcingEventAttachment } from './entities/sourcing-event-attachment.entity';
+import { SourcingEventLine } from './entities/sourcing-event-line.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -108,6 +111,9 @@ export const AppDataSource = new DataSource({
     ApprovalInstance,
     ApprovalInstanceEvent,
     ApprovalInstanceTask,
+    SourcingEvent,
+    SourcingEventLine,
+    SourcingEventAttachment,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

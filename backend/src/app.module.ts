@@ -82,6 +82,10 @@ import { ApprovalInstance } from './database/entities/approval-instance.entity';
 import { ApprovalInstanceEvent } from './database/entities/approval-instance-event.entity';
 import { ApprovalInstanceTask } from './database/entities/approval-instance-task.entity';
 import { ApprovalInstancesModule } from './modules/approval-instances/approval-instances.module';
+import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.module';
+import { SourcingEvent } from './database/entities/sourcing-event.entity';
+import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
+import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
 
 @Module({
   imports: [
@@ -159,6 +163,9 @@ import { ApprovalInstancesModule } from './modules/approval-instances/approval-i
               ApprovalInstance,
               ApprovalInstanceEvent,
               ApprovalInstanceTask,
+              SourcingEvent,
+              SourcingEventLine,
+              SourcingEventAttachment,
             ],
             synchronize: true,
             dropSchema: true,
@@ -211,6 +218,7 @@ import { ApprovalInstancesModule } from './modules/approval-instances/approval-i
     BudgetLedgerModule,
     ApprovalWorkflowsModule,
     ApprovalInstancesModule,
+    SourcingEventsModule,
     HealthModule,
     MetaModule,
   ],
