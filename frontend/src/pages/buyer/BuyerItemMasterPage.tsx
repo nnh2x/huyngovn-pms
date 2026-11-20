@@ -3,7 +3,6 @@ import { createItemCategory, listItemCategories } from '../../api/item-categorie
 import { createItem, listItems } from '../../api/items';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
 import type { ItemCategory, ItemMaster } from '../../types/item';
 import '../../components/ui/ui.css';
@@ -101,11 +100,6 @@ export function BuyerItemMasterPage() {
 
   return (
     <>
-      <PageHeader
-        kicker="Master data"
-        title="Item catalog"
-        description="Goods and services used on purchase requisition lines (PMS-27)"
-      />
       <TabStrip
         tabs={[...TABS]}
         activeId={tab}

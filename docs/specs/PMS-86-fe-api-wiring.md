@@ -20,6 +20,8 @@
 
 **PMS-103:** PR create wizard + GRN compose from issued PO list.
 
-**PMS-104:** Item catalog UI (`/buyer/items`) + PR line item picker (closes PMS-27 FE gap).
+**PMS-104:** Item catalog + PR item picker (PMS-27).
 
-**Still optional:** Item edit/inactivate UI, UOM admin UI, RFQ attachments, evaluation scoring UI.
+**PMS-105:** Master data hub `/buyer/master/*` — UOM, locations, cost centers, org, fiscal/budget, company, procurement, suppliers.
+
+**Still optional:** Employees UI, approval workflow defs UI, fiscal year create, item edit/inactivate, UOM conversions UI.
