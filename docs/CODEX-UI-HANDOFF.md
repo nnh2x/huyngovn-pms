@@ -1,4 +1,15 @@
-# Codex — UI/UX theo Figma (copy-paste)
+# Codex — UI/UX (copy-paste)
+
+## Ưu tiên hiện tại — PMS-102 Ant Design redesign
+
+**Owner:** Codex · **Spec đầy đủ:** [`docs/specs/PMS-102-fe-ant-design-redesign.md`](./specs/PMS-102-fe-ant-design-redesign.md) (MASTER PROMPT nguyên văn)  
+**Lane:** [`docs/CODEX-PMS-102-ANT-DESIGN.md`](./CODEX-PMS-102-ANT-DESIGN.md) — prompt Phase 1–3 copy-paste
+
+PMS-87…101 Done. Tiếp theo: **PMS-102** theo phase audit → tokens → shell → pages.
+
+---
+
+# Codex — UI/UX theo Figma (lịch sử PMS-75 / 87–91)
 
 **Owner lane:** **Codex** (frontend only) · Cursor giữ backend **PR #46** đến khi merge.
 

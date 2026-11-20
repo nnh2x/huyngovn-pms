@@ -16,10 +16,9 @@
 
 ## Việc tiếp theo (gợi ý)
 
-1. Đóng epic PMS-12 / PMS-14 / PMS-15 trên Jira.
+1. **PMS-102** — Codex: Ant Design redesign — **đọc full prompt** `docs/specs/PMS-102-fe-ant-design-redesign.md` + `docs/CODEX-PMS-102-ANT-DESIGN.md`.
 2. Postgres local: `npm run db:up` rồi `npm run db:migrate`.
-3. Hardening / vận hành: notification preferences, email channel, performance tests (ngoài scope task hiện tại).
-4. Tạo epic/ticket mới nếu mở rộng (ERP export, mobile, v.v.).
+3. Hardening: email/push notifications, preferences, perf tests (ngoài scope PMS-106).
 
 ## Quy trình (lặp lại mỗi ticket)
 
