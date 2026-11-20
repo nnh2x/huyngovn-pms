@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AppShell } from './layout/AppShell';
 import { BuyerWorkspaceLayout } from './layout/BuyerWorkspaceLayout';
+import { SupplierWorkspaceLayout } from './layout/SupplierWorkspaceLayout';
 import { LoginPage } from './pages/LoginPage';
 import { BuyerApprovalsPage } from './pages/buyer/BuyerApprovalsPage';
 import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
@@ -12,6 +13,8 @@ import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseR
 import { BuyerSourcingPage } from './pages/buyer/BuyerSourcingPage';
 import { BuyerPurchaseOrdersPage } from './pages/buyer/BuyerPurchaseOrdersPage';
 import { BuyerPurchaseOrderDetailPage } from './pages/buyer/BuyerPurchaseOrderDetailPage';
+import { BuyerGoodsReceiptsPage } from './pages/buyer/BuyerGoodsReceiptsPage';
+import { BuyerGoodsReceiptDetailPage } from './pages/buyer/BuyerGoodsReceiptDetailPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
 import { SupplierInvitationsPage } from './pages/supplier/SupplierInvitationsPage';
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
@@ -91,15 +94,10 @@ function AppRoutes() {
                 path="purchase-orders/:id"
                 element={<BuyerPurchaseOrderDetailPage />}
               />
+              <Route path="goods-receipts" element={<BuyerGoodsReceiptsPage />} />
               <Route
-                path="goods-receipts"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Goods receipts"
-                    description="Warehouse receive against PO lines."
-                    ticket="GRN backlog"
-                  />
-                }
+                path="goods-receipts/:id"
+                element={<BuyerGoodsReceiptDetailPage />}
               />
               <Route
                 path="invoice-matching"
@@ -107,7 +105,7 @@ function AppRoutes() {
                   <BuyerPlaceholderPage
                     title="Invoice matching"
                     description="3-way match and exception queue."
-                    ticket="PMS-93"
+                    ticket="PMS-94"
                   />
                 }
               />
@@ -144,17 +142,19 @@ function AppRoutes() {
             </Route>
           </Route>
           <Route path="supplier" element={<PortalGate portal="supplier" />}>
-            <Route path="dashboard" element={<SupplierDashboardPage />} />
-            <Route path="invitations" element={<SupplierInvitationsPage />} />
-            <Route path="quotations" element={<SupplierQuotationsPage />} />
-            <Route
-              path="purchase-orders"
-              element={<SupplierPurchaseOrdersPage />}
-            />
-            <Route
-              path="purchase-orders/:id"
-              element={<SupplierPurchaseOrderDetailPage />}
-            />
+            <Route element={<SupplierWorkspaceLayout />}>
+              <Route path="dashboard" element={<SupplierDashboardPage />} />
+              <Route path="invitations" element={<SupplierInvitationsPage />} />
+              <Route path="quotations" element={<SupplierQuotationsPage />} />
+              <Route
+                path="purchase-orders"
+                element={<SupplierPurchaseOrdersPage />}
+              />
+              <Route
+                path="purchase-orders/:id"
+                element={<SupplierPurchaseOrderDetailPage />}
+              />
+            </Route>
           </Route>
         </Route>
       </Route>

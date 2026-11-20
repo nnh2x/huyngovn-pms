@@ -27,8 +27,7 @@ export function planPoCommitmentReductionReleases(
       asMoney(row.releasedAmount),
     );
     if (compareMoney(eligible, '0.00') <= 0) continue;
-    const slice =
-      compareMoney(eligible, remaining) < 0 ? eligible : remaining;
+    const slice = compareMoney(eligible, remaining) < 0 ? eligible : remaining;
     plan.push({ commitmentId: row.id, amount: slice });
     remaining = subMoney(remaining, slice);
   }

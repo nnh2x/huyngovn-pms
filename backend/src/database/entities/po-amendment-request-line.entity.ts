@@ -22,7 +22,12 @@ export class PoAmendmentRequestLine {
   @Column({ name: 'purchase_order_line_id', type: 'uuid' })
   purchaseOrderLineId!: string;
 
-  @Column({ name: 'baseline_quantity', type: 'decimal', precision: 18, scale: 4 })
+  @Column({
+    name: 'baseline_quantity',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+  })
   baselineQuantity!: string;
 
   @Column({
@@ -41,7 +46,12 @@ export class PoAmendmentRequestLine {
   })
   baselineLineTotal!: string;
 
-  @Column({ name: 'proposed_quantity', type: 'decimal', precision: 18, scale: 4 })
+  @Column({
+    name: 'proposed_quantity',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+  })
   proposedQuantity!: string;
 
   @Column({

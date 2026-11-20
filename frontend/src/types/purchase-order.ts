@@ -59,7 +59,7 @@ export type GoodsReceipt = {
   id: string;
   documentNumber: string;
   status: string;
-  receivedAt: string | null;
+  postedAt: string | null;
 };
 
 export type SupplierPoConfirmationAction =

@@ -304,8 +304,8 @@ export function BuyerPurchaseOrderDetailPage() {
                   <strong>{g.documentNumber}</strong>
                   <Badge status={g.status} />
                   <time className="ui-muted">
-                    {g.receivedAt
-                      ? new Date(g.receivedAt).toLocaleString()
+                    {g.postedAt
+                      ? new Date(g.postedAt).toLocaleString()
                       : '—'}
                   </time>
                 </li>

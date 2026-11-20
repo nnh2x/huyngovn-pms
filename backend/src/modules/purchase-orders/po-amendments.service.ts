@@ -99,7 +99,9 @@ export class PoAmendmentsService {
     });
     if (!order) throw new NotFoundException('Purchase order not found');
     if (order.status !== 'issued') {
-      throw new BadRequestException('Amendments require an issued purchase order');
+      throw new BadRequestException(
+        'Amendments require an issued purchase order',
+      );
     }
     if (order.supplierConfirmationStatus !== 'acknowledged') {
       throw new BadRequestException(
@@ -186,7 +188,9 @@ export class PoAmendmentsService {
       },
     });
     if (inflight) {
-      throw new ConflictException('Purchase order already has an open amendment');
+      throw new ConflictException(
+        'Purchase order already has an open amendment',
+      );
     }
 
     const poLines = await this.orderLines.find({
@@ -197,7 +201,10 @@ export class PoAmendmentsService {
       throw new BadRequestException('At least one line is required');
     }
 
-    const postedTotals = await this.postedQtyByPoLine(tenantId, purchaseOrderId);
+    const postedTotals = await this.postedQtyByPoLine(
+      tenantId,
+      purchaseOrderId,
+    );
     const allPoLines = await this.orderLines.find({
       where: { purchaseOrderId, tenantId },
     });
@@ -277,7 +284,9 @@ export class PoAmendmentsService {
           status: 'draft',
           reason: dto.reason,
           paymentTerms:
-            dto.paymentTerms !== undefined ? dto.paymentTerms : order.paymentTerms,
+            dto.paymentTerms !== undefined
+              ? dto.paymentTerms
+              : order.paymentTerms,
           baselineTotalAmount: asMoney(order.totalAmount),
           proposedTotalAmount: asMoney(proposedTotal),
           approvalStatus: 'none',
@@ -311,7 +320,10 @@ export class PoAmendmentsService {
   }
 
   private async refreshApprovalSync(amendment: PoAmendmentRequest) {
-    if (!amendment.approvalInstanceId || amendment.approvalStatus !== 'pending') {
+    if (
+      !amendment.approvalInstanceId ||
+      amendment.approvalStatus !== 'pending'
+    ) {
       return amendment;
     }
     const instance = await this.approvalInstances.findOne({
@@ -326,7 +338,11 @@ export class PoAmendmentsService {
     return this.amendments.save(amendment);
   }
 
-  async submit(amendmentId: string, dto: SubmitPoAmendmentDto, user: RequestUser) {
+  async submit(
+    amendmentId: string,
+    dto: SubmitPoAmendmentDto,
+    user: RequestUser,
+  ) {
     const tenantId = this.requireBuyer(user);
     let amendment = await this.amendments.findOne({
       where: { id: amendmentId, tenantId },
@@ -399,9 +415,13 @@ export class PoAmendmentsService {
       return this.getForSupplier(amendmentId, user);
     }
 
-    const amendment = await this.amendments.findOne({ where: { id: amendmentId } });
+    const amendment = await this.amendments.findOne({
+      where: { id: amendmentId },
+    });
     if (!amendment || amendment.status !== 'pending_supplier') {
-      throw new BadRequestException('Amendment is not awaiting supplier response');
+      throw new BadRequestException(
+        'Amendment is not awaiting supplier response',
+      );
     }
 
     const order = await this.orders.findOne({
@@ -422,7 +442,8 @@ export class PoAmendmentsService {
       this.events.create({
         tenantId: order.tenantId,
         poAmendmentRequestId: amendment.id,
-        eventType: dto.action === 'accept' ? 'supplier_accept' : 'supplier_reject',
+        eventType:
+          dto.action === 'accept' ? 'supplier_accept' : 'supplier_reject',
         actorUserId: user.sub,
         idempotencyKey: dto.idempotencyKey,
         note: dto.note ?? null,
@@ -443,7 +464,11 @@ export class PoAmendmentsService {
     return this.mapAmendment(amendment);
   }
 
-  async apply(amendmentId: string, dto: ApplyPoAmendmentDto, user: RequestUser) {
+  async apply(
+    amendmentId: string,
+    dto: ApplyPoAmendmentDto,
+    user: RequestUser,
+  ) {
     const tenantId = this.requireBuyer(user);
     const amendment = await this.amendments.findOne({
       where: { id: amendmentId, tenantId },
@@ -457,7 +482,10 @@ export class PoAmendmentsService {
       return this.mapAmendment(amendment);
     }
 
-    if (amendment.status !== 'approved' || amendment.supplierStatus !== 'accepted') {
+    if (
+      amendment.status !== 'approved' ||
+      amendment.supplierStatus !== 'accepted'
+    ) {
       throw new BadRequestException(
         'Amendment must be approved and accepted by supplier before apply',
       );

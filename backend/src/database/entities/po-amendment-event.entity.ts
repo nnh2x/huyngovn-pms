@@ -8,10 +8,7 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type PoAmendmentEventType =
-  | 'submitted'
-  | 'supplier_accept'
-  | 'supplier_reject'
-  | 'applied';
+  'submitted' | 'supplier_accept' | 'supplier_reject' | 'applied';
 
 @Entity({ name: 'po_amendment_events' })
 @Index(['idempotencyKey'], { unique: true })
