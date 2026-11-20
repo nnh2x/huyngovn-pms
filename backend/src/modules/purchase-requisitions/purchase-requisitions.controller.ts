@@ -6,12 +6,14 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
+import { ListPurchaseRequisitionsQueryDto } from './dto/list-purchase-requisitions-query.dto';
 import { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requisition-lines.dto';
 import { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
 import { PurchaseRequisitionsService } from './purchase-requisitions.service';
@@ -29,6 +31,15 @@ export class PurchaseRequisitionsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.prs.create(dto, user);
+  }
+
+  @Get()
+  @Roles('buyer', 'platform_admin')
+  list(
+    @Query() query: ListPurchaseRequisitionsQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.list(query, user);
   }
 
   @Get(':id')
