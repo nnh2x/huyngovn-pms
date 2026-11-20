@@ -1995,6 +1995,104 @@ async function main(): Promise<void> {
           .expect(400);
       });
 
+    const invNum = `INV-E2E-${Date.now()}`;
+    const invCreateKey = `inv-create-${Date.now()}`;
+    const supplierInvoice = await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: invCreateKey,
+        supplierInvoiceNumber: invNum,
+        invoiceDate: '2026-11-20',
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            unitPrice: '400.00',
+            taxAmount: '0.00',
+            lineTotal: '400.00',
+          },
+          {
+            purchaseOrderLineId: poLineB.id,
+            unitPrice: '400.00',
+            taxAmount: '0.00',
+            lineTotal: '400.00',
+          },
+        ],
+      })
+      .expect(201);
+    if (
+      supplierInvoice.body.totalAmount !== '800.00' ||
+      supplierInvoice.body.lines?.length !== 2
+    ) {
+      throw new Error('supplier invoice create mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: invCreateKey,
+        supplierInvoiceNumber: invNum,
+        invoiceDate: '2026-11-20',
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            unitPrice: '400.00',
+            lineTotal: '400.00',
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: `inv-dup-${Date.now()}`,
+        supplierInvoiceNumber: invNum,
+        invoiceDate: '2026-11-20',
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            unitPrice: '400.00',
+            lineTotal: '400.00',
+          },
+        ],
+      })
+      .expect(409);
+
+    const invSubmitKey = `inv-submit-${Date.now()}`;
+    await request(server)
+      .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/submit`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: invSubmitKey })
+      .expect(201);
+
+    const invList = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (invList.body.length !== 1 || invList.body[0].status !== 'submitted') {
+      throw new Error('supplier invoice list mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `inv-buyer-deny-${Date.now()}`,
+        supplierInvoiceNumber: 'INV-X',
+        invoiceDate: '2026-11-20',
+        lines: [
+          {
+            purchaseOrderLineId: poLineA.id,
+            unitPrice: '1.00',
+            lineTotal: '1.00',
+          },
+        ],
+      })
+      .expect(403);
+
     await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
