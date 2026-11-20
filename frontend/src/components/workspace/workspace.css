@@ -36,10 +36,108 @@
 }
 
 .workspace-utility__bell {
+  position: relative;
   border: none;
   background: transparent;
-  cursor: not-allowed;
-  opacity: 0.45;
+  cursor: pointer;
   font-size: 1rem;
+  padding: 0.15rem 0.25rem;
+  line-height: 1;
+}
+
+.workspace-utility__bell--active {
+  opacity: 1;
+}
+
+.workspace-notify {
+  position: relative;
+}
+
+.workspace-notify__badge {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.35rem;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+  color: #fff;
+  background: var(--color-danger, #c0392b);
+  border-radius: 999px;
+}
+
+.workspace-notify__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 40;
+  width: min(22rem, 92vw);
+  max-height: 24rem;
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.workspace-notify__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.workspace-notify__actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.workspace-notify__list {
+  list-style: none;
+  margin: 0;
   padding: 0;
+}
+
+.workspace-notify__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.35rem;
+  padding: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.workspace-notify__item--unread {
+  border-color: var(--color-border, #e2e8f0);
+  background: color-mix(in srgb, var(--color-brand, #2563eb) 6%, transparent);
+}
+
+.workspace-notify__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink, #0f172a);
+}
+
+.workspace-notify__body {
+  font-size: 0.75rem;
+  color: var(--color-ink-muted, #64748b);
+  margin-top: 0.15rem;
+}
+
+.workspace-notify__time {
+  font-size: 0.6875rem;
+  color: var(--color-ink-subtle, #94a3b8);
+  margin-top: 0.25rem;
 }

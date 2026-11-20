@@ -1,5 +1,6 @@
 import { useMocks } from '../../config/features';
 import { useShellStatus } from '../../layout/ShellStatusContext';
+import { NotificationInboxPanel } from './NotificationInboxPanel';
 import './workspace.css';
 
 export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
@@ -22,14 +23,7 @@ export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
         API {health}
         {meta ? ` · ${meta.name}` : ''}
       </span>
-      <button
-        type="button"
-        className="workspace-utility__bell"
-        aria-label="Notifications (coming soon)"
-        disabled
-      >
-        🔔
-      </button>
+      <NotificationInboxPanel />
     </header>
   );
 }
