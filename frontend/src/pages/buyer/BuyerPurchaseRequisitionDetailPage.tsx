@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getPurchaseRequisition } from '../../api/purchase-requisitions';
+import {
+  getPurchaseRequisition,
+  submitPurchaseRequisition,
+} from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -24,6 +27,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [pr, setPr] = useState<PurchaseRequisitionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [submitBusy, setSubmitBusy] = useState(false);
 
   useEffect(() => {
     if (!session?.token || !id) return;
@@ -59,6 +63,20 @@ export function BuyerPurchaseRequisitionDetailPage() {
     0,
   );
 
+  async function submit(): Promise<void> {
+    if (!session?.token || !id) return;
+    setSubmitBusy(true);
+    setError(null);
+    try {
+      const updated = await submitPurchaseRequisition(session.token, id);
+      setPr(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Submit failed');
+    } finally {
+      setSubmitBusy(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -69,9 +87,24 @@ export function BuyerPurchaseRequisitionDetailPage() {
           'Purchase requisition detail — line-level budget allocation'
         }
         actions={
-          <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
-            All requests
-          </Link>
+          <>
+            {pr.status === 'draft' ? (
+              <button
+                type="button"
+                className="ui-btn ui-btn--primary"
+                disabled={submitBusy}
+                onClick={() => void submit()}
+              >
+                {submitBusy ? 'Submitting…' : 'Submit for approval'}
+              </button>
+            ) : null}
+            <Link
+              to="/buyer/purchase-requisitions"
+              className="ui-btn ui-btn--ghost"
+            >
+              All requests
+            </Link>
+          </>
         }
       />
 
