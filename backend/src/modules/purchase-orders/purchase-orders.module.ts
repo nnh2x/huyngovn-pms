@@ -43,6 +43,9 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 import { PoAmendmentsController } from './po-amendments.controller';
 import { PoAmendmentsService } from './po-amendments.service';
 import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
+import { PoChangeHistoryService } from './po-change-history.service';
+import { BudgetRelease } from '../../database/entities/budget-release.entity';
+import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
 
 @Module({
   imports: [
@@ -73,6 +76,8 @@ import { PurchaseOrderCancellationService } from './purchase-order-cancellation.
       PoAmendmentEvent,
       SupplierInvoice,
       PaymentRequest,
+      PoBudgetCommitment,
+      BudgetRelease,
     ]),
     CommonServicesModule,
     PoBudgetCommitmentsModule,
@@ -95,6 +100,7 @@ import { PurchaseOrderCancellationService } from './purchase-order-cancellation.
     GoodsReturnsService,
     PoAmendmentsService,
     PurchaseOrderCancellationService,
+    PoChangeHistoryService,
   ],
   exports: [PurchaseOrdersService],
 })

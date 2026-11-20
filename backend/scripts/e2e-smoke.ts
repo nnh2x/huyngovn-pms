@@ -1957,6 +1957,33 @@ async function main(): Promise<void> {
       throw new Error('PO amendment payment terms mismatch');
     }
 
+    const changeHistory = await request(server)
+      .get(`/api/v1/purchase-orders/${poId}/change-history`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      changeHistory.body.amendments?.length !== 1 ||
+      changeHistory.body.issuedVersions?.length !== 2 ||
+      !changeHistory.body.timeline?.some(
+        (e: { kind?: string }) => e.kind === 'amendment_applied',
+      )
+    ) {
+      throw new Error('PO change history mismatch');
+    }
+
+    const amendEvents = await request(server)
+      .get(
+        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/events`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      amendEvents.body.length < 2 ||
+      !amendEvents.body.some((e: { eventType?: string }) => e.eventType === 'submitted')
+    ) {
+      throw new Error('PO amendment events mismatch');
+    }
+
     const shipKey = `po-ship-${Date.now()}`;
     const shipment = await request(server)
       .post(`/api/v1/purchase-orders/${poId}/delivery-shipments`)
