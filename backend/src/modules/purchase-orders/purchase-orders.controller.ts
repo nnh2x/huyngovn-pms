@@ -27,6 +27,8 @@ import { GoodsReturnsService } from './goods-returns.service';
 import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrderConfirmationService } from './purchase-order-confirmation.service';
 import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
+import { CreateSupplierInvoiceDto } from '../supplier-invoices/dto/create-supplier-invoice.dto';
+import { SupplierInvoicesService } from '../supplier-invoices/supplier-invoices.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 
 @ApiTags('purchase-orders')
@@ -41,6 +43,7 @@ export class PurchaseOrdersController {
     private readonly deliveryShipments: PoDeliveryShipmentsService,
     private readonly goodsReceipts: GoodsReceiptsService,
     private readonly goodsReturns: GoodsReturnsService,
+    private readonly supplierInvoices: SupplierInvoicesService,
   ) {}
 
   @Get(':id')
@@ -174,5 +177,24 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.goodsReturns.listForPurchaseOrder(id, user);
+  }
+
+  @Post(':id/supplier-invoices')
+  @Roles('supplier')
+  createSupplierInvoice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateSupplierInvoiceDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.supplierInvoices.createForPurchaseOrder(id, dto, user);
+  }
+
+  @Get(':id/supplier-invoices')
+  @Roles('buyer', 'platform_admin')
+  listSupplierInvoices(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.supplierInvoices.listForPurchaseOrder(id, user);
   }
 }

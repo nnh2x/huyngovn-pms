@@ -24,6 +24,7 @@ import { PurchaseOrderIssuedVersionLine } from '../../database/entities/purchase
 import { PurchaseOrderIssuedVersion } from '../../database/entities/purchase-order-issued-version.entity';
 import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
 import { PoBudgetCommitmentsModule } from '../po-budget-commitments/po-budget-commitments.module';
+import { SupplierInvoicesModule } from '../supplier-invoices/supplier-invoices.module';
 import { PurchaseOrderConfirmationService } from './purchase-order-confirmation.service';
 import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
 import { DeliveryShipmentsController } from './delivery-shipments.controller';
@@ -63,6 +64,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
     CommonServicesModule,
     PoBudgetCommitmentsModule,
     ApprovalInstancesModule,
+    SupplierInvoicesModule,
   ],
   controllers: [
     PurchaseOrdersController,

@@ -64,6 +64,7 @@ import { BudgetAllocationModule } from './modules/budget-allocation/budget-alloc
 import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
 import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
+import { SupplierInvoicesModule } from './modules/supplier-invoices/supplier-invoices.module';
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
 import { PurchaseRequisitionAttachment } from './database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './database/entities/purchase-requisition-line.entity';
@@ -110,6 +111,8 @@ import { GoodsReturnLine } from './database/entities/goods-return-line.entity';
 import { GoodsReturn } from './database/entities/goods-return.entity';
 import { PoDeliveryShipmentLine } from './database/entities/po-delivery-shipment-line.entity';
 import { PoDeliveryShipment } from './database/entities/po-delivery-shipment.entity';
+import { SupplierInvoiceLine } from './database/entities/supplier-invoice-line.entity';
+import { SupplierInvoice } from './database/entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
 
 @Module({
@@ -208,6 +211,8 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               GoodsReturn,
               GoodsReturnLine,
               GoodsReturnEvent,
+              SupplierInvoice,
+              SupplierInvoiceLine,
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
@@ -269,6 +274,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     ApprovalInstancesModule,
     SourcingEventsModule,
     SupplierQuotationsModule,
+    SupplierInvoicesModule,
     HealthModule,
     MetaModule,
   ],
