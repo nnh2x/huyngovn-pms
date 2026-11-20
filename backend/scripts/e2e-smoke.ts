@@ -2007,12 +2007,14 @@ async function main(): Promise<void> {
         lines: [
           {
             purchaseOrderLineId: poLineA.id,
+            quantity: '1.0000',
             unitPrice: '400.00',
             taxAmount: '0.00',
             lineTotal: '400.00',
           },
           {
             purchaseOrderLineId: poLineB.id,
+            quantity: '1.0000',
             unitPrice: '400.00',
             taxAmount: '0.00',
             lineTotal: '400.00',
@@ -2074,6 +2076,94 @@ async function main(): Promise<void> {
       .expect(200);
     if (invList.body.length !== 1 || invList.body[0].status !== 'submitted') {
       throw new Error('supplier invoice list mismatch');
+    }
+
+    const matchKey = `inv-match-${Date.now()}`;
+    const matchRun = await request(server)
+      .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/match-runs`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: matchKey })
+      .expect(201);
+    if (
+      matchRun.body.status !== 'matched' ||
+      matchRun.body.lines?.length !== 2
+    ) {
+      throw new Error('three-way match mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/supplier-invoices/${supplierInvoice.body.id}/match-runs`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: matchKey })
+      .expect(201);
+
+    const payDraft = await request(server)
+      .post(
+        `/api/v1/supplier-invoices/${supplierInvoice.body.id}/payment-requests`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `pay-create-${Date.now()}`,
+        paymentAmount: '500.00',
+        paymentReference: 'BANK-E2E-1',
+      })
+      .expect(201);
+
+    const payPostKey = `pay-post-${Date.now()}`;
+    await request(server)
+      .post(`/api/v1/payment-requests/${payDraft.body.id}/post`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: payPostKey })
+      .expect(201);
+
+    const payList = await request(server)
+      .get(
+        `/api/v1/supplier-invoices/${supplierInvoice.body.id}/payment-requests`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      payList.body.outstanding !== '300.00' ||
+      payList.body.payments?.length !== 1
+    ) {
+      throw new Error('payment outstanding mismatch');
+    }
+
+    await request(server)
+      .post(
+        `/api/v1/supplier-invoices/${supplierInvoice.body.id}/payment-requests`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `pay-over-${Date.now()}`,
+        paymentAmount: '400.00',
+      })
+      .expect(400);
+
+    const payFinal = await request(server)
+      .post(
+        `/api/v1/supplier-invoices/${supplierInvoice.body.id}/payment-requests`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `pay-final-${Date.now()}`,
+        paymentAmount: '300.00',
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/payment-requests/${payFinal.body.id}/post`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `pay-final-post-${Date.now()}` })
+      .expect(201);
+
+    const payDone = await request(server)
+      .get(
+        `/api/v1/supplier-invoices/${supplierInvoice.body.id}/payment-requests`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (payDone.body.outstanding !== '0.00') {
+      throw new Error('payment not fully allocated');
     }
 
     await request(server)

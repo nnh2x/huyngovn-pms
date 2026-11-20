@@ -14,6 +14,8 @@ export type ProcurementSettings = {
   defaultIncoterm?: string;
   defaultTaxRatePercent?: number;
   receivingTolerancePercent?: number;
+  invoiceQtyTolerancePercent?: number;
+  invoicePriceTolerancePercent?: number;
 };
 
 @Entity({ name: 'procurement_configs' })
