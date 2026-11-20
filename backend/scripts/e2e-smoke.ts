@@ -467,16 +467,33 @@ async function main(): Promise<void> {
       throw new Error('budget availability check should pass');
     }
 
+    const prWf = await request(server)
+      .post('/api/v1/approval-workflows')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        name: 'E2E PR approval',
+        steps: [{ stepIndex: 1, approverRole: 'buyer' }],
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/approval-workflows/${prWf.body.id}/activate`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+
     const pr = await request(server)
       .post('/api/v1/purchase-requisitions')
       .set('Authorization', `Bearer ${token}`)
       .send({
         fiscalPeriodId: openPeriod.id,
+        title: 'E2E laptop request',
         lines: [
           {
             lineNumber: 1,
             budgetAccountId: budgetDefault.body.id,
             amount: '1200.00',
+            quantity: '1.0000',
+            unitPrice: '1200.00',
             description: 'Laptop',
           },
           {
@@ -491,6 +508,29 @@ async function main(): Promise<void> {
       throw new Error('PR draft create failed');
     }
 
+    const edited = await request(server)
+      .put(`/api/v1/purchase-requisitions/${pr.body.id}/lines`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        lineVersion: pr.body.lineVersion,
+        lines: [
+          {
+            lineNumber: 1,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '900.00',
+          },
+          {
+            lineNumber: 2,
+            budgetAccountId: budgetDefault.body.id,
+            amount: '400.00',
+          },
+        ],
+      })
+      .expect(200);
+    if (edited.body.lineVersion !== 2) {
+      throw new Error('PR draft line edit failed');
+    }
+
     const submitKey = `pr-submit-${Date.now()}`;
     const submitted = await request(server)
       .post(`/api/v1/purchase-requisitions/${pr.body.id}/submit`)
@@ -498,8 +538,9 @@ async function main(): Promise<void> {
       .send({ idempotencyKey: submitKey })
       .expect(201);
     if (
-      submitted.body.status !== 'submitted' ||
-      submitted.body.reservations.length !== 2
+      submitted.body.status !== 'pending_approval' ||
+      submitted.body.reservations.length !== 2 ||
+      !submitted.body.approvalInstanceId
     ) {
       throw new Error('PR submit reserve failed');
     }
@@ -508,15 +549,15 @@ async function main(): Promise<void> {
       .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (String(availAfterPr.body.reservedAmount) !== '1500.00') {
+    if (String(availAfterPr.body.reservedAmount) !== '1300.00') {
       throw new Error('PR reserved amount mismatch');
     }
-    if (String(availAfterPr.body.availableAmount) !== '9000.00') {
+    if (String(availAfterPr.body.availableAmount) !== '9200.00') {
       throw new Error('PR available amount mismatch');
     }
 
     const prList = await request(server)
-      .get('/api/v1/purchase-requisitions?status=submitted&limit=50')
+      .get('/api/v1/purchase-requisitions?status=pending_approval&limit=50')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     const listRow = prList.body.data.find(
@@ -525,7 +566,7 @@ async function main(): Promise<void> {
     if (
       !listRow ||
       listRow.budgetStatus !== 'reserved' ||
-      String(listRow.totalAmount) !== '1500.00'
+      String(listRow.totalAmount) !== '1300.00'
     ) {
       throw new Error('PR list totals or budget status mismatch');
     }
@@ -547,48 +588,75 @@ async function main(): Promise<void> {
       .send({ idempotencyKey: submitKey })
       .expect(201);
 
-    const edited = await request(server)
-      .put(`/api/v1/purchase-requisitions/${pr.body.id}/lines`)
+    const inboxForPr = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const approveTask = inboxForPr.body.find(
+      (t: { instanceId: string }) =>
+        t.instanceId === submitted.body.approvalInstanceId,
+    );
+    if (!approveTask?.id) throw new Error('PR approval inbox task missing');
+    await request(server)
+      .post(`/api/v1/approval-instances/tasks/${approveTask.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-pr-approve-${Date.now()}` })
+      .expect(201);
+    const approvedPr = await request(server)
+      .get(`/api/v1/purchase-requisitions/${pr.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (approvedPr.body.status !== 'approved') {
+      throw new Error('PR not approved after workflow');
+    }
+
+    const rejectPr = await request(server)
+      .post('/api/v1/purchase-requisitions')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        lineVersion: submitted.body.lineVersion,
+        fiscalPeriodId: openPeriod.id,
         lines: [
           {
             lineNumber: 1,
             budgetAccountId: budgetDefault.body.id,
-            amount: '900.00',
-          },
-          {
-            lineNumber: 2,
-            budgetAccountId: budgetDefault.body.id,
-            amount: '400.00',
+            amount: '200.00',
           },
         ],
       })
-      .expect(200);
-    if (edited.body.reservations.length !== 2) {
-      throw new Error('PR edit reservation count mismatch');
-    }
-
-    const availAfterEdit = await request(server)
-      .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(200);
-    if (String(availAfterEdit.body.reservedAmount) !== '1300.00') {
-      throw new Error('PR edit reserved amount mismatch');
-    }
-
-    await request(server)
-      .post(`/api/v1/purchase-requisitions/${pr.body.id}/reject`)
-      .set('Authorization', `Bearer ${token}`)
       .expect(201);
+    const rejectSubmitted = await request(server)
+      .post(`/api/v1/purchase-requisitions/${rejectPr.body.id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `pr-reject-${Date.now()}` })
+      .expect(201);
+    const rejectInbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const rejectTask = rejectInbox.body.find(
+      (t: { instanceId: string }) =>
+        t.instanceId === rejectSubmitted.body.approvalInstanceId,
+    );
+    if (!rejectTask?.id) throw new Error('reject PR approval task missing');
+    await request(server)
+      .post(`/api/v1/approval-instances/tasks/${rejectTask.id}/reject`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-pr-reject-${Date.now()}` })
+      .expect(201);
+    const rejectedPr = await request(server)
+      .get(`/api/v1/purchase-requisitions/${rejectPr.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (rejectedPr.body.status !== 'rejected') {
+      throw new Error('PR rejection via approval failed');
+    }
 
     const availAfterRelease = await request(server)
       .get(`/api/v1/budget-availability/accounts/${budgetDefault.body.id}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (String(availAfterRelease.body.reservedAmount) !== '0.00') {
-      throw new Error('PR reject should release reserved budget');
+    if (String(availAfterRelease.body.reservedAmount) !== '1300.00') {
+      throw new Error('PR reject should release only rejected PR budget');
     }
 
     const commitPr = await request(server)
@@ -614,6 +682,22 @@ async function main(): Promise<void> {
       .post(`/api/v1/purchase-requisitions/${commitPr.body.id}/submit`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: `commit-pr-submit-${Date.now()}` })
+      .expect(201);
+    const commitInbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const commitApproveTask = commitInbox.body.find(
+      (t: { instanceId: string }) =>
+        t.instanceId === commitPrSubmitted.body.approvalInstanceId,
+    );
+    if (!commitApproveTask?.id) {
+      throw new Error('commit PR approval task missing');
+    }
+    await request(server)
+      .post(`/api/v1/approval-instances/tasks/${commitApproveTask.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-commit-pr-approve-${Date.now()}` })
       .expect(201);
 
     await request(server)
@@ -685,7 +769,7 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     if (
-      String(availAfterCommit.body.reservedAmount) !== '0.00' ||
+      String(availAfterCommit.body.reservedAmount) !== '1300.00' ||
       String(availAfterCommit.body.committedAmount) !== '1400.00'
     ) {
       throw new Error('PO commitment balances mismatch');

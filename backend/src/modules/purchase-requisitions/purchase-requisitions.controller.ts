@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -13,8 +14,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
+import { LinkPrAttachmentDto } from './dto/link-pr-attachment.dto';
 import { ListPurchaseRequisitionsQueryDto } from './dto/list-purchase-requisitions-query.dto';
 import { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requisition-lines.dto';
+import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
 import { PurchaseRequisitionsService } from './purchase-requisitions.service';
 
@@ -40,6 +43,53 @@ export class PurchaseRequisitionsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.prs.list(query, user);
+  }
+
+  @Patch(':id')
+  @Roles('buyer', 'platform_admin')
+  updateHeader(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePurchaseRequisitionDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.updateHeader(id, dto, user);
+  }
+
+  @Get(':id/attachments')
+  @Roles('buyer', 'platform_admin')
+  attachments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.listAttachments(id, user);
+  }
+
+  @Post(':id/attachments')
+  @Roles('buyer', 'platform_admin')
+  linkAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LinkPrAttachmentDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.linkAttachment(id, dto, user);
+  }
+
+  @Post(':id/revise')
+  @Roles('buyer', 'platform_admin')
+  revise(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.revise(id, user);
+  }
+
+  @Post(':id/close')
+  @Roles('buyer', 'platform_admin')
+  close(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.close(id, user);
   }
 
   @Get(':id')

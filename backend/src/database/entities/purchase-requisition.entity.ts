@@ -9,7 +9,18 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type PurchaseRequisitionStatus =
-  'draft' | 'submitted' | 'cancelled' | 'recalled' | 'rejected';
+  | 'draft'
+  | 'submitted'
+  | 'pending_approval'
+  | 'approved'
+  | 'returned'
+  | 'closed'
+  | 'cancelled'
+  | 'recalled'
+  | 'rejected';
+
+export type PurchaseRequisitionApprovalStatus =
+  'none' | 'pending' | 'approved' | 'rejected' | 'returned';
 
 @Entity({ name: 'purchase_requisitions' })
 @Index(['tenantId', 'documentNumber'], { unique: true })
@@ -24,11 +35,37 @@ export class PurchaseRequisition {
   @Column({ name: 'document_number', type: 'varchar', length: 32 })
   documentNumber!: string;
 
-  @Column({ type: 'varchar', length: 16, default: 'draft' })
+  @Column({ type: 'varchar', length: 24, default: 'draft' })
   status!: PurchaseRequisitionStatus;
 
   @Column({ name: 'fiscal_period_id', type: 'uuid' })
   fiscalPeriodId!: string;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  title!: string | null;
+
+  @Column({ name: 'org_unit_id', type: 'uuid', nullable: true })
+  orgUnitId!: string | null;
+
+  @Column({ name: 'needed_by_date', type: 'date', nullable: true })
+  neededByDate!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  notes!: string | null;
+
+  @Column({ name: 'approval_instance_id', type: 'uuid', nullable: true })
+  approvalInstanceId!: string | null;
+
+  @Column({
+    name: 'approval_status',
+    type: 'varchar',
+    length: 24,
+    default: 'none',
+  })
+  approvalStatus!: PurchaseRequisitionApprovalStatus;
+
+  @Column({ name: 'revision_number', type: 'int', default: 1 })
+  revisionNumber!: number;
 
   @Column({
     name: 'submit_idempotency_key',

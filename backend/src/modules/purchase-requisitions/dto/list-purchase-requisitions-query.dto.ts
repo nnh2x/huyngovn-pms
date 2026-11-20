@@ -13,6 +13,10 @@ import type { PurchaseRequisitionStatus } from '../../../database/entities/purch
 const PR_STATUSES: PurchaseRequisitionStatus[] = [
   'draft',
   'submitted',
+  'pending_approval',
+  'approved',
+  'returned',
+  'closed',
   'cancelled',
   'recalled',
   'rejected',

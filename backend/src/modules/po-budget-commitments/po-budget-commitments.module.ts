@@ -9,6 +9,7 @@ import { PurchaseRequisitionLine } from '../../database/entities/purchase-requis
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
 import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { PurchaseRequisitionsModule } from '../purchase-requisitions/purchase-requisitions.module';
 import { PoBudgetCommitmentsController } from './po-budget-commitments.controller';
 import { PoBudgetCommitmentsService } from './po-budget-commitments.service';
 
@@ -25,6 +26,7 @@ import { PoBudgetCommitmentsService } from './po-budget-commitments.service';
       BudgetLedgerEntry,
     ]),
     CommonServicesModule,
+    PurchaseRequisitionsModule,
   ],
   controllers: [PoBudgetCommitmentsController],
   providers: [PoBudgetCommitmentsService],

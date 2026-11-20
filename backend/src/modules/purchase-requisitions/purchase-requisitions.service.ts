@@ -34,7 +34,18 @@ import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
+import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
+import { ItemMaster } from '../../database/entities/item-master.entity';
+import { OrgUnit } from '../../database/entities/org-unit.entity';
+import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
+import { StoredDocument } from '../../database/entities/stored-document.entity';
+import { ApprovalInstancesService } from '../approval-instances/approval-instances.service';
+import type { CreateApprovalInstanceDto } from '../approval-instances/dto/create-approval-instance.dto';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
+import type { LinkPrAttachmentDto } from './dto/link-pr-attachment.dto';
+import type { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
+import { resolveLineAmount, sumLineAmounts } from './line-amount';
+import { mapApprovalInstanceToPr } from './pr-approval-sync';
 import type { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requisition-lines.dto';
 import type { ListPurchaseRequisitionsQueryDto } from './dto/list-purchase-requisitions-query.dto';
 import type { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
@@ -52,6 +63,13 @@ const TERMINAL: PurchaseRequisitionStatus[] = [
   'cancelled',
   'recalled',
   'rejected',
+  'closed',
+];
+
+const BUDGET_ACTIVE_STATUSES: PurchaseRequisitionStatus[] = [
+  'submitted',
+  'pending_approval',
+  'approved',
 ];
 
 type LineInput = CreatePurchaseRequisitionDto['lines'][number];
@@ -85,6 +103,17 @@ export class PurchaseRequisitionsService {
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
+    private readonly approvalInstances: ApprovalInstancesService,
+    @InjectRepository(ApprovalInstance)
+    private readonly approvalInstanceRows: Repository<ApprovalInstance>,
+    @InjectRepository(PurchaseRequisitionAttachment)
+    private readonly attachments: Repository<PurchaseRequisitionAttachment>,
+    @InjectRepository(StoredDocument)
+    private readonly storedDocuments: Repository<StoredDocument>,
+    @InjectRepository(OrgUnit)
+    private readonly orgUnits: Repository<OrgUnit>,
+    @InjectRepository(ItemMaster)
+    private readonly items: Repository<ItemMaster>,
   ) {}
 
   private writeLockOption():
@@ -117,8 +146,17 @@ export class PurchaseRequisitionsService {
         submitIdempotencyKey: null,
         lineVersion: 1,
         createdByUserId: user.sub,
+        title: dto.title?.trim() ?? null,
+        orgUnitId: dto.orgUnitId ?? null,
+        neededByDate: dto.neededByDate ?? null,
+        notes: dto.notes?.trim() ?? null,
+        approvalStatus: 'none',
+        revisionNumber: 1,
       }),
     );
+    if (dto.orgUnitId) {
+      await this.assertOrgUnit(dto.orgUnitId, tenantId);
+    }
 
     await this.insertLines(this.dataSource.manager, pr, tenantId, dto.lines);
 
@@ -254,10 +292,19 @@ export class PurchaseRequisitionsService {
     return toPaginatedResult(data, total, page, limit);
   }
 
+  /** Sync PR header from linked approval instance (e.g. after inbox actions). */
+  async refreshApprovalSync(prId: string, user: RequestUser): Promise<void> {
+    const tenantId = this.requireTenant(user);
+    const pr = await this.prs.findOne({ where: { id: prId, tenantId } });
+    if (!pr) throw new NotFoundException('Purchase requisition not found');
+    await this.syncApprovalIfNeeded(pr, user);
+  }
+
   async get(id: string, user: RequestUser) {
     const tenantId = this.requireTenant(user);
-    const pr = await this.prs.findOne({ where: { id, tenantId } });
+    let pr = await this.prs.findOne({ where: { id, tenantId } });
     if (!pr) throw new NotFoundException('Purchase requisition not found');
+    pr = await this.syncApprovalIfNeeded(pr, user);
     const lines = await this.lines.find({
       where: { purchaseRequisitionId: pr.id },
       order: { lineNumber: 'ASC' },
@@ -266,7 +313,127 @@ export class PurchaseRequisitionsService {
       where: { purchaseRequisitionId: pr.id, status: 'active' },
       order: { createdAt: 'ASC' },
     });
-    return { ...pr, lines, reservations };
+    const attachmentRows = await this.attachments.find({
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { createdAt: 'ASC' },
+    });
+    return { ...pr, lines, reservations, attachments: attachmentRows };
+  }
+
+  async updateHeader(
+    id: string,
+    dto: UpdatePurchaseRequisitionDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const pr = await this.prs.findOne({ where: { id, tenantId } });
+    if (!pr) throw new NotFoundException('Purchase requisition not found');
+    if (pr.status !== 'draft') {
+      throw new BadRequestException('Only draft PRs can update header');
+    }
+    if (dto.orgUnitId) {
+      await this.assertOrgUnit(dto.orgUnitId, tenantId);
+    }
+    if (dto.title !== undefined) pr.title = dto.title?.trim() ?? null;
+    if (dto.orgUnitId !== undefined) pr.orgUnitId = dto.orgUnitId;
+    if (dto.neededByDate !== undefined) pr.neededByDate = dto.neededByDate;
+    if (dto.notes !== undefined) pr.notes = dto.notes?.trim() ?? null;
+    await this.prs.save(pr);
+    return this.get(id, user);
+  }
+
+  async listAttachments(prId: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const pr = await this.prs.findOne({ where: { id: prId, tenantId } });
+    if (!pr) throw new NotFoundException('Purchase requisition not found');
+    return this.attachments.find({
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  async linkAttachment(
+    prId: string,
+    dto: LinkPrAttachmentDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const pr = await this.prs.findOne({ where: { id: prId, tenantId } });
+    if (!pr) throw new NotFoundException('Purchase requisition not found');
+    if (pr.status !== 'draft') {
+      throw new BadRequestException('Attachments only on draft PRs');
+    }
+    const doc = await this.storedDocuments.findOne({
+      where: { id: dto.storedDocumentId, tenantId },
+    });
+    if (!doc) throw new NotFoundException('Stored document not found');
+    await this.attachments.save(
+      this.attachments.create({
+        tenantId,
+        purchaseRequisitionId: pr.id,
+        storedDocumentId: doc.id,
+        label: dto.label?.trim() ?? null,
+      }),
+    );
+    return this.listAttachments(prId, user);
+  }
+
+  async revise(id: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const pr = await this.prs.findOne({ where: { id, tenantId } });
+    if (!pr) throw new NotFoundException('Purchase requisition not found');
+    if (pr.status !== 'returned') {
+      throw new BadRequestException(
+        'Only returned PRs can be revised to draft',
+      );
+    }
+    pr.status = 'draft';
+    pr.approvalStatus = 'none';
+    pr.approvalInstanceId = null;
+    pr.revisionNumber += 1;
+    await this.prs.save(pr);
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'purchase_requisition.revised',
+      resourceType: 'purchase_requisition',
+      resourceId: pr.id,
+      metadata: { revisionNumber: pr.revisionNumber },
+    });
+    return this.get(id, user);
+  }
+
+  async close(id: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    return this.dataSource.transaction(async (manager) => {
+      const prRepo = manager.getRepository(PurchaseRequisition);
+      const pr = await prRepo.findOne({
+        where: { id, tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!pr) throw new NotFoundException('Purchase requisition not found');
+      if (pr.status !== 'approved') {
+        throw new BadRequestException('Only approved PRs can be closed');
+      }
+      const active = await manager.getRepository(PrBudgetReservation).count({
+        where: { purchaseRequisitionId: pr.id, status: 'active' },
+      });
+      if (active > 0) {
+        throw new ConflictException(
+          'Cannot close PR while budget reservations remain active',
+        );
+      }
+      pr.status = 'closed';
+      await prRepo.save(pr);
+      await this.audit.log({
+        tenantId,
+        actorUserId: user.sub,
+        action: 'purchase_requisition.closed',
+        resourceType: 'purchase_requisition',
+        resourceId: pr.id,
+      });
+      return this.get(id, user);
+    });
   }
 
   async listReservations(
@@ -300,39 +467,19 @@ export class PurchaseRequisitionsService {
       if (TERMINAL.includes(pr.status)) {
         throw new BadRequestException('Purchase requisition is closed');
       }
+      if (pr.status !== 'draft') {
+        throw new BadRequestException('Only draft PR lines can be edited');
+      }
       if (pr.lineVersion !== dto.lineVersion) {
         throw new ConflictException('Stale line version');
-      }
-
-      let createdLines: PurchaseRequisitionLine[] = [];
-      if (pr.status === 'submitted') {
-        await this.rebalanceReservations(
-          manager,
-          pr,
-          tenantId,
-          dto.lines,
-          user,
-        );
       }
 
       await manager
         .getRepository(PurchaseRequisitionLine)
         .delete({ purchaseRequisitionId: pr.id });
       await this.insertLines(manager, pr, tenantId, dto.lines);
-      createdLines = await manager.getRepository(PurchaseRequisitionLine).find({
-        where: { purchaseRequisitionId: pr.id },
-        order: { lineNumber: 'ASC' },
-      });
 
       pr.lineVersion += 1;
-      if (pr.status === 'submitted') {
-        await this.createActiveReservations(
-          manager,
-          pr,
-          createdLines,
-          tenantId,
-        );
-      }
       await prRepo.save(pr);
 
       await this.audit.log({
@@ -359,25 +506,35 @@ export class PurchaseRequisitionsService {
         where: {
           tenantId,
           submitIdempotencyKey: dto.idempotencyKey,
-          status: 'submitted',
         },
       });
-      if (prior) return this.get(prior.id, user);
+      if (
+        prior &&
+        (prior.status === 'pending_approval' ||
+          prior.status === 'submitted' ||
+          prior.status === 'approved')
+      ) {
+        return this.get(prior.id, user);
+      }
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    await this.dataSource.transaction(async (manager) => {
       const prRepo = manager.getRepository(PurchaseRequisition);
       const pr = await prRepo.findOne({
         where: { id, tenantId },
         ...this.writeLockOption(),
       });
       if (!pr) throw new NotFoundException('Purchase requisition not found');
-      if (pr.status === 'submitted') {
+      if (
+        pr.status === 'pending_approval' ||
+        pr.status === 'submitted' ||
+        pr.status === 'approved'
+      ) {
         if (
           dto.idempotencyKey &&
           pr.submitIdempotencyKey === dto.idempotencyKey
         ) {
-          return this.get(id, user);
+          return;
         }
         throw new ConflictException('Purchase requisition already submitted');
       }
@@ -406,7 +563,7 @@ export class PurchaseRequisitionsService {
       );
       await this.createActiveReservations(manager, pr, lineRows, tenantId);
 
-      pr.status = 'submitted';
+      pr.status = 'pending_approval';
       pr.submitIdempotencyKey = dto.idempotencyKey ?? null;
       await prRepo.save(pr);
 
@@ -418,9 +575,24 @@ export class PurchaseRequisitionsService {
         resourceId: pr.id,
         metadata: { idempotencyKey: dto.idempotencyKey ?? null },
       });
-
-      return this.get(id, user);
     });
+
+    const prAfter = await this.prs.findOne({ where: { id, tenantId } });
+    if (!prAfter) throw new NotFoundException('Purchase requisition not found');
+    const lineRows = await this.lines.find({
+      where: { purchaseRequisitionId: prAfter.id },
+      order: { lineNumber: 'ASC' },
+    });
+    if (!prAfter.approvalInstanceId) {
+      await this.launchApprovalInstance(
+        prAfter,
+        lineRows,
+        user,
+        dto.idempotencyKey ?? String(prAfter.lineVersion),
+      );
+      await this.prs.save(prAfter);
+    }
+    return this.get(id, user);
   }
 
   async release(
@@ -446,7 +618,7 @@ export class PurchaseRequisitionsService {
         return this.get(id, user);
       }
 
-      if (pr.status === 'submitted') {
+      if (BUDGET_ACTIVE_STATUSES.includes(pr.status)) {
         await this.releaseActiveReservations(
           manager,
           pr,
@@ -726,7 +898,13 @@ export class PurchaseRequisitionsService {
           purchaseRequisitionId: pr.id,
           lineNumber: input.lineNumber,
           budgetAccountId: input.budgetAccountId,
-          amount: parseMoney(input.amount),
+          itemMasterId: input.itemMasterId ?? null,
+          quantity: input.quantity ?? null,
+          unitPrice: input.unitPrice ?? null,
+          neededByDate: input.neededByDate ?? null,
+          amount: resolveLineAmount(input),
+          orderedAmount: '0.00',
+          committedAmount: '0.00',
           description: input.description?.trim() ?? null,
         }),
       );
@@ -740,10 +918,103 @@ export class PurchaseRequisitionsService {
         throw new BadRequestException('Duplicate line number');
       }
       seen.add(line.lineNumber);
-      if (!isPositiveMoney(parseMoney(line.amount))) {
+      const amount = resolveLineAmount(line);
+      if (!isPositiveMoney(amount)) {
         throw new BadRequestException('Line amount must be positive');
       }
     }
+  }
+
+  private async assertOrgUnit(orgUnitId: string, tenantId: string) {
+    const row = await this.orgUnits.findOne({
+      where: { id: orgUnitId, tenantId },
+    });
+    if (!row) throw new BadRequestException('Org unit not found');
+  }
+
+  private async launchApprovalInstance(
+    pr: PurchaseRequisition,
+    lineRows: PurchaseRequisitionLine[],
+    user: RequestUser,
+    submitKey: string,
+  ): Promise<void> {
+    const total = sumLineAmounts(lineRows.map((line) => line.amount));
+    const ctx = await this.resolveApprovalContext(pr, lineRows, pr.tenantId);
+    const payload: CreateApprovalInstanceDto = {
+      documentType: 'purchase_requisition',
+      documentId: pr.id,
+      amount: total,
+      idempotencyKey: `pr:${pr.id}:approval:${submitKey}`,
+      ...(ctx.orgUnitId ? { orgUnitId: ctx.orgUnitId } : {}),
+      ...(ctx.costCenterId ? { costCenterId: ctx.costCenterId } : {}),
+    };
+    const instance = await this.approvalInstances.create(payload, user);
+    pr.approvalInstanceId = instance.id;
+    pr.approvalStatus = 'pending';
+  }
+
+  private async resolveApprovalContext(
+    pr: PurchaseRequisition,
+    lineRows: PurchaseRequisitionLine[],
+    tenantId: string,
+  ): Promise<{ orgUnitId: string | null; costCenterId: string | null }> {
+    if (pr.orgUnitId) {
+      return { orgUnitId: pr.orgUnitId, costCenterId: null };
+    }
+    const account = await this.accounts.findOne({
+      where: { id: lineRows[0]?.budgetAccountId, tenantId },
+    });
+    if (!account?.costCenterId) {
+      return { orgUnitId: null, costCenterId: null };
+    }
+    const link = await this.dataSource
+      .getRepository(CostCenterOrgUnit)
+      .findOne({
+        where: { costCenterId: account.costCenterId, tenantId },
+      });
+    return {
+      orgUnitId: link?.orgUnitId ?? null,
+      costCenterId: account.costCenterId,
+    };
+  }
+
+  private async syncApprovalIfNeeded(
+    pr: PurchaseRequisition,
+    user: RequestUser,
+  ): Promise<PurchaseRequisition> {
+    if (!pr.approvalInstanceId || pr.approvalStatus !== 'pending') {
+      return pr;
+    }
+    const instance = await this.approvalInstanceRows.findOne({
+      where: { id: pr.approvalInstanceId, tenantId: pr.tenantId },
+    });
+    if (!instance) return pr;
+    const target = mapApprovalInstanceToPr(pr, instance);
+    if (!target) return pr;
+
+    return this.dataSource.transaction(async (manager) => {
+      const prRepo = manager.getRepository(PurchaseRequisition);
+      const locked = await prRepo.findOne({
+        where: { id: pr.id, tenantId: pr.tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!locked || locked.approvalStatus !== 'pending') {
+        return locked ?? pr;
+      }
+      if (target.shouldReleaseBudget) {
+        const reason = target.releaseReason ?? 'reject';
+        await this.releaseActiveReservations(
+          manager,
+          locked,
+          pr.tenantId,
+          reason,
+          user,
+        );
+      }
+      locked.status = target.status;
+      locked.approvalStatus = target.approvalStatus;
+      return prRepo.save(locked);
+    });
   }
 
   private async assertFiscalPeriodOpen(

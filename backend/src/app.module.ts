@@ -64,6 +64,7 @@ import { BudgetAllocationModule } from './modules/budget-allocation/budget-alloc
 import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
 import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
+import { PurchaseRequisitionAttachment } from './database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './database/entities/purchase-requisition-line.entity';
 import { PrBudgetReservation } from './database/entities/pr-budget-reservation.entity';
 import { PoBudgetCommitment } from './database/entities/po-budget-commitment.entity';
@@ -146,6 +147,7 @@ import { ApprovalInstancesModule } from './modules/approval-instances/approval-i
               BudgetAdjustmentRequest,
               BudgetAdjustmentLedgerEntry,
               PurchaseRequisition,
+              PurchaseRequisitionAttachment,
               PurchaseRequisitionLine,
               PrBudgetReservation,
               PoBudgetCommitment,

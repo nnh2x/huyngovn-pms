@@ -35,6 +35,7 @@ import { BudgetAccount } from './entities/budget-account.entity';
 import { BudgetAdjustmentLedgerEntry } from './entities/budget-adjustment-ledger-entry.entity';
 import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.entity';
 import { PrBudgetReservation } from './entities/pr-budget-reservation.entity';
+import { PurchaseRequisitionAttachment } from './entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PoBudgetCommitment } from './entities/po-budget-commitment.entity';
@@ -95,6 +96,7 @@ export const AppDataSource = new DataSource({
     BudgetAdjustmentRequest,
     BudgetAdjustmentLedgerEntry,
     PurchaseRequisition,
+    PurchaseRequisitionAttachment,
     PurchaseRequisitionLine,
     PrBudgetReservation,
     PoBudgetCommitment,
