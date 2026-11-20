@@ -39,7 +39,7 @@ function documentLink(
     return `/buyer/purchase-requisitions/${documentId}`;
   }
   if (documentType === 'purchase_order') {
-    return `/buyer/purchase-orders`;
+    return `/buyer/purchase-orders/${documentId}`;
   }
   return null;
 }
