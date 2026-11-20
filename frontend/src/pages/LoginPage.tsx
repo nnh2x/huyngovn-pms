@@ -39,9 +39,12 @@ export function LoginPage() {
     setError(null);
     try {
       const role = portal === 'supplier' ? 'supplier' : 'buyer';
+      if (mode === 'register' && !tenantId.trim()) {
+        throw new Error('Tenant ID required to register');
+      }
       const body =
         mode === 'register'
-          ? { email, password, role, tenantId }
+          ? { email, password, role, tenantId: tenantId.trim() }
           : { email, password };
       const res = await apiFetch<{
         accessToken: string;
@@ -95,13 +98,13 @@ export function LoginPage() {
         </div>
         <form className="login-form" onSubmit={(e) => void submit(e, 'login')}>
           <div className="ui-field">
-            <label htmlFor="tenant">Tenant ID</label>
+            <label htmlFor="tenant">Tenant ID (khi đăng ký)</label>
             <input
               id="tenant"
               value={tenantId}
               onChange={(e) => setTenantId(e.target.value)}
-              required
               autoComplete="organization"
+              placeholder="UUID — bắt buộc cho Register"
             />
           </div>
           <div className="ui-field">

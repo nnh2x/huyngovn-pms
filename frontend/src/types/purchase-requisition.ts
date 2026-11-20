@@ -1,0 +1,43 @@
+export type PrListBudgetStatus = 'none' | 'partial' | 'full';
+
+export type PurchaseRequisitionListItem = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  fiscalPeriodId: string;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+  totalAmount: string;
+  budgetStatus: PrListBudgetStatus;
+};
+
+export type Paginated<T> = {
+  data: T[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
+};
+
+export type PurchaseRequisitionLine = {
+  id: string;
+  lineNumber: number;
+  amount: string;
+  quantity: string | null;
+  unitPrice: string | null;
+  budgetAccountId: string;
+  neededByDate: string | null;
+};
+
+export type PurchaseRequisitionDetail = {
+  id: string;
+  documentNumber: string;
+  status: string;
+  title: string | null;
+  orgUnitId: string | null;
+  neededByDate: string | null;
+  notes: string | null;
+  approvalStatus: string;
+  revisionNumber: number;
+  createdAt: string;
+  updatedAt: string;
+  lines: PurchaseRequisitionLine[];
+};

@@ -12,6 +12,11 @@ const STATUS_CLASS: Record<string, string> = {
   closed: 'ui-badge--closed',
   withdrawn: 'ui-badge--withdrawn',
   declined: 'ui-badge--declined',
+  none: 'ui-badge--draft',
+  partial: 'ui-badge--pending',
+  full: 'ui-badge--approved',
+  rejected: 'ui-badge--declined',
+  returned: 'ui-badge--pending',
 };
 
 export function Badge({
