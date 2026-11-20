@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   approveSourcingAward,
+  createPurchaseOrdersFromAward,
   upsertSourcingAward,
 } from '../../api/sourcing-events';
 import { getSupplierQuotation } from '../../api/supplier-quotations';
@@ -18,6 +20,7 @@ type Props = {
   award: SourcingAward | null;
   onUpdated: (award: SourcingAward) => void;
   onError: (message: string) => void;
+  onPurchaseOrdersCreated?: () => void;
 };
 
 export function SourcingAwardPanel({
@@ -27,9 +30,11 @@ export function SourcingAwardPanel({
   award,
   onUpdated,
   onError,
+  onPurchaseOrdersCreated,
 }: Props) {
   const [selectedQuoteId, setSelectedQuoteId] = useState('');
-  const [busy, setBusy] = useState<'save' | 'approve' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'approve' | 'po' | null>(null);
+  const [createdPoIds, setCreatedPoIds] = useState<string[]>([]);
 
   const quotes = comparison?.quotations ?? [];
   const canEdit = Boolean(comparison?.quotationsOpenedAt);
@@ -57,6 +62,21 @@ export function SourcingAwardPanel({
       onUpdated(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Save award failed');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function createPos(): Promise<void> {
+    setBusy('po');
+    try {
+      const res = await createPurchaseOrdersFromAward(token, event.id, {
+        idempotencyKey: crypto.randomUUID(),
+      });
+      setCreatedPoIds(res.purchaseOrders.map((p) => p.id));
+      onPurchaseOrdersCreated?.();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Create PO failed');
     } finally {
       setBusy(null);
     }
@@ -164,6 +184,31 @@ export function SourcingAwardPanel({
             {busy === 'approve' ? 'Approving…' : 'Approve award'}
           </button>
         </div>
+      ) : null}
+
+      {award?.status === 'approved' ? (
+        <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary"
+            disabled={busy !== null}
+            onClick={() => void createPos()}
+          >
+            {busy === 'po' ? 'Creating…' : 'Create purchase orders'}
+          </button>
+        </div>
+      ) : null}
+
+      {createdPoIds.length > 0 ? (
+        <ul className="approval-inbox__timeline" style={{ marginTop: '0.75rem' }}>
+          {createdPoIds.map((poId) => (
+            <li key={poId}>
+              <Link to={`/buyer/purchase-orders/${poId}`} className="ui-link">
+                Open PO {poId.slice(0, 8)}…
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </section>
   );

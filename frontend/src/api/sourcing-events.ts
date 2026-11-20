@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import type { Paginated } from '../types/purchase-requisition';
+import type { PurchaseOrderListItem } from '../types/purchase-order';
 import type {
   EligiblePrLine,
   QuotationComparison,
@@ -100,4 +101,39 @@ export function approveSourcingAward(
     method: 'POST',
     body: JSON.stringify({ idempotencyKey }),
   });
+}
+
+export function openSourcingQuotations(
+  token: string,
+  eventId: string,
+): Promise<SourcingEventDetail> {
+  return apiFetch(`/sourcing-events/${eventId}/open-quotations`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+export type CreatePosFromAwardResult = {
+  generationId: string;
+  purchaseOrders: PurchaseOrderListItem[];
+};
+
+export function createPurchaseOrdersFromAward(
+  token: string,
+  eventId: string,
+  body: { idempotencyKey: string; paymentTerms?: string },
+): Promise<CreatePosFromAwardResult> {
+  return apiFetch(`/sourcing-events/${eventId}/purchase-orders`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function listPurchaseOrdersForSourcingEvent(
+  token: string,
+  eventId: string,
+): Promise<PurchaseOrderListItem[]> {
+  return apiFetch(`/sourcing-events/${eventId}/purchase-orders`, { token });
 }
