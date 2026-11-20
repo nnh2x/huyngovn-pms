@@ -1710,6 +1710,48 @@ async function main(): Promise<void> {
       throw new Error('PO lines missing PR traceability');
     }
 
+    const poBudgetKey = `po-budget-${poBatch.body.purchaseOrders[0].id}`;
+    const poBudgetCommit = await request(server)
+      .post(
+        `/api/v1/purchase-orders/${poBatch.body.purchaseOrders[0].id}/commit-budget`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poBudgetKey })
+      .expect(201);
+    if (
+      poBudgetCommit.body.length !== 2 ||
+      poBudgetCommit.body.some(
+        (row: { purchaseOrderId?: string }) =>
+          !row.purchaseOrderId ||
+          row.purchaseOrderId !== poBatch.body.purchaseOrders[0].id,
+      )
+    ) {
+      throw new Error('PO budget commit missing linkage');
+    }
+
+    await request(server)
+      .post(
+        `/api/v1/purchase-orders/${poBatch.body.purchaseOrders[0].id}/commit-budget`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poBudgetKey })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.length !== poBudgetCommit.body.length) {
+          throw new Error('PO budget commit idempotency failed');
+        }
+      });
+
+    const poBudgetList = await request(server)
+      .get(
+        `/api/v1/purchase-orders/${poBatch.body.purchaseOrders[0].id}/budget-commitments`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (poBudgetList.body.length !== 2) {
+      throw new Error('PO budget commitment list mismatch');
+    }
+
     await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)

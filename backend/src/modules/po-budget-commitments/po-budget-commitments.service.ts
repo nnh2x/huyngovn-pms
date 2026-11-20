@@ -30,7 +30,10 @@ import {
   canReserveAmount,
   snapshotFromBalances,
 } from '../purchase-requisitions/pr-budget-reserve';
+import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
+import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import type { CommitPoBudgetDto } from './dto/commit-po-budget.dto';
+import type { CommitPurchaseOrderBudgetDto } from '../purchase-orders/dto/commit-purchase-order-budget.dto';
 import type { ConsumeBudgetDto } from './dto/consume-budget.dto';
 import type { ReleaseBudgetDto } from './dto/release-budget.dto';
 import { applyConsumptionBalances } from './budget-consume';
@@ -43,6 +46,10 @@ export class PoBudgetCommitmentsService {
   constructor(
     @InjectRepository(PoBudgetCommitment)
     private readonly commitments: Repository<PoBudgetCommitment>,
+    @InjectRepository(PurchaseOrder)
+    private readonly purchaseOrders: Repository<PurchaseOrder>,
+    @InjectRepository(PurchaseOrderLine)
+    private readonly purchaseOrderLines: Repository<PurchaseOrderLine>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
@@ -62,7 +69,130 @@ export class PoBudgetCommitmentsService {
     return user.tenantId;
   }
 
-  async commit(prId: string, dto: CommitPoBudgetDto, user: RequestUser) {
+  async listForPurchaseOrder(purchaseOrderId: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const order = await this.purchaseOrders.findOne({
+      where: { id: purchaseOrderId, tenantId },
+    });
+    if (!order) throw new NotFoundException('Purchase order not found');
+    return this.commitments.find({
+      where: { tenantId, purchaseOrderId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  async commitFromPurchaseOrder(
+    purchaseOrderId: string,
+    dto: CommitPurchaseOrderBudgetDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const order = await this.purchaseOrders.findOne({
+      where: { id: purchaseOrderId, tenantId },
+    });
+    if (!order) throw new NotFoundException('Purchase order not found');
+
+    const existing = await this.commitments.find({
+      where: { tenantId, purchaseOrderId },
+      order: { createdAt: 'ASC' },
+    });
+    const batchKey = `purchase-order:${purchaseOrderId}:${dto.idempotencyKey}`;
+    if (existing.length > 0) {
+      if (existing.every((row) => row.idempotencyKey.startsWith(`${batchKey}:`))) {
+        return existing;
+      }
+      throw new ConflictException('Purchase order budget already committed');
+    }
+
+    const poLines = await this.purchaseOrderLines.find({
+      where: { purchaseOrderId, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    if (poLines.length === 0) {
+      throw new BadRequestException('Purchase order has no lines');
+    }
+
+    const lineRepo = this.dataSource.getRepository(PurchaseRequisitionLine);
+    const amountsByPrLine = new Map<string, string>();
+    const prIdByLine = new Map<string, string>();
+
+    for (const row of poLines) {
+      const prLine = await lineRepo.findOne({
+        where: { id: row.purchaseRequisitionLineId, tenantId },
+      });
+      if (!prLine) {
+        throw new BadRequestException('Purchase requisition line not found');
+      }
+      prIdByLine.set(
+        row.purchaseRequisitionLineId,
+        prLine.purchaseRequisitionId,
+      );
+      const prior =
+        amountsByPrLine.get(row.purchaseRequisitionLineId) ?? '0.00';
+      amountsByPrLine.set(
+        row.purchaseRequisitionLineId,
+        addMoney(prior, asMoney(row.lineTotal)),
+      );
+    }
+
+    const byPr = new Map<
+      string,
+      { purchaseRequisitionLineId: string; amount: string }[]
+    >();
+    for (const [lineId, amount] of amountsByPrLine) {
+      const prId = prIdByLine.get(lineId);
+      if (!prId) continue;
+      const bucket = byPr.get(prId) ?? [];
+      bucket.push({ purchaseRequisitionLineId: lineId, amount });
+      byPr.set(prId, bucket);
+    }
+
+    const allCreated: PoBudgetCommitment[] = [];
+    const prIds = [...byPr.keys()];
+
+    for (let i = 0; i < prIds.length; i += 1) {
+      const prId = prIds[i];
+      const lines = byPr.get(prId)!;
+      const created = await this.commit(
+        prId,
+        {
+          purchaseOrderReference: order.documentNumber,
+          idempotencyKey: `${batchKey}:${prId}`,
+          lines,
+          finalize: Boolean(dto.finalize && i === prIds.length - 1),
+        },
+        user,
+        { purchaseOrderId },
+      );
+      allCreated.push(...created);
+    }
+
+    if (!order.budgetCommittedAt) {
+      order.budgetCommittedAt = new Date();
+      await this.purchaseOrders.save(order);
+    }
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'purchase_order.budget_committed',
+      resourceType: 'purchase_order',
+      resourceId: purchaseOrderId,
+      metadata: {
+        idempotencyKey: dto.idempotencyKey,
+        commitmentCount: allCreated.length,
+      },
+    });
+
+    return allCreated;
+  }
+
+  async commit(
+    prId: string,
+    dto: CommitPoBudgetDto,
+    user: RequestUser,
+    opts?: { purchaseOrderId?: string },
+  ) {
     const tenantId = this.requireTenant(user);
     const prior = await this.commitments.find({
       where: { tenantId, idempotencyKey: dto.idempotencyKey },
@@ -136,6 +266,7 @@ export class PoBudgetCommitmentsService {
             row.reservation,
             row.amount,
             user,
+            opts,
           ),
         );
       }
@@ -385,6 +516,7 @@ export class PoBudgetCommitmentsService {
     reservation: PrBudgetReservation,
     amount: string,
     user: RequestUser,
+    opts?: { purchaseOrderId?: string },
   ): Promise<PoBudgetCommitment> {
     const accountRepo = manager.getRepository(BudgetAccount);
     const account = await accountRepo.findOne({
@@ -458,6 +590,7 @@ export class PoBudgetCommitmentsService {
         amount,
         reservedAmountApplied: split.reservedApplied,
         idempotencyKey: dto.idempotencyKey,
+        purchaseOrderId: opts?.purchaseOrderId ?? null,
       }),
     );
     await appendBudgetLedger(manager, account, {

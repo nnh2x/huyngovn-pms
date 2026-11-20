@@ -10,6 +10,7 @@ import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { PoBudgetCommitmentsModule } from '../po-budget-commitments/po-budget-commitments.module';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
 
@@ -27,6 +28,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
       DeliveryLocation,
     ]),
     CommonServicesModule,
+    PoBudgetCommitmentsModule,
   ],
   controllers: [PurchaseOrdersController],
   providers: [PurchaseOrdersService],
