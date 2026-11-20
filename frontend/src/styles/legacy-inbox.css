@@ -1,0 +1,109 @@
+.inbox-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .inbox-grid {
+    grid-template-columns: 1fr 1.4fr;
+  }
+}
+
+.panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.25rem;
+  background: var(--color-surface);
+}
+
+.panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+.task-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.task {
+  width: 100%;
+  text-align: left;
+  background: var(--color-surface-raised);
+  color: inherit;
+  border: 1px solid var(--color-border);
+  padding: 0.75rem 1rem;
+  display: grid;
+  gap: 0.15rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+}
+
+.task.active {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.task-title {
+  font-weight: 600;
+}
+
+.task-meta {
+  font-size: 0.8rem;
+  color: var(--color-ink-subtle);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.detail-grid dt {
+  font-size: 0.78rem;
+  color: var(--color-ink-subtle);
+}
+
+.detail-grid dd {
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+}
+
+.timeline {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+}
+
+.action-box {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.action-box textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.banner {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  margin-bottom: 1rem;
+}

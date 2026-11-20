@@ -1,0 +1,134 @@
+.app-shell {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: var(--sidebar-width) 1fr;
+}
+
+.app-sidebar {
+  background: var(--color-ink);
+  color: #e8edf3;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1rem;
+  gap: 1.25rem;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.app-brand {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.app-brand__mark {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.app-brand__sub {
+  font-size: 0.75rem;
+  color: #9aadc4;
+}
+
+.app-portal-pill {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+}
+
+.app-nav {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1;
+}
+
+.app-nav__group {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7f96b1;
+  margin: 0.75rem 0 0.25rem 0.45rem;
+}
+
+.app-nav a {
+  display: block;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: #dce6f0;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.app-nav a:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.app-nav a.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.app-sidebar__footer {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #9aadc4;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  padding-top: 0.85rem;
+}
+
+.app-sidebar .ui-btn--ghost {
+  border-color: rgb(255 255 255 / 28%);
+  color: #f3f7fb;
+  background: rgb(255 255 255 / 6%);
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-topbar {
+  height: var(--topbar-height);
+  border-bottom: 1px solid var(--color-border);
+  background: rgb(255 253 249 / 88%);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.app-content {
+  padding: 1.35rem 1.25rem 2.5rem;
+  width: 100%;
+  max-width: calc(var(--content-max) + 3rem);
+}
+
+.app-health {
+  font-size: 0.8rem;
+  color: var(--color-ink-subtle);
+}
+
+@media (max-width: 880px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .app-sidebar {
+    position: relative;
+    height: auto;
+  }
+}
