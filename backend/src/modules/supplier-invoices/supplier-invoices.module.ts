@@ -5,6 +5,7 @@ import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import { SupplierInvoiceLine } from '../../database/entities/supplier-invoice-line.entity';
 import { SupplierInvoice } from '../../database/entities/supplier-invoice.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { PaymentRequestsModule } from '../payment-requests/payment-requests.module';
 import { SupplierInvoicesController } from './supplier-invoices.controller';
 import { SupplierInvoicesService } from './supplier-invoices.service';
 
@@ -17,6 +18,7 @@ import { SupplierInvoicesService } from './supplier-invoices.service';
       PurchaseOrderLine,
     ]),
     CommonServicesModule,
+    PaymentRequestsModule,
   ],
   controllers: [SupplierInvoicesController],
   providers: [SupplierInvoicesService],

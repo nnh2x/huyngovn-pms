@@ -65,6 +65,7 @@ import { BudgetAvailabilityModule } from './modules/budget-availability/budget-a
 import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 import { InvoiceMatchingModule } from './modules/invoice-matching/invoice-matching.module';
+import { PaymentRequestsModule } from './modules/payment-requests/payment-requests.module';
 import { SupplierInvoicesModule } from './modules/supplier-invoices/supplier-invoices.module';
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
 import { PurchaseRequisitionAttachment } from './database/entities/purchase-requisition-attachment.entity';
@@ -115,6 +116,7 @@ import { PoDeliveryShipment } from './database/entities/po-delivery-shipment.ent
 import { InvoiceMatchRunLine } from './database/entities/invoice-match-run-line.entity';
 import { InvoiceMatchRun } from './database/entities/invoice-match-run.entity';
 import { SupplierInvoiceLine } from './database/entities/supplier-invoice-line.entity';
+import { PaymentRequest } from './database/entities/payment-request.entity';
 import { SupplierInvoice } from './database/entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
 
@@ -216,6 +218,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               GoodsReturnEvent,
               SupplierInvoice,
               SupplierInvoiceLine,
+              PaymentRequest,
               InvoiceMatchRun,
               InvoiceMatchRunLine,
               SupplierQuotationEvaluationScore,
@@ -280,6 +283,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     SourcingEventsModule,
     SupplierQuotationsModule,
     SupplierInvoicesModule,
+    PaymentRequestsModule,
     InvoiceMatchingModule,
     HealthModule,
     MetaModule,
