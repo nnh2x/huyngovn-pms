@@ -61,6 +61,9 @@ import { PurchaseOrderIssuedVersion } from './entities/purchase-order-issued-ver
 import { PurchaseOrderIssuedVersionLine } from './entities/purchase-order-issued-version-line.entity';
 import { GoodsReceiptLine } from './entities/goods-receipt-line.entity';
 import { GoodsReceipt } from './entities/goods-receipt.entity';
+import { GoodsReturnEvent } from './entities/goods-return-event.entity';
+import { GoodsReturnLine } from './entities/goods-return-line.entity';
+import { GoodsReturn } from './entities/goods-return.entity';
 import { PoDeliveryShipmentLine } from './entities/po-delivery-shipment-line.entity';
 import { PoDeliveryShipment } from './entities/po-delivery-shipment.entity';
 import { PurchaseOrderConfirmationEvent } from './entities/purchase-order-confirmation-event.entity';
@@ -150,6 +153,9 @@ export const AppDataSource = new DataSource({
     PoDeliveryShipmentLine,
     GoodsReceipt,
     GoodsReceiptLine,
+    GoodsReturn,
+    GoodsReturnLine,
+    GoodsReturnEvent,
     SupplierQuotation,
     SupplierQuotationLine,
     SupplierQuotationAttachment,

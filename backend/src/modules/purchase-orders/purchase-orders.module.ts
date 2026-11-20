@@ -13,6 +13,9 @@ import { CommonServicesModule } from '../common-services/common-services.module'
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
 import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
 import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
+import { GoodsReturnEvent } from '../../database/entities/goods-return-event.entity';
+import { GoodsReturnLine } from '../../database/entities/goods-return-line.entity';
+import { GoodsReturn } from '../../database/entities/goods-return.entity';
 import { PoDeliveryShipmentLine } from '../../database/entities/po-delivery-shipment-line.entity';
 import { PoDeliveryShipment } from '../../database/entities/po-delivery-shipment.entity';
 import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
@@ -26,6 +29,8 @@ import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.servic
 import { DeliveryShipmentsController } from './delivery-shipments.controller';
 import { GoodsReceiptsController } from './goods-receipts.controller';
 import { GoodsReceiptsService } from './goods-receipts.service';
+import { GoodsReturnsController } from './goods-returns.controller';
+import { GoodsReturnsService } from './goods-returns.service';
 import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
@@ -49,6 +54,9 @@ import { PurchaseOrdersService } from './purchase-orders.service';
       PoDeliveryShipmentLine,
       GoodsReceipt,
       GoodsReceiptLine,
+      GoodsReturn,
+      GoodsReturnLine,
+      GoodsReturnEvent,
       ProcurementConfig,
       ApprovalInstance,
     ]),
@@ -60,6 +68,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
     PurchaseOrdersController,
     DeliveryShipmentsController,
     GoodsReceiptsController,
+    GoodsReturnsController,
   ],
   providers: [
     PurchaseOrdersService,
@@ -67,6 +76,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
     PurchaseOrderConfirmationService,
     PoDeliveryShipmentsService,
     GoodsReceiptsService,
+    GoodsReturnsService,
   ],
   exports: [PurchaseOrdersService],
 })
