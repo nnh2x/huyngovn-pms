@@ -114,7 +114,11 @@ export class ProcurementDashboardService {
 
     let orgSpendQb = this.prLines
       .createQueryBuilder('line')
-      .innerJoin(PurchaseRequisition, 'pr', 'pr.id = line.purchase_requisition_id')
+      .innerJoin(
+        PurchaseRequisition,
+        'pr',
+        'pr.id = line.purchase_requisition_id',
+      )
       .select('pr.org_unit_id', 'orgUnitId')
       .addSelect('SUM(line.amount)', 'totalAmount')
       .addSelect('COUNT(DISTINCT pr.id)', 'requisitionCount')
@@ -168,19 +172,14 @@ export class ProcurementDashboardService {
       .andWhere('se.quotations_opened_at IS NOT NULL')
       .getCount();
 
-    const [
-      prCounts,
-      poCounts,
-      sourcingCounts,
-      sourcingByType,
-      orgSpend,
-    ] = await Promise.all([
-      prQb.getRawMany(),
-      poQb.getRawMany(),
-      rfqQb.getRawMany(),
-      rfqTypeQb.getRawMany(),
-      orgSpendQb.getRawMany(),
-    ]);
+    const [prCounts, poCounts, sourcingCounts, sourcingByType, orgSpend] =
+      await Promise.all([
+        prQb.getRawMany(),
+        poQb.getRawMany(),
+        rfqQb.getRawMany(),
+        rfqTypeQb.getRawMany(),
+        orgSpendQb.getRawMany(),
+      ]);
 
     let purchaseOrdersIssuedTotal = '0.00';
     if (issuedPoTotal?.total) {

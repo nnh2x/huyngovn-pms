@@ -667,7 +667,10 @@ export class PoBudgetCommitmentsService {
     );
     await accountRepo.save(account);
 
-    fresh.releasedAmount = addMoney(asMoney(fresh.releasedAmount), releaseAmount);
+    fresh.releasedAmount = addMoney(
+      asMoney(fresh.releasedAmount),
+      releaseAmount,
+    );
     await manager.getRepository(PoBudgetCommitment).save(fresh);
 
     const release = await releaseRepo.save(

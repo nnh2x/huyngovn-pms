@@ -85,3 +85,18 @@ export function submitSupplierPoConfirmation(
     body: JSON.stringify(body),
   });
 }
+
+export function submitBuyerPoConfirmationRespond(
+  token: string,
+  purchaseOrderId: string,
+  body: { idempotencyKey: string; message: string },
+): Promise<PoConfirmationEvent> {
+  return apiFetch(
+    `/purchase-orders/${purchaseOrderId}/confirmation/respond`,
+    {
+      token,
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
+}

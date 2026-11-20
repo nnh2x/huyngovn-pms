@@ -62,6 +62,33 @@ export class GoodsReceiptsService {
     return user.tenantId;
   }
 
+  private mapListItem(receipt: GoodsReceipt) {
+    return {
+      id: receipt.id,
+      documentNumber: receipt.documentNumber,
+      status: receipt.status,
+      purchaseOrderId: receipt.purchaseOrderId,
+      deliveryShipmentId: receipt.deliveryShipmentId,
+      postedAt: receipt.postedAt,
+      createdAt: receipt.createdAt,
+      updatedAt: receipt.updatedAt,
+    };
+  }
+
+  async list(user: RequestUser, page = 1, limit = 20) {
+    const tenantId = this.requireBuyer(user);
+    const [rows, total] = await this.receipts.findAndCount({
+      where: { tenantId },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return {
+      data: rows.map((row) => this.mapListItem(row)),
+      meta: { total, page, limit },
+    };
+  }
+
   private async mapReceipt(receipt: GoodsReceipt) {
     const lines = await this.receiptLines.find({
       where: { goodsReceiptId: receipt.id },

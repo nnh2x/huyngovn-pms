@@ -269,9 +269,7 @@ export class PoChangeHistoryService {
       }
     }
 
-    timeline.sort(
-      (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
-    );
+    timeline.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
 
     return {
       purchaseOrderId,

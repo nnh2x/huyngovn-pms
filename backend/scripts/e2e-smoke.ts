@@ -1841,18 +1841,14 @@ async function main(): Promise<void> {
       .get('/api/v1/purchase-orders')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (
-      !poList.body.data?.some((row: { id: string }) => row.id === poId)
-    ) {
+    if (!poList.body.data?.some((row: { id: string }) => row.id === poId)) {
       throw new Error('purchase orders list missing issued PO');
     }
     const supplierPoList = await request(server)
       .get('/api/v1/purchase-orders/mine')
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .expect(200);
-    if (
-      !supplierPoList.body.some((row: { id: string }) => row.id === poId)
-    ) {
+    if (!supplierPoList.body.some((row: { id: string }) => row.id === poId)) {
       throw new Error('supplier PO mine missing issued order');
     }
 
@@ -1915,15 +1911,16 @@ async function main(): Promise<void> {
         ],
       })
       .expect(201);
-  if (amendCreate.body.status !== 'draft' || amendCreate.body.amendmentNumber !== 1) {
+    if (
+      amendCreate.body.status !== 'draft' ||
+      amendCreate.body.amendmentNumber !== 1
+    ) {
       throw new Error('PO amendment draft mismatch');
     }
 
     const amendSubmitKey = `po-amend-submit-${Date.now()}`;
     const amendSubmitted = await request(server)
-      .post(
-        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`,
-      )
+      .post(`/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: amendSubmitKey })
       .expect(201);
@@ -1940,17 +1937,13 @@ async function main(): Promise<void> {
       throw new Error('PO amendment approval inbox task missing');
     }
     await request(server)
-      .post(
-        `/api/v1/approval-instances/tasks/${amendApproveTask.id}/approve`,
-      )
+      .post(`/api/v1/approval-instances/tasks/${amendApproveTask.id}/approve`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: `po-amend-approve-${Date.now()}` })
       .expect(201);
 
     const amendAfterApprove = await request(server)
-      .post(
-        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`,
-      )
+      .post(`/api/v1/purchase-orders/amendments/${amendCreate.body.id}/submit`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: amendSubmitKey })
       .expect(201);
@@ -1969,9 +1962,7 @@ async function main(): Promise<void> {
 
     const amendApplyKey = `po-amend-apply-${Date.now()}`;
     const amendApplied = await request(server)
-      .post(
-        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`,
-      )
+      .post(`/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: amendApplyKey })
       .expect(201);
@@ -1980,9 +1971,7 @@ async function main(): Promise<void> {
     }
 
     await request(server)
-      .post(
-        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`,
-      )
+      .post(`/api/v1/purchase-orders/amendments/${amendCreate.body.id}/apply`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: amendApplyKey })
       .expect(201);
@@ -2021,14 +2010,14 @@ async function main(): Promise<void> {
     }
 
     const amendEvents = await request(server)
-      .get(
-        `/api/v1/purchase-orders/amendments/${amendCreate.body.id}/events`,
-      )
+      .get(`/api/v1/purchase-orders/amendments/${amendCreate.body.id}/events`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     if (
       amendEvents.body.length < 2 ||
-      !amendEvents.body.some((e: { eventType?: string }) => e.eventType === 'submitted')
+      !amendEvents.body.some(
+        (e: { eventType?: string }) => e.eventType === 'submitted',
+      )
     ) {
       throw new Error('PO amendment events mismatch');
     }
@@ -2099,6 +2088,18 @@ async function main(): Promise<void> {
       .expect(201);
     if (grnPosted.body.status !== 'posted' || !grnPosted.body.postedAt) {
       throw new Error('GRN post mismatch');
+    }
+
+    const grnWorkspaceList = await request(server)
+      .get('/api/v1/goods-receipts')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !grnWorkspaceList.body.data?.some(
+        (row: { id: string }) => row.id === grnDraft.body.id,
+      )
+    ) {
+      throw new Error('goods receipts list missing posted GRN');
     }
 
     await request(server)
@@ -2657,6 +2658,7 @@ async function main(): Promise<void> {
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
             'procurement-dashboard',
+            'goods-receipts-list',
           ],
         },
         null,

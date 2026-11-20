@@ -18,12 +18,10 @@ export type PoAmendmentRequestStatus =
   | 'cancelled';
 
 export type PoAmendmentApprovalStatus =
-  | 'none'
-  | 'pending'
-  | 'approved'
-  | 'rejected';
+  'none' | 'pending' | 'approved' | 'rejected';
 
-export type PoAmendmentSupplierStatus = 'none' | 'pending' | 'accepted' | 'rejected';
+export type PoAmendmentSupplierStatus =
+  'none' | 'pending' | 'accepted' | 'rejected';
 
 @Entity({ name: 'po_amendment_requests' })
 @Index(['purchaseOrderId', 'amendmentNumber'], { unique: true })
