@@ -7,7 +7,11 @@ import { SupplierWorkspaceLayout } from './layout/SupplierWorkspaceLayout';
 import { LoginPage } from './pages/LoginPage';
 import { BuyerApprovalsPage } from './pages/buyer/BuyerApprovalsPage';
 import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
-import { BuyerPlaceholderPage } from './pages/buyer/BuyerPlaceholderPage';
+import { BuyerBudgetPage } from './pages/buyer/BuyerBudgetPage';
+import { BuyerReportsPage } from './pages/buyer/BuyerReportsPage';
+import { BuyerSuppliersPage } from './pages/buyer/BuyerSuppliersPage';
+import { BuyerSourcingEventDetailPage } from './pages/buyer/BuyerSourcingEventDetailPage';
+import { BuyerSourcingHubPage } from './pages/buyer/BuyerSourcingHubPage';
 import { BuyerPurchaseRequisitionsPage } from './pages/buyer/BuyerPurchaseRequisitionsPage';
 import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseRequisitionDetailPage';
 import { BuyerSourcingPage } from './pages/buyer/BuyerSourcingPage';
@@ -69,22 +73,28 @@ function AppRoutes() {
               <Route path="approvals" element={<BuyerApprovalsPage />} />
               <Route path="sourcing" element={<BuyerSourcingPage />} />
               <Route
+                path="sourcing/:id"
+                element={<BuyerSourcingEventDetailPage />}
+              />
+              <Route
                 path="supplier-quotations"
                 element={
-                  <BuyerPlaceholderPage
-                    title="Supplier quotations"
-                    description="Compare supplier quotes against RFQ lines."
-                    ticket="PMS-89"
+                  <BuyerSourcingHubPage
+                    kicker="Procurement / Sourcing"
+                    title="Supplier quotation comparison"
+                    description="Pick an event to compare submitted quotes"
+                    defaultTab="quotes"
                   />
                 }
               />
               <Route
                 path="evaluation"
                 element={
-                  <BuyerPlaceholderPage
+                  <BuyerSourcingHubPage
+                    kicker="Procurement / Sourcing"
                     title="Evaluation & award"
-                    description="Scoring matrix and award recommendation."
-                    ticket="PMS-90"
+                    description="Review scored quotes and award status per event"
+                    defaultTab="evaluation"
                   />
                 }
               />
@@ -109,36 +119,9 @@ function AppRoutes() {
                 path="invoice-matching/:id"
                 element={<BuyerSupplierInvoiceDetailPage />}
               />
-              <Route
-                path="budget"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Budget control"
-                    description="Availability, reservations, and ledger."
-                    ticket="PMS-84"
-                  />
-                }
-              />
-              <Route
-                path="reports"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Reports & audit"
-                    description="Posting events and procurement KPI exports."
-                    ticket="PMS-71"
-                  />
-                }
-              />
-              <Route
-                path="suppliers"
-                element={
-                  <BuyerPlaceholderPage
-                    title="Suppliers"
-                    description="Buyer–supplier relationships & registration."
-                    ticket="PMS-84"
-                  />
-                }
-              />
+              <Route path="budget" element={<BuyerBudgetPage />} />
+              <Route path="reports" element={<BuyerReportsPage />} />
+              <Route path="suppliers" element={<BuyerSuppliersPage />} />
             </Route>
           </Route>
           <Route path="supplier" element={<PortalGate portal="supplier" />}>

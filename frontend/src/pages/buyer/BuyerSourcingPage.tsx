@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { listSourcingEvents } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
 import { useMocks } from '../../config/features';
@@ -134,13 +135,16 @@ export function BuyerSourcingPage() {
                 <th>Response deadline</th>
                 <th>Quotations</th>
                 <th>Status</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {filtered.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    <strong>{row.documentNumber}</strong>
+                    <Link to={`/buyer/sourcing/${row.id}`} className="ui-link">
+                      <strong>{row.documentNumber}</strong>
+                    </Link>
                   </td>
                   <td>{row.title}</td>
                   <td>{row.eventType.toUpperCase()}</td>
@@ -154,6 +158,14 @@ export function BuyerSourcingPage() {
                   </td>
                   <td>
                     <Badge status={row.status} />
+                  </td>
+                  <td>
+                    <Link
+                      to={`/buyer/sourcing/${row.id}`}
+                      className="ui-btn ui-btn--ghost"
+                    >
+                      Open
+                    </Link>
                   </td>
                 </tr>
               ))}

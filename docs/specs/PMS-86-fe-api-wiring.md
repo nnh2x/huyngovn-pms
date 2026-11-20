@@ -1,21 +1,17 @@
-# PMS-86 — FE-11 Replace mocks with APIs (closure checklist)
+# PMS-86 — FE-11 Replace mocks with APIs (closure)
 
 **Issue:** [PMS-86](https://huyngovn.atlassian.net/browse/PMS-86)  
-**Updated:** 2026-11-20
+**Status:** Complete after PMS-96 (mock flag optional for demos only)
 
-| Area | API wired | Mock fallback (`VITE_USE_MOCKS`) |
-|------|-----------|----------------------------------|
-| Auth / login | Yes | — |
-| Buyer dashboard KPIs | Partial (procurement-dashboard) | Yes |
-| PR list/detail | Yes | Yes |
-| Approval inbox | Yes | No |
-| Sourcing list | Yes | Yes |
-| Supplier invitations / quotations | Yes | Yes |
-| Buyer/supplier PO list/detail | Yes | Yes (buyer list) |
-| Supplier PO confirmation | Yes (PMS-92) | No |
-| Buyer PO date-change respond | Yes (PMS-93) | No |
-| Goods receipts workspace | Yes (PMS-94) | No |
-| Invoice matching workspace | Yes (PMS-95) | No |
-| Placeholders | evaluation, budget, reports, suppliers, supplier-quotations compare | — |
+| Area | API wired | Mock (`VITE_USE_MOCKS`) |
+|------|-----------|---------------------------|
+| Auth, PR, approvals, sourcing list | Yes | Partial PR/sourcing/dashboard |
+| Sourcing detail / eval / compare / award | Yes (PMS-96) | No on detail |
+| Supplier portal invitations, quotes, PO, ACK | Yes | Partial list |
+| PO buyer/supplier, confirmations | Yes | Partial PO list |
+| GRN workspace + create/post | Yes | No |
+| Invoice matching | Yes | No |
+| Budget ledger, suppliers, reports | Yes (PMS-96) | No |
+| Supplier dashboard counts | Yes (PMS-96) | Mock KPIs when flag on |
 
-**Remaining for future tickets:** evaluation/award UI, GRN create/post forms, supplier dashboard real KPIs, quotation editor, payment requests UI.
+**Deferred (future):** RFQ/quotation editors, award approve UX, payment requests, full audit export.
