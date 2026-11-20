@@ -16,7 +16,7 @@
 
 ## Việc tiếp theo (gợi ý)
 
-1. **PMS-102** — Codex: Ant Design redesign — **đọc full prompt** `docs/specs/PMS-102-fe-ant-design-redesign.md` + `docs/CODEX-PMS-102-ANT-DESIGN.md`.
+1. **PMS-102** — Codex: Ant Design — **`PMS-102-design-foundation.md`** (layout/tokens/routes) + master prompt + `CODEX-PMS-102-ANT-DESIGN.md`.
 2. Postgres local: `npm run db:up` rồi `npm run db:migrate`.
 3. Hardening: email/push notifications, preferences, perf tests (ngoài scope PMS-106).
 

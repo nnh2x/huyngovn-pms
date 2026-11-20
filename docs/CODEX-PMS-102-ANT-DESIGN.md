@@ -2,12 +2,16 @@
 
 **Owner:** Codex · **Chỉ** `frontend/` (không sửa `backend/`).  
 **Jira:** [PMS-102](https://huyngovn.atlassian.net/browse/PMS-102)  
-**Spec đầy đủ (MASTER PROMPT nguyên văn):** [`docs/specs/PMS-102-fe-ant-design-redesign.md`](./specs/PMS-102-fe-ant-design-redesign.md)
+**Đọc theo thứ tự:**
+
+1. **[`docs/specs/PMS-102-design-foundation.md`](./specs/PMS-102-design-foundation.md)** — layout, token map, route table, templates (ưu tiên)
+2. [`docs/specs/PMS-102-fe-ant-design-redesign.md`](./specs/PMS-102-fe-ant-design-redesign.md) — tóm tắt VI + MASTER PROMPT §1–§15
+3. [`docs/design/FIGMA.md`](./design/FIGMA.md) — frame `18:424`
 
 ## Trước khi bắt đầu
 
 1. `git checkout main && git pull origin main`
-2. Đọc **toàn bộ** file spec trên (§1–§15 + Additional Execution Directive).
+2. Đọc **foundation** trước, rồi **toàn bộ** master prompt trong file spec.
 3. `npm run jira:show -- PMS-102`
 4. Một PR FE mở tại một thời điểm — `gh pr list --state open`
 5. `npm run build -w frontend` sau mỗi phase.
@@ -47,8 +51,10 @@ Output Phase 1: commit `docs/specs/PMS-102-phase-1-audit.md` (findings + priorit
 Repo: /Users/huy.ngo/Documents/Project/huyngovn-pms
 Jira: PMS-102 — npm run jira:show -- PMS-102
 
-BẮT BUỘC ĐỌC TRƯỚC KHI CODE (toàn bộ master prompt, không tóm tắt):
+BẮT BUỘC ĐỌC TRƯỚC KHI CODE:
+  docs/specs/PMS-102-design-foundation.md   ← layout, tokens, route, templates
   docs/specs/PMS-102-fe-ant-design-redesign.md
+  docs/design/FIGMA.md (node 18:424)
   docs/CODEX-PMS-102-ANT-DESIGN.md
 
 Lane: CHỈ frontend/. Không sửa backend/, migration, API Nest.

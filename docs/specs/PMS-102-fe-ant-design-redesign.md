@@ -2,17 +2,46 @@
 
 **Issue:** [PMS-102](https://huyngovn.atlassian.net/browse/PMS-102)  
 **Title:** FE-27 | Enterprise React + Ant Design 5 UI/UX redesign  
-**Owner lane:** **Codex** (`frontend/` only)  
-**Canonical prompt:** **toàn bộ document này** (Jira chỉ RTM + link)
+**Owner lane:** **Codex** (`frontend/` only)
 
-> `docs/specs/PMS-102-sourcing-lifecycle-fe.md` là snapshot branch cũ — **không** phải ticket Jira PMS-102.
+> File này ~480 dòng: **đầu = spec vận hành (tiếng Việt)**, **cuối = MASTER PROMPT tiếng Anh**.  
+> `PMS-102-sourcing-lifecycle-fe.md` là snapshot cũ — **không** phải ticket này.
+
+---
+
+## Tóm tắt điều hành (đọc trước)
+
+**Mục tiêu:** Đổi UI sang **Ant Design 5** nhất quán, **giữ** toàn bộ API `frontend/src/api/*`, auth, route, nghiệp vụ.
+
+**Nguồn thiết kế:** **Figma frame 18:424** + màu/spacing trong `frontend/src/styles/tokens.css` — không dùng theme Ant mặc định xanh.
+
+**Deliverable theo phase:**
+
+| Phase | Kết quả cụ thể |
+|-------|----------------|
+| 1 | File audit: bảng route, pain points, ưu tiên H/M/L |
+| 2 | `antd` + `antd-theme.ts` map token § foundation |
+| 3 | Shell: Sider 238px/64px, Header, PageContainer 24px padding |
+| 4 | Từng nhóm màn theo template List/Detail/Form/Dashboard/Master |
+| 5 | `npm run build -w frontend` + smoke buyer/supplier |
+
+**Đọc bắt buộc (layout & template — không chỉ master prompt):**
+
+1. **[`PMS-102-design-foundation.md`](./PMS-102-design-foundation.md)** — bố cục, map token Ant, ma trận component, bảng route, icon  
+2. [`docs/design/FIGMA.md`](../design/FIGMA.md) — file key, MCP  
+3. [`CODEX-PMS-102-ANT-DESIGN.md`](../CODEX-PMS-102-ANT-DESIGN.md) — prompt copy-paste  
+
+---
 
 ## RTM
 
 | Artifact | Location |
 |----------|----------|
-| Master prompt | § MASTER PROMPT bên dưới |
-| Codex copy-paste | `docs/CODEX-PMS-102-ANT-DESIGN.md` |
+| **Design foundation (layout/tokens)** | **`docs/specs/PMS-102-design-foundation.md`** |
+| Figma | `docs/design/FIGMA.md` · frame `18:424` |
+| Master prompt (kỹ thuật) | § MASTER PROMPT bên dưới |
+| Codex lane | `docs/CODEX-PMS-102-ANT-DESIGN.md` |
+| Phase 1 output | `docs/specs/PMS-102-phase-1-audit.md` (Codex tạo) |
 | Code | `frontend/src/` |
 | APIs | `frontend/src/api/*` — **không đổi contract** |
 
