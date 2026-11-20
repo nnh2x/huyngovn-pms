@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { listItems } from '../../api/items';
 import {
   getPurchaseRequisition,
   submitPurchaseRequisition,
 } from '../../api/purchase-requisitions';
+import type { ItemMaster } from '../../types/item';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -28,6 +30,14 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitBusy, setSubmitBusy] = useState(false);
+  const [catalog, setCatalog] = useState<ItemMaster[]>([]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void listItems(session.token)
+      .then(setCatalog)
+      .catch(() => setCatalog([]));
+  }, [session?.token]);
 
   useEffect(() => {
     if (!session?.token || !id) return;
@@ -154,20 +164,31 @@ export function BuyerPurchaseRequisitionDetailPage() {
           <thead>
             <tr>
               <th>#</th>
+              <th>Item</th>
               <th>Số lượng</th>
               <th>Đơn giá</th>
               <th>Thành tiền</th>
             </tr>
           </thead>
           <tbody>
-            {pr.lines.map((line) => (
+            {pr.lines.map((line) => {
+              const item = catalog.find((i) => i.id === line.itemMasterId);
+              return (
               <tr key={line.id}>
                 <td>{line.lineNumber}</td>
+                <td className="ui-muted">
+                  {item
+                    ? `${item.itemCode} — ${item.name}`
+                    : line.itemMasterId
+                      ? `${line.itemMasterId.slice(0, 8)}…`
+                      : '—'}
+                </td>
                 <td>{line.quantity ?? '—'}</td>
                 <td>{line.unitPrice ? formatMoney(line.unitPrice) : '—'}</td>
                 <td>{formatMoney(line.amount)}</td>
               </tr>
-            ))}
+            );
+            })}
           </tbody>
         </table>
         </div>

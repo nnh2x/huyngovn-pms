@@ -41,6 +41,7 @@ export type CreatePurchaseRequisitionBody = {
     budgetAccountId: string;
     amount: string;
     description?: string;
+    itemMasterId?: string;
   }[];
 };
 

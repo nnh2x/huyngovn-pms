@@ -57,6 +57,12 @@ export function navForPortal(portal: PortalRole): NavItem[] {
       group: 'WORKSPACE',
       icon: '▧',
     },
+    {
+      to: '/buyer/items',
+      label: 'Item catalog',
+      group: 'MASTER DATA',
+      icon: '▦',
+    },
     { to: '/buyer/budget', label: 'Budget control', group: 'WORKSPACE', icon: '◎' },
     {
       to: '/buyer/reports',
