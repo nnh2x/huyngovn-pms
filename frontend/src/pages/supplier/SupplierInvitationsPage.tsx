@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   acceptSourcingInvitation,
   declineSourcingInvitation,
@@ -143,6 +144,13 @@ export function SupplierInvitationsPage() {
                           Decline
                         </button>
                       </div>
+                    ) : row.status === 'accepted' ? (
+                      <Link
+                        to={`/supplier/quotations/new?invitationId=${row.id}`}
+                        className="ui-btn ui-btn--primary"
+                      >
+                        Create quotation
+                      </Link>
                     ) : (
                       <span className="ui-muted">—</span>
                     )}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   listMySupplierQuotations,
   submitSupplierQuotation,
@@ -82,9 +83,9 @@ export function SupplierQuotationsPage() {
         title="Quotations"
         description="Draft, submit, and track quotation versions for accepted invitations"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" disabled>
-            New quotation
-          </button>
+          <Link to="/supplier/invitations" className="ui-btn ui-btn--primary">
+            From invitations
+          </Link>
         }
       />
 
@@ -119,16 +120,24 @@ export function SupplierQuotationsPage() {
                     <Badge status={row.status} />
                   </td>
                   <td>
-                    {row.status === 'draft' && !useMocks ? (
-                      <button
-                        type="button"
-                        className="ui-btn ui-btn--primary"
-                        disabled={busyId === row.id}
-                        onClick={() => void submit(row.id)}
+                    <div className="approval-inbox__actions">
+                      <Link
+                        to={`/supplier/quotations/${row.id}`}
+                        className="ui-btn ui-btn--ghost"
                       >
-                        Submit
-                      </button>
-                    ) : null}
+                        Open
+                      </Link>
+                      {row.status === 'draft' && !useMocks ? (
+                        <button
+                          type="button"
+                          className="ui-btn ui-btn--primary"
+                          disabled={busyId === row.id}
+                          onClick={() => void submit(row.id)}
+                        >
+                          Submit
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -137,8 +146,8 @@ export function SupplierQuotationsPage() {
         </div>
         {!loading && rows.length === 0 ? (
           <p className="ui-muted">
-            No quotations yet. Accept an invitation, then create a quote via API
-            (editor UI in a follow-up ticket).
+            No quotations yet. Accept an invitation, then create a quote from
+            the invitations inbox.
           </p>
         ) : null}
       </section>

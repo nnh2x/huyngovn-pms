@@ -44,6 +44,15 @@ export class SourcingEventInvitationsController {
     return this.invitations.supplierInbox(user);
   }
 
+  @Get('sourcing-event-invitations/:id/quote-form')
+  @Roles('supplier')
+  quoteForm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.invitations.quoteFormContext(id, user);
+  }
+
   @Post('sourcing-event-invitations/:id/accept')
   @Roles('supplier')
   accept(

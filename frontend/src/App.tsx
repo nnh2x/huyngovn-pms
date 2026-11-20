@@ -14,6 +14,7 @@ import { BuyerSourcingEventDetailPage } from './pages/buyer/BuyerSourcingEventDe
 import { BuyerSourcingHubPage } from './pages/buyer/BuyerSourcingHubPage';
 import { BuyerPurchaseRequisitionsPage } from './pages/buyer/BuyerPurchaseRequisitionsPage';
 import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseRequisitionDetailPage';
+import { BuyerCreateRfqPage } from './pages/buyer/BuyerCreateRfqPage';
 import { BuyerSourcingPage } from './pages/buyer/BuyerSourcingPage';
 import { BuyerPurchaseOrdersPage } from './pages/buyer/BuyerPurchaseOrdersPage';
 import { BuyerPurchaseOrderDetailPage } from './pages/buyer/BuyerPurchaseOrderDetailPage';
@@ -23,6 +24,7 @@ import { BuyerInvoiceMatchingPage } from './pages/buyer/BuyerInvoiceMatchingPage
 import { BuyerSupplierInvoiceDetailPage } from './pages/buyer/BuyerSupplierInvoiceDetailPage';
 import { SupplierDashboardPage } from './pages/supplier/SupplierDashboardPage';
 import { SupplierInvitationsPage } from './pages/supplier/SupplierInvitationsPage';
+import { SupplierQuotationEditorPage } from './pages/supplier/SupplierQuotationEditorPage';
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
 import { SupplierPurchaseOrdersPage } from './pages/supplier/SupplierPurchaseOrdersPage';
 import { SupplierPurchaseOrderDetailPage } from './pages/supplier/SupplierPurchaseOrderDetailPage';
@@ -72,6 +74,7 @@ function AppRoutes() {
               />
               <Route path="approvals" element={<BuyerApprovalsPage />} />
               <Route path="sourcing" element={<BuyerSourcingPage />} />
+              <Route path="sourcing/new" element={<BuyerCreateRfqPage />} />
               <Route
                 path="sourcing/:id"
                 element={<BuyerSourcingEventDetailPage />}
@@ -129,6 +132,10 @@ function AppRoutes() {
               <Route path="dashboard" element={<SupplierDashboardPage />} />
               <Route path="invitations" element={<SupplierInvitationsPage />} />
               <Route path="quotations" element={<SupplierQuotationsPage />} />
+              <Route
+                path="quotations/:id"
+                element={<SupplierQuotationEditorPage />}
+              />
               <Route
                 path="purchase-orders"
                 element={<SupplierPurchaseOrdersPage />}
