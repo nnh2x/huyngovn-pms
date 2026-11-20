@@ -86,6 +86,9 @@ import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.
 import { SupplierQuotationsModule } from './modules/supplier-quotations/supplier-quotations.module';
 import { SupplierQuotation } from './database/entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './database/entities/supplier-quotation-line.entity';
+import { SupplierQuotationClarification } from './database/entities/supplier-quotation-clarification.entity';
+import { SupplierQuotationVersion } from './database/entities/supplier-quotation-version.entity';
+import { SupplierQuotationVersionLine } from './database/entities/supplier-quotation-version-line.entity';
 import { SourcingEvent } from './database/entities/sourcing-event.entity';
 import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
 import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
@@ -173,6 +176,9 @@ import { SourcingEventSupplierInvitation } from './database/entities/sourcing-ev
               SourcingEventSupplierInvitation,
               SupplierQuotation,
               SupplierQuotationLine,
+              SupplierQuotationClarification,
+              SupplierQuotationVersion,
+              SupplierQuotationVersionLine,
             ],
             synchronize: true,
             dropSchema: true,
