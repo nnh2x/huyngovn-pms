@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
+import { ListSourcingEventsQueryDto } from './dto/list-sourcing-events-query.dto';
 import {
   ApproveSourcingAwardDto,
   UpsertSourcingAwardDto,
@@ -45,6 +46,15 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.create(dto, user);
+  }
+
+  @Get()
+  @Roles('buyer', 'platform_admin')
+  list(
+    @Query() query: ListSourcingEventsQueryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.list(user, query.page ?? 1, query.limit ?? 20);
   }
 
   @Get('eligible-lines')

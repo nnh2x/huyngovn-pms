@@ -232,6 +232,27 @@ export class SourcingEventsService {
     return this.get(createdId, user);
   }
 
+  async list(
+    user: RequestUser,
+    page = 1,
+    limit = 20,
+  ): Promise<{
+    data: SourcingEvent[];
+    meta: { total: number; page: number; limit: number };
+  }> {
+    const tenantId = this.requireTenant(user);
+    if (user.role !== 'buyer' && user.role !== 'platform_admin') {
+      throw new ForbiddenException();
+    }
+    const [data, total] = await this.events.findAndCount({
+      where: { tenantId },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return { data, meta: { total, page, limit } };
+  }
+
   async openQuotations(eventId: string, user: RequestUser) {
     const tenantId = this.requireTenant(user);
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {

@@ -152,6 +152,24 @@ export class SupplierQuotationsService {
     return { lineTotals, totalAmount };
   }
 
+  async listMine(user: RequestUser) {
+    const supplierTenantId = this.requireSupplier(user);
+    const rows = await this.quotations.find({
+      where: { supplierTenantId },
+      order: { updatedAt: 'DESC' },
+      take: 100,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      documentNumber: row.documentNumber,
+      sourcingEventId: row.sourcingEventId,
+      status: row.status,
+      totalAmount: asMoney(row.totalAmount),
+      revisionNumber: row.revisionNumber,
+      updatedAt: row.updatedAt,
+    }));
+  }
+
   async create(dto: CreateSupplierQuotationDto, user: RequestUser) {
     const supplierTenantId = this.requireSupplier(user);
 
