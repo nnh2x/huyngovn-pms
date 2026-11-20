@@ -93,6 +93,8 @@ import { SourcingEvent } from './database/entities/sourcing-event.entity';
 import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
 import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
 import { SourcingEventSupplierInvitation } from './database/entities/sourcing-event-supplier-invitation.entity';
+import { SourcingEvaluationCriterion } from './database/entities/sourcing-evaluation-criterion.entity';
+import { SupplierQuotationEvaluationScore } from './database/entities/supplier-quotation-evaluation-score.entity';
 
 @Module({
   imports: [
@@ -174,6 +176,8 @@ import { SourcingEventSupplierInvitation } from './database/entities/sourcing-ev
               SourcingEventLine,
               SourcingEventAttachment,
               SourcingEventSupplierInvitation,
+              SourcingEvaluationCriterion,
+              SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
               SupplierQuotationClarification,

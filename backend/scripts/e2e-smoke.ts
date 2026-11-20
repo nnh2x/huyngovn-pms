@@ -1493,6 +1493,52 @@ async function main(): Promise<void> {
     }
 
     await request(server)
+      .put(`/api/v1/sourcing-events/${sourcing.body.id}/evaluation-criteria`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        criteria: [
+          {
+            criterionKey: 'price',
+            label: 'Price competitiveness',
+            weightPercent: '60.00',
+          },
+          {
+            criterionKey: 'lead_time',
+            label: 'Lead time',
+            weightPercent: '40.00',
+          },
+        ],
+      })
+      .expect(200);
+
+    const scored = await request(server)
+      .put(
+        `/api/v1/sourcing-events/${sourcing.body.id}/quotations/${quote.body.id}/evaluation-scores`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scores: [
+          { criterionKey: 'price', score: '80.00' },
+          { criterionKey: 'lead_time', score: '50.00' },
+        ],
+      })
+      .expect(200);
+    if (scored.body.weightedTotal !== '68.00') {
+      throw new Error('weighted evaluation total mismatch');
+    }
+
+    const rankings = await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/evaluation-results`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !Array.isArray(rankings.body) ||
+      rankings.body[0]?.weightedTotal !== '68.00'
+    ) {
+      throw new Error('evaluation results missing ranked quote');
+    }
+
+    await request(server)
       .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .send({ idempotencyKey: submitQuoteKey })

@@ -8,10 +8,14 @@ import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
+import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-evaluation-criterion.entity';
+import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
+import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
 import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
+import { SourcingEvaluationService } from './sourcing-evaluation.service';
 import { SourcingEventsService } from './sourcing-events.service';
 
 @Module({
@@ -25,10 +29,17 @@ import { SourcingEventsService } from './sourcing-events.service';
       StoredDocument,
       BuyerSupplierRelationship,
       SourcingEventSupplierInvitation,
+      SourcingEvaluationCriterion,
+      SupplierQuotation,
+      SupplierQuotationEvaluationScore,
     ]),
     CommonServicesModule,
   ],
   controllers: [SourcingEventsController, SourcingEventInvitationsController],
-  providers: [SourcingEventsService, SourcingEventInvitationsService],
+  providers: [
+    SourcingEventsService,
+    SourcingEventInvitationsService,
+    SourcingEvaluationService,
+  ],
 })
 export class SourcingEventsModule {}
