@@ -18,4 +18,6 @@
 
 **PMS-102:** Invite suppliers, open quotations, PO from award on event detail.
 
-**Still optional:** RFQ attachments, evaluation scoring UI, quotation revise/clarifications, GRN create-from-list button.
+**PMS-103:** PR create wizard + GRN compose from issued PO list.
+
+**Still optional:** RFQ attachments, evaluation scoring UI, quotation revise/clarifications, PR date-range export chips.

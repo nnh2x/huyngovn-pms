@@ -12,6 +12,8 @@ import { BuyerReportsPage } from './pages/buyer/BuyerReportsPage';
 import { BuyerSuppliersPage } from './pages/buyer/BuyerSuppliersPage';
 import { BuyerSourcingEventDetailPage } from './pages/buyer/BuyerSourcingEventDetailPage';
 import { BuyerSourcingHubPage } from './pages/buyer/BuyerSourcingHubPage';
+import { BuyerCreateGrnPage } from './pages/buyer/BuyerCreateGrnPage';
+import { BuyerCreatePurchaseRequisitionPage } from './pages/buyer/BuyerCreatePurchaseRequisitionPage';
 import { BuyerPurchaseRequisitionsPage } from './pages/buyer/BuyerPurchaseRequisitionsPage';
 import { BuyerPurchaseRequisitionDetailPage } from './pages/buyer/BuyerPurchaseRequisitionDetailPage';
 import { BuyerCreateRfqPage } from './pages/buyer/BuyerCreateRfqPage';
@@ -69,6 +71,10 @@ function AppRoutes() {
                 element={<BuyerPurchaseRequisitionsPage />}
               />
               <Route
+                path="purchase-requisitions/new"
+                element={<BuyerCreatePurchaseRequisitionPage />}
+              />
+              <Route
                 path="purchase-requisitions/:id"
                 element={<BuyerPurchaseRequisitionDetailPage />}
               />
@@ -110,6 +116,7 @@ function AppRoutes() {
                 element={<BuyerPurchaseOrderDetailPage />}
               />
               <Route path="goods-receipts" element={<BuyerGoodsReceiptsPage />} />
+              <Route path="goods-receipts/new" element={<BuyerCreateGrnPage />} />
               <Route
                 path="goods-receipts/:id"
                 element={<BuyerGoodsReceiptDetailPage />}

@@ -31,3 +31,37 @@ export function getPurchaseRequisition(
 ): Promise<PurchaseRequisitionDetail> {
   return apiFetch(`/purchase-requisitions/${id}`, { token });
 }
+
+export type CreatePurchaseRequisitionBody = {
+  fiscalPeriodId: string;
+  title?: string;
+  notes?: string;
+  lines: {
+    lineNumber: number;
+    budgetAccountId: string;
+    amount: string;
+    description?: string;
+  }[];
+};
+
+export function createPurchaseRequisition(
+  token: string,
+  body: CreatePurchaseRequisitionBody,
+): Promise<PurchaseRequisitionDetail> {
+  return apiFetch('/purchase-requisitions', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function submitPurchaseRequisition(
+  token: string,
+  id: string,
+): Promise<PurchaseRequisitionDetail> {
+  return apiFetch(`/purchase-requisitions/${id}/submit`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
+  });
+}

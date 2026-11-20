@@ -141,9 +141,12 @@ export function BuyerPurchaseRequisitionsPage() {
         title="Purchase requisitions"
         description="Create, track and amend requests with line-level budget allocation"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" disabled>
+          <Link
+            to="/buyer/purchase-requisitions/new"
+            className="ui-btn ui-btn--primary"
+          >
             Create requisition
-          </button>
+          </Link>
         }
       />
 

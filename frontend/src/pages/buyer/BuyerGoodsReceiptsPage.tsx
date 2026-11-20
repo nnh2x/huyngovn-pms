@@ -52,9 +52,9 @@ export function BuyerGoodsReceiptsPage() {
         title="Goods receipts"
         description="GRNs posted against purchase orders — open a row for lines and status"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" disabled>
+          <Link to="/buyer/goods-receipts/new" className="ui-btn ui-btn--primary">
             Create GRN
-          </button>
+          </Link>
         }
       />
 
