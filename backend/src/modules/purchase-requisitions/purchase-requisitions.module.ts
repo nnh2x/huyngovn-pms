@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
@@ -17,6 +18,7 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
       PurchaseRequisitionLine,
       PrBudgetReservation,
       BudgetAccount,
+      CostCenterOrgUnit,
       FiscalPeriod,
       BudgetLedgerEntry,
     ]),

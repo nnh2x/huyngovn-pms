@@ -515,6 +515,32 @@ async function main(): Promise<void> {
       throw new Error('PR available amount mismatch');
     }
 
+    const prList = await request(server)
+      .get('/api/v1/purchase-requisitions?status=submitted&limit=50')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const listRow = prList.body.data.find(
+      (row: { id: string }) => row.id === pr.body.id,
+    );
+    if (
+      !listRow ||
+      listRow.budgetStatus !== 'reserved' ||
+      String(listRow.totalAmount) !== '1500.00'
+    ) {
+      throw new Error('PR list totals or budget status mismatch');
+    }
+    const prSearch = await request(server)
+      .get(
+        `/api/v1/purchase-requisitions?q=${encodeURIComponent(pr.body.documentNumber.slice(0, 5))}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !prSearch.body.data.some((row: { id: string }) => row.id === pr.body.id)
+    ) {
+      throw new Error('PR search by document number failed');
+    }
+
     await request(server)
       .post(`/api/v1/purchase-requisitions/${pr.body.id}/submit`)
       .set('Authorization', `Bearer ${token}`)
@@ -1325,6 +1351,7 @@ async function main(): Promise<void> {
             'budget-allocation',
             'budget-availability',
             'pr-budget-reserve',
+            'pr-list-search',
             'po-budget-commit',
             'budget-consumption',
             'budget-release',

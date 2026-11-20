@@ -15,7 +15,13 @@ import {
   parseMoney,
   subMoney,
 } from '../../common/money';
+import {
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
@@ -30,7 +36,12 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import type { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requisition-lines.dto';
+import type { ListPurchaseRequisitionsQueryDto } from './dto/list-purchase-requisitions-query.dto';
 import type { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
+import {
+  derivePrListBudgetStatus,
+  type PrListBudgetStatus,
+} from './pr-budget-status';
 import {
   canReserveAmount,
   releaseReserveAmount,
@@ -44,6 +55,18 @@ const TERMINAL: PurchaseRequisitionStatus[] = [
 ];
 
 type LineInput = CreatePurchaseRequisitionDto['lines'][number];
+
+export type PurchaseRequisitionListItem = {
+  id: string;
+  documentNumber: string;
+  status: PurchaseRequisitionStatus;
+  fiscalPeriodId: string;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+  totalAmount: string;
+  budgetStatus: PrListBudgetStatus;
+};
 
 @Injectable()
 export class PurchaseRequisitionsService {
@@ -108,6 +131,127 @@ export class PurchaseRequisitionsService {
     });
 
     return this.get(pr.id, user);
+  }
+
+  async list(
+    query: ListPurchaseRequisitionsQueryDto,
+    user: RequestUser,
+  ): Promise<PaginatedResult<PurchaseRequisitionListItem>> {
+    const tenantId = this.requireTenant(user);
+    const { skip, take, page, limit } = paginationSkipTake(query);
+
+    const qb = this.prs
+      .createQueryBuilder('pr')
+      .where('pr.tenantId = :tenantId', { tenantId });
+
+    if (query.status) {
+      qb.andWhere('pr.status = :status', { status: query.status });
+    }
+    if (query.requesterUserId) {
+      qb.andWhere('pr.createdByUserId = :requesterUserId', {
+        requesterUserId: query.requesterUserId,
+      });
+    }
+    if (query.createdFrom) {
+      qb.andWhere('pr.createdAt >= :createdFrom', {
+        createdFrom: new Date(query.createdFrom),
+      });
+    }
+    if (query.createdTo) {
+      qb.andWhere('pr.createdAt <= :createdTo', {
+        createdTo: new Date(query.createdTo),
+      });
+    }
+    if (query.q) {
+      const pattern = `%${query.q}%`;
+      if (this.dataSource.options.type === 'postgres') {
+        qb.andWhere('pr.documentNumber ILIKE :q', { q: pattern });
+      } else {
+        qb.andWhere('LOWER(pr.documentNumber) LIKE LOWER(:q)', { q: pattern });
+      }
+    }
+    if (query.orgUnitId) {
+      qb.andWhere((existsQb) => {
+        const sub = existsQb
+          .subQuery()
+          .select('1')
+          .from(PurchaseRequisitionLine, 'line')
+          .innerJoin(BudgetAccount, 'ba', 'ba.id = line.budgetAccountId')
+          .innerJoin(
+            CostCenterOrgUnit,
+            'ccou',
+            'ccou.costCenterId = ba.costCenterId',
+          )
+          .where('line.purchaseRequisitionId = pr.id')
+          .andWhere('ccou.orgUnitId = :orgUnitId', {
+            orgUnitId: query.orgUnitId,
+          })
+          .getQuery();
+        return `EXISTS ${sub}`;
+      });
+    }
+
+    qb.orderBy('pr.createdAt', 'DESC').skip(skip).take(take);
+
+    const [rows, total] = await qb.getManyAndCount();
+    if (rows.length === 0) {
+      return toPaginatedResult([], total, page, limit);
+    }
+
+    const ids = rows.map((row) => row.id);
+    const lineTotals = await this.lines
+      .createQueryBuilder('line')
+      .select('line.purchaseRequisitionId', 'prId')
+      .addSelect('SUM(line.amount)', 'totalAmount')
+      .where('line.purchaseRequisitionId IN (:...ids)', { ids })
+      .groupBy('line.purchaseRequisitionId')
+      .getRawMany<{ prId: string; totalAmount: string }>();
+
+    const reservationStats = await this.reservations
+      .createQueryBuilder('res')
+      .select('res.purchaseRequisitionId', 'prId')
+      .addSelect(
+        `SUM(CASE WHEN res.status = 'active' THEN 1 ELSE 0 END)`,
+        'activeCount',
+      )
+      .addSelect('COUNT(*)', 'totalCount')
+      .where('res.purchaseRequisitionId IN (:...ids)', { ids })
+      .groupBy('res.purchaseRequisitionId')
+      .getRawMany<{ prId: string; activeCount: string; totalCount: string }>();
+
+    const totalByPr = new Map(
+      lineTotals.map((row) => [row.prId, asMoney(row.totalAmount ?? '0')]),
+    );
+    const resByPr = new Map(
+      reservationStats.map((row) => [
+        row.prId,
+        {
+          active: Number(row.activeCount ?? 0),
+          total: Number(row.totalCount ?? 0),
+        },
+      ]),
+    );
+
+    const data: PurchaseRequisitionListItem[] = rows.map((pr) => {
+      const stats = resByPr.get(pr.id) ?? { active: 0, total: 0 };
+      return {
+        id: pr.id,
+        documentNumber: pr.documentNumber,
+        status: pr.status,
+        fiscalPeriodId: pr.fiscalPeriodId,
+        createdByUserId: pr.createdByUserId,
+        createdAt: pr.createdAt,
+        updatedAt: pr.updatedAt,
+        totalAmount: totalByPr.get(pr.id) ?? '0.00',
+        budgetStatus: derivePrListBudgetStatus(
+          pr.status,
+          stats.active,
+          stats.total,
+        ),
+      };
+    });
+
+    return toPaginatedResult(data, total, page, limit);
   }
 
   async get(id: string, user: RequestUser) {
