@@ -23,6 +23,7 @@ import {
 import { CreateDeliveryShipmentDto } from './dto/create-delivery-shipment.dto';
 import { CreateGoodsReceiptDto } from './dto/create-goods-receipt.dto';
 import { GoodsReceiptsService } from './goods-receipts.service';
+import { GoodsReturnsService } from './goods-returns.service';
 import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrderConfirmationService } from './purchase-order-confirmation.service';
 import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
@@ -39,6 +40,7 @@ export class PurchaseOrdersController {
     private readonly confirmation: PurchaseOrderConfirmationService,
     private readonly deliveryShipments: PoDeliveryShipmentsService,
     private readonly goodsReceipts: GoodsReceiptsService,
+    private readonly goodsReturns: GoodsReturnsService,
   ) {}
 
   @Get(':id')
@@ -163,5 +165,14 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.goodsReceipts.listForPurchaseOrder(id, user);
+  }
+
+  @Get(':id/goods-returns')
+  @Roles('buyer', 'platform_admin')
+  listGoodsReturns(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.goodsReturns.listForPurchaseOrder(id, user);
   }
 }

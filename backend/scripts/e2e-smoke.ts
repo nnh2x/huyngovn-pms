@@ -1915,6 +1915,64 @@ async function main(): Promise<void> {
       .send({ idempotencyKey: grnPostKey })
       .expect(201);
 
+    const grnLineA = grnPosted.body.lines[0];
+    if (!grnLineA?.id) throw new Error('GRN line missing for return');
+    const rtnCreateKey = `rtn-create-${Date.now()}`;
+    const rtnDraft = await request(server)
+      .post(`/api/v1/goods-receipts/${grnDraft.body.id}/goods-returns`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: rtnCreateKey,
+        reason: 'E2E partial return',
+        lines: [
+          { goodsReceiptLineId: grnLineA.id, quantityReturned: '0.5000' },
+        ],
+      })
+      .expect(201);
+
+    const rtnSubmitKey = `rtn-submit-${Date.now()}`;
+    const rtnSubmitted = await request(server)
+      .post(`/api/v1/goods-returns/${rtnDraft.body.id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: rtnSubmitKey })
+      .expect(201);
+    if (rtnSubmitted.body.status !== 'submitted') {
+      throw new Error('goods return submit mismatch');
+    }
+
+    const supRtnKey = `rtn-sup-${Date.now()}`;
+    await request(server)
+      .post(`/api/v1/goods-returns/${rtnDraft.body.id}/supplier-response`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        idempotencyKey: supRtnKey,
+        action: 'accept',
+        creditNoteReference: 'CN-E2E-1',
+      })
+      .expect(201);
+
+    const rtnEvents = await request(server)
+      .get(`/api/v1/goods-returns/${rtnDraft.body.id}/events`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      rtnEvents.body.length !== 1 ||
+      rtnEvents.body[0].eventType !== 'supplier_accept'
+    ) {
+      throw new Error('goods return events mismatch');
+    }
+
+    await request(server)
+      .post(`/api/v1/goods-receipts/${grnDraft.body.id}/goods-returns`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        idempotencyKey: `rtn-over-${Date.now()}`,
+        lines: [
+          { goodsReceiptLineId: grnLineA.id, quantityReturned: '0.6000' },
+        ],
+      })
+      .expect(400);
+
     await request(server)
       .post(`/api/v1/purchase-orders/${poId}/goods-receipts`)
       .set('Authorization', `Bearer ${token}`)

@@ -105,6 +105,9 @@ import { PurchaseOrderIssuedVersion } from './database/entities/purchase-order-i
 import { PurchaseOrderIssuedVersionLine } from './database/entities/purchase-order-issued-version-line.entity';
 import { GoodsReceiptLine } from './database/entities/goods-receipt-line.entity';
 import { GoodsReceipt } from './database/entities/goods-receipt.entity';
+import { GoodsReturnEvent } from './database/entities/goods-return-event.entity';
+import { GoodsReturnLine } from './database/entities/goods-return-line.entity';
+import { GoodsReturn } from './database/entities/goods-return.entity';
 import { PoDeliveryShipmentLine } from './database/entities/po-delivery-shipment-line.entity';
 import { PoDeliveryShipment } from './database/entities/po-delivery-shipment.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
@@ -202,6 +205,9 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               PoDeliveryShipmentLine,
               GoodsReceipt,
               GoodsReceiptLine,
+              GoodsReturn,
+              GoodsReturnLine,
+              GoodsReturnEvent,
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
