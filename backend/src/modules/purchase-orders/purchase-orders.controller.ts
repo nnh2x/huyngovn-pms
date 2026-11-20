@@ -30,6 +30,12 @@ import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.servic
 import { CreateSupplierInvoiceDto } from '../supplier-invoices/dto/create-supplier-invoice.dto';
 import { SupplierInvoicesService } from '../supplier-invoices/supplier-invoices.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import {
+  CancelPurchaseOrderDto,
+  CreatePoAmendmentDto,
+} from './dto/create-po-amendment.dto';
+import { PoAmendmentsService } from './po-amendments.service';
+import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
 
 @ApiTags('purchase-orders')
 @ApiBearerAuth()
@@ -44,6 +50,8 @@ export class PurchaseOrdersController {
     private readonly goodsReceipts: GoodsReceiptsService,
     private readonly goodsReturns: GoodsReturnsService,
     private readonly supplierInvoices: SupplierInvoicesService,
+    private readonly poAmendments: PoAmendmentsService,
+    private readonly poCancellation: PurchaseOrderCancellationService,
   ) {}
 
   @Get(':id')
@@ -196,5 +204,34 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.supplierInvoices.listForPurchaseOrder(id, user);
+  }
+
+  @Post(':id/amendments')
+  @Roles('buyer', 'platform_admin')
+  createAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreatePoAmendmentDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.poAmendments.create(id, dto, user);
+  }
+
+  @Get(':id/amendments')
+  @Roles('buyer', 'platform_admin')
+  listAmendments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.poAmendments.listForPurchaseOrder(id, user);
+  }
+
+  @Post(':id/cancel')
+  @Roles('buyer', 'platform_admin')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelPurchaseOrderDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.poCancellation.cancel(id, dto, user);
   }
 }

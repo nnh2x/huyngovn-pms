@@ -108,6 +108,25 @@ export class PurchaseOrder {
   })
   supplierConfirmationStatus!: PurchaseOrderSupplierConfirmationStatus;
 
+  @Column({ name: 'cancelled_at', type: timestampColumnType, nullable: true })
+  cancelledAt!: Date | null;
+
+  @Column({
+    name: 'cancellation_reason',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  cancellationReason!: string | null;
+
+  @Column({
+    name: 'cancel_idempotency_key',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
+  cancelIdempotencyKey!: string | null;
+
   @Column({ name: 'created_by_user_id', type: 'uuid' })
   createdByUserId!: string;
 
