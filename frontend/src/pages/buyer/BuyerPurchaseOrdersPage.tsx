@@ -96,9 +96,9 @@ export function BuyerPurchaseOrdersPage() {
         title="Purchase order management"
         description="Issue, track supplier confirmation, delivery, receipts and revisions"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" disabled>
-            Create from award
-          </button>
+          <Link to="/buyer/sourcing" className="ui-btn ui-btn--primary">
+            From sourcing / award
+          </Link>
         }
       />
       <TabStrip

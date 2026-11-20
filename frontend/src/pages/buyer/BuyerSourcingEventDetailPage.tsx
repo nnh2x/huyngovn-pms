@@ -5,12 +5,16 @@ import {
   getQuotationComparison,
   getSourcingAward,
   getSourcingEvent,
+  listPurchaseOrdersForSourcingEvent,
+  openSourcingQuotations,
 } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
+import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
 import { Badge } from '../../components/ui/Badge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { TabStrip } from '../../components/ui/TabStrip';
+import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type {
   QuotationComparison,
   SourcingAward,
@@ -21,6 +25,7 @@ import '../../components/ui/ui.css';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'suppliers', label: 'Suppliers' },
   { id: 'quotes', label: 'Quote comparison' },
   { id: 'evaluation', label: 'Evaluation' },
   { id: 'award', label: 'Award' },
@@ -38,6 +43,8 @@ export function BuyerSourcingEventDetailPage() {
   const [award, setAward] = useState<SourcingAward | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [openBusy, setOpenBusy] = useState(false);
+  const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -54,6 +61,11 @@ export function BuyerSourcingEventDetailPage() {
       setComparison(cmp);
       setResults(rank);
       setAward(aw);
+      const pos = await listPurchaseOrdersForSourcingEvent(
+        session.token,
+        id,
+      ).catch(() => []);
+      setEventPos(pos);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
       setEvent(null);
@@ -65,6 +77,20 @@ export function BuyerSourcingEventDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function openQuotations(): Promise<void> {
+    if (!session?.token || !id) return;
+    setOpenBusy(true);
+    setError(null);
+    try {
+      await openSourcingQuotations(session.token, id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Open quotations failed');
+    } finally {
+      setOpenBusy(false);
+    }
+  }
 
   if (loading) return <p className="ui-muted">Loading…</p>;
   if (!event) {
@@ -83,9 +109,21 @@ export function BuyerSourcingEventDetailPage() {
         title={event.documentNumber}
         description={event.title}
         actions={
-          <Link to="/buyer/sourcing" className="ui-btn ui-btn--ghost">
-            All events
-          </Link>
+          <>
+            {!event.quotationsOpenedAt ? (
+              <button
+                type="button"
+                className="ui-btn ui-btn--primary"
+                disabled={openBusy}
+                onClick={() => void openQuotations()}
+              >
+                {openBusy ? 'Opening…' : 'Open quotations'}
+              </button>
+            ) : null}
+            <Link to="/buyer/sourcing" className="ui-btn ui-btn--ghost">
+              All events
+            </Link>
+          </>
         }
       />
       {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
@@ -136,7 +174,34 @@ export function BuyerSourcingEventDetailPage() {
               </tbody>
             </table>
           </div>
+          {eventPos.length > 0 ? (
+            <>
+              <h2 className="ui-section-title" style={{ marginTop: '1rem' }}>
+                Purchase orders from this event
+              </h2>
+              <ul className="approval-inbox__timeline">
+                {eventPos.map((po) => (
+                  <li key={po.id}>
+                    <Link
+                      to={`/buyer/purchase-orders/${po.id}`}
+                      className="ui-link"
+                    >
+                      {po.documentNumber}
+                    </Link>{' '}
+                    <Badge status={po.status} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </section>
+      ) : null}
+      {tab === 'suppliers' && session?.token ? (
+        <SourcingSuppliersPanel
+          token={session.token}
+          eventId={event.id}
+          onError={setError}
+        />
       ) : null}
       {tab === 'quotes' ? (
         <section className="ui-data-panel">
@@ -206,6 +271,7 @@ export function BuyerSourcingEventDetailPage() {
           award={award}
           onUpdated={setAward}
           onError={setError}
+          onPurchaseOrdersCreated={() => void load()}
         />
       ) : null}
     </>

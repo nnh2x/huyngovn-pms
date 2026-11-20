@@ -10,6 +10,18 @@ export type SourcingEventListItem = {
   updatedAt: string;
 };
 
+export type SourcingEventInvitation = {
+  id: string;
+  sourcingEventId: string;
+  buyerSupplierRelationshipId: string;
+  supplierTenantId: string;
+  status: 'pending' | 'accepted' | 'declined';
+  invitedByUserId: string;
+  respondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type SourcingInvitationInboxItem = {
   id: string;
   sourcingEventId: string;

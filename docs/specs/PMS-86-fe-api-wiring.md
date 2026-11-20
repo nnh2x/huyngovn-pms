@@ -14,4 +14,8 @@
 | Budget ledger, suppliers, reports | Yes (PMS-96) | No |
 | Supplier dashboard counts | Yes (PMS-96) | Mock KPIs when flag on |
 
-**Deferred (future):** RFQ/quotation editors, award approve UX, payment requests, full audit export.
+**PMS-97–101:** RFQ create, quotation editor, award, payments, audit export (done).
+
+**PMS-102:** Invite suppliers, open quotations, PO from award on event detail.
+
+**Still optional:** RFQ attachments, evaluation scoring UI, quotation revise/clarifications, GRN create-from-list button.
