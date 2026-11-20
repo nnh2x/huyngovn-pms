@@ -148,9 +148,7 @@ export class SourcingQuotationComparisonService {
         normalizedTotalAmount: comparableTotals
           ? asMoney(quote.totalAmount)
           : null,
-        priceRank: comparableTotals
-          ? (priceRanks.get(quote.id) ?? null)
-          : null,
+        priceRank: comparableTotals ? (priceRanks.get(quote.id) ?? null) : null,
         scoreRank: scoreRankByQuote.get(quote.id) ?? null,
         weightedTotal: evalRow?.weightedTotal ?? null,
         revisionNumber: quote.revisionNumber,

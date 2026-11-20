@@ -37,7 +37,11 @@ export class SourcingEvent {
   @Column({ name: 'response_deadline', type: timestampColumnType })
   responseDeadline!: Date;
 
-  @Column({ name: 'quotations_opened_at', type: timestampColumnType, nullable: true })
+  @Column({
+    name: 'quotations_opened_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
   quotationsOpenedAt!: Date | null;
 
   @Column({ name: 'sourcing_criteria', type: 'text', nullable: true })

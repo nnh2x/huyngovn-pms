@@ -8,6 +8,8 @@ import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
+import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
+import { SourcingEventAward } from '../../database/entities/sourcing-event-award.entity';
 import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-evaluation-criterion.entity';
 import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
@@ -17,6 +19,7 @@ import { SourcingEventInvitationsController } from './sourcing-event-invitations
 import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
+import { SourcingAwardService } from './sourcing-award.service';
 import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
 
@@ -32,6 +35,8 @@ import { SourcingEventsService } from './sourcing-events.service';
       BuyerSupplierRelationship,
       SourcingEventSupplierInvitation,
       SourcingEvaluationCriterion,
+      SourcingEventAward,
+      SourcingEventAwardLine,
       SupplierQuotation,
       SupplierQuotationLine,
       SupplierQuotationEvaluationScore,
@@ -44,6 +49,7 @@ import { SourcingEventsService } from './sourcing-events.service';
     SourcingEventInvitationsService,
     SourcingEvaluationService,
     SourcingQuotationComparisonService,
+    SourcingAwardService,
   ],
 })
 export class SourcingEventsModule {}
