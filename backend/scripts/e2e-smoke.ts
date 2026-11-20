@@ -870,6 +870,61 @@ async function main(): Promise<void> {
       throw new Error('approval workflow match should prefer scoped rule');
     }
 
+    const approvalDocId = 'a1111111-1111-4111-8111-111111111101';
+    const instanceKey = `e2e-approval-inst-${Date.now()}`;
+    const inst = await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: approvalDocId,
+        amount: '5000.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
+        idempotencyKey: instanceKey,
+      })
+      .expect(201);
+    if (
+      inst.body.workflowDefinitionVersion !== wfScoped.body.version ||
+      inst.body.workflowDefinitionId !== wfScoped.body.id ||
+      inst.body.tasks.length !== 3
+    ) {
+      throw new Error('approval instance snapshot mismatch');
+    }
+    const pending = inst.body.tasks.filter(
+      (t: { status: string }) => t.status === 'pending',
+    );
+    if (pending.length !== 1 || pending[0].stepIndex !== 1) {
+      throw new Error('approval instance first tier not pending');
+    }
+    await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: approvalDocId,
+        amount: '5000.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
+        idempotencyKey: instanceKey,
+      })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.id !== inst.body.id)
+          throw new Error('idempotent instance mismatch');
+      });
+    const inbox = await request(server)
+      .get('/api/v1/approval-instances/tasks/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !inbox.body.some(
+        (t: { instanceId: string }) => t.instanceId === inst.body.id,
+      )
+    ) {
+      throw new Error('approval inbox missing pending task');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
@@ -1130,6 +1185,7 @@ async function main(): Promise<void> {
             'budget-release',
             'budget-ledger',
             'approval-workflow-definitions',
+            'approval-instances',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',

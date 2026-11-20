@@ -43,6 +43,8 @@ import { BudgetRelease } from './entities/budget-release.entity';
 import { BudgetLedgerEntry } from './entities/budget-ledger-entry.entity';
 import { ApprovalWorkflowDefinition } from './entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from './entities/approval-workflow-step.entity';
+import { ApprovalInstance } from './entities/approval-instance.entity';
+import { ApprovalInstanceTask } from './entities/approval-instance-task.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
 const ssl = (process.env.DB_SSL ?? 'false') === 'true';
@@ -100,6 +102,8 @@ export const AppDataSource = new DataSource({
     BudgetLedgerEntry,
     ApprovalWorkflowDefinition,
     ApprovalWorkflowStep,
+    ApprovalInstance,
+    ApprovalInstanceTask,
   ],
   migrations: ['src/database/migrations/*.ts'],
   migrationsTableName: 'typeorm_migrations',

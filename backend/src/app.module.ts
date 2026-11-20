@@ -77,6 +77,9 @@ import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module
 import { ApprovalWorkflowDefinition } from './database/entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from './database/entities/approval-workflow-step.entity';
 import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-workflows.module';
+import { ApprovalInstance } from './database/entities/approval-instance.entity';
+import { ApprovalInstanceTask } from './database/entities/approval-instance-task.entity';
+import { ApprovalInstancesModule } from './modules/approval-instances/approval-instances.module';
 
 @Module({
   imports: [
@@ -150,6 +153,8 @@ import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-w
               BudgetLedgerEntry,
               ApprovalWorkflowDefinition,
               ApprovalWorkflowStep,
+              ApprovalInstance,
+              ApprovalInstanceTask,
             ],
             synchronize: true,
             dropSchema: true,
@@ -201,6 +206,7 @@ import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-w
     PoBudgetCommitmentsModule,
     BudgetLedgerModule,
     ApprovalWorkflowsModule,
+    ApprovalInstancesModule,
     HealthModule,
     MetaModule,
   ],
