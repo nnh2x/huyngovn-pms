@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { listActiveDeliveryLocations } from '../../api/delivery-locations';
 import {
+  cancelPurchaseOrder,
   createPoGoodsReceipt,
   getPoChangeHistory,
   getPurchaseOrder,
@@ -50,6 +51,8 @@ export function BuyerPurchaseOrderDetailPage() {
     [],
   );
   const [grnBusy, setGrnBusy] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -107,6 +110,37 @@ export function BuyerPurchaseOrderDetailPage() {
   }
 
   const needsBuyerResponse = po?.supplierConfirmationStatus === 'change_requested';
+
+  const canCancelWholePo =
+    po &&
+    po.status !== 'cancelled' &&
+    (po.status === 'issued' || po.status === 'approved');
+
+  async function submitCancel(): Promise<void> {
+    if (!session?.token || !id || !canCancelWholePo) return;
+    const reason = cancelReason.trim();
+    if (!reason) {
+      setError('Cancellation reason is required.');
+      return;
+    }
+    if (!window.confirm('Cancel this purchase order? This releases open budget commitment.')) {
+      return;
+    }
+    setCancelBusy(true);
+    setError(null);
+    try {
+      await cancelPurchaseOrder(session.token, id, {
+        idempotencyKey: crypto.randomUUID(),
+        reason,
+      });
+      setCancelReason('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cancel failed');
+    } finally {
+      setCancelBusy(false);
+    }
+  }
 
   async function submitBuyerResponse(): Promise<void> {
     if (!session?.token || !id || !needsBuyerResponse) return;
@@ -348,6 +382,32 @@ export function BuyerPurchaseOrderDetailPage() {
           )}
         </section>
       </div>
+
+      {canCancelWholePo ? (
+        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
+          <h2 className="ui-section-title">Cancel purchase order</h2>
+          <p className="ui-muted">
+            Whole-PO cancel is blocked when GRN is posted, invoices submitted, or payments posted.
+          </p>
+          <label className="ui-field" style={{ display: 'block' }}>
+            <span>Reason</span>
+            <textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              rows={3}
+              required
+            />
+          </label>
+          <button
+            type="button"
+            className="ui-btn ui-btn--danger"
+            disabled={cancelBusy}
+            onClick={() => void submitCancel()}
+          >
+            {cancelBusy ? 'Cancelling…' : 'Cancel PO'}
+          </button>
+        </section>
+      ) : null}
 
       {po.status === 'issued' ? (
         <section className="ui-data-panel" style={{ marginTop: '1rem' }}>

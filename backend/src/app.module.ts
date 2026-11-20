@@ -80,6 +80,7 @@ import { BudgetAdjustmentLedgerEntry } from './database/entities/budget-adjustme
 import { BudgetAdjustmentRequest } from './database/entities/budget-adjustment-request.entity';
 import { BudgetLedgerEntry } from './database/entities/budget-ledger-entry.entity';
 import { BudgetLedgerModule } from './modules/budget-ledger/budget-ledger.module';
+import { BudgetReportsModule } from './modules/budget-reports/budget-reports.module';
 import { ApprovalWorkflowDefinition } from './database/entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from './database/entities/approval-workflow-step.entity';
 import { ApprovalWorkflowsModule } from './modules/approval-workflows/approval-workflows.module';
@@ -285,6 +286,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     PurchaseOrdersModule,
     PoBudgetCommitmentsModule,
     BudgetLedgerModule,
+    BudgetReportsModule,
     ApprovalWorkflowsModule,
     ApprovalInstancesModule,
     SourcingEventsModule,
