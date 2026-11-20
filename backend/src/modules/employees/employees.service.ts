@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ApprovalDelegation } from '../../database/entities/approval-delegation.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { User } from '../../database/entities/user.entity';
@@ -15,6 +15,36 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateDelegationDto } from './dto/create-delegation.dto';
 import type { UpsertEmployeeProfileDto } from './dto/upsert-employee-profile.dto';
+
+export type EmployeeProfileListItem = {
+  id: string;
+  userId: string;
+  employeeCode: string;
+  fullName: string;
+  jobTitle: string | null;
+  reportsToUserId: string | null;
+  email: string;
+  role: string;
+  accountStatus: 'active' | 'inactive';
+};
+
+export type TenantDirectoryUser = {
+  id: string;
+  email: string;
+  role: string;
+  accountStatus: 'active' | 'inactive';
+};
+
+export type DelegationListItem = {
+  id: string;
+  delegatorUserId: string;
+  delegateUserId: string;
+  delegatorEmail: string;
+  delegateEmail: string;
+  startsAt: string;
+  endsAt: string;
+  scope: string;
+};
 
 @Injectable()
 export class EmployeesService {
@@ -26,6 +56,48 @@ export class EmployeesService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audit: AuditService,
   ) {}
+
+  private requireTenant(user: RequestUser): string {
+    if (!user.tenantId) {
+      throw new ForbiddenException('Tenant context required');
+    }
+    assertTenantAccess(user.tenantId, user);
+    return user.tenantId;
+  }
+
+  async listProfiles(user: RequestUser): Promise<EmployeeProfileListItem[]> {
+    const tenantId = this.requireTenant(user);
+    const rows = await this.profiles.find({
+      where: { tenantId },
+      relations: { user: true },
+      order: { employeeCode: 'ASC' },
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      userId: p.userId,
+      employeeCode: p.employeeCode,
+      fullName: p.fullName,
+      jobTitle: p.jobTitle,
+      reportsToUserId: p.reportsToUserId,
+      email: p.user.email,
+      role: p.user.role,
+      accountStatus: p.user.accountStatus,
+    }));
+  }
+
+  async listDirectoryUsers(user: RequestUser): Promise<TenantDirectoryUser[]> {
+    const tenantId = this.requireTenant(user);
+    const rows = await this.users.find({
+      where: { tenantId, role: In(['buyer', 'platform_admin']) },
+      order: { email: 'ASC' },
+    });
+    return rows.map((u) => ({
+      id: u.id,
+      email: u.email,
+      role: u.role,
+      accountStatus: u.accountStatus,
+    }));
+  }
 
   async upsertProfile(dto: UpsertEmployeeProfileDto, user: RequestUser) {
     const target = await this.users.findOne({ where: { id: dto.userId } });
@@ -88,6 +160,34 @@ export class EmployeesService {
       resourceId: target.id,
     });
     return { id: target.id, accountStatus: target.accountStatus };
+  }
+
+  async listDelegations(user: RequestUser): Promise<DelegationListItem[]> {
+    const tenantId = this.requireTenant(user);
+    const rows = await this.delegations.find({
+      where: { tenantId },
+      order: { startsAt: 'DESC' },
+    });
+    if (rows.length === 0) return [];
+    const userIds = new Set<string>();
+    for (const row of rows) {
+      userIds.add(row.delegatorUserId);
+      userIds.add(row.delegateUserId);
+    }
+    const directory = await this.users.find({
+      where: { id: In([...userIds]) },
+    });
+    const emailById = new Map(directory.map((u) => [u.id, u.email]));
+    return rows.map((row) => ({
+      id: row.id,
+      delegatorUserId: row.delegatorUserId,
+      delegateUserId: row.delegateUserId,
+      delegatorEmail: emailById.get(row.delegatorUserId) ?? row.delegatorUserId,
+      delegateEmail: emailById.get(row.delegateUserId) ?? row.delegateUserId,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      scope: row.scope,
+    }));
   }
 
   async createDelegation(dto: CreateDelegationDto, actor: RequestUser) {

@@ -9,7 +9,19 @@ import { BuyerApprovalsPage } from './pages/buyer/BuyerApprovalsPage';
 import { BuyerDashboardPage } from './pages/buyer/BuyerDashboardPage';
 import { BuyerBudgetPage } from './pages/buyer/BuyerBudgetPage';
 import { BuyerReportsPage } from './pages/buyer/BuyerReportsPage';
-import { BuyerSuppliersPage } from './pages/buyer/BuyerSuppliersPage';
+import {
+  MasterDataApprovalWorkflowsPanel,
+  MasterDataCompanyPanel,
+  MasterDataCostCentersPanel,
+  MasterDataEmployeesPanel,
+  MasterDataFiscalBudgetPanel,
+  MasterDataLocationsPanel,
+  MasterDataOrgPanel,
+  MasterDataProcurementConfigPanel,
+  MasterDataSuppliersPanel,
+  MasterDataUomPanel,
+} from './components/master-data/MasterDataPanels';
+import { BuyerMasterDataLayout } from './layout/BuyerMasterDataLayout';
 import { BuyerSourcingEventDetailPage } from './pages/buyer/BuyerSourcingEventDetailPage';
 import { BuyerSourcingHubPage } from './pages/buyer/BuyerSourcingHubPage';
 import { BuyerCreateGrnPage } from './pages/buyer/BuyerCreateGrnPage';
@@ -130,10 +142,24 @@ function AppRoutes() {
                 path="invoice-matching/:id"
                 element={<BuyerSupplierInvoiceDetailPage />}
               />
-              <Route path="items" element={<BuyerItemMasterPage />} />
+              <Route path="items" element={<Navigate to="/buyer/master/items" replace />} />
+              <Route path="suppliers" element={<Navigate to="/buyer/master/suppliers" replace />} />
+              <Route path="master" element={<BuyerMasterDataLayout />}>
+                <Route index element={<Navigate to="items" replace />} />
+                <Route path="items" element={<BuyerItemMasterPage />} />
+                <Route path="uom" element={<MasterDataUomPanel />} />
+                <Route path="locations" element={<MasterDataLocationsPanel />} />
+                <Route path="cost-centers" element={<MasterDataCostCentersPanel />} />
+                <Route path="organization" element={<MasterDataOrgPanel />} />
+                <Route path="fiscal-budget" element={<MasterDataFiscalBudgetPanel />} />
+                <Route path="company" element={<MasterDataCompanyPanel />} />
+                <Route path="procurement" element={<MasterDataProcurementConfigPanel />} />
+                <Route path="approvals" element={<MasterDataApprovalWorkflowsPanel />} />
+                <Route path="employees" element={<MasterDataEmployeesPanel />} />
+                <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
+              </Route>
               <Route path="budget" element={<BuyerBudgetPage />} />
               <Route path="reports" element={<BuyerReportsPage />} />
-              <Route path="suppliers" element={<BuyerSuppliersPage />} />
             </Route>
           </Route>
           <Route path="supplier" element={<PortalGate portal="supplier" />}>

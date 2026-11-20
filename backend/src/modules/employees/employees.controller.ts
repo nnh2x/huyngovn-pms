@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -20,6 +21,18 @@ import { EmployeesService } from './employees.service';
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
 
+  @Get('profiles')
+  @Roles('platform_admin', 'buyer')
+  listProfiles(@CurrentUser() user: RequestUser) {
+    return this.employees.listProfiles(user);
+  }
+
+  @Get('directory-users')
+  @Roles('platform_admin', 'buyer')
+  listDirectoryUsers(@CurrentUser() user: RequestUser) {
+    return this.employees.listDirectoryUsers(user);
+  }
+
   @Post('profiles')
   @Roles('platform_admin', 'buyer')
   upsertProfile(
@@ -37,6 +50,12 @@ export class EmployeesController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.employees.setAccountStatus(id, status, user);
+  }
+
+  @Get('delegations')
+  @Roles('platform_admin', 'buyer')
+  listDelegations(@CurrentUser() user: RequestUser) {
+    return this.employees.listDelegations(user);
   }
 
   @Post('delegations')

@@ -58,8 +58,8 @@ export function navForPortal(portal: PortalRole): NavItem[] {
       icon: '▧',
     },
     {
-      to: '/buyer/items',
-      label: 'Item catalog',
+      to: '/buyer/master/items',
+      label: 'Master data',
       group: 'MASTER DATA',
       icon: '▦',
     },

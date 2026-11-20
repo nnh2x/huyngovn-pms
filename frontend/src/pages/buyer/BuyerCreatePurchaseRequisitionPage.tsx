@@ -159,7 +159,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         description="Draft with budget-backed lines on an open fiscal period"
         actions={
           <>
-            <Link to="/buyer/items" className="ui-btn ui-btn--ghost">
+            <Link to="/buyer/master/items" className="ui-btn ui-btn--ghost">
               Item catalog
             </Link>
             <Link to="/buyer/purchase-requisitions" className="ui-btn ui-btn--ghost">
