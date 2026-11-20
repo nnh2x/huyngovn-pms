@@ -10,7 +10,7 @@ import { timestampColumnType } from '../column-types';
 import type { ApprovalDocumentType } from './approval-workflow-definition.entity';
 
 export type ApprovalInstanceStatus =
-  'in_progress' | 'approved' | 'rejected' | 'cancelled';
+  'in_progress' | 'approved' | 'rejected' | 'cancelled' | 'returned';
 
 @Entity({ name: 'approval_instances' })
 @Index(['tenantId', 'idempotencyKey'], { unique: true })

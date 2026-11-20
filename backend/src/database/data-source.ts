@@ -44,6 +44,7 @@ import { BudgetLedgerEntry } from './entities/budget-ledger-entry.entity';
 import { ApprovalWorkflowDefinition } from './entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from './entities/approval-workflow-step.entity';
 import { ApprovalInstance } from './entities/approval-instance.entity';
+import { ApprovalInstanceEvent } from './entities/approval-instance-event.entity';
 import { ApprovalInstanceTask } from './entities/approval-instance-task.entity';
 import { CostCenter } from './entities/cost-center.entity';
 
@@ -103,6 +104,7 @@ export const AppDataSource = new DataSource({
     ApprovalWorkflowDefinition,
     ApprovalWorkflowStep,
     ApprovalInstance,
+    ApprovalInstanceEvent,
     ApprovalInstanceTask,
   ],
   migrations: ['src/database/migrations/*.ts'],

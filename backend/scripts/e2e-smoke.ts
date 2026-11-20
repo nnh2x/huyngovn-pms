@@ -925,6 +925,151 @@ async function main(): Promise<void> {
       throw new Error('approval inbox missing pending task');
     }
 
+    const step1Task = inst.body.tasks.find(
+      (t: { status: string }) => t.status === 'pending',
+    );
+    if (!step1Task?.id) throw new Error('approval step1 task missing');
+    const approveKey1 = `e2e-approve-1-${Date.now()}`;
+    const afterStep1 = await request(server)
+      .post(`/api/v1/approval-instances/tasks/${step1Task.id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: approveKey1, comment: 'LGTM' })
+      .expect(201);
+    if (afterStep1.body.status !== 'in_progress') {
+      throw new Error('approval should remain in progress after step 1');
+    }
+    const step2Pending = afterStep1.body.tasks.filter(
+      (t: { status: string; stepIndex: number }) =>
+        t.status === 'pending' && t.stepIndex === 2,
+    );
+    if (step2Pending.length !== 2) {
+      throw new Error('approval tier 2 should expose two pending tasks');
+    }
+
+    const completeDocId = 'a1111111-1111-4111-8111-111111111102';
+    const completeInst = await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: completeDocId,
+        amount: '50.00',
+        idempotencyKey: `e2e-approval-complete-${Date.now()}`,
+      })
+      .expect(201);
+    if (completeInst.body.tasks.length !== 1) {
+      throw new Error('generic workflow should yield single approval task');
+    }
+    const finishKey = `e2e-complete-s1-${Date.now()}`;
+    const finished = await request(server)
+      .post(
+        `/api/v1/approval-instances/tasks/${completeInst.body.tasks[0].id}/approve`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: finishKey })
+      .expect(201);
+    if (finished.body.status !== 'approved') {
+      throw new Error('approval instance should complete after final tier');
+    }
+    await request(server)
+      .post(
+        `/api/v1/approval-instances/tasks/${completeInst.body.tasks[0].id}/approve`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: finishKey })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.status !== 'approved') {
+          throw new Error('idempotent approve should return approved instance');
+        }
+      });
+
+    const rejectDocId = 'a1111111-1111-4111-8111-111111111103';
+    const rejectInst = await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: rejectDocId,
+        amount: '50.00',
+        idempotencyKey: `e2e-approval-reject-${Date.now()}`,
+      })
+      .expect(201);
+    await request(server)
+      .post(
+        `/api/v1/approval-instances/tasks/${rejectInst.body.tasks[0].id}/reject`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-reject-${Date.now()}`, comment: 'No' })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.status !== 'rejected') {
+          throw new Error('reject should close instance');
+        }
+      });
+
+    const returnDocId = 'a1111111-1111-4111-8111-111111111104';
+    const returnInst = await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: returnDocId,
+        amount: '50.00',
+        idempotencyKey: `e2e-approval-return-${Date.now()}`,
+      })
+      .expect(201);
+    const returned = await request(server)
+      .post(
+        `/api/v1/approval-instances/tasks/${returnInst.body.tasks[0].id}/return`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-return-${Date.now()}` })
+      .expect(201);
+    if (returned.body.status !== 'returned') {
+      throw new Error('return should mark instance returned');
+    }
+    await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: returnDocId,
+        amount: '50.00',
+        idempotencyKey: `e2e-approval-return-resubmit-${Date.now()}`,
+      })
+      .expect(201);
+
+    const recallDocId = 'a1111111-1111-4111-8111-111111111105';
+    const recallInst = await request(server)
+      .post('/api/v1/approval-instances')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        documentType: 'purchase_requisition',
+        documentId: recallDocId,
+        amount: '50.00',
+        idempotencyKey: `e2e-approval-recall-${Date.now()}`,
+      })
+      .expect(201);
+    await request(server)
+      .post(`/api/v1/approval-instances/${recallInst.body.id}/recall`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: `e2e-recall-${Date.now()}` })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.status !== 'cancelled') {
+          throw new Error('recall should cancel instance');
+        }
+      });
+
+    const timeline = await request(server)
+      .get(`/api/v1/approval-instances/${finished.body.id}/events`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!Array.isArray(timeline.body) || timeline.body.length < 1) {
+      throw new Error('approval events timeline missing');
+    }
+
     if (
       procCfgPatch.body.settings.defaultCurrency !== 'USD' ||
       procCfgPatch.body.settings.defaultPaymentTermsDays !== 45 ||
