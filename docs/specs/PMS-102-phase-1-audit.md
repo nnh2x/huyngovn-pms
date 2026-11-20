@@ -26,9 +26,15 @@
 8. Master data
 9. Supplier mirror
 
-## Pilot implementation (this PR)
+## Implementation log
 
-- `antd` + `ConfigProvider` + theme map
-- `AppShell` → `Layout.Sider` + `Menu` + icons
-- `PageContainer` 24px / max 1152px in workspace layouts
-- Pages unchanged (business logic intact); visual shell migration only
+| PR | Scope |
+|----|--------|
+| #74 | antd theme + shell + PageContainer |
+| phase 4 | PR list + detail Ant Table/Form; shared PageHeader, StatusTag, FilterBar |
+
+## Phase 4 — PR (done on branch)
+
+- `BuyerPurchaseRequisitionsPage`: Segmented, Statistic, FilterBar, Table pagination
+- `BuyerPurchaseRequisitionDetailPage`: Descriptions, Table lines, Result/Skeleton states
+- `PageHeader` → Ant Typography/Flex (all pages using PageHeader benefit)
