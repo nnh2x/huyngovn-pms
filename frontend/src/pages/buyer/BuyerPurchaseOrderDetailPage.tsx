@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   getPoChangeHistory,
   getPurchaseOrder,
+  listPoConfirmationEvents,
   listPoDeliveryShipments,
   listPoGoodsReceipts,
+  submitBuyerPoConfirmationRespond,
 } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
@@ -13,6 +15,7 @@ import type {
   DeliveryShipment,
   GoodsReceipt,
   PoChangeHistory,
+  PoConfirmationEvent,
   PurchaseOrderDetail,
 } from '../../types/purchase-order';
 import '../../components/ui/ui.css';
@@ -32,44 +35,89 @@ export function BuyerPurchaseOrderDetailPage() {
   const { session } = useAuth();
   const [po, setPo] = useState<PurchaseOrderDetail | null>(null);
   const [history, setHistory] = useState<PoChangeHistory | null>(null);
+  const [confirmEvents, setConfirmEvents] = useState<PoConfirmationEvent[]>([]);
   const [shipments, setShipments] = useState<DeliveryShipment[]>([]);
   const [receipts, setReceipts] = useState<GoodsReceipt[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [respondMessage, setRespondMessage] = useState('');
+  const [respondBusy, setRespondBusy] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!session?.token || !id) return;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const [order, ch, ship, grn] = await Promise.all([
-          getPurchaseOrder(session.token, id),
-          getPoChangeHistory(session.token, id).catch(() => null),
-          listPoDeliveryShipments(session.token, id).catch(() => []),
-          listPoGoodsReceipts(session.token, id).catch(() => []),
-        ]);
-        setPo(order);
-        setHistory(ch);
-        setShipments(ship);
-        setReceipts(grn);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Load failed');
-      } finally {
-        setLoading(false);
-      }
-    })();
+    setLoading(true);
+    setError(null);
+    try {
+      const [order, ch, events, ship, grn] = await Promise.all([
+        getPurchaseOrder(session.token, id),
+        getPoChangeHistory(session.token, id).catch(() => null),
+        listPoConfirmationEvents(session.token, id).catch(() => []),
+        listPoDeliveryShipments(session.token, id).catch(() => []),
+        listPoGoodsReceipts(session.token, id).catch(() => []),
+      ]);
+      setPo(order);
+      setHistory(ch);
+      setConfirmEvents(events);
+      setShipments(ship);
+      setReceipts(grn);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Load failed');
+      setPo(null);
+    } finally {
+      setLoading(false);
+    }
   }, [session?.token, id]);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const needsBuyerResponse = po?.supplierConfirmationStatus === 'change_requested';
+
+  async function submitBuyerResponse(): Promise<void> {
+    if (!session?.token || !id || !needsBuyerResponse) return;
+    const msg = respondMessage.trim();
+    if (!msg) {
+      setError('A message is required when responding to a date change request.');
+      return;
+    }
+    setRespondBusy(true);
+    setError(null);
+    try {
+      await submitBuyerPoConfirmationRespond(session.token, id, {
+        idempotencyKey: crypto.randomUUID(),
+        message: msg,
+      });
+      setRespondMessage('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Response failed');
+    } finally {
+      setRespondBusy(false);
+    }
+  }
+
   if (loading) return <p className="ui-muted">Loading…</p>;
-  if (error || !po) {
+  if (error && !po) {
     return (
       <>
-        <p className="ui-alert ui-alert--danger">{error ?? 'Not found'}</p>
+        <p className="ui-alert ui-alert--danger">{error}</p>
         <Link to="/buyer/purchase-orders">← Back to list</Link>
       </>
     );
   }
+  if (!po) {
+    return (
+      <>
+        <p className="ui-alert ui-alert--danger">Not found</p>
+        <Link to="/buyer/purchase-orders">← Back to list</Link>
+      </>
+    );
+  }
+
+  const lastDateChange = [...confirmEvents]
+    .reverse()
+    .find((e) => e.eventType === 'request_date_change');
 
   return (
     <>
@@ -83,6 +131,8 @@ export function BuyerPurchaseOrderDetailPage() {
           </Link>
         }
       />
+
+      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
 
       <div className="ui-grid-2">
         <section className="ui-data-panel">
@@ -134,6 +184,67 @@ export function BuyerPurchaseOrderDetailPage() {
           )}
         </section>
       </div>
+
+      {needsBuyerResponse ? (
+        <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
+          <h2 className="ui-section-title">Supplier date change request</h2>
+          {lastDateChange ? (
+            <p className="ui-muted">
+              Supplier proposed delivery{' '}
+              <strong>{lastDateChange.proposedDeliveryDate ?? '—'}</strong>
+              {lastDateChange.message ? ` — “${lastDateChange.message}”` : null}
+            </p>
+          ) : (
+            <p className="ui-muted">
+              Supplier requested a delivery date change. Record your decision or
+              counter-offer below (resets confirmation to pending).
+            </p>
+          )}
+          <label className="ui-field" style={{ display: 'block' }}>
+            <span>Buyer response</span>
+            <textarea
+              className="ui-input"
+              rows={3}
+              value={respondMessage}
+              onChange={(e) => setRespondMessage(e.target.value)}
+              disabled={respondBusy}
+              placeholder="Accept counter-date, reject, or ask supplier to re-ack…"
+            />
+          </label>
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary"
+            disabled={respondBusy}
+            onClick={() => void submitBuyerResponse()}
+          >
+            {respondBusy ? 'Sending…' : 'Send response'}
+          </button>
+        </section>
+      ) : null}
+
+      <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
+        <h2 className="ui-section-title">Supplier confirmation</h2>
+        {confirmEvents.length === 0 ? (
+          <p className="ui-muted">No confirmation events yet.</p>
+        ) : (
+          <ul className="approval-inbox__timeline">
+            {confirmEvents.map((ev) => (
+              <li key={ev.id}>
+                <strong>{ev.eventType.replaceAll('_', ' ')}</strong>
+                {ev.proposedDeliveryDate ? (
+                  <span> — proposed {ev.proposedDeliveryDate}</span>
+                ) : null}
+                {ev.message ? (
+                  <p className="ui-muted">{ev.message}</p>
+                ) : null}
+                <time className="ui-muted">
+                  {new Date(ev.createdAt).toLocaleString()}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
         <h2 className="ui-section-title">Line items</h2>

@@ -4,6 +4,7 @@ import type {
   DeliveryShipment,
   GoodsReceipt,
   PoChangeHistory,
+  PoConfirmationEvent,
   PurchaseOrderDetail,
   PurchaseOrderListItem,
 } from '../types/purchase-order';
@@ -55,4 +56,29 @@ export function listPoGoodsReceipts(
   return apiFetch(`/purchase-orders/${purchaseOrderId}/goods-receipts`, {
     token,
   });
+}
+
+export function listPoConfirmationEvents(
+  token: string,
+  purchaseOrderId: string,
+): Promise<PoConfirmationEvent[]> {
+  return apiFetch(
+    `/purchase-orders/${purchaseOrderId}/confirmation-events`,
+    { token },
+  );
+}
+
+export function submitBuyerPoConfirmationRespond(
+  token: string,
+  purchaseOrderId: string,
+  body: { idempotencyKey: string; message: string },
+): Promise<PoConfirmationEvent> {
+  return apiFetch(
+    `/purchase-orders/${purchaseOrderId}/confirmation/respond`,
+    {
+      token,
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
 }

@@ -61,3 +61,11 @@ export type GoodsReceipt = {
   status: string;
   receivedAt: string | null;
 };
+
+export type PoConfirmationEvent = {
+  id: string;
+  eventType: string;
+  message: string | null;
+  proposedDeliveryDate: string | null;
+  createdAt: string;
+};
