@@ -36,6 +36,7 @@ import {
 } from './dto/create-po-amendment.dto';
 import { PoAmendmentsService } from './po-amendments.service';
 import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
+import { PoChangeHistoryService } from './po-change-history.service';
 
 @ApiTags('purchase-orders')
 @ApiBearerAuth()
@@ -52,6 +53,7 @@ export class PurchaseOrdersController {
     private readonly supplierInvoices: SupplierInvoicesService,
     private readonly poAmendments: PoAmendmentsService,
     private readonly poCancellation: PurchaseOrderCancellationService,
+    private readonly poChangeHistory: PoChangeHistoryService,
   ) {}
 
   @Get(':id')
@@ -214,6 +216,15 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.poAmendments.create(id, dto, user);
+  }
+
+  @Get(':id/change-history')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  changeHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.poChangeHistory.getChangeHistory(id, user);
   }
 
   @Get(':id/amendments')

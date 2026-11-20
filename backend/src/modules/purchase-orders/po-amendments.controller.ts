@@ -16,12 +16,16 @@ import {
   SupplierPoAmendmentResponseDto,
 } from './dto/create-po-amendment.dto';
 import { PoAmendmentsService } from './po-amendments.service';
+import { PoChangeHistoryService } from './po-change-history.service';
 
 @ApiTags('po-amendments')
 @ApiBearerAuth()
 @Controller()
 export class PoAmendmentsController {
-  constructor(private readonly amendments: PoAmendmentsService) {}
+  constructor(
+    private readonly amendments: PoAmendmentsService,
+    private readonly changeHistory: PoChangeHistoryService,
+  ) {}
 
   @Get('purchase-orders/amendments/:amendmentId')
   @Roles('buyer', 'platform_admin', 'supplier')
@@ -50,6 +54,15 @@ export class PoAmendmentsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.amendments.supplierResponse(amendmentId, dto, user);
+  }
+
+  @Get('purchase-orders/amendments/:amendmentId/events')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  amendmentEvents(
+    @Param('amendmentId', ParseUUIDPipe) amendmentId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.changeHistory.listAmendmentEvents(amendmentId, user);
   }
 
   @Post('purchase-orders/amendments/:amendmentId/apply')
