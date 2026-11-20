@@ -8,6 +8,7 @@ import { User } from './entities/user.entity';
 import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
+import { InAppNotification } from './entities/in-app-notification.entity';
 import { StoredDocument } from './entities/stored-document.entity';
 import { CompanyProfile } from './entities/company-profile.entity';
 import { CompanyBankAccount } from './entities/company-bank-account.entity';
@@ -103,6 +104,7 @@ export const AppDataSource = new DataSource({
     AuditEvent,
     NumberSequence,
     OutboxMessage,
+    InAppNotification,
     StoredDocument,
     CompanyProfile,
     CompanyBankAccount,

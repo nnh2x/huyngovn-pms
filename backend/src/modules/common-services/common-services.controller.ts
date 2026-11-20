@@ -21,10 +21,10 @@ import {
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from './audit.service';
+import { ListAuditEventsQueryDto } from './dto/list-audit-events-query.dto';
 import { DocumentsService } from './documents.service';
 import { EnqueueOutboxDto, NextSequenceDto } from './dto/enqueue-outbox.dto';
 import { OutboxService } from './outbox.service';
@@ -46,9 +46,20 @@ export class CommonServicesController {
   @ApiOkResponse({ description: 'Paginated audit log (tenant-scoped)' })
   listAudit(
     @CurrentUser() user: RequestUser,
-    @Query() query: PaginationQueryDto,
+    @Query() query: ListAuditEventsQueryDto,
   ) {
     return this.audit.listForUser(user, query);
+  }
+
+  @Get('document-history/:resourceType/:resourceId')
+  @Roles('platform_admin', 'buyer', 'supplier')
+  @ApiOkResponse({ description: 'Chronological audit events for one resource' })
+  documentHistory(
+    @CurrentUser() user: RequestUser,
+    @Param('resourceType') resourceType: string,
+    @Param('resourceId') resourceId: string,
+  ) {
+    return this.audit.documentHistory(user, resourceType, resourceId);
   }
 
   @Post('sequences/:key/next')

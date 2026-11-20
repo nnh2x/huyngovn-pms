@@ -49,6 +49,22 @@ export class OutboxService {
     return this.messages.save(row);
   }
 
+  async listPending(limit = 50): Promise<OutboxMessage[]> {
+    return this.messages.find({
+      where: { status: 'pending' },
+      order: { createdAt: 'ASC' },
+      take: limit,
+    });
+  }
+
+  async markFailed(id: string, error: string): Promise<OutboxMessage> {
+    const row = await this.require(id);
+    row.status = 'failed';
+    row.attempts += 1;
+    row.lastError = error.slice(0, 2000);
+    return this.messages.save(row);
+  }
+
   async retry(id: string): Promise<OutboxMessage> {
     const row = await this.require(id);
     if (row.status === 'sent') {
