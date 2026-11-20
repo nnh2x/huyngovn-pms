@@ -1,3 +1,4 @@
+import { Tag } from 'antd';
 import { useMocks } from '../../config/features';
 import { useShellStatus } from '../../layout/ShellStatusContext';
 import { NotificationInboxPanel } from './NotificationInboxPanel';
@@ -13,7 +14,7 @@ export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
         Search across documents…
       </span>
       {useMocks ? (
-        <span className="ui-chip ui-chip--brand">Sample data</span>
+        <Tag color="processing">Sample data</Tag>
       ) : null}
       <span
         className={`workspace-utility__health workspace-utility__health--${health === 'ok' ? 'ok' : 'warn'}`}

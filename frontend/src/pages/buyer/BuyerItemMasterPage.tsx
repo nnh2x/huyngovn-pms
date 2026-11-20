@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Form,
+  Input,
+  Select,
+  Spin,
+  Table,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { createItemCategory, listItemCategories } from '../../api/item-categories';
 import { createItem, listItems, updateItem } from '../../api/items';
 import { listUnitsOfMeasure } from '../../api/units-of-measure';
@@ -6,7 +18,6 @@ import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { TabStrip } from '../../components/ui/TabStrip';
 import type { ItemCategory, ItemMaster } from '../../types/item';
-import '../../components/ui/ui.css';
 
 const TABS = [
   { id: 'items', label: 'Items' },
@@ -105,8 +116,10 @@ export function BuyerItemMasterPage() {
     }
   }
 
-  const categoryName = (id: string | null) =>
-    categories.find((c) => c.id === id)?.name ?? '—';
+  const categoryName = useCallback(
+    (id: string | null) => categories.find((c) => c.id === id)?.name ?? '—',
+    [categories],
+  );
 
   async function toggleItemStatus(row: ItemMaster): Promise<void> {
     if (!session?.token) return;
@@ -122,6 +135,63 @@ export function BuyerItemMasterPage() {
     }
   }
 
+  const itemColumns: TableColumnsType<ItemMaster> = useMemo(
+    () => [
+      {
+        title: 'Code',
+        dataIndex: 'itemCode',
+        key: 'itemCode',
+        render: (code: string) => <strong>{code}</strong>,
+      },
+      { title: 'Name', dataIndex: 'name', key: 'name' },
+      { title: 'Type', dataIndex: 'itemType', key: 'itemType' },
+      {
+        title: 'Category',
+        key: 'category',
+        render: (_, row) => categoryName(row.categoryId),
+      },
+      {
+        title: 'UOM',
+        dataIndex: 'defaultUomCode',
+        key: 'uom',
+        render: (code: string | null) => code ?? '—',
+      },
+      {
+        title: 'Status',
+        key: 'status',
+        render: (_, row) => <Badge status={row.status} />,
+      },
+      {
+        title: '',
+        key: 'actions',
+        render: (_, row) => (
+          <Button type="default" disabled={busy} onClick={() => void toggleItemStatus(row)}>
+            {row.status === 'active' ? 'Inactivate' : 'Activate'}
+          </Button>
+        ),
+      },
+    ],
+    [busy, categoryName],
+  );
+
+  const categoryColumns: TableColumnsType<ItemCategory> = useMemo(
+    () => [
+      {
+        title: 'Code',
+        dataIndex: 'code',
+        key: 'code',
+        render: (code: string) => <strong>{code}</strong>,
+      },
+      { title: 'Name', dataIndex: 'name', key: 'name' },
+      {
+        title: 'Status',
+        key: 'status',
+        render: (_, row) => <Badge status={row.status} />,
+      },
+    ],
+    [],
+  );
+
   return (
     <>
       <TabStrip
@@ -129,198 +199,107 @@ export function BuyerItemMasterPage() {
         activeId={tab}
         onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
+      {error ? <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} /> : null}
+      {loading ? <Spin style={{ display: 'block', margin: '1rem 0' }} /> : null}
 
       {tab === 'items' ? (
         <>
-          <section className="ui-data-panel">
-            <h2 className="ui-section-title">Catalog</h2>
-            <div className="ui-table-wrap">
-              <table className="ui-table">
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Category</th>
-                    <th>UOM</th>
-                    <th>Status</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <strong>{row.itemCode}</strong>
-                      </td>
-                      <td>{row.name}</td>
-                      <td>{row.itemType}</td>
-                      <td className="ui-muted">
-                        {categoryName(row.categoryId)}
-                      </td>
-                      <td>{row.defaultUomCode ?? '—'}</td>
-                      <td>
-                        <Badge status={row.status} />
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost"
-                          disabled={busy}
-                          onClick={() => void toggleItemStatus(row)}
-                        >
-                          {row.status === 'active' ? 'Inactivate' : 'Activate'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!loading && items.length === 0 ? (
-              <p className="ui-muted">No items yet — create one below.</p>
-            ) : null}
-          </section>
+          <Card title="Catalog" bordered={false}>
+            <Table<ItemMaster>
+              columns={itemColumns}
+              dataSource={items}
+              rowKey="id"
+              pagination={false}
+              size="small"
+              loading={loading}
+              locale={{
+                emptyText: loading ? (
+                  <Empty description="Loading…" />
+                ) : (
+                  <Empty description="No items yet — create one below." />
+                ),
+              }}
+            />
+          </Card>
 
-          <form
-            className="ui-data-panel"
-            style={{ marginTop: '1rem' }}
-            onSubmit={(ev) => void onCreateItem(ev)}
-          >
-            <h2 className="ui-section-title">New item</h2>
-            <div className="ui-form-grid">
-              <label>
-                Item code
-                <input
-                  value={itemCode}
-                  onChange={(e) => setItemCode(e.target.value)}
-                  required
-                />
-              </label>
-              <label>
-                Name
-                <input
-                  value={itemName}
-                  onChange={(e) => setItemName(e.target.value)}
-                  required
-                />
-              </label>
-              <label>
-                Type
-                <select
-                  value={itemType}
-                  onChange={(e) =>
-                    setItemType(e.target.value as 'goods' | 'service')
-                  }
-                >
-                  <option value="goods">Goods</option>
-                  <option value="service">Service</option>
-                </select>
-              </label>
-              <label>
-                Category
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                >
-                  <option value="">— None —</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Default UOM
-                <select value={uom} onChange={(e) => setUom(e.target.value)}>
-                  {uomOptions.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.code} — {opt.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-              <button
-                type="submit"
-                className="ui-btn ui-btn--primary"
-                disabled={busy}
-              >
-                {busy ? 'Saving…' : 'Create item'}
-              </button>
-            </div>
-          </form>
+          <Card title="New item" bordered={false} style={{ marginTop: 16 }}>
+            <form onSubmit={(ev) => void onCreateItem(ev)}>
+              <Form layout="vertical" component={false}>
+                <Form.Item label="Item code" required>
+                  <Input value={itemCode} onChange={(e) => setItemCode(e.target.value)} />
+                </Form.Item>
+                <Form.Item label="Name" required>
+                  <Input value={itemName} onChange={(e) => setItemName(e.target.value)} />
+                </Form.Item>
+                <Form.Item label="Type">
+                  <Select
+                    value={itemType}
+                    onChange={(v) => setItemType(v)}
+                    options={[
+                      { value: 'goods', label: 'Goods' },
+                      { value: 'service', label: 'Service' },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item label="Category">
+                  <Select
+                    allowClear
+                    value={categoryId || undefined}
+                    onChange={(v) => setCategoryId(v ?? '')}
+                    placeholder="— None —"
+                    options={categories.map((c) => ({
+                      value: c.id,
+                      label: `${c.code} — ${c.name}`,
+                    }))}
+                  />
+                </Form.Item>
+                <Form.Item label="Default UOM">
+                  <Select
+                    value={uom}
+                    onChange={setUom}
+                    options={uomOptions.map((opt) => ({
+                      value: opt.code,
+                      label: `${opt.code} — ${opt.name}`,
+                    }))}
+                  />
+                </Form.Item>
+                <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
+                  {busy ? 'Saving…' : 'Create item'}
+                </Button>
+              </Form>
+            </form>
+          </Card>
         </>
       ) : null}
 
       {tab === 'categories' ? (
         <>
-          <section className="ui-data-panel">
-            <h2 className="ui-section-title">Categories</h2>
-            <div className="ui-table-wrap">
-              <table className="ui-table">
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {categories.map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        <strong>{row.code}</strong>
-                      </td>
-                      <td>{row.name}</td>
-                      <td>
-                        <Badge status={row.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <Card title="Categories" bordered={false}>
+            <Table<ItemCategory>
+              columns={categoryColumns}
+              dataSource={categories}
+              rowKey="id"
+              pagination={false}
+              size="small"
+              loading={loading}
+            />
+          </Card>
 
-          <form
-            className="ui-data-panel"
-            style={{ marginTop: '1rem' }}
-            onSubmit={(ev) => void onCreateCategory(ev)}
-          >
-            <h2 className="ui-section-title">New category</h2>
-            <div className="ui-form-grid">
-              <label>
-                Code
-                <input
-                  value={catCode}
-                  onChange={(e) => setCatCode(e.target.value)}
-                  required
-                />
-              </label>
-              <label>
-                Name
-                <input
-                  value={catName}
-                  onChange={(e) => setCatName(e.target.value)}
-                  required
-                />
-              </label>
-            </div>
-            <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-              <button
-                type="submit"
-                className="ui-btn ui-btn--primary"
-                disabled={busy}
-              >
-                {busy ? 'Saving…' : 'Create category'}
-              </button>
-            </div>
-          </form>
+          <Card title="New category" bordered={false} style={{ marginTop: 16 }}>
+            <form onSubmit={(ev) => void onCreateCategory(ev)}>
+              <Form layout="vertical" component={false}>
+                <Form.Item label="Code" required>
+                  <Input value={catCode} onChange={(e) => setCatCode(e.target.value)} />
+                </Form.Item>
+                <Form.Item label="Name" required>
+                  <Input value={catName} onChange={(e) => setCatName(e.target.value)} />
+                </Form.Item>
+                <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
+                  {busy ? 'Saving…' : 'Create category'}
+                </Button>
+              </Form>
+            </form>
+          </Card>
         </>
       ) : null}
     </>

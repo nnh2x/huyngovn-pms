@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Form,
+  Result,
+  Select,
+  Skeleton,
+  Typography,
+} from 'antd';
 import { listActiveDeliveryLocations } from '../../api/delivery-locations';
 import {
   createPoGoodsReceipt,
@@ -9,7 +19,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
-import '../../components/ui/ui.css';
 
 export function BuyerCreateGrnPage() {
   const { session } = useAuth();
@@ -61,8 +70,7 @@ export function BuyerCreateGrnPage() {
     })();
   }, [session?.token, poId]);
 
-  async function onSubmit(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onSubmit(): Promise<void> {
     if (!session?.token || !poId || !locationId) return;
     setBusy(true);
     setError(null);
@@ -84,7 +92,9 @@ export function BuyerCreateGrnPage() {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 6 }} />;
+  }
 
   return (
     <>
@@ -93,59 +103,68 @@ export function BuyerCreateGrnPage() {
         title="Create goods receipt"
         description="Draft GRN against an issued purchase order"
         actions={
-          <Link to="/buyer/goods-receipts" className="ui-btn ui-btn--ghost">
-            All GRNs
+          <Link to="/buyer/goods-receipts">
+            <Button>All GRNs</Button>
           </Link>
         }
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
+
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
 
       {issuedPos.length === 0 ? (
-        <p className="ui-muted">
-          No issued POs — issue a purchase order first, or open an existing PO
-          detail to create a GRN there.
-        </p>
+        <Result
+          status="info"
+          title="No issued purchase orders"
+          subTitle="Issue a purchase order first, or open an existing PO detail to create a GRN there."
+          extra={
+            <Link to="/buyer/purchase-orders">
+              <Button type="primary">Purchase orders</Button>
+            </Link>
+          }
+        />
       ) : (
-        <form className="ui-data-panel" onSubmit={(ev) => void onSubmit(ev)}>
-          <div className="ui-form-grid">
-            <label>
-              Purchase order
-              <select value={poId} onChange={(e) => setPoId(e.target.value)}>
-                {issuedPos.map((po) => (
-                  <option key={po.id} value={po.id}>
-                    {po.documentNumber} · {po.totalAmount} {po.currency}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Delivery location
-              <select
-                value={locationId}
-                onChange={(e) => setLocationId(e.target.value)}
+        <Card bordered={false}>
+          <Form layout="vertical" onFinish={() => void onSubmit()}>
+            <Form.Item label="Purchase order" required>
+              <Select
+                value={poId || undefined}
+                onChange={setPoId}
+                options={issuedPos.map((po) => ({
+                  value: po.id,
+                  label: `${po.documentNumber} · ${po.totalAmount} ${po.currency}`,
+                }))}
+                style={{ maxWidth: 480 }}
+              />
+            </Form.Item>
+            <Form.Item label="Delivery location" required>
+              <Select
+                value={locationId || undefined}
+                onChange={setLocationId}
+                options={locations.map((loc) => ({
+                  value: loc.id,
+                  label: loc.name,
+                }))}
+                style={{ maxWidth: 480 }}
+              />
+            </Form.Item>
+            <Typography.Paragraph type="secondary">
+              {previewLines} PO line{previewLines === 1 ? '' : 's'} will receive
+              default accepted qty 1.0 — adjust on GRN detail before posting.
+            </Typography.Paragraph>
+            <Form.Item>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={busy}
+                disabled={!poId || !locationId}
               >
-                {locations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p className="ui-muted" style={{ marginTop: '0.75rem' }}>
-            {previewLines} PO line{previewLines === 1 ? '' : 's'} will receive
-            default accepted qty 1.0 — adjust on GRN detail before posting.
-          </p>
-          <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-            <button
-              type="submit"
-              className="ui-btn ui-btn--primary"
-              disabled={busy || !poId || !locationId}
-            >
-              {busy ? 'Creating…' : 'Create draft GRN'}
-            </button>
-          </div>
-        </form>
+                Create draft GRN
+              </Button>
+            </Form.Item>
+          </Form>
+        </Card>
       )}
     </>
   );

@@ -1,4 +1,4 @@
-import './ui.css';
+import { Segmented } from 'antd';
 
 export type TabItem = {
   id: string;
@@ -15,23 +15,12 @@ export function TabStrip({
   onChange?: (id: string) => void;
 }) {
   return (
-    <div className="ui-tabs" role="tablist">
-      {tabs.map((tab) => {
-        const active = tab.id === activeId;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className={active ? 'ui-tabs__tab is-active' : 'ui-tabs__tab'}
-            onClick={() => onChange?.(tab.id)}
-            disabled={!onChange}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
+    <Segmented
+      value={activeId}
+      options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+      onChange={(value) => onChange?.(value as string)}
+      disabled={!onChange}
+      style={{ marginBottom: 16 }}
+    />
   );
 }

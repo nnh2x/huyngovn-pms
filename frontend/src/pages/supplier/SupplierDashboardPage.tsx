@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Col, Row, Typography } from 'antd';
 import { listMyPurchaseOrders } from '../../api/purchase-orders';
 import { listSupplierInvitationInbox } from '../../api/sourcing-invitations';
 import { listMySupplierQuotations } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
-import '../../components/ui/ui.css';
 
 export function SupplierDashboardPage() {
   const { session } = useAuth();
@@ -59,18 +59,20 @@ export function SupplierDashboardPage() {
         title="Supplier dashboard"
         description="Live counts from portal APIs"
       />
-      <div className="ui-grid-4">
+      <Row gutter={[16, 16]}>
         {kpis.map((k) => (
-          <StatCard key={k.id} label={k.label} value={k.value} hint={k.hint} />
+          <Col xs={24} sm={12} lg={8} key={k.id}>
+            <StatCard label={k.label} value={k.value} hint={k.hint} />
+          </Col>
         ))}
-      </div>
-      <p className="ui-muted" style={{ marginTop: '1rem' }}>
+      </Row>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
         <Link to="/supplier/invitations">Invitations</Link>
         {' · '}
         <Link to="/supplier/quotations">Quotations</Link>
         {' · '}
         <Link to="/supplier/purchase-orders">Purchase orders</Link>
-      </p>
+      </Typography.Paragraph>
     </>
   );
 }

@@ -1,11 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Result,
+  Skeleton,
+  Space,
+  Table,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { getGoodsReceipt, postGoodsReceipt } from '../../api/goods-receipts';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { GoodsReceiptDetail } from '../../types/goods-receipt';
-import '../../components/ui/ui.css';
+
+type GrnLineRow = GoodsReceiptDetail['lines'][number];
 
 export function BuyerGoodsReceiptDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -46,13 +58,49 @@ export function BuyerGoodsReceiptDetailPage() {
     }
   }
 
-  if (loading) return <p className="ui-muted">Loading…</p>;
-  if (error || !grn) {
+  const lineColumns: TableColumnsType<GrnLineRow> = useMemo(
+    () => [
+      {
+        title: 'PO line',
+        dataIndex: 'purchaseOrderLineId',
+        render: (v: string) => `${v.slice(0, 8)}…`,
+      },
+      { title: 'Accepted', dataIndex: 'quantityAccepted' },
+      { title: 'Rejected', dataIndex: 'quantityRejected' },
+    ],
+    [],
+  );
+
+  if (loading) {
+    return <Skeleton active paragraph={{ rows: 8 }} />;
+  }
+
+  if (error && !grn) {
     return (
-      <>
-        <p className="ui-alert ui-alert--danger">{error ?? 'Not found'}</p>
-        <Link to="/buyer/goods-receipts">← All GRNs</Link>
-      </>
+      <Result
+        status="error"
+        title="Could not load goods receipt"
+        subTitle={error}
+        extra={
+          <Link to="/buyer/goods-receipts">
+            <Button type="primary">All GRNs</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (!grn) {
+    return (
+      <Result
+        status="404"
+        title="Not found"
+        extra={
+          <Link to="/buyer/goods-receipts">
+            <Button type="primary">All GRNs</Button>
+          </Link>
+        }
+      />
     );
   }
 
@@ -63,72 +111,51 @@ export function BuyerGoodsReceiptDetailPage() {
         title={grn.documentNumber}
         description="Goods receipt lines and posting status"
         actions={
-          <>
-            <Link to="/buyer/goods-receipts" className="ui-btn ui-btn--ghost">
-              All GRNs
-            </Link>
+          <Space wrap>
             {grn.status === 'draft' ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--primary"
-                disabled={postBusy}
-                onClick={() => void handlePost()}
-              >
-                {postBusy ? 'Posting…' : 'Post GRN'}
-              </button>
+              <Button type="primary" loading={postBusy} onClick={() => void handlePost()}>
+                Post GRN
+              </Button>
             ) : null}
-          </>
+            <Link to="/buyer/goods-receipts">
+              <Button>All GRNs</Button>
+            </Link>
+          </Space>
         }
       />
-      <section className="ui-data-panel">
-        <dl className="ui-dl">
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <Badge status={grn.status} />
-            </dd>
-          </div>
-          <div>
-            <dt>Purchase order</dt>
-            <dd>
-              <Link
-                to={`/buyer/purchase-orders/${grn.purchaseOrderId}`}
-                className="ui-link"
-              >
-                Open PO
-              </Link>
-            </dd>
-          </div>
-          <div>
-            <dt>Posted</dt>
-            <dd>
+
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Card title="Header" size="small" bordered={false}>
+          <Descriptions column={1} size="small">
+            <Descriptions.Item label="Status">
+              <StatusTag status={grn.status} />
+            </Descriptions.Item>
+            <Descriptions.Item label="Purchase order">
+              <Link to={`/buyer/purchase-orders/${grn.purchaseOrderId}`}>Open PO</Link>
+            </Descriptions.Item>
+            <Descriptions.Item label="Posted">
               {grn.postedAt
                 ? new Date(grn.postedAt).toLocaleString()
                 : 'Not posted'}
-            </dd>
-          </div>
-        </dl>
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>PO line</th>
-                <th>Accepted</th>
-                <th>Rejected</th>
-              </tr>
-            </thead>
-            <tbody>
-              {grn.lines.map((line) => (
-                <tr key={line.id}>
-                  <td>{line.purchaseOrderLineId.slice(0, 8)}…</td>
-                  <td>{line.quantityAccepted}</td>
-                  <td>{line.quantityRejected}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </Descriptions.Item>
+          </Descriptions>
+        </Card>
+
+        <Card title="Receipt lines" bordered={false}>
+          <Table
+            rowKey="id"
+            size="middle"
+            pagination={false}
+            columns={lineColumns}
+            dataSource={grn.lines}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
+      </Space>
     </>
   );
 }

@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Empty, Space, Table, Typography } from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   acceptSourcingInvitation,
   declineSourcingInvitation,
   listSupplierInvitationInbox,
 } from '../../api/sourcing-invitations';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SourcingInvitationInboxItem } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 function formatDate(iso: string): string {
   try {
@@ -68,6 +70,70 @@ export function SupplierInvitationsPage() {
     }
   }
 
+  const columns: TableColumnsType<SourcingInvitationInboxItem> = [
+    {
+      title: 'Event',
+      key: 'event',
+      render: (_, row) => (
+        <>
+          <Typography.Text strong>
+            {row.sourcingEventId.slice(0, 8)}…
+          </Typography.Text>
+          <br />
+          <Typography.Text type="secondary">
+            Invitation {row.id.slice(0, 8)}…
+          </Typography.Text>
+        </>
+      ),
+    },
+    {
+      title: 'Invited',
+      dataIndex: 'createdAt',
+      key: 'invited',
+      render: (iso: string) => formatDate(iso),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_, row) => {
+        if (row.status === 'pending') {
+          return (
+            <Space wrap>
+              <Button
+                type="primary"
+                disabled={busyId === row.id}
+                loading={busyId === row.id}
+                onClick={() => void respond(row.id, 'accept')}
+              >
+                Accept
+              </Button>
+              <Button
+                disabled={busyId === row.id}
+                onClick={() => void respond(row.id, 'decline')}
+              >
+                Decline
+              </Button>
+            </Space>
+          );
+        }
+        if (row.status === 'accepted') {
+          return (
+            <Link to={`/supplier/quotations/new?invitationId=${row.id}`}>
+              <Button type="primary">Create quotation</Button>
+            </Link>
+          );
+        }
+        return <Typography.Text type="secondary">—</Typography.Text>;
+      },
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -76,73 +142,38 @@ export function SupplierInvitationsPage() {
         description="Accept invitations to quote on buyer RFQ and RFP events"
       />
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
+      <Card bordered={false}>
+        <FilterBar>
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
 
-      <section className="ui-data-panel">
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th>Invited</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <strong>{row.sourcingEventId.slice(0, 8)}…</strong>
-                    <p className="ui-muted">
-                      Invitation {row.id.slice(0, 8)}…
-                    </p>
-                  </td>
-                  <td>{formatDate(row.createdAt)}</td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>
-                    {row.status === 'pending' ? (
-                      <div className="approval-inbox__actions">
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--primary"
-                          disabled={busyId === row.id}
-                          onClick={() => void respond(row.id, 'accept')}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost"
-                          disabled={busyId === row.id}
-                          onClick={() => void respond(row.id, 'decline')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    ) : row.status === 'accepted' ? (
-                      <Link
-                        to={`/supplier/quotations/new?invitationId=${row.id}`}
-                        className="ui-btn ui-btn--primary"
-                      >
-                        Create quotation
-                      </Link>
-                    ) : (
-                      <span className="ui-muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!loading && rows.length === 0 ? (
-          <p className="ui-muted">No invitations in your inbox.</p>
+        {error ? (
+          <Alert
+            type="error"
+            message={error}
+            showIcon
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          locale={{
+            emptyText: <Empty description="No invitations in your inbox." />,
+          }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} invitations`,
+          }}
+        />
+      </Card>
     </>
   );
 }

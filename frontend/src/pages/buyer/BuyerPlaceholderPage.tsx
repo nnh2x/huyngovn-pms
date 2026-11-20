@@ -1,5 +1,5 @@
+import { Card, Empty, Typography } from 'antd';
 import { PageHeader } from '../../components/ui/PageHeader';
-import '../../components/ui/ui.css';
 
 export function BuyerPlaceholderPage({
   title,
@@ -17,10 +17,20 @@ export function BuyerPlaceholderPage({
         title={title}
         description={description}
       />
-      <div className="ui-card ui-empty">
-        <p>Màn hình placeholder theo Figma file.</p>
-        <p className="muted">Theo dõi Jira {ticket} để hoàn thiện & ghép BE.</p>
-      </div>
+      <Card bordered={false}>
+        <Empty
+          description={
+            <>
+              <Typography.Paragraph>
+                Màn hình placeholder theo Figma file.
+              </Typography.Paragraph>
+              <Typography.Text type="secondary">
+                Theo dõi Jira {ticket} để hoàn thiện & ghép BE.
+              </Typography.Text>
+            </>
+          }
+        />
+      </Card>
     </>
   );
 }

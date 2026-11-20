@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, DatePicker, Select, Table } from 'antd';
+import type { TableColumnsType } from 'antd';
+import dayjs from 'dayjs';
 import { listFiscalYears } from '../../api/fiscal';
 import {
   getBudgetReportLedger,
@@ -7,10 +10,10 @@ import {
   type BudgetReportRow,
 } from '../../api/budget-reports';
 import { useAuth } from '../../context/AuthContext';
+import { FilterBar } from '../../components/layout/FilterBar';
 import { TabStrip } from '../../components/ui/TabStrip';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { downloadTextFile, rowsToCsv } from '../../utils/csv';
-import '../../components/ui/ui.css';
 
 const TABS = [
   { id: 'summary', label: 'Summary' },
@@ -64,7 +67,9 @@ export function BuyerBudgetPage() {
       fiscalPeriodId: periodId || undefined,
     })
       .then(setSummary)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Summary failed'));
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : 'Summary failed'),
+      );
   }, [session?.token, periodId]);
 
   const loadSummary = useCallback(async () => {
@@ -107,6 +112,75 @@ export function BuyerBudgetPage() {
     else void loadLedger();
   }, [tab, loadSummary, loadLedger]);
 
+  const summaryColumns: TableColumnsType<BudgetReportRow> = useMemo(
+    () => [
+      {
+        title: 'Account',
+        key: 'account',
+        render: (_, row) => (
+          <>
+            <strong>{row.code}</strong> — {row.name}
+          </>
+        ),
+      },
+      {
+        title: 'Allocated',
+        key: 'allocated',
+        align: 'right',
+        render: (_, row) => formatMoney(row.availability.allocatedAmount),
+      },
+      {
+        title: 'Reserved',
+        key: 'reserved',
+        align: 'right',
+        render: (_, row) => formatMoney(row.availability.reservedAmount),
+      },
+      {
+        title: 'Committed',
+        key: 'committed',
+        align: 'right',
+        render: (_, row) => formatMoney(row.availability.committedAmount),
+      },
+      {
+        title: 'Actual (consumed)',
+        key: 'actual',
+        align: 'right',
+        render: (_, row) => formatMoney(row.actualAmount),
+      },
+      {
+        title: 'Available',
+        key: 'available',
+        align: 'right',
+        render: (_, row) => formatMoney(row.availability.availableAmount),
+      },
+    ],
+    [],
+  );
+
+  const ledgerColumns: TableColumnsType<BudgetReportLedgerEntry> = useMemo(
+    () => [
+      {
+        title: 'When',
+        dataIndex: 'createdAt',
+        key: 'when',
+        render: (iso: string) => new Date(iso).toLocaleString(),
+      },
+      { title: 'Type', dataIndex: 'eventType', key: 'type' },
+      {
+        title: 'Source',
+        key: 'source',
+        render: (_, row) => (
+          <>
+            {row.sourceType} / {row.sourceId.slice(0, 8)}…
+          </>
+        ),
+      },
+      { title: 'Allocated Δ', dataIndex: 'allocatedDelta', key: 'allocated' },
+      { title: 'Consumed Δ', dataIndex: 'consumedDelta', key: 'consumed' },
+    ],
+    [],
+  );
+
   function exportSummaryCsv(): void {
     const csv = rowsToCsv(
       [
@@ -143,106 +217,81 @@ export function BuyerBudgetPage() {
         activeId={tab}
         onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
       />
-      <div className="ui-data-panel__controls" style={{ marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <select
-          className="ui-filter-select"
-          value={periodId}
-          onChange={(e) => setPeriodId(e.target.value)}
+
+      <FilterBar>
+        <Select
+          value={periodId || undefined}
+          placeholder="All periods"
+          allowClear
+          options={[
+            { value: '', label: 'All periods' },
+            ...periods.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+          onChange={(v) => setPeriodId(v ?? '')}
+          style={{ minWidth: 220 }}
           aria-label="Fiscal period"
-        >
-          <option value="">All periods</option>
-          {periods.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+        />
         {tab === 'summary' ? (
-          <button type="button" className="ui-btn ui-btn--ghost" onClick={() => exportSummaryCsv()}>
-            Export CSV
-          </button>
+          <Button onClick={() => exportSummaryCsv()}>Export CSV</Button>
         ) : (
           <>
-            <select
-              className="ui-filter-select"
-              value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
-            >
-              <option value="">All accounts</option>
-              {summary.map((r) => (
-                <option key={r.budgetAccountId} value={r.budgetAccountId}>
-                  {r.code}
-                </option>
-              ))}
-            </select>
-            <input type="date" value={createdFrom} onChange={(e) => setCreatedFrom(e.target.value)} />
-            <input type="date" value={createdTo} onChange={(e) => setCreatedTo(e.target.value)} />
+            <Select
+              value={accountFilter || undefined}
+              placeholder="All accounts"
+              allowClear
+              options={[
+                { value: '', label: 'All accounts' },
+                ...summary.map((r) => ({
+                  value: r.budgetAccountId,
+                  label: r.code,
+                })),
+              ]}
+              onChange={(v) => setAccountFilter(v ?? '')}
+              style={{ minWidth: 160 }}
+            />
+            <DatePicker
+              placeholder="Created from"
+              value={createdFrom ? dayjs(createdFrom) : null}
+              onChange={(d) =>
+                setCreatedFrom(d ? d.format('YYYY-MM-DD') : '')
+              }
+            />
+            <DatePicker
+              placeholder="Created to"
+              value={createdTo ? dayjs(createdTo) : null}
+              onChange={(d) => setCreatedTo(d ? d.format('YYYY-MM-DD') : '')}
+            />
           </>
         )}
-      </div>
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
-      {tab === 'summary' ? (
-        <section className="ui-data-panel">
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Account</th>
-                  <th>Allocated</th>
-                  <th>Reserved</th>
-                  <th>Committed</th>
-                  <th>Actual (consumed)</th>
-                  <th>Available</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.map((row) => (
-                  <tr key={row.budgetAccountId}>
-                    <td>
-                      <strong>{row.code}</strong> — {row.name}
-                    </td>
-                    <td>{formatMoney(row.availability.allocatedAmount)}</td>
-                    <td>{formatMoney(row.availability.reservedAmount)}</td>
-                    <td>{formatMoney(row.availability.committedAmount)}</td>
-                    <td>{formatMoney(row.actualAmount)}</td>
-                    <td>{formatMoney(row.availability.availableAmount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : (
-        <section className="ui-data-panel">
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Type</th>
-                  <th>Source</th>
-                  <th>Allocated Δ</th>
-                  <th>Consumed Δ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ledger.map((row) => (
-                  <tr key={row.id}>
-                    <td>{new Date(row.createdAt).toLocaleString()}</td>
-                    <td>{row.eventType}</td>
-                    <td>
-                      {row.sourceType} / {row.sourceId.slice(0, 8)}…
-                    </td>
-                    <td>{row.allocatedDelta}</td>
-                    <td>{row.consumedDelta}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      </FilterBar>
+
+      {error ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Card bordered={false}>
+        {tab === 'summary' ? (
+          <Table
+            rowKey="budgetAccountId"
+            size="middle"
+            loading={loading}
+            columns={summaryColumns}
+            dataSource={summary}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        ) : (
+          <Table
+            rowKey="id"
+            size="middle"
+            loading={loading}
+            columns={ledgerColumns}
+            dataSource={ledger}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        )}
+      </Card>
     </>
   );
 }

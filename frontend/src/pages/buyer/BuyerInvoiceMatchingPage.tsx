@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Empty, Input, Table } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listSupplierInvoices } from '../../api/supplier-invoices';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SupplierInvoiceListItem } from '../../types/supplier-invoice';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -22,6 +24,7 @@ export function BuyerInvoiceMatchingPage() {
   const [rows, setRows] = useState<SupplierInvoiceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -31,7 +34,7 @@ export function BuyerInvoiceMatchingPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listSupplierInvoices(session.token, { page, limit: 20 });
+      const res = await listSupplierInvoices(session.token, { page, limit: pageSize });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -40,20 +43,67 @@ export function BuyerInvoiceMatchingPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page]);
+  }, [session?.token, page, pageSize]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const filtered = rows.filter((row) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      row.supplierInvoiceNumber.toLowerCase().includes(q) ||
-      row.purchaseOrderId.toLowerCase().includes(q)
-    );
-  });
+  const filtered = useMemo(() => {
+    return rows.filter((row) => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        row.supplierInvoiceNumber.toLowerCase().includes(q) ||
+        row.purchaseOrderId.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, search]);
+
+  const columns: TableColumnsType<SupplierInvoiceListItem> = [
+    {
+      title: 'Invoice',
+      dataIndex: 'supplierInvoiceNumber',
+      key: 'invoice',
+      render: (num: string) => <strong>{num}</strong>,
+    },
+    {
+      title: 'PO',
+      dataIndex: 'purchaseOrderId',
+      key: 'po',
+      render: (id: string) => (
+        <Link to={`/buyer/purchase-orders/${id}`}>{id.slice(0, 8)}…</Link>
+      ),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: 'Total',
+      key: 'total',
+      align: 'right',
+      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+    },
+    {
+      title: 'Date',
+      dataIndex: 'invoiceDate',
+      key: 'invoiceDate',
+    },
+    {
+      title: '',
+      key: 'actions',
+      render: (_, row) => (
+        <Link to={`/buyer/invoice-matching/${row.id}`}>
+          <Button type="link" size="small">
+            Open
+          </Button>
+        </Link>
+      ),
+    },
+  ];
 
   return (
     <>
@@ -63,90 +113,45 @@ export function BuyerInvoiceMatchingPage() {
         description="3-way match supplier invoices against PO and goods receipts"
       />
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
-
-      <section className="ui-data-panel">
-        <div className="ui-toolbar">
-          <input
-            className="ui-input"
+      <Card bordered={false}>
+        <FilterBar>
+          <Input.Search
+            allowClear
+            placeholder="Search invoice # or PO id…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search invoice # or PO id…"
+            style={{ minWidth: 220, maxWidth: 320 }}
             aria-label="Search invoices"
           />
-        </div>
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Invoice</th>
-                <th>PO</th>
-                <th>Status</th>
-                <th>Total</th>
-                <th>Date</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <strong>{row.supplierInvoiceNumber}</strong>
-                  </td>
-                  <td>
-                    <Link
-                      to={`/buyer/purchase-orders/${row.purchaseOrderId}`}
-                      className="ui-link"
-                    >
-                      {row.purchaseOrderId.slice(0, 8)}…
-                    </Link>
-                  </td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>{formatMoney(row.totalAmount, row.currency)}</td>
-                  <td>{row.invoiceDate}</td>
-                  <td>
-                    <Link
-                      to={`/buyer/invoice-matching/${row.id}`}
-                      className="ui-btn ui-btn--ghost"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!loading && filtered.length === 0 ? (
-          <p className="ui-muted">No supplier invoices yet.</p>
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
+
+        {error ? (
+          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
         ) : null}
-        {total > 20 ? (
-          <div className="ui-toolbar" style={{ marginTop: '0.75rem' }}>
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="ui-muted">
-              Page {page} · {total} total
-            </span>
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              disabled={page * 20 >= total}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </button>
-          </div>
-        ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={filtered}
+          locale={{ emptyText: <Empty description="No supplier invoices yet." /> }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} invoices`,
+            onChange: (p, size) => {
+              setPage(p);
+              setPageSize(size);
+            },
+          }}
+        />
+      </Card>
     </>
   );
 }

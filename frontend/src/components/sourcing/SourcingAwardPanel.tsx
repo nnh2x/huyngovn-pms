@@ -1,5 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Button,
+  Card,
+  Flex,
+  Form,
+  Select,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   approveSourcingAward,
   createPurchaseOrdersFromAward,
@@ -98,118 +108,123 @@ export function SourcingAwardPanel({
     }
   }
 
+  const allocationColumns: TableColumnsType<SourcingAward['allocations'][number]> =
+    useMemo(
+      () => [
+        {
+          title: 'Event line',
+          dataIndex: 'sourcingEventLineId',
+          key: 'eventLine',
+          render: (id: string) => (
+            <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
+          ),
+        },
+        {
+          title: 'Quote line',
+          dataIndex: 'supplierQuotationLineId',
+          key: 'quoteLine',
+          render: (id: string) => (
+            <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
+          ),
+        },
+        {
+          title: 'Awarded',
+          dataIndex: 'awardedAmount',
+          key: 'awarded',
+        },
+      ],
+      [],
+    );
+
   return (
-    <section className="ui-data-panel">
+    <Card bordered={false}>
       {!canEdit ? (
-        <p className="ui-muted">
+        <Typography.Text type="secondary">
           Open quotations on this event before drafting an award.
-        </p>
+        </Typography.Text>
       ) : null}
 
       {award?.status ? (
-        <p>
+        <Typography.Paragraph>
           <Badge status={award.status} />{' '}
           {award.totalAwardedAmount
             ? `Total awarded: ${award.totalAwardedAmount}`
             : null}
-        </p>
+        </Typography.Paragraph>
       ) : (
-        <p className="ui-muted">No award draft yet.</p>
+        <Typography.Text type="secondary">No award draft yet.</Typography.Text>
       )}
 
       {award && award.allocations.length > 0 ? (
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Event line</th>
-                <th>Quote line</th>
-                <th>Awarded</th>
-              </tr>
-            </thead>
-            <tbody>
-              {award.allocations.map((row, i) => (
-                <tr key={`${row.sourcingEventLineId}-${i}`}>
-                  <td className="ui-muted">
-                    {row.sourcingEventLineId.slice(0, 8)}…
-                  </td>
-                  <td className="ui-muted">
-                    {row.supplierQuotationLineId.slice(0, 8)}…
-                  </td>
-                  <td>{row.awardedAmount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          columns={allocationColumns}
+          dataSource={award.allocations.map((row, i) => ({
+            ...row,
+            key: `${row.sourcingEventLineId}-${i}`,
+          }))}
+          pagination={false}
+          size="small"
+        />
       ) : null}
 
       {canEdit && !locked ? (
-        <div
-          className="ui-form-grid"
-          style={{ marginTop: '1rem', alignItems: 'end' }}
-        >
-          <label>
-            Award all lines to quotation
-            <select
-              value={selectedQuoteId}
-              onChange={(e) => setSelectedQuoteId(e.target.value)}
-            >
-              <option value="">— Select quote —</option>
-              {quotes.map((q) => (
-                <option key={q.quotationId} value={q.quotationId}>
-                  {q.documentNumber} ({q.totalAmount} {q.currency})
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="ui-btn ui-btn--primary"
+        <Flex wrap gap="middle" align="flex-end" style={{ marginTop: 16 }}>
+          <Form.Item label="Award all lines to quotation" style={{ marginBottom: 0 }}>
+            <Select
+              style={{ minWidth: 260 }}
+              value={selectedQuoteId || undefined}
+              onChange={setSelectedQuoteId}
+              placeholder="— Select quote —"
+              options={quotes.map((q) => ({
+                value: q.quotationId,
+                label: `${q.documentNumber} (${q.totalAmount} ${q.currency})`,
+              }))}
+            />
+          </Form.Item>
+          <Button
+            type="primary"
             disabled={busy !== null || !selectedQuoteId}
+            loading={busy === 'save'}
             onClick={() => void awardAllFromQuote()}
           >
-            {busy === 'save' ? 'Saving…' : 'Save award draft'}
-          </button>
-          <button
-            type="button"
-            className="ui-btn ui-btn--ghost"
+            Save award draft
+          </Button>
+          <Button
+            type="default"
             disabled={
               busy !== null ||
               !award?.allocations?.length ||
               award.status === 'approved'
             }
+            loading={busy === 'approve'}
             onClick={() => void approve()}
           >
-            {busy === 'approve' ? 'Approving…' : 'Approve award'}
-          </button>
-        </div>
+            Approve award
+          </Button>
+        </Flex>
       ) : null}
 
       {award?.status === 'approved' ? (
-        <div className="ui-form-actions" style={{ marginTop: '1rem' }}>
-          <button
-            type="button"
-            className="ui-btn ui-btn--primary"
-            disabled={busy !== null}
-            onClick={() => void createPos()}
-          >
-            {busy === 'po' ? 'Creating…' : 'Create purchase orders'}
-          </button>
-        </div>
+        <Button
+          type="primary"
+          disabled={busy !== null}
+          loading={busy === 'po'}
+          onClick={() => void createPos()}
+          style={{ marginTop: 16 }}
+        >
+          Create purchase orders
+        </Button>
       ) : null}
 
       {createdPoIds.length > 0 ? (
-        <ul className="approval-inbox__timeline" style={{ marginTop: '0.75rem' }}>
+        <Flex vertical gap="small" style={{ marginTop: 12 }}>
           {createdPoIds.map((poId) => (
-            <li key={poId}>
-              <Link to={`/buyer/purchase-orders/${poId}`} className="ui-link">
-                Open PO {poId.slice(0, 8)}…
-              </Link>
-            </li>
+            <Link key={poId} to={`/buyer/purchase-orders/${poId}`}>
+              Open PO {poId.slice(0, 8)}…
+            </Link>
           ))}
-        </ul>
+        </Flex>
       ) : null}
-    </section>
+    </Card>
   );
 }

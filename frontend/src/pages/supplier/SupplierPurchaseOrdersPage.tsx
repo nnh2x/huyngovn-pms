@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Empty, Table } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { listMyPurchaseOrders } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -41,6 +43,40 @@ export function SupplierPurchaseOrdersPage() {
     void load();
   }, [load]);
 
+  const columns: TableColumnsType<PurchaseOrderListItem> = [
+    {
+      title: 'PO number',
+      dataIndex: 'documentNumber',
+      key: 'documentNumber',
+      render: (num, row) => (
+        <Link to={`/supplier/purchase-orders/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
+      ),
+    },
+    {
+      title: 'Total',
+      key: 'total',
+      align: 'right',
+      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+    },
+    {
+      title: 'Your ACK',
+      dataIndex: 'supplierConfirmationStatus',
+      key: 'ack',
+      render: (s: string) => (
+        <StatusTag status={s} label={s.replaceAll('_', ' ')} />
+      ),
+    },
+    {
+      title: 'Issued',
+      dataIndex: 'issuedAt',
+      key: 'issued',
+      render: (iso: string | null) =>
+        iso ? new Date(iso).toLocaleDateString() : '—',
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -48,46 +84,39 @@ export function SupplierPurchaseOrdersPage() {
         title="Purchase orders"
         description="Issued POs awaiting confirmation, shipment and invoicing"
       />
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
 
-      <section className="ui-data-panel">
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>PO number</th>
-                <th>Total</th>
-                <th>Your ACK</th>
-                <th>Issued</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <Link to={`/supplier/purchase-orders/${row.id}`}>
-                      <strong>{row.documentNumber}</strong>
-                    </Link>
-                  </td>
-                  <td>{formatMoney(row.totalAmount, row.currency)}</td>
-                  <td>
-                    <Badge status={row.supplierConfirmationStatus} />
-                  </td>
-                  <td>
-                    {row.issuedAt
-                      ? new Date(row.issuedAt).toLocaleDateString()
-                      : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!loading && rows.length === 0 ? (
-          <p className="ui-muted">No issued purchase orders.</p>
+      <Card bordered={false}>
+        <FilterBar>
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
+
+        {error ? (
+          <Alert
+            type="error"
+            message={error}
+            showIcon
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          locale={{
+            emptyText: <Empty description="No issued purchase orders." />,
+          }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} orders`,
+          }}
+        />
+      </Card>
     </>
   );
 }

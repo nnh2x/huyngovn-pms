@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
+import {
   listMySupplierQuotations,
   submitSupplierQuotation,
 } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
-import { Badge } from '../../components/ui/Badge';
+import { FilterBar } from '../../components/layout/FilterBar';
+import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SupplierQuotationListItem } from '../../types/sourcing';
-import '../../components/ui/ui.css';
 
 function formatMoney(v: string): string {
   const n = Number(v);
@@ -60,6 +70,63 @@ export function SupplierQuotationsPage() {
     }
   }
 
+  const columns: TableColumnsType<SupplierQuotationListItem> = [
+    {
+      title: 'Quotation',
+      dataIndex: 'documentNumber',
+      key: 'documentNumber',
+      render: (num: string) => <Typography.Text strong>{num}</Typography.Text>,
+    },
+    {
+      title: 'Event',
+      dataIndex: 'sourcingEventId',
+      key: 'event',
+      render: (id: string) => (
+        <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
+      ),
+    },
+    {
+      title: 'Total',
+      dataIndex: 'totalAmount',
+      key: 'total',
+      align: 'right',
+      render: (v: string) => formatMoney(v),
+    },
+    {
+      title: 'Revision',
+      dataIndex: 'revisionNumber',
+      key: 'revision',
+      render: (n: number) => `v${n}`,
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (s: string) => <StatusTag status={s} />,
+    },
+    {
+      title: '',
+      key: 'actions',
+      render: (_, row) => (
+        <Space wrap>
+          <Link to={`/supplier/quotations/${row.id}`}>
+            <Button>Open</Button>
+          </Link>
+          {row.status === 'draft' ? (
+            <Button
+              type="primary"
+              disabled={busyId === row.id}
+              loading={busyId === row.id}
+              onClick={() => void submit(row.id)}
+            >
+              Submit
+            </Button>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <>
       <PageHeader
@@ -67,74 +134,46 @@ export function SupplierQuotationsPage() {
         title="Quotations"
         description="Draft, submit, and track quotation versions for accepted invitations"
         actions={
-          <Link to="/supplier/invitations" className="ui-btn ui-btn--primary">
-            From invitations
+          <Link to="/supplier/invitations">
+            <Button type="primary">From invitations</Button>
           </Link>
         }
       />
 
-      {error ? <p className="ui-alert ui-alert--danger">{error}</p> : null}
-      {loading ? <p className="ui-muted">Loading…</p> : null}
+      <Card bordered={false}>
+        <FilterBar>
+          <Button onClick={() => void load()}>Refresh</Button>
+        </FilterBar>
 
-      <section className="ui-data-panel">
-        <div className="ui-table-wrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Quotation</th>
-                <th>Event</th>
-                <th>Total</th>
-                <th>Revision</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <strong>{row.documentNumber}</strong>
-                  </td>
-                  <td className="ui-muted">
-                    {row.sourcingEventId.slice(0, 8)}…
-                  </td>
-                  <td>{formatMoney(row.totalAmount)}</td>
-                  <td>v{row.revisionNumber}</td>
-                  <td>
-                    <Badge status={row.status} />
-                  </td>
-                  <td>
-                    <div className="approval-inbox__actions">
-                      <Link
-                        to={`/supplier/quotations/${row.id}`}
-                        className="ui-btn ui-btn--ghost"
-                      >
-                        Open
-                      </Link>
-                      {row.status === 'draft' ? (
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--primary"
-                          disabled={busyId === row.id}
-                          onClick={() => void submit(row.id)}
-                        >
-                          Submit
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!loading && rows.length === 0 ? (
-          <p className="ui-muted">
-            No quotations yet. Accept an invitation, then create a quote from
-            the invitations inbox.
-          </p>
+        {error ? (
+          <Alert
+            type="error"
+            message={error}
+            showIcon
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
-      </section>
+
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          locale={{
+            emptyText: (
+              <Empty description="No quotations yet. Accept an invitation, then create a quote from the invitations inbox." />
+            ),
+          }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (t) => `${t} quotations`,
+          }}
+        />
+      </Card>
     </>
   );
 }

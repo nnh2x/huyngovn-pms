@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, Form, Input, Segmented, Space } from 'antd';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AuthSession, PortalRole } from '../types/auth';
-import '../components/ui/ui.css';
 import './login.css';
 
 function tenantFromToken(accessToken: string): string | null {
@@ -81,68 +81,59 @@ export function LoginPage() {
           các module chưa nối API.
         </p>
       </div>
-      <section className="ui-card login-card">
-        <div className="login-portal-tabs" role="tablist" aria-label="Portal">
-          {(['buyer', 'supplier'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              aria-selected={portal === p}
-              className={portal === p ? 'active' : ''}
-              onClick={() => setPortal(p)}
-            >
-              {p === 'buyer' ? 'Buyer' : 'Supplier'}
-            </button>
-          ))}
-        </div>
+      <Card className="login-card" bordered={false}>
+        <Segmented
+          block
+          value={portal}
+          onChange={(v) => setPortal(v as PortalRole)}
+          options={[
+            { label: 'Buyer', value: 'buyer' },
+            { label: 'Supplier', value: 'supplier' },
+          ]}
+          aria-label="Portal"
+        />
         <form className="login-form" onSubmit={(e) => void submit(e, 'login')}>
-          <div className="ui-field">
-            <label htmlFor="tenant">Tenant ID (khi đăng ký)</label>
-            <input
-              id="tenant"
-              value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              autoComplete="organization"
-              placeholder="UUID — bắt buộc cho Register"
-            />
-          </div>
-          <div className="ui-field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div className="ui-field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          {error ? <p className="error-text">{error}</p> : null}
-          <div className="login-actions">
-            <button
-              type="button"
-              className="ui-btn ui-btn--ghost"
-              disabled={busy}
-              onClick={(e) => void submit(e, 'register')}
-            >
+          <Form layout="vertical" component={false}>
+            <Form.Item label="Tenant ID (khi đăng ký)">
+              <Input
+                id="tenant"
+                value={tenantId}
+                onChange={(e) => setTenantId(e.target.value)}
+                autoComplete="organization"
+                placeholder="UUID — bắt buộc cho Register"
+              />
+            </Form.Item>
+            <Form.Item label="Email" required>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Form.Item>
+            <Form.Item label="Password" required>
+              <Input.Password
+                id="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </Form.Item>
+          </Form>
+          {error ? (
+            <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />
+          ) : null}
+          <Space className="login-actions" style={{ width: '100%', justifyContent: 'flex-end' }}>
+            <Button disabled={busy} onClick={(e) => void submit(e, 'register')}>
               Register
-            </button>
-            <button type="submit" className="ui-btn ui-btn--primary" disabled={busy}>
-              {busy ? '…' : 'Đăng nhập'}
-            </button>
-          </div>
+            </Button>
+            <Button type="primary" htmlType="submit" loading={busy}>
+              Đăng nhập
+            </Button>
+          </Space>
         </form>
-      </section>
+      </Card>
     </div>
   );
 }
