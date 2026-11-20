@@ -1,7 +1,7 @@
 import { ApprovalInbox } from '../../components/ApprovalInbox';
-import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
-import '../../styles/legacy-inbox.css';
+import { useAuth } from '../../context/AuthContext';
+import '../../components/ui/ui.css';
 
 export function BuyerApprovalsPage() {
   const { session, setSession } = useAuth();
@@ -10,8 +10,14 @@ export function BuyerApprovalsPage() {
   return (
     <>
       <PageHeader
-        title="Phê duyệt"
-        description="Inbox theo user — đã nối API PMS-44. Layout Figma: PMS-77/80."
+        kicker="Procurement / Approver"
+        title="Approval inbox"
+        description="Decide on requests with contextual history and clear authority"
+        actions={
+          <button type="button" className="ui-btn ui-btn--primary" disabled>
+            Review selected
+          </button>
+        }
       />
       <ApprovalInbox
         session={{
@@ -21,6 +27,7 @@ export function BuyerApprovalsPage() {
         }}
         onSignOut={() => setSession(null)}
         embedded
+        variant="figma"
       />
     </>
   );
