@@ -61,6 +61,13 @@ export class PurchaseOrder {
   })
   paymentTerms!: string | null;
 
+  @Column({
+    name: 'budget_committed_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  budgetCommittedAt!: Date | null;
+
   @Column({ name: 'created_by_user_id', type: 'uuid' })
   createdByUserId!: string;
 

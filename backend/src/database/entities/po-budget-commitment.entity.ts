@@ -30,6 +30,9 @@ export class PoBudgetCommitment {
   @Column({ name: 'purchase_order_reference', type: 'varchar', length: 64 })
   purchaseOrderReference!: string;
 
+  @Column({ name: 'purchase_order_id', type: 'uuid', nullable: true })
+  purchaseOrderId!: string | null;
+
   @Column({ type: 'decimal', precision: 18, scale: 2 })
   amount!: string;
 
