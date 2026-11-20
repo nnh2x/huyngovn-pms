@@ -36,6 +36,7 @@ import type { ReleaseBudgetDto } from './dto/release-budget.dto';
 import { applyConsumptionBalances } from './budget-consume';
 import { openCommitmentAmount } from './budget-release';
 import { applyCommitBalances, splitCommitAmount } from './po-budget-commit';
+import { PurchaseRequisitionsService } from '../purchase-requisitions/purchase-requisitions.service';
 
 @Injectable()
 export class PoBudgetCommitmentsService {
@@ -45,6 +46,7 @@ export class PoBudgetCommitmentsService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
+    private readonly purchaseRequisitions: PurchaseRequisitionsService,
   ) {}
 
   private writeLockOption():
@@ -68,6 +70,8 @@ export class PoBudgetCommitmentsService {
     });
     if (prior.length > 0) return prior;
 
+    await this.purchaseRequisitions.refreshApprovalSync(prId, user);
+
     const amounts = new Map<string, string>();
     for (const line of dto.lines) {
       if (amounts.has(line.purchaseRequisitionLineId)) {
@@ -85,8 +89,8 @@ export class PoBudgetCommitmentsService {
         ...this.writeLockOption(),
       });
       if (!pr) throw new NotFoundException('Purchase requisition not found');
-      if (pr.status !== 'submitted') {
-        throw new BadRequestException('Only submitted PRs can be committed');
+      if (pr.status !== 'approved' && pr.status !== 'submitted') {
+        throw new BadRequestException('Only approved PRs can be committed');
       }
 
       const committed = await manager.getRepository(PoBudgetCommitment).find({
@@ -429,6 +433,19 @@ export class PoBudgetCommitmentsService {
       reservation.releasedAt = new Date();
     }
     await manager.getRepository(PrBudgetReservation).save(reservation);
+
+    const lineRepo = manager.getRepository(PurchaseRequisitionLine);
+    const prLine = await lineRepo.findOne({
+      where: { id: reservation.purchaseRequisitionLineId, tenantId },
+    });
+    if (prLine) {
+      prLine.orderedAmount = addMoney(asMoney(prLine.orderedAmount), amount);
+      prLine.committedAmount = addMoney(
+        asMoney(prLine.committedAmount),
+        split.reservedApplied,
+      );
+      await lineRepo.save(prLine);
+    }
 
     const repo = manager.getRepository(PoBudgetCommitment);
     const commitment = await repo.save(

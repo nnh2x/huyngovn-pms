@@ -33,12 +33,56 @@ export class PurchaseRequisitionLineInputDto {
   @IsString()
   @MaxLength(255)
   description?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  itemMasterId?: string;
+
+  @ApiPropertyOptional({ example: '10.0000' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,4})?$/)
+  quantity?: string;
+
+  @ApiPropertyOptional({ example: '25.00' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/)
+  unitPrice?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  neededByDate?: string;
 }
 
 export class CreatePurchaseRequisitionDto {
   @ApiProperty()
   @IsUUID()
   fiscalPeriodId!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  title?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  orgUnitId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  neededByDate?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  notes?: string;
 
   @ApiProperty({ type: [PurchaseRequisitionLineInputDto] })
   @IsArray()

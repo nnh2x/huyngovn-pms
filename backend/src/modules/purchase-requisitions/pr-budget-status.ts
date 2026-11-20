@@ -9,6 +9,12 @@ export function derivePrListBudgetStatus(
 ): PrListBudgetStatus {
   if (activeReservationCount > 0) return 'reserved';
   if (totalReservationCount > 0) return 'released';
-  if (status === 'submitted') return 'none';
+  if (
+    status === 'submitted' ||
+    status === 'pending_approval' ||
+    status === 'approved'
+  ) {
+    return 'none';
+  }
   return 'none';
 }

@@ -1,12 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
+import { ItemMaster } from '../../database/entities/item-master.entity';
+import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
+import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
+import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseRequisitionsController } from './purchase-requisitions.controller';
 import { PurchaseRequisitionsService } from './purchase-requisitions.service';
@@ -16,13 +22,19 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
     TypeOrmModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,
+      PurchaseRequisitionAttachment,
       PrBudgetReservation,
       BudgetAccount,
       CostCenterOrgUnit,
       FiscalPeriod,
       BudgetLedgerEntry,
+      ApprovalInstance,
+      OrgUnit,
+      ItemMaster,
+      StoredDocument,
     ]),
     CommonServicesModule,
+    ApprovalInstancesModule,
   ],
   controllers: [PurchaseRequisitionsController],
   providers: [PurchaseRequisitionsService],
