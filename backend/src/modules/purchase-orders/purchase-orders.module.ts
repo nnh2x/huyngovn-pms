@@ -11,6 +11,11 @@ import { SupplierQuotationLine } from '../../database/entities/supplier-quotatio
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
+import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
+import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
+import { PoDeliveryShipmentLine } from '../../database/entities/po-delivery-shipment-line.entity';
+import { PoDeliveryShipment } from '../../database/entities/po-delivery-shipment.entity';
+import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import { PurchaseOrderConfirmationEvent } from '../../database/entities/purchase-order-confirmation-event.entity';
 import { PurchaseOrderIssuedVersionLine } from '../../database/entities/purchase-order-issued-version-line.entity';
 import { PurchaseOrderIssuedVersion } from '../../database/entities/purchase-order-issued-version.entity';
@@ -18,6 +23,10 @@ import { ApprovalInstancesModule } from '../approval-instances/approval-instance
 import { PoBudgetCommitmentsModule } from '../po-budget-commitments/po-budget-commitments.module';
 import { PurchaseOrderConfirmationService } from './purchase-order-confirmation.service';
 import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
+import { DeliveryShipmentsController } from './delivery-shipments.controller';
+import { GoodsReceiptsController } from './goods-receipts.controller';
+import { GoodsReceiptsService } from './goods-receipts.service';
+import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
 
@@ -36,17 +45,28 @@ import { PurchaseOrdersService } from './purchase-orders.service';
       PurchaseOrderIssuedVersion,
       PurchaseOrderIssuedVersionLine,
       PurchaseOrderConfirmationEvent,
+      PoDeliveryShipment,
+      PoDeliveryShipmentLine,
+      GoodsReceipt,
+      GoodsReceiptLine,
+      ProcurementConfig,
       ApprovalInstance,
     ]),
     CommonServicesModule,
     PoBudgetCommitmentsModule,
     ApprovalInstancesModule,
   ],
-  controllers: [PurchaseOrdersController],
+  controllers: [
+    PurchaseOrdersController,
+    DeliveryShipmentsController,
+    GoodsReceiptsController,
+  ],
   providers: [
     PurchaseOrdersService,
     PurchaseOrderLifecycleService,
     PurchaseOrderConfirmationService,
+    PoDeliveryShipmentsService,
+    GoodsReceiptsService,
   ],
   exports: [PurchaseOrdersService],
 })
