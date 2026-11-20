@@ -83,9 +83,13 @@ import { ApprovalInstanceEvent } from './database/entities/approval-instance-eve
 import { ApprovalInstanceTask } from './database/entities/approval-instance-task.entity';
 import { ApprovalInstancesModule } from './modules/approval-instances/approval-instances.module';
 import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.module';
+import { SupplierQuotationsModule } from './modules/supplier-quotations/supplier-quotations.module';
+import { SupplierQuotation } from './database/entities/supplier-quotation.entity';
+import { SupplierQuotationLine } from './database/entities/supplier-quotation-line.entity';
 import { SourcingEvent } from './database/entities/sourcing-event.entity';
 import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
 import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
+import { SourcingEventSupplierInvitation } from './database/entities/sourcing-event-supplier-invitation.entity';
 
 @Module({
   imports: [
@@ -166,6 +170,9 @@ import { SourcingEventAttachment } from './database/entities/sourcing-event-atta
               SourcingEvent,
               SourcingEventLine,
               SourcingEventAttachment,
+              SourcingEventSupplierInvitation,
+              SupplierQuotation,
+              SupplierQuotationLine,
             ],
             synchronize: true,
             dropSchema: true,
@@ -219,6 +226,7 @@ import { SourcingEventAttachment } from './database/entities/sourcing-event-atta
     ApprovalWorkflowsModule,
     ApprovalInstancesModule,
     SourcingEventsModule,
+    SupplierQuotationsModule,
     HealthModule,
     MetaModule,
   ],

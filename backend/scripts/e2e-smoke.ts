@@ -1382,6 +1382,129 @@ async function main(): Promise<void> {
         }
       });
 
+    const supplierInviteKey = `sourcing-suppliers-${Date.now()}`;
+    const supplierInvites = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/supplier-invitations`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        buyerSupplierRelationshipIds: [invite.body.id],
+        idempotencyKey: supplierInviteKey,
+      })
+      .expect(201);
+    if (
+      supplierInvites.body.length !== 1 ||
+      supplierInvites.body[0].status !== 'pending'
+    ) {
+      throw new Error('sourcing supplier invite failed');
+    }
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/supplier-invitations`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        buyerSupplierRelationshipIds: [invite.body.id],
+        idempotencyKey: `dup-${Date.now()}`,
+      })
+      .expect(409);
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/supplier-invitations`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        buyerSupplierRelationshipIds: [invite.body.id],
+        idempotencyKey: supplierInviteKey,
+      })
+      .expect(201)
+      .expect((res) => {
+        if (res.body[0].id !== supplierInvites.body[0].id) {
+          throw new Error('supplier invite batch idempotency failed');
+        }
+      });
+
+    const supplierInbox = await request(server)
+      .get('/api/v1/sourcing-event-invitations/inbox')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(200);
+    if (
+      !supplierInbox.body.some(
+        (row: { id: string }) => row.id === supplierInvites.body[0].id,
+      )
+    ) {
+      throw new Error('supplier inbox missing invitation');
+    }
+
+    await request(server)
+      .get('/api/v1/sourcing-event-invitations/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+
+    const acceptedInvite = await request(server)
+      .post(
+        `/api/v1/sourcing-event-invitations/${supplierInvites.body[0].id}/accept`,
+      )
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .expect(201);
+    if (!acceptedInvite.body.respondedAt) {
+      throw new Error('invitation accept missing respondedAt');
+    }
+
+    const sel1 = sourcing.body.lines[0].id;
+    const sel2 = sourcing.body.lines[1].id;
+    const quote = await request(server)
+      .post('/api/v1/supplier-quotations')
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({
+        sourcingEventSupplierInvitationId: supplierInvites.body[0].id,
+        currency: 'VND',
+        validityDate: '2030-12-31',
+        leadTimeDays: 14,
+        lines: [
+          {
+            sourcingEventLineId: sel1,
+            unitPrice: '400.00',
+            lineTotal: '400.00',
+          },
+          {
+            sourcingEventLineId: sel2,
+            unitPrice: '400.00',
+            lineTotal: '400.00',
+          },
+        ],
+      })
+      .expect(201);
+    if (
+      quote.body.status !== 'draft' ||
+      String(quote.body.totalAmount) !== '800.00'
+    ) {
+      throw new Error('supplier quotation draft failed');
+    }
+
+    const submitQuoteKey = `quote-submit-${Date.now()}`;
+    const submittedQuote = await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: submitQuoteKey })
+      .expect(201);
+    if (submittedQuote.body.status !== 'submitted') {
+      throw new Error('quotation submit failed');
+    }
+
+    await request(server)
+      .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: submitQuoteKey })
+      .expect(201);
+
+    await request(server)
+      .post('/api/v1/supplier-quotations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        sourcingEventSupplierInvitationId: supplierInvites.body[0].id,
+        validityDate: '2030-12-31',
+        lines: [{ sourcingEventLineId: sel1, unitPrice: '1.00' }],
+      })
+      .expect(403);
+
     const buyerList = await request(server)
       .get('/api/v1/buyer-suppliers/me/buyer')
       .set('Authorization', `Bearer ${token}`)
@@ -1527,6 +1650,8 @@ async function main(): Promise<void> {
             'approval-workflow-definitions',
             'approval-instances',
             'sourcing-events',
+            'sourcing-supplier-invitations',
+            'supplier-quotations',
             'supplier-registration',
             'buyer-supplier-relationship',
             'supplier-portal-accounts',
