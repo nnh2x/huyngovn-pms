@@ -16,6 +16,7 @@ import { AppModule } from '../src/app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Tenant } from '../src/database/entities/tenant.entity';
 import { BudgetAccount } from '../src/database/entities/budget-account.entity';
+import { OutboxMessage } from '../src/database/entities/outbox-message.entity';
 import type { Repository } from 'typeorm';
 
 async function bootstrap(): Promise<{
@@ -135,6 +136,57 @@ async function main(): Promise<void> {
           throw new Error('company-profile/me mismatch');
         }
       });
+
+    const auditFiltered = await request(server)
+      .get(
+        `/api/v1/common/audit-events?resourceType=company_profile&resourceId=${profile.body.id}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !Array.isArray(auditFiltered.body.data) ||
+      auditFiltered.body.data.length < 1
+    ) {
+      throw new Error('audit filter returned no events');
+    }
+
+    const auditHistory = await request(server)
+      .get(`/api/v1/common/document-history/company_profile/${profile.body.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (!Array.isArray(auditHistory.body) || auditHistory.body.length < 1) {
+      throw new Error('document history empty');
+    }
+
+    const outboxRepo = moduleRef.get<Repository<OutboxMessage>>(
+      getRepositoryToken(OutboxMessage),
+    );
+    await outboxRepo.save(
+      outboxRepo.create({
+        idempotencyKey: `smoke-notify-${Date.now()}`,
+        eventType: 'purchase_order.cancelled',
+        payload: { buyerTenantId: tenantId },
+        status: 'pending',
+        attempts: 0,
+      }),
+    );
+    const notifyProcess = await request(server)
+      .post('/api/v1/notifications/process-outbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201);
+    if ((notifyProcess.body.sent as number) < 1) {
+      throw new Error('notification outbox process sent=0');
+    }
+    const notificationInbox = await request(server)
+      .get('/api/v1/notifications/inbox')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !Array.isArray(notificationInbox.body.data) ||
+      notificationInbox.body.data.length < 1
+    ) {
+      throw new Error('notification inbox empty');
+    }
 
     const catRoot = await request(server)
       .post('/api/v1/item-categories')

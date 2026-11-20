@@ -1,4 +1,3 @@
-import './setup-e2e-env.js';
 import {
   INestApplication,
   ValidationPipe,

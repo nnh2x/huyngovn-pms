@@ -51,18 +51,25 @@ export function BuyerReportsPage() {
   const [auditRows, setAuditRows] = useState<AuditEvent[]>([]);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotal, setAuditTotal] = useState(0);
+  const [auditResourceType, setAuditResourceType] = useState('');
+  const [auditAction, setAuditAction] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const loadAudit = useCallback(async () => {
     if (!session?.token) return;
     try {
-      const res = await listAuditEvents(session.token, { page: auditPage, limit: 25 });
+      const res = await listAuditEvents(session.token, {
+        page: auditPage,
+        limit: 25,
+        resourceType: auditResourceType.trim() || undefined,
+        action: auditAction.trim() || undefined,
+      });
       setAuditRows(res.data);
       setAuditTotal(res.meta.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Audit load failed');
     }
-  }, [session?.token, auditPage]);
+  }, [session?.token, auditPage, auditResourceType, auditAction]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -141,6 +148,26 @@ export function BuyerReportsPage() {
       <section className="ui-data-panel" style={{ marginTop: '1rem' }}>
         <div className="ui-data-panel__controls">
           <h2 className="ui-section-title">Audit log</h2>
+          <div className="ui-form__row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+            <input
+              className="ui-input"
+              placeholder="Resource type"
+              value={auditResourceType}
+              onChange={(e) => {
+                setAuditPage(1);
+                setAuditResourceType(e.target.value);
+              }}
+            />
+            <input
+              className="ui-input"
+              placeholder="Action contains"
+              value={auditAction}
+              onChange={(e) => {
+                setAuditPage(1);
+                setAuditAction(e.target.value);
+              }}
+            />
+          </div>
           <button
             type="button"
             className="ui-btn ui-btn--ghost"

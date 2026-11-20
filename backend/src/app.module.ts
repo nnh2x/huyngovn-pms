@@ -13,6 +13,7 @@ import { User } from './database/entities/user.entity';
 import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
 import { OutboxMessage } from './database/entities/outbox-message.entity';
+import { InAppNotification } from './database/entities/in-app-notification.entity';
 import { StoredDocument } from './database/entities/stored-document.entity';
 import { CompanyProfile } from './database/entities/company-profile.entity';
 import { CompanyBankAccount } from './database/entities/company-bank-account.entity';
@@ -40,6 +41,7 @@ import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { EmployeesModule } from './modules/employees/employees.module';
@@ -161,6 +163,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               AuditEvent,
               NumberSequence,
               OutboxMessage,
+              InAppNotification,
               StoredDocument,
               CompanyProfile,
               CompanyBankAccount,
@@ -265,6 +268,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     }),
     AuthModule,
     CommonServicesModule,
+    NotificationsModule,
     TenantsModule,
     CompanyProfileModule,
     OrganizationModule,
