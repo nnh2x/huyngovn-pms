@@ -15,6 +15,7 @@ import { SupplierQuotationEvaluationScore } from '../../database/entities/suppli
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { PurchaseOrdersModule } from '../purchase-orders/purchase-orders.module';
 import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
 import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
@@ -42,6 +43,7 @@ import { SourcingEventsService } from './sourcing-events.service';
       SupplierQuotationEvaluationScore,
     ]),
     CommonServicesModule,
+    PurchaseOrdersModule,
   ],
   controllers: [SourcingEventsController, SourcingEventInvitationsController],
   providers: [

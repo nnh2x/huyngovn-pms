@@ -19,6 +19,8 @@ import {
 } from './dto/upsert-sourcing-award.dto';
 import { SetEvaluationCriteriaDto } from './dto/set-evaluation-criteria.dto';
 import { UpsertQuotationScoresDto } from './dto/upsert-quotation-scores.dto';
+import { CreatePurchaseOrdersFromAwardDto } from '../purchase-orders/dto/create-purchase-orders-from-award.dto';
+import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.service';
 import { SourcingAwardService } from './sourcing-award.service';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
 import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
@@ -33,6 +35,7 @@ export class SourcingEventsController {
     private readonly evaluation: SourcingEvaluationService,
     private readonly comparison: SourcingQuotationComparisonService,
     private readonly award: SourcingAwardService,
+    private readonly purchaseOrders: PurchaseOrdersService,
   ) {}
 
   @Post()
@@ -156,5 +159,24 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.award.getPoInput(id, user);
+  }
+
+  @Post(':id/purchase-orders')
+  @Roles('buyer', 'platform_admin')
+  createPurchaseOrdersFromAward(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreatePurchaseOrdersFromAwardDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.purchaseOrders.createFromAward(id, dto, user);
+  }
+
+  @Get(':id/purchase-orders')
+  @Roles('buyer', 'platform_admin')
+  listPurchaseOrdersForEvent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.purchaseOrders.listForEvent(id, user);
   }
 }

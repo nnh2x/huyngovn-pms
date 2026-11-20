@@ -1671,6 +1671,51 @@ async function main(): Promise<void> {
       })
       .expect(400);
 
+    const poGenKey = `po-from-award-${Date.now()}`;
+    const poBatch = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poGenKey, paymentTerms: 'Net 30' })
+      .expect(201);
+    if (
+      poBatch.body.purchaseOrders?.length !== 1 ||
+      poBatch.body.purchaseOrders[0].lines?.length !== 2 ||
+      poBatch.body.purchaseOrders[0].totalAmount !== '800.00' ||
+      poBatch.body.purchaseOrders[0].status !== 'draft'
+    ) {
+      throw new Error('create PO from award failed');
+    }
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ idempotencyKey: poGenKey })
+      .expect(201)
+      .expect((res) => {
+        if (res.body.generationId !== poBatch.body.generationId) {
+          throw new Error('PO generation idempotency failed');
+        }
+      });
+
+    const poGet = await request(server)
+      .get(`/api/v1/purchase-orders/${poBatch.body.purchaseOrders[0].id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      !poGet.body.lines?.every(
+        (line: { purchaseRequisitionLineId?: string }) =>
+          line.purchaseRequisitionLineId,
+      )
+    ) {
+      throw new Error('PO lines missing PR traceability');
+    }
+
+    await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
+      .set('Authorization', `Bearer ${supplierOnlyToken}`)
+      .send({ idempotencyKey: `po-deny-${Date.now()}` })
+      .expect(403);
+
     await request(server)
       .post(`/api/v1/supplier-quotations/${quote.body.id}/submit`)
       .set('Authorization', `Bearer ${supplierOnlyToken}`)

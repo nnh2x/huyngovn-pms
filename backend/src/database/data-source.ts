@@ -54,6 +54,9 @@ import { SourcingEvaluationCriterion } from './entities/sourcing-evaluation-crit
 import { SupplierQuotationEvaluationScore } from './entities/supplier-quotation-evaluation-score.entity';
 import { SourcingEventAward } from './entities/sourcing-event-award.entity';
 import { SourcingEventAwardLine } from './entities/sourcing-event-award-line.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
+import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
+import { PurchaseOrderGeneration } from './entities/purchase-order-generation.entity';
 import { SupplierQuotation } from './entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
@@ -130,6 +133,9 @@ export const AppDataSource = new DataSource({
     SupplierQuotationEvaluationScore,
     SourcingEventAward,
     SourcingEventAwardLine,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseOrderGeneration,
     SupplierQuotation,
     SupplierQuotationLine,
     SupplierQuotationAttachment,

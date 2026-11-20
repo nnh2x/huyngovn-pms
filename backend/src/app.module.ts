@@ -63,6 +63,7 @@ import { BudgetAccountsModule } from './modules/budget-accounts/budget-accounts.
 import { BudgetAllocationModule } from './modules/budget-allocation/budget-allocation.module';
 import { BudgetAvailabilityModule } from './modules/budget-availability/budget-availability.module';
 import { PurchaseRequisitionsModule } from './modules/purchase-requisitions/purchase-requisitions.module';
+import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 import { PurchaseRequisition } from './database/entities/purchase-requisition.entity';
 import { PurchaseRequisitionAttachment } from './database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './database/entities/purchase-requisition-line.entity';
@@ -97,6 +98,9 @@ import { SourcingEvaluationCriterion } from './database/entities/sourcing-evalua
 import { SupplierQuotationEvaluationScore } from './database/entities/supplier-quotation-evaluation-score.entity';
 import { SourcingEventAward } from './database/entities/sourcing-event-award.entity';
 import { SourcingEventAwardLine } from './database/entities/sourcing-event-award-line.entity';
+import { PurchaseOrder } from './database/entities/purchase-order.entity';
+import { PurchaseOrderLine } from './database/entities/purchase-order-line.entity';
+import { PurchaseOrderGeneration } from './database/entities/purchase-order-generation.entity';
 
 @Module({
   imports: [
@@ -181,6 +185,9 @@ import { SourcingEventAwardLine } from './database/entities/sourcing-event-award
               SourcingEvaluationCriterion,
               SourcingEventAward,
               SourcingEventAwardLine,
+              PurchaseOrder,
+              PurchaseOrderLine,
+              PurchaseOrderGeneration,
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
@@ -235,6 +242,7 @@ import { SourcingEventAwardLine } from './database/entities/sourcing-event-award
     BudgetAllocationModule,
     BudgetAvailabilityModule,
     PurchaseRequisitionsModule,
+    PurchaseOrdersModule,
     PoBudgetCommitmentsModule,
     BudgetLedgerModule,
     ApprovalWorkflowsModule,
