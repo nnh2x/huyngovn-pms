@@ -1,23 +1,24 @@
-import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { AppConfiguration } from '../../config/configuration';
 import type { JwtPayload } from './auth.types';
+import { AuthService } from './auth.service';
 
 export type RequestUser = JwtPayload;
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(@Optional() config?: ConfigService<AppConfiguration, true>) {
-    const secret =
-      config?.get('auth.accessSecret', { infer: true }) ??
-      process.env.JWT_ACCESS_SECRET ??
-      (process.env.NODE_ENV === 'test'
-        ? 'test-access-secret-min-32-chars-long!!'
-        : undefined);
-    if (!secret) {
-      throw new Error('JWT access secret is not configured');
+  constructor(
+    config: ConfigService<AppConfiguration, true>,
+    private readonly auth: AuthService,
+  ) {
+    const secret = config.get('auth.accessSecret', { infer: true });
+    if (Buffer.byteLength(secret) < 32) {
+      throw new Error(
+        'JWT access secret must be configured with at least 32 bytes',
+      );
     }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -26,10 +27,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  validate(payload: JwtPayload): RequestUser {
-    if (!payload?.sub || !payload.role) {
+  async validate(payload: JwtPayload): Promise<RequestUser> {
+    if (!payload?.sub) {
       throw new UnauthorizedException();
     }
-    return payload;
+    const user = await this.auth.loadActiveUser(payload.sub);
+    return this.auth.buildPayload(user);
   }
 }

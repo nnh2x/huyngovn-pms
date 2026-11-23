@@ -4,9 +4,12 @@ import {
   VersioningType,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import type { Repository } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { User } from '../src/database/entities/user.entity';
 import { seedActiveTenant } from './e2e-helpers';
 
 describe('Auth (e2e)', () => {
@@ -76,6 +79,34 @@ describe('Auth (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: refreshed.body.refreshToken })
+      .expect(401);
+  });
+
+  it('does not allow public admin registration', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email: `admin-${Date.now()}@test.local`,
+        password: 'SecurePass123!',
+        role: 'platform_admin',
+      })
+      .expect(400);
+  });
+
+  it('uses current account status and role for existing access tokens', async () => {
+    const email = `current-user-${Date.now()}@test.local`;
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'SecurePass123!', role: 'buyer', tenantId })
+      .expect(201);
+    const users = moduleFixture.get<Repository<User>>(getRepositoryToken(User));
+    const user = await users.findOneByOrFail({ email });
+    user.accountStatus = 'inactive';
+    await users.save(user);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`)
       .expect(401);
   });
 

@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 import type { UserRole } from '../auth.types';
 
-const ROLES: UserRole[] = ['platform_admin', 'buyer', 'supplier'];
+const ROLES: UserRole[] = ['buyer', 'supplier'];
 
 export class RegisterDto {
   @ApiProperty({ example: 'buyer@tenant-a.test' })

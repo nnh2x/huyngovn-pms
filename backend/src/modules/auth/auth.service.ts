@@ -30,6 +30,9 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthTokens> {
+    if (dto.role === 'platform_admin') {
+      throw new ForbiddenException('Platform admins cannot self-register');
+    }
     this.assertTenantForRole(dto.role, dto.tenantId ?? null);
     if (dto.tenantId) {
       await this.tenants.requireActiveTenant(dto.tenantId);
@@ -46,7 +49,7 @@ export class AuthService {
       passwordHash,
       role: dto.role,
       accountStatus: 'active',
-      tenantId: dto.role === 'platform_admin' ? null : (dto.tenantId ?? null),
+      tenantId: dto.tenantId ?? null,
       supplierPortalRole: dto.role === 'supplier' ? 'admin' : null,
     });
     await this.users.save(user);
@@ -60,9 +63,13 @@ export class AuthService {
     const user = await this.users.findOne({
       where: { email: dto.email.toLowerCase() },
     });
-    if (!user) throw new UnauthorizedException('Invalid credentials');
-    const ok = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!ok) throw new UnauthorizedException('Invalid credentials');
+    const dummyHash =
+      '$2b$12$C6UzMDM.H6dfI/f/IKcEe.3ON3i6Kvu6R6JZ3Jc3WrxR8gGgP7OaK';
+    const ok = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? dummyHash,
+    );
+    if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
     if (user.accountStatus === 'inactive') {
       throw new ForbiddenException('Account is inactive');
     }
@@ -71,23 +78,31 @@ export class AuthService {
 
   async refresh(refreshToken: string): Promise<AuthTokens> {
     const hash = this.hashToken(refreshToken);
-    const session = await this.sessions.findOne({
-      where: {
-        tokenHash: hash,
-        revokedAt: IsNull(),
-        expiresAt: MoreThan(new Date()),
-      },
-      relations: { user: true },
+    return this.sessions.manager.transaction(async (manager) => {
+      const session = await manager.findOne(RefreshSession, {
+        where: {
+          tokenHash: hash,
+          revokedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+        relations: { user: true },
+      });
+      if (!session?.user) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      if (session.user.accountStatus === 'inactive') {
+        throw new ForbiddenException('Account is inactive');
+      }
+      const spent = await manager.update(
+        RefreshSession,
+        { id: session.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+      if (spent.affected !== 1) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      return this.issueTokens(session.user, manager);
     });
-    if (!session?.user) {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
-    if (session.user.accountStatus === 'inactive') {
-      throw new ForbiddenException('Account is inactive');
-    }
-    session.revokedAt = new Date();
-    await this.sessions.save(session);
-    return this.issueTokens(session.user);
   }
 
   async logout(refreshToken: string): Promise<void> {
@@ -110,7 +125,18 @@ export class AuthService {
     };
   }
 
-  private async issueTokens(user: User): Promise<AuthTokens> {
+  async loadActiveUser(userId: string): Promise<User> {
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user || user.accountStatus !== 'active') {
+      throw new UnauthorizedException();
+    }
+    return user;
+  }
+
+  private async issueTokens(
+    user: User,
+    manager = this.sessions.manager,
+  ): Promise<AuthTokens> {
     const accessTtl = this.config.get('auth.accessTtlSeconds', { infer: true });
     const refreshTtl = this.config.get('auth.refreshTtlSeconds', {
       infer: true,
@@ -123,12 +149,12 @@ export class AuthService {
 
     const refreshToken = randomBytes(48).toString('base64url');
     const expiresAt = new Date(Date.now() + refreshTtl * 1000);
-    const session = this.sessions.create({
+    const session = manager.create(RefreshSession, {
       userId: user.id,
       tokenHash: this.hashToken(refreshToken),
       expiresAt,
     });
-    await this.sessions.save(session);
+    await manager.save(session);
 
     return {
       accessToken,

@@ -46,16 +46,8 @@ export default (): AppConfiguration => ({
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   auth: {
-    accessSecret:
-      process.env.JWT_ACCESS_SECRET ??
-      (testDefaults
-        ? 'test-access-secret-min-32-chars-long!!'
-        : 'change-me-access-secret-min-32-chars'),
-    refreshSecret:
-      process.env.JWT_REFRESH_SECRET ??
-      (testDefaults
-        ? 'test-refresh-secret-min-32-chars-long!'
-        : 'change-me-refresh-secret-min-32-chars'),
+    accessSecret: process.env.JWT_ACCESS_SECRET ?? '',
+    refreshSecret: process.env.JWT_REFRESH_SECRET ?? '',
     accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900),
     refreshTtlSeconds: Number(process.env.JWT_REFRESH_TTL_SECONDS ?? 604_800),
     bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 12),
