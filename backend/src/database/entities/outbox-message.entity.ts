@@ -13,13 +13,13 @@ export type OutboxStatus = 'pending' | 'sent' | 'failed';
 @Entity({ name: 'outbox_messages' })
 export class OutboxMessage {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của outbox message.',
+    comment: 'Định danh duy nhất của bản ghi OutboxMessage.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Giá trị idempotency key của outbox message.',
+    comment: 'Giá trị của trường idempotencyKey trong bản ghi OutboxMessage.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -27,7 +27,7 @@ export class OutboxMessage {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị event type của outbox message.',
+    comment: 'Giá trị của trường eventType trong bản ghi OutboxMessage.',
     name: 'event_type',
     type: 'varchar',
     length: 64,
@@ -35,13 +35,13 @@ export class OutboxMessage {
   eventType!: string;
 
   @Column({
-    comment: 'Giá trị payload của outbox message.',
+    comment: 'Giá trị của trường payload trong bản ghi OutboxMessage.',
     type: 'simple-json',
   })
   payload!: Record<string, unknown>;
 
   @Column({
-    comment: 'Trạng thái hiện tại của outbox message.',
+    comment: 'Trạng thái hiện tại của bản ghi OutboxMessage.',
     type: 'varchar',
     length: 16,
     default: 'pending',
@@ -49,14 +49,14 @@ export class OutboxMessage {
   status!: OutboxStatus;
 
   @Column({
-    comment: 'Giá trị attempts của outbox message.',
+    comment: 'Giá trị của trường attempts trong bản ghi OutboxMessage.',
     type: 'integer',
     default: 0,
   })
   attempts!: number;
 
   @Column({
-    comment: 'Giá trị last error của outbox message.',
+    comment: 'Giá trị của trường lastError trong bản ghi OutboxMessage.',
     name: 'last_error',
     type: 'text',
     nullable: true,
@@ -64,14 +64,14 @@ export class OutboxMessage {
   lastError!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo outbox message.',
+    comment: 'Thời điểm tạo bản ghi OutboxMessage.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật outbox message gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi OutboxMessage gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

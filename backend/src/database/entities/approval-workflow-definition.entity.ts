@@ -23,19 +23,20 @@ export type ApprovalWorkflowDefinitionStatus = 'draft' | 'active' | 'retired';
 @Index(['tenantId', 'documentType', 'name', 'status'])
 export class ApprovalWorkflowDefinition {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của approval workflow definition.',
+    comment: 'Định danh duy nhất của bản ghi ApprovalWorkflowDefinition.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu approval workflow definition.',
+    comment: 'Định danh tenant sở hữu bản ghi ApprovalWorkflowDefinition.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị document type của approval workflow definition.',
+    comment:
+      'Giá trị của trường documentType trong bản ghi ApprovalWorkflowDefinition.',
     name: 'document_type',
     type: 'varchar',
     length: 32,
@@ -43,20 +44,22 @@ export class ApprovalWorkflowDefinition {
   documentType!: ApprovalDocumentType;
 
   @Column({
-    comment: 'Giá trị name của approval workflow definition.',
+    comment:
+      'Giá trị của trường name trong bản ghi ApprovalWorkflowDefinition.',
     type: 'varchar',
     length: 128,
   })
   name!: string;
 
   @Column({
-    comment: 'Giá trị version của approval workflow definition.',
+    comment:
+      'Giá trị của trường version trong bản ghi ApprovalWorkflowDefinition.',
     type: 'int',
   })
   version!: number;
 
   @Column({
-    comment: 'Trạng thái hiện tại của approval workflow definition.',
+    comment: 'Trạng thái hiện tại của bản ghi ApprovalWorkflowDefinition.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -64,7 +67,8 @@ export class ApprovalWorkflowDefinition {
   status!: ApprovalWorkflowDefinitionStatus;
 
   @Column({
-    comment: 'Định danh org unit liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường orgUnitId.',
     name: 'org_unit_id',
     type: 'uuid',
     nullable: true,
@@ -72,7 +76,8 @@ export class ApprovalWorkflowDefinition {
   orgUnitId!: string | null;
 
   @Column({
-    comment: 'Định danh cost center liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường costCenterId.',
     name: 'cost_center_id',
     type: 'uuid',
     nullable: true,
@@ -80,7 +85,8 @@ export class ApprovalWorkflowDefinition {
   costCenterId!: string | null;
 
   @Column({
-    comment: 'Giá trị min amount của approval workflow definition.',
+    comment:
+      'Giá trị của trường minAmount trong bản ghi ApprovalWorkflowDefinition.',
     name: 'min_amount',
     type: 'decimal',
     precision: 18,
@@ -90,7 +96,8 @@ export class ApprovalWorkflowDefinition {
   minAmount!: string | null;
 
   @Column({
-    comment: 'Giá trị max amount của approval workflow definition.',
+    comment:
+      'Giá trị của trường maxAmount trong bản ghi ApprovalWorkflowDefinition.',
     name: 'max_amount',
     type: 'decimal',
     precision: 18,
@@ -100,7 +107,8 @@ export class ApprovalWorkflowDefinition {
   maxAmount!: string | null;
 
   @Column({
-    comment: 'Định danh predecessor definition liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường predecessorDefinitionId.',
     name: 'predecessor_definition_id',
     type: 'uuid',
     nullable: true,
@@ -111,14 +119,14 @@ export class ApprovalWorkflowDefinition {
   steps!: ApprovalWorkflowStep[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo approval workflow definition.',
+    comment: 'Thời điểm tạo bản ghi ApprovalWorkflowDefinition.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật approval workflow definition gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi ApprovalWorkflowDefinition gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -14,12 +14,12 @@ export type BudgetLedgerEventType =
 @Index(['tenantId', 'eventKey'], { unique: true })
 export class BudgetLedgerEntry {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của budget ledger entry.',
+    comment: 'Định danh duy nhất của bản ghi BudgetLedgerEntry.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu budget ledger entry.',
+    comment: 'Định danh tenant sở hữu bản ghi BudgetLedgerEntry.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -27,14 +27,15 @@ export class BudgetLedgerEntry {
 
   @Index()
   @Column({
-    comment: 'Định danh budget account liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment: 'Giá trị event type của budget ledger entry.',
+    comment: 'Giá trị của trường eventType trong bản ghi BudgetLedgerEntry.',
     name: 'event_type',
     type: 'varchar',
     length: 16,
@@ -42,7 +43,7 @@ export class BudgetLedgerEntry {
   eventType!: BudgetLedgerEventType;
 
   @Column({
-    comment: 'Giá trị event key của budget ledger entry.',
+    comment: 'Giá trị của trường eventKey trong bản ghi BudgetLedgerEntry.',
     name: 'event_key',
     type: 'varchar',
     length: 255,
@@ -50,7 +51,7 @@ export class BudgetLedgerEntry {
   eventKey!: string;
 
   @Column({
-    comment: 'Giá trị source type của budget ledger entry.',
+    comment: 'Giá trị của trường sourceType trong bản ghi BudgetLedgerEntry.',
     name: 'source_type',
     type: 'varchar',
     length: 64,
@@ -58,7 +59,7 @@ export class BudgetLedgerEntry {
   sourceType!: string;
 
   @Column({
-    comment: 'Định danh source liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường sourceId.',
     name: 'source_id',
     type: 'varchar',
     length: 128,
@@ -66,7 +67,8 @@ export class BudgetLedgerEntry {
   sourceId!: string;
 
   @Column({
-    comment: 'Giá trị allocated delta của budget ledger entry.',
+    comment:
+      'Giá trị của trường allocatedDelta trong bản ghi BudgetLedgerEntry.',
     name: 'allocated_delta',
     type: 'decimal',
     precision: 18,
@@ -76,7 +78,8 @@ export class BudgetLedgerEntry {
   allocatedDelta!: string;
 
   @Column({
-    comment: 'Giá trị reserved delta của budget ledger entry.',
+    comment:
+      'Giá trị của trường reservedDelta trong bản ghi BudgetLedgerEntry.',
     name: 'reserved_delta',
     type: 'decimal',
     precision: 18,
@@ -86,7 +89,8 @@ export class BudgetLedgerEntry {
   reservedDelta!: string;
 
   @Column({
-    comment: 'Giá trị committed delta của budget ledger entry.',
+    comment:
+      'Giá trị của trường committedDelta trong bản ghi BudgetLedgerEntry.',
     name: 'committed_delta',
     type: 'decimal',
     precision: 18,
@@ -96,7 +100,8 @@ export class BudgetLedgerEntry {
   committedDelta!: string;
 
   @Column({
-    comment: 'Giá trị consumed delta của budget ledger entry.',
+    comment:
+      'Giá trị của trường consumedDelta trong bản ghi BudgetLedgerEntry.',
     name: 'consumed_delta',
     type: 'decimal',
     precision: 18,
@@ -106,7 +111,8 @@ export class BudgetLedgerEntry {
   consumedDelta!: string;
 
   @Column({
-    comment: 'Giá trị allocated balance của budget ledger entry.',
+    comment:
+      'Giá trị của trường allocatedBalance trong bản ghi BudgetLedgerEntry.',
     name: 'allocated_balance',
     type: 'decimal',
     precision: 18,
@@ -115,7 +121,8 @@ export class BudgetLedgerEntry {
   allocatedBalance!: string;
 
   @Column({
-    comment: 'Giá trị reserved balance của budget ledger entry.',
+    comment:
+      'Giá trị của trường reservedBalance trong bản ghi BudgetLedgerEntry.',
     name: 'reserved_balance',
     type: 'decimal',
     precision: 18,
@@ -124,7 +131,8 @@ export class BudgetLedgerEntry {
   reservedBalance!: string;
 
   @Column({
-    comment: 'Giá trị committed balance của budget ledger entry.',
+    comment:
+      'Giá trị của trường committedBalance trong bản ghi BudgetLedgerEntry.',
     name: 'committed_balance',
     type: 'decimal',
     precision: 18,
@@ -133,7 +141,8 @@ export class BudgetLedgerEntry {
   committedBalance!: string;
 
   @Column({
-    comment: 'Giá trị consumed balance của budget ledger entry.',
+    comment:
+      'Giá trị của trường consumedBalance trong bản ghi BudgetLedgerEntry.',
     name: 'consumed_balance',
     type: 'decimal',
     precision: 18,
@@ -142,8 +151,7 @@ export class BudgetLedgerEntry {
   consumedBalance!: string;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên budget ledger entry.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -151,7 +159,7 @@ export class BudgetLedgerEntry {
   createdByUserId!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo budget ledger entry.',
+    comment: 'Thời điểm tạo bản ghi BudgetLedgerEntry.',
     name: 'created_at',
     type: timestampColumnType,
   })

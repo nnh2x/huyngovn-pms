@@ -11,33 +11,36 @@ import { timestampColumnType } from '../column-types';
 @Index(['supplierQuotationId', 'storedDocumentId'], { unique: true })
 export class SupplierQuotationAttachment {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của supplier quotation attachment.',
+    comment: 'Định danh duy nhất của bản ghi SupplierQuotationAttachment.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu supplier quotation attachment.',
+    comment: 'Định danh tenant sở hữu bản ghi SupplierQuotationAttachment.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh supplier quotation liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment: 'Định danh stored document liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường storedDocumentId.',
     name: 'stored_document_id',
     type: 'uuid',
   })
   storedDocumentId!: string;
 
   @Column({
-    comment: 'Giá trị label của supplier quotation attachment.',
+    comment:
+      'Giá trị của trường label trong bản ghi SupplierQuotationAttachment.',
     type: 'varchar',
     length: 128,
     nullable: true,
@@ -45,7 +48,7 @@ export class SupplierQuotationAttachment {
   label!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo supplier quotation attachment.',
+    comment: 'Thời điểm tạo bản ghi SupplierQuotationAttachment.',
     name: 'created_at',
     type: timestampColumnType,
   })

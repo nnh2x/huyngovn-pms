@@ -15,19 +15,20 @@ import { User } from './user.entity';
 @Index(['tenantId', 'delegatorUserId', 'delegateUserId'])
 export class ApprovalDelegation {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của approval delegation.',
+    comment: 'Định danh duy nhất của bản ghi ApprovalDelegation.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu approval delegation.',
+    comment: 'Định danh tenant sở hữu bản ghi ApprovalDelegation.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh delegator user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường delegatorUserId.',
     name: 'delegator_user_id',
     type: 'uuid',
   })
@@ -38,7 +39,8 @@ export class ApprovalDelegation {
   delegator!: User;
 
   @Column({
-    comment: 'Định danh delegate user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường delegateUserId.',
     name: 'delegate_user_id',
     type: 'uuid',
   })
@@ -49,21 +51,21 @@ export class ApprovalDelegation {
   delegate!: User;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác starts trên approval delegation.',
+    comment: 'Thời điểm được ghi nhận bởi trường startsAt.',
     name: 'starts_at',
     type: timestampColumnType,
   })
   startsAt!: Date;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác ends trên approval delegation.',
+    comment: 'Thời điểm được ghi nhận bởi trường endsAt.',
     name: 'ends_at',
     type: timestampColumnType,
   })
   endsAt!: Date;
 
   @Column({
-    comment: 'Giá trị scope của approval delegation.',
+    comment: 'Giá trị của trường scope trong bản ghi ApprovalDelegation.',
     type: 'varchar',
     length: 255,
     default: 'approval',
@@ -71,14 +73,14 @@ export class ApprovalDelegation {
   scope!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo approval delegation.',
+    comment: 'Thời điểm tạo bản ghi ApprovalDelegation.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật approval delegation gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi ApprovalDelegation gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

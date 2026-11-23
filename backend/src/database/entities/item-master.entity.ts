@@ -15,20 +15,20 @@ export type ItemMasterStatus = 'active' | 'inactive';
 @Index(['tenantId', 'itemCode'], { unique: true })
 export class ItemMaster {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của item master.',
+    comment: 'Định danh duy nhất của bản ghi ItemMaster.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu item master.',
+    comment: 'Định danh tenant sở hữu bản ghi ItemMaster.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị item code của item master.',
+    comment: 'Giá trị của trường itemCode trong bản ghi ItemMaster.',
     name: 'item_code',
     type: 'varchar',
     length: 64,
@@ -36,14 +36,14 @@ export class ItemMaster {
   itemCode!: string;
 
   @Column({
-    comment: 'Giá trị name của item master.',
+    comment: 'Giá trị của trường name trong bản ghi ItemMaster.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Giá trị item type của item master.',
+    comment: 'Giá trị của trường itemType trong bản ghi ItemMaster.',
     name: 'item_type',
     type: 'varchar',
     length: 16,
@@ -52,7 +52,8 @@ export class ItemMaster {
   itemType!: ItemMasterType;
 
   @Column({
-    comment: 'Định danh category liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường categoryId.',
     name: 'category_id',
     type: 'uuid',
     nullable: true,
@@ -60,7 +61,7 @@ export class ItemMaster {
   categoryId!: string | null;
 
   @Column({
-    comment: 'Giá trị default uom code của item master.',
+    comment: 'Giá trị của trường defaultUomCode trong bản ghi ItemMaster.',
     name: 'default_uom_code',
     type: 'varchar',
     length: 32,
@@ -69,7 +70,7 @@ export class ItemMaster {
   defaultUomCode!: string | null;
 
   @Column({
-    comment: 'Giá trị technical specs của item master.',
+    comment: 'Giá trị của trường technicalSpecs trong bản ghi ItemMaster.',
     name: 'technical_specs',
     type: 'simple-json',
     nullable: true,
@@ -77,7 +78,7 @@ export class ItemMaster {
   technicalSpecs!: Record<string, unknown> | null;
 
   @Column({
-    comment: 'Giá trị default tax rate của item master.',
+    comment: 'Giá trị của trường defaultTaxRate trong bản ghi ItemMaster.',
     name: 'default_tax_rate',
     type: 'decimal',
     precision: 5,
@@ -87,7 +88,7 @@ export class ItemMaster {
   defaultTaxRate!: string | null;
 
   @Column({
-    comment: 'Giá trị non catalog request của item master.',
+    comment: 'Giá trị của trường nonCatalogRequest trong bản ghi ItemMaster.',
     name: 'non_catalog_request',
     type: 'boolean',
     default: false,
@@ -95,7 +96,7 @@ export class ItemMaster {
   nonCatalogRequest!: boolean;
 
   @Column({
-    comment: 'Trạng thái hiện tại của item master.',
+    comment: 'Trạng thái hiện tại của bản ghi ItemMaster.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -103,14 +104,14 @@ export class ItemMaster {
   status!: ItemMasterStatus;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo item master.',
+    comment: 'Thời điểm tạo bản ghi ItemMaster.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật item master gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi ItemMaster gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

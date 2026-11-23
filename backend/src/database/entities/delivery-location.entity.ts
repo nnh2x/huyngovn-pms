@@ -14,34 +14,34 @@ export type DeliveryLocationStatus = 'active' | 'inactive';
 @Index(['tenantId', 'code'], { unique: true })
 export class DeliveryLocation {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của delivery location.',
+    comment: 'Định danh duy nhất của bản ghi DeliveryLocation.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu delivery location.',
+    comment: 'Định danh tenant sở hữu bản ghi DeliveryLocation.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị code của delivery location.',
+    comment: 'Giá trị của trường code trong bản ghi DeliveryLocation.',
     type: 'varchar',
     length: 64,
   })
   code!: string;
 
   @Column({
-    comment: 'Giá trị name của delivery location.',
+    comment: 'Giá trị của trường name trong bản ghi DeliveryLocation.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Giá trị address line1 của delivery location.',
+    comment: 'Giá trị của trường addressLine1 trong bản ghi DeliveryLocation.',
     name: 'address_line1',
     type: 'varchar',
     length: 255,
@@ -49,7 +49,7 @@ export class DeliveryLocation {
   addressLine1!: string;
 
   @Column({
-    comment: 'Giá trị address line2 của delivery location.',
+    comment: 'Giá trị của trường addressLine2 trong bản ghi DeliveryLocation.',
     name: 'address_line2',
     type: 'varchar',
     length: 255,
@@ -58,14 +58,14 @@ export class DeliveryLocation {
   addressLine2!: string | null;
 
   @Column({
-    comment: 'Giá trị city của delivery location.',
+    comment: 'Giá trị của trường city trong bản ghi DeliveryLocation.',
     type: 'varchar',
     length: 128,
   })
   city!: string;
 
   @Column({
-    comment: 'Giá trị postal code của delivery location.',
+    comment: 'Giá trị của trường postalCode trong bản ghi DeliveryLocation.',
     name: 'postal_code',
     type: 'varchar',
     length: 32,
@@ -74,7 +74,7 @@ export class DeliveryLocation {
   postalCode!: string | null;
 
   @Column({
-    comment: 'Giá trị country của delivery location.',
+    comment: 'Giá trị của trường country trong bản ghi DeliveryLocation.',
     type: 'varchar',
     length: 2,
     default: 'VN',
@@ -82,7 +82,8 @@ export class DeliveryLocation {
   country!: string;
 
   @Column({
-    comment: 'Giá trị receiving contact name của delivery location.',
+    comment:
+      'Giá trị của trường receivingContactName trong bản ghi DeliveryLocation.',
     name: 'receiving_contact_name',
     type: 'varchar',
     length: 255,
@@ -91,7 +92,8 @@ export class DeliveryLocation {
   receivingContactName!: string | null;
 
   @Column({
-    comment: 'Giá trị receiving contact phone của delivery location.',
+    comment:
+      'Giá trị của trường receivingContactPhone trong bản ghi DeliveryLocation.',
     name: 'receiving_contact_phone',
     type: 'varchar',
     length: 64,
@@ -100,7 +102,8 @@ export class DeliveryLocation {
   receivingContactPhone!: string | null;
 
   @Column({
-    comment: 'Giá trị receiving contact email của delivery location.',
+    comment:
+      'Giá trị của trường receivingContactEmail trong bản ghi DeliveryLocation.',
     name: 'receiving_contact_email',
     type: 'varchar',
     length: 255,
@@ -109,7 +112,7 @@ export class DeliveryLocation {
   receivingContactEmail!: string | null;
 
   @Column({
-    comment: 'Trạng thái hiện tại của delivery location.',
+    comment: 'Trạng thái hiện tại của bản ghi DeliveryLocation.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -117,14 +120,14 @@ export class DeliveryLocation {
   status!: DeliveryLocationStatus;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo delivery location.',
+    comment: 'Thời điểm tạo bản ghi DeliveryLocation.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật delivery location gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi DeliveryLocation gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

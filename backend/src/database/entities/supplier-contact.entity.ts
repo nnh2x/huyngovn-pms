@@ -12,12 +12,13 @@ import { SupplierProfile } from './supplier-profile.entity';
 @Entity({ name: 'supplier_contacts' })
 export class SupplierContact {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của supplier contact.',
+    comment: 'Định danh duy nhất của bản ghi SupplierContact.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh profile liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường profileId.',
     name: 'profile_id',
     type: 'uuid',
   })
@@ -28,21 +29,21 @@ export class SupplierContact {
   profile!: SupplierProfile;
 
   @Column({
-    comment: 'Giá trị name của supplier contact.',
+    comment: 'Giá trị của trường name trong bản ghi SupplierContact.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Giá trị email của supplier contact.',
+    comment: 'Giá trị của trường email trong bản ghi SupplierContact.',
     type: 'varchar',
     length: 320,
   })
   email!: string;
 
   @Column({
-    comment: 'Giá trị phone của supplier contact.',
+    comment: 'Giá trị của trường phone trong bản ghi SupplierContact.',
     type: 'varchar',
     length: 32,
     nullable: true,
@@ -50,7 +51,7 @@ export class SupplierContact {
   phone!: string | null;
 
   @Column({
-    comment: 'Cho biết supplier contact có ở trạng thái primary hay không.',
+    comment: 'Cờ trạng thái được biểu diễn bởi trường isPrimary.',
     name: 'is_primary',
     type: 'boolean',
     default: false,
@@ -58,7 +59,7 @@ export class SupplierContact {
   isPrimary!: boolean;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo supplier contact.',
+    comment: 'Thời điểm tạo bản ghi SupplierContact.',
     name: 'created_at',
     type: timestampColumnType,
   })

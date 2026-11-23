@@ -15,26 +15,28 @@ export type SourcingEventAwardStatus = 'draft' | 'approved';
 @Index(['sourcingEventId'], { unique: true })
 export class SourcingEventAward {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của sourcing event award.',
+    comment: 'Định danh duy nhất của bản ghi SourcingEventAward.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu sourcing event award.',
+    comment: 'Định danh tenant sở hữu bản ghi SourcingEventAward.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh sourcing event liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment: 'Giá trị document number của sourcing event award.',
+    comment:
+      'Giá trị của trường documentNumber trong bản ghi SourcingEventAward.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -42,7 +44,7 @@ export class SourcingEventAward {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của sourcing event award.',
+    comment: 'Trạng thái hiện tại của bản ghi SourcingEventAward.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -50,7 +52,8 @@ export class SourcingEventAward {
   status!: SourcingEventAwardStatus;
 
   @Column({
-    comment: 'Giá trị total awarded amount của sourcing event award.',
+    comment:
+      'Giá trị của trường totalAwardedAmount trong bản ghi SourcingEventAward.',
     name: 'total_awarded_amount',
     type: 'decimal',
     precision: 18,
@@ -60,7 +63,8 @@ export class SourcingEventAward {
   totalAwardedAmount!: string;
 
   @Column({
-    comment: 'Giá trị approve idempotency key của sourcing event award.',
+    comment:
+      'Giá trị của trường approveIdempotencyKey trong bản ghi SourcingEventAward.',
     name: 'approve_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -69,7 +73,7 @@ export class SourcingEventAward {
   approveIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác approved trên sourcing event award.',
+    comment: 'Thời điểm được ghi nhận bởi trường approvedAt.',
     name: 'approved_at',
     type: timestampColumnType,
     nullable: true,
@@ -77,8 +81,7 @@ export class SourcingEventAward {
   approvedAt!: Date | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác approved trên sourcing event award.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường approvedByUserId.',
     name: 'approved_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -86,22 +89,21 @@ export class SourcingEventAward {
   approvedByUserId!: string | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên sourcing event award.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo sourcing event award.',
+    comment: 'Thời điểm tạo bản ghi SourcingEventAward.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật sourcing event award gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi SourcingEventAward gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

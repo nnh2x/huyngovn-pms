@@ -15,26 +15,27 @@ export type ApprovalActionType =
 @Index(['instanceId', 'createdAt'])
 export class ApprovalInstanceEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của approval instance event.',
+    comment: 'Định danh duy nhất của bản ghi ApprovalInstanceEvent.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu approval instance event.',
+    comment: 'Định danh tenant sở hữu bản ghi ApprovalInstanceEvent.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh instance liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường instanceId.',
     name: 'instance_id',
     type: 'uuid',
   })
   instanceId!: string;
 
   @Column({
-    comment: 'Định danh task liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường taskId.',
     name: 'task_id',
     type: 'uuid',
     nullable: true,
@@ -42,7 +43,8 @@ export class ApprovalInstanceEvent {
   taskId!: string | null;
 
   @Column({
-    comment: 'Giá trị action type của approval instance event.',
+    comment:
+      'Giá trị của trường actionType trong bản ghi ApprovalInstanceEvent.',
     name: 'action_type',
     type: 'varchar',
     length: 16,
@@ -50,21 +52,23 @@ export class ApprovalInstanceEvent {
   actionType!: ApprovalActionType;
 
   @Column({
-    comment: 'Định danh actor user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường actorUserId.',
     name: 'actor_user_id',
     type: 'uuid',
   })
   actorUserId!: string;
 
   @Column({
-    comment: 'Giá trị comment của approval instance event.',
+    comment: 'Giá trị của trường comment trong bản ghi ApprovalInstanceEvent.',
     type: 'text',
     nullable: true,
   })
   comment!: string | null;
 
   @Column({
-    comment: 'Giá trị idempotency key của approval instance event.',
+    comment:
+      'Giá trị của trường idempotencyKey trong bản ghi ApprovalInstanceEvent.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -72,14 +76,14 @@ export class ApprovalInstanceEvent {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị metadata của approval instance event.',
+    comment: 'Giá trị của trường metadata trong bản ghi ApprovalInstanceEvent.',
     type: 'simple-json',
     nullable: true,
   })
   metadata!: Record<string, unknown> | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo approval instance event.',
+    comment: 'Thời điểm tạo bản ghi ApprovalInstanceEvent.',
     name: 'created_at',
     type: timestampColumnType,
   })

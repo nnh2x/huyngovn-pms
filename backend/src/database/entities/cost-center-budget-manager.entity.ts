@@ -15,20 +15,21 @@ import { User } from './user.entity';
 @Index(['costCenterId', 'userId'], { unique: true })
 export class CostCenterBudgetManager {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của cost center budget manager.',
+    comment: 'Định danh duy nhất của bản ghi CostCenterBudgetManager.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu cost center budget manager.',
+    comment: 'Định danh tenant sở hữu bản ghi CostCenterBudgetManager.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh cost center liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường costCenterId.',
     name: 'cost_center_id',
     type: 'uuid',
   })
@@ -39,7 +40,7 @@ export class CostCenterBudgetManager {
   costCenter!: CostCenter;
 
   @Column({
-    comment: 'Định danh user liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường userId.',
     name: 'user_id',
     type: 'uuid',
   })
@@ -50,7 +51,7 @@ export class CostCenterBudgetManager {
   user!: User;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo cost center budget manager.',
+    comment: 'Thời điểm tạo bản ghi CostCenterBudgetManager.',
     name: 'created_at',
     type: timestampColumnType,
   })

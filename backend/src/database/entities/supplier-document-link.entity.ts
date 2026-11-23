@@ -13,12 +13,13 @@ import { SupplierProfile } from './supplier-profile.entity';
 @Entity({ name: 'supplier_document_links' })
 export class SupplierDocumentLink {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của supplier document link.',
+    comment: 'Định danh duy nhất của bản ghi SupplierDocumentLink.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh profile liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường profileId.',
     name: 'profile_id',
     type: 'uuid',
   })
@@ -29,7 +30,8 @@ export class SupplierDocumentLink {
   profile!: SupplierProfile;
 
   @Column({
-    comment: 'Định danh document liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường documentId.',
     name: 'document_id',
     type: 'uuid',
   })
@@ -40,7 +42,7 @@ export class SupplierDocumentLink {
   document!: StoredDocument;
 
   @Column({
-    comment: 'Giá trị doc type của supplier document link.',
+    comment: 'Giá trị của trường docType trong bản ghi SupplierDocumentLink.',
     type: 'varchar',
     length: 64,
     default: 'supporting',
@@ -48,7 +50,7 @@ export class SupplierDocumentLink {
   docType!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo supplier document link.',
+    comment: 'Thời điểm tạo bản ghi SupplierDocumentLink.',
     name: 'created_at',
     type: timestampColumnType,
   })

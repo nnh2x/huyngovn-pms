@@ -15,33 +15,35 @@ export type PaymentRequestStatus = 'draft' | 'posted' | 'cancelled';
 @Index(['tenantId', 'createIdempotencyKey'], { unique: true })
 export class PaymentRequest {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của payment request.',
+    comment: 'Định danh duy nhất của bản ghi PaymentRequest.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu payment request.',
+    comment: 'Định danh tenant sở hữu bản ghi PaymentRequest.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh supplier tenant liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment: 'Định danh supplier invoice liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierInvoiceId.',
     name: 'supplier_invoice_id',
     type: 'uuid',
   })
   supplierInvoiceId!: string;
 
   @Column({
-    comment: 'Giá trị document number của payment request.',
+    comment: 'Giá trị của trường documentNumber trong bản ghi PaymentRequest.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -49,7 +51,7 @@ export class PaymentRequest {
   documentNumber!: string;
 
   @Column({
-    comment: 'Giá trị payment amount của payment request.',
+    comment: 'Giá trị của trường paymentAmount trong bản ghi PaymentRequest.',
     name: 'payment_amount',
     type: 'decimal',
     precision: 18,
@@ -58,7 +60,7 @@ export class PaymentRequest {
   paymentAmount!: string;
 
   @Column({
-    comment: 'Giá trị currency của payment request.',
+    comment: 'Giá trị của trường currency trong bản ghi PaymentRequest.',
     type: 'varchar',
     length: 3,
     default: 'VND',
@@ -66,7 +68,7 @@ export class PaymentRequest {
   currency!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của payment request.',
+    comment: 'Trạng thái hiện tại của bản ghi PaymentRequest.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -74,7 +76,8 @@ export class PaymentRequest {
   status!: PaymentRequestStatus;
 
   @Column({
-    comment: 'Giá trị payment reference của payment request.',
+    comment:
+      'Giá trị của trường paymentReference trong bản ghi PaymentRequest.',
     name: 'payment_reference',
     type: 'varchar',
     length: 128,
@@ -83,7 +86,8 @@ export class PaymentRequest {
   paymentReference!: string | null;
 
   @Column({
-    comment: 'Giá trị create idempotency key của payment request.',
+    comment:
+      'Giá trị của trường createIdempotencyKey trong bản ghi PaymentRequest.',
     name: 'create_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -91,7 +95,8 @@ export class PaymentRequest {
   createIdempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị post idempotency key của payment request.',
+    comment:
+      'Giá trị của trường postIdempotencyKey trong bản ghi PaymentRequest.',
     name: 'post_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -100,7 +105,7 @@ export class PaymentRequest {
   postIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác posted trên payment request.',
+    comment: 'Thời điểm được ghi nhận bởi trường postedAt.',
     name: 'posted_at',
     type: timestampColumnType,
     nullable: true,
@@ -108,22 +113,21 @@ export class PaymentRequest {
   postedAt!: Date | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên payment request.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo payment request.',
+    comment: 'Thời điểm tạo bản ghi PaymentRequest.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật payment request gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi PaymentRequest gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

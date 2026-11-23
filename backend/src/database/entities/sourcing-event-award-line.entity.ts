@@ -13,61 +13,67 @@ import { timestampColumnType } from '../column-types';
 })
 export class SourcingEventAwardLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của sourcing event award line.',
+    comment: 'Định danh duy nhất của bản ghi SourcingEventAwardLine.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu sourcing event award line.',
+    comment: 'Định danh tenant sở hữu bản ghi SourcingEventAwardLine.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh award liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường awardId.',
     name: 'award_id',
     type: 'uuid',
   })
   awardId!: string;
 
   @Column({
-    comment: 'Định danh sourcing event line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventLineId.',
     name: 'sourcing_event_line_id',
     type: 'uuid',
   })
   sourcingEventLineId!: string;
 
   @Column({
-    comment: 'Định danh supplier quotation liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment: 'Định danh supplier quotation line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationLineId.',
     name: 'supplier_quotation_line_id',
     type: 'uuid',
   })
   supplierQuotationLineId!: string;
 
   @Column({
-    comment: 'Định danh supplier tenant liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment: 'Định danh purchase requisition line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
   purchaseRequisitionLineId!: string;
 
   @Column({
-    comment: 'Giá trị awarded amount của sourcing event award line.',
+    comment:
+      'Giá trị của trường awardedAmount trong bản ghi SourcingEventAwardLine.',
     name: 'awarded_amount',
     type: 'decimal',
     precision: 18,
@@ -76,7 +82,7 @@ export class SourcingEventAwardLine {
   awardedAmount!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo sourcing event award line.',
+    comment: 'Thời điểm tạo bản ghi SourcingEventAwardLine.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -19,27 +19,28 @@ export type BudgetAdjustmentStatus =
 })
 export class BudgetAdjustmentRequest {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của budget adjustment request.',
+    comment: 'Định danh duy nhất của bản ghi BudgetAdjustmentRequest.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu budget adjustment request.',
+    comment: 'Định danh tenant sở hữu bản ghi BudgetAdjustmentRequest.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị kind của budget adjustment request.',
+    comment: 'Giá trị của trường kind trong bản ghi BudgetAdjustmentRequest.',
     type: 'varchar',
     length: 16,
   })
   kind!: BudgetAdjustmentKind;
 
   @Column({
-    comment: 'Định danh source budget account liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường sourceBudgetAccountId.',
     name: 'source_budget_account_id',
     type: 'uuid',
     nullable: true,
@@ -47,7 +48,8 @@ export class BudgetAdjustmentRequest {
   sourceBudgetAccountId!: string | null;
 
   @Column({
-    comment: 'Định danh target budget account liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường targetBudgetAccountId.',
     name: 'target_budget_account_id',
     type: 'uuid',
     nullable: true,
@@ -55,7 +57,7 @@ export class BudgetAdjustmentRequest {
   targetBudgetAccountId!: string | null;
 
   @Column({
-    comment: 'Giá trị amount của budget adjustment request.',
+    comment: 'Giá trị của trường amount trong bản ghi BudgetAdjustmentRequest.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -63,7 +65,7 @@ export class BudgetAdjustmentRequest {
   amount!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của budget adjustment request.',
+    comment: 'Trạng thái hiện tại của bản ghi BudgetAdjustmentRequest.',
     type: 'varchar',
     length: 24,
     default: 'pending_approval',
@@ -71,14 +73,15 @@ export class BudgetAdjustmentRequest {
   status!: BudgetAdjustmentStatus;
 
   @Column({
-    comment: 'Giá trị reason của budget adjustment request.',
+    comment: 'Giá trị của trường reason trong bản ghi BudgetAdjustmentRequest.',
     type: 'text',
     nullable: true,
   })
   reason!: string | null;
 
   @Column({
-    comment: 'Giá trị idempotency key của budget adjustment request.',
+    comment:
+      'Giá trị của trường idempotencyKey trong bản ghi BudgetAdjustmentRequest.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -87,16 +90,14 @@ export class BudgetAdjustmentRequest {
   idempotencyKey!: string | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên budget adjustment request.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác decided trên budget adjustment request.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường decidedByUserId.',
     name: 'decided_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -104,8 +105,7 @@ export class BudgetAdjustmentRequest {
   decidedByUserId!: string | null;
 
   @Column({
-    comment:
-      'Thời điểm diễn ra thao tác decided trên budget adjustment request.',
+    comment: 'Thời điểm được ghi nhận bởi trường decidedAt.',
     name: 'decided_at',
     type: timestampColumnType,
     nullable: true,
@@ -113,14 +113,14 @@ export class BudgetAdjustmentRequest {
   decidedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo budget adjustment request.',
+    comment: 'Thời điểm tạo bản ghi BudgetAdjustmentRequest.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật budget adjustment request gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi BudgetAdjustmentRequest gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

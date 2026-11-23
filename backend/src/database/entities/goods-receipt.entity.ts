@@ -15,26 +15,28 @@ export type GoodsReceiptStatus = 'draft' | 'posted' | 'cancelled';
 @Index(['tenantId', 'postIdempotencyKey'], { unique: true })
 export class GoodsReceipt {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của goods receipt.',
+    comment: 'Định danh duy nhất của bản ghi GoodsReceipt.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu goods receipt.',
+    comment: 'Định danh tenant sở hữu bản ghi GoodsReceipt.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh purchase order liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment: 'Định danh delivery shipment liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường deliveryShipmentId.',
     name: 'delivery_shipment_id',
     type: 'uuid',
     nullable: true,
@@ -42,14 +44,15 @@ export class GoodsReceipt {
   deliveryShipmentId!: string | null;
 
   @Column({
-    comment: 'Định danh delivery location liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường deliveryLocationId.',
     name: 'delivery_location_id',
     type: 'uuid',
   })
   deliveryLocationId!: string;
 
   @Column({
-    comment: 'Giá trị document number của goods receipt.',
+    comment: 'Giá trị của trường documentNumber trong bản ghi GoodsReceipt.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -57,7 +60,7 @@ export class GoodsReceipt {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của goods receipt.',
+    comment: 'Trạng thái hiện tại của bản ghi GoodsReceipt.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -65,7 +68,8 @@ export class GoodsReceipt {
   status!: GoodsReceiptStatus;
 
   @Column({
-    comment: 'Giá trị create idempotency key của goods receipt.',
+    comment:
+      'Giá trị của trường createIdempotencyKey trong bản ghi GoodsReceipt.',
     name: 'create_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -74,7 +78,8 @@ export class GoodsReceipt {
   createIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Giá trị post idempotency key của goods receipt.',
+    comment:
+      'Giá trị của trường postIdempotencyKey trong bản ghi GoodsReceipt.',
     name: 'post_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -83,7 +88,7 @@ export class GoodsReceipt {
   postIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác posted trên goods receipt.',
+    comment: 'Thời điểm được ghi nhận bởi trường postedAt.',
     name: 'posted_at',
     type: timestampColumnType,
     nullable: true,
@@ -91,8 +96,7 @@ export class GoodsReceipt {
   postedAt!: Date | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác posted trên goods receipt.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường postedByUserId.',
     name: 'posted_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -100,22 +104,21 @@ export class GoodsReceipt {
   postedByUserId!: string | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên goods receipt.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo goods receipt.',
+    comment: 'Thời điểm tạo bản ghi GoodsReceipt.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật goods receipt gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi GoodsReceipt gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

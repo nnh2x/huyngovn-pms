@@ -14,19 +14,20 @@ import { ApprovalWorkflowDefinition } from './approval-workflow-definition.entit
 @Index(['definitionId', 'stepIndex', 'approverRole'])
 export class ApprovalWorkflowStep {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của approval workflow step.',
+    comment: 'Định danh duy nhất của bản ghi ApprovalWorkflowStep.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu approval workflow step.',
+    comment: 'Định danh tenant sở hữu bản ghi ApprovalWorkflowStep.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh definition liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường definitionId.',
     name: 'definition_id',
     type: 'uuid',
   })
@@ -39,14 +40,15 @@ export class ApprovalWorkflowStep {
   definition!: ApprovalWorkflowDefinition;
 
   @Column({
-    comment: 'Giá trị step index của approval workflow step.',
+    comment: 'Giá trị của trường stepIndex trong bản ghi ApprovalWorkflowStep.',
     name: 'step_index',
     type: 'int',
   })
   stepIndex!: number;
 
   @Column({
-    comment: 'Giá trị approver role của approval workflow step.',
+    comment:
+      'Giá trị của trường approverRole trong bản ghi ApprovalWorkflowStep.',
     name: 'approver_role',
     type: 'varchar',
     length: 64,
@@ -54,7 +56,7 @@ export class ApprovalWorkflowStep {
   approverRole!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo approval workflow step.',
+    comment: 'Thời điểm tạo bản ghi ApprovalWorkflowStep.',
     name: 'created_at',
     type: timestampColumnType,
   })

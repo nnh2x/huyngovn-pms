@@ -16,19 +16,19 @@ import { User } from './user.entity';
 @Index(['tenantId', 'userId'], { unique: true })
 export class EmployeeOrgMembership {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của employee org membership.',
+    comment: 'Định danh duy nhất của bản ghi EmployeeOrgMembership.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu employee org membership.',
+    comment: 'Định danh tenant sở hữu bản ghi EmployeeOrgMembership.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh user liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường userId.',
     name: 'user_id',
     type: 'uuid',
   })
@@ -39,7 +39,8 @@ export class EmployeeOrgMembership {
   user!: User;
 
   @Column({
-    comment: 'Định danh org unit liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường orgUnitId.',
     name: 'org_unit_id',
     type: 'uuid',
   })
@@ -50,7 +51,8 @@ export class EmployeeOrgMembership {
   orgUnit!: OrgUnit;
 
   @Column({
-    comment: 'Định danh manager user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường managerUserId.',
     name: 'manager_user_id',
     type: 'uuid',
     nullable: true,
@@ -62,14 +64,14 @@ export class EmployeeOrgMembership {
   manager!: User | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo employee org membership.',
+    comment: 'Thời điểm tạo bản ghi EmployeeOrgMembership.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật employee org membership gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi EmployeeOrgMembership gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

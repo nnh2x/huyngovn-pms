@@ -19,41 +19,41 @@ export type OrgUnitType = 'branch' | 'department';
 @Index(['tenantId', 'code'], { unique: true })
 export class OrgUnit {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của org unit.',
+    comment: 'Định danh duy nhất của bản ghi OrgUnit.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu org unit.',
+    comment: 'Định danh tenant sở hữu bản ghi OrgUnit.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị type của org unit.',
+    comment: 'Giá trị của trường type trong bản ghi OrgUnit.',
     type: 'varchar',
     length: 16,
   })
   type!: OrgUnitType;
 
   @Column({
-    comment: 'Giá trị code của org unit.',
+    comment: 'Giá trị của trường code trong bản ghi OrgUnit.',
     type: 'varchar',
     length: 64,
   })
   code!: string;
 
   @Column({
-    comment: 'Giá trị name của org unit.',
+    comment: 'Giá trị của trường name trong bản ghi OrgUnit.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Định danh parent liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường parentId.',
     name: 'parent_id',
     type: 'uuid',
     nullable: true,
@@ -68,7 +68,8 @@ export class OrgUnit {
   children!: OrgUnit[];
 
   @Column({
-    comment: 'Định danh manager user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường managerUserId.',
     name: 'manager_user_id',
     type: 'uuid',
     nullable: true,
@@ -80,21 +81,21 @@ export class OrgUnit {
   manager!: User | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo org unit.',
+    comment: 'Thời điểm tạo bản ghi OrgUnit.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật org unit gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi OrgUnit gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })
   updatedAt!: Date;
 
   @DeleteDateColumn({
-    comment: 'Thời điểm xóa mềm org unit.',
+    comment: 'Thời điểm xóa mềm bản ghi OrgUnit.',
     name: 'deleted_at',
     type: timestampColumnType,
   })

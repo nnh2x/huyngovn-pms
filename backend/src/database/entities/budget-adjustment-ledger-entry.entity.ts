@@ -17,13 +17,13 @@ export type BudgetLedgerEntryType =
 @Entity({ name: 'budget_adjustment_ledger_entries' })
 export class BudgetAdjustmentLedgerEntry {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của budget adjustment ledger entry.',
+    comment: 'Định danh duy nhất của bản ghi BudgetAdjustmentLedgerEntry.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu budget adjustment ledger entry.',
+    comment: 'Định danh tenant sở hữu bản ghi BudgetAdjustmentLedgerEntry.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -31,14 +31,16 @@ export class BudgetAdjustmentLedgerEntry {
 
   @Index()
   @Column({
-    comment: 'Định danh budget account liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment: 'Định danh adjustment request liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường adjustmentRequestId.',
     name: 'adjustment_request_id',
     type: 'uuid',
     nullable: true,
@@ -46,7 +48,8 @@ export class BudgetAdjustmentLedgerEntry {
   adjustmentRequestId!: string | null;
 
   @Column({
-    comment: 'Giá trị entry type của budget adjustment ledger entry.',
+    comment:
+      'Giá trị của trường entryType trong bản ghi BudgetAdjustmentLedgerEntry.',
     name: 'entry_type',
     type: 'varchar',
     length: 24,
@@ -54,7 +57,8 @@ export class BudgetAdjustmentLedgerEntry {
   entryType!: BudgetLedgerEntryType;
 
   @Column({
-    comment: 'Giá trị amount delta của budget adjustment ledger entry.',
+    comment:
+      'Giá trị của trường amountDelta trong bản ghi BudgetAdjustmentLedgerEntry.',
     name: 'amount_delta',
     type: 'decimal',
     precision: 18,
@@ -63,7 +67,8 @@ export class BudgetAdjustmentLedgerEntry {
   amountDelta!: string;
 
   @Column({
-    comment: 'Giá trị balance after của budget adjustment ledger entry.',
+    comment:
+      'Giá trị của trường balanceAfter trong bản ghi BudgetAdjustmentLedgerEntry.',
     name: 'balance_after',
     type: 'decimal',
     precision: 18,
@@ -72,15 +77,14 @@ export class BudgetAdjustmentLedgerEntry {
   balanceAfter!: string;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác created trên budget adjustment ledger entry.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo budget adjustment ledger entry.',
+    comment: 'Thời điểm tạo bản ghi BudgetAdjustmentLedgerEntry.',
     name: 'created_at',
     type: timestampColumnType,
   })

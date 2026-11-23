@@ -13,12 +13,12 @@ import { User } from './user.entity';
 @Entity({ name: 'refresh_sessions' })
 export class RefreshSession {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của refresh session.',
+    comment: 'Định danh duy nhất của bản ghi RefreshSession.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh user liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường userId.',
     name: 'user_id',
     type: 'uuid',
   })
@@ -32,7 +32,7 @@ export class RefreshSession {
 
   @Index()
   @Column({
-    comment: 'Giá trị token hash của refresh session.',
+    comment: 'Giá trị của trường tokenHash trong bản ghi RefreshSession.',
     name: 'token_hash',
     type: 'varchar',
     length: 64,
@@ -40,14 +40,14 @@ export class RefreshSession {
   tokenHash!: string;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác expires trên refresh session.',
+    comment: 'Thời điểm được ghi nhận bởi trường expiresAt.',
     name: 'expires_at',
     type: timestampColumnType,
   })
   expiresAt!: Date;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác revoked trên refresh session.',
+    comment: 'Thời điểm được ghi nhận bởi trường revokedAt.',
     name: 'revoked_at',
     type: timestampColumnType,
     nullable: true,
@@ -55,7 +55,7 @@ export class RefreshSession {
   revokedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo refresh session.',
+    comment: 'Thời điểm tạo bản ghi RefreshSession.',
     name: 'created_at',
     type: timestampColumnType,
   })

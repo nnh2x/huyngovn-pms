@@ -17,13 +17,13 @@ import { Tenant } from './tenant.entity';
 @Entity({ name: 'company_profiles' })
 export class CompanyProfile {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của company profile.',
+    comment: 'Định danh duy nhất của bản ghi CompanyProfile.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Định danh tenant sở hữu company profile.',
+    comment: 'Định danh tenant sở hữu bản ghi CompanyProfile.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -34,7 +34,7 @@ export class CompanyProfile {
   tenant!: Tenant;
 
   @Column({
-    comment: 'Giá trị legal name của company profile.',
+    comment: 'Giá trị của trường legalName trong bản ghi CompanyProfile.',
     name: 'legal_name',
     type: 'varchar',
     length: 255,
@@ -42,7 +42,7 @@ export class CompanyProfile {
   legalName!: string;
 
   @Column({
-    comment: 'Định danh tax liên quan.',
+    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường taxId.',
     name: 'tax_id',
     type: 'varchar',
     length: 64,
@@ -50,7 +50,8 @@ export class CompanyProfile {
   taxId!: string;
 
   @Column({
-    comment: 'Giá trị legal address line1 của company profile.',
+    comment:
+      'Giá trị của trường legalAddressLine1 trong bản ghi CompanyProfile.',
     name: 'legal_address_line1',
     type: 'varchar',
     length: 255,
@@ -58,7 +59,8 @@ export class CompanyProfile {
   legalAddressLine1!: string;
 
   @Column({
-    comment: 'Giá trị legal address line2 của company profile.',
+    comment:
+      'Giá trị của trường legalAddressLine2 trong bản ghi CompanyProfile.',
     name: 'legal_address_line2',
     type: 'varchar',
     length: 255,
@@ -67,7 +69,7 @@ export class CompanyProfile {
   legalAddressLine2!: string | null;
 
   @Column({
-    comment: 'Giá trị legal city của company profile.',
+    comment: 'Giá trị của trường legalCity trong bản ghi CompanyProfile.',
     name: 'legal_city',
     type: 'varchar',
     length: 128,
@@ -75,7 +77,7 @@ export class CompanyProfile {
   legalCity!: string;
 
   @Column({
-    comment: 'Giá trị legal country của company profile.',
+    comment: 'Giá trị của trường legalCountry trong bản ghi CompanyProfile.',
     name: 'legal_country',
     type: 'varchar',
     length: 2,
@@ -84,7 +86,7 @@ export class CompanyProfile {
   legalCountry!: string;
 
   @Column({
-    comment: 'Giá trị locale của company profile.',
+    comment: 'Giá trị của trường locale trong bản ghi CompanyProfile.',
     type: 'varchar',
     length: 16,
     default: 'vi-VN',
@@ -92,7 +94,8 @@ export class CompanyProfile {
   locale!: string;
 
   @Column({
-    comment: 'Định danh logo document liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường logoDocumentId.',
     name: 'logo_document_id',
     type: 'uuid',
     nullable: true,
@@ -103,21 +106,21 @@ export class CompanyProfile {
   bankAccounts!: CompanyBankAccount[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo company profile.',
+    comment: 'Thời điểm tạo bản ghi CompanyProfile.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật company profile gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi CompanyProfile gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })
   updatedAt!: Date;
 
   @DeleteDateColumn({
-    comment: 'Thời điểm xóa mềm company profile.',
+    comment: 'Thời điểm xóa mềm bản ghi CompanyProfile.',
     name: 'deleted_at',
     type: timestampColumnType,
   })

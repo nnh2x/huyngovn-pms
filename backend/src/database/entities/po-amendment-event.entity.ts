@@ -14,26 +14,27 @@ export type PoAmendmentEventType =
 @Index(['idempotencyKey'], { unique: true })
 export class PoAmendmentEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của po amendment event.',
+    comment: 'Định danh duy nhất của bản ghi PoAmendmentEvent.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu po amendment event.',
+    comment: 'Định danh tenant sở hữu bản ghi PoAmendmentEvent.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh po amendment request liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường poAmendmentRequestId.',
     name: 'po_amendment_request_id',
     type: 'uuid',
   })
   poAmendmentRequestId!: string;
 
   @Column({
-    comment: 'Giá trị event type của po amendment event.',
+    comment: 'Giá trị của trường eventType trong bản ghi PoAmendmentEvent.',
     name: 'event_type',
     type: 'varchar',
     length: 32,
@@ -41,14 +42,16 @@ export class PoAmendmentEvent {
   eventType!: PoAmendmentEventType;
 
   @Column({
-    comment: 'Định danh actor user liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường actorUserId.',
     name: 'actor_user_id',
     type: 'uuid',
   })
   actorUserId!: string;
 
   @Column({
-    comment: 'Giá trị idempotency key của po amendment event.',
+    comment:
+      'Giá trị của trường idempotencyKey trong bản ghi PoAmendmentEvent.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -56,7 +59,7 @@ export class PoAmendmentEvent {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị note của po amendment event.',
+    comment: 'Giá trị của trường note trong bản ghi PoAmendmentEvent.',
     type: 'varchar',
     length: 512,
     nullable: true,
@@ -64,7 +67,7 @@ export class PoAmendmentEvent {
   note!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo po amendment event.',
+    comment: 'Thời điểm tạo bản ghi PoAmendmentEvent.',
     name: 'created_at',
     type: timestampColumnType,
   })

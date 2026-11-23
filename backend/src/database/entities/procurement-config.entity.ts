@@ -21,34 +21,34 @@ export type ProcurementSettings = {
 @Entity({ name: 'procurement_configs' })
 export class ProcurementConfig {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của procurement config.',
+    comment: 'Định danh duy nhất của bản ghi ProcurementConfig.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Định danh tenant sở hữu procurement config.',
+    comment: 'Định danh tenant sở hữu bản ghi ProcurementConfig.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị settings của procurement config.',
+    comment: 'Giá trị của trường settings trong bản ghi ProcurementConfig.',
     type: 'simple-json',
     default: '{}',
   })
   settings!: ProcurementSettings;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo procurement config.',
+    comment: 'Thời điểm tạo bản ghi ProcurementConfig.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật procurement config gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi ProcurementConfig gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

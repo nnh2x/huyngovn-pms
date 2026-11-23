@@ -15,20 +15,21 @@ import { OrgUnit } from './org-unit.entity';
 @Index(['costCenterId', 'orgUnitId'], { unique: true })
 export class CostCenterOrgUnit {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của cost center org unit.',
+    comment: 'Định danh duy nhất của bản ghi CostCenterOrgUnit.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu cost center org unit.',
+    comment: 'Định danh tenant sở hữu bản ghi CostCenterOrgUnit.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh cost center liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường costCenterId.',
     name: 'cost_center_id',
     type: 'uuid',
   })
@@ -39,7 +40,8 @@ export class CostCenterOrgUnit {
   costCenter!: CostCenter;
 
   @Column({
-    comment: 'Định danh org unit liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường orgUnitId.',
     name: 'org_unit_id',
     type: 'uuid',
   })
@@ -50,7 +52,7 @@ export class CostCenterOrgUnit {
   orgUnit!: OrgUnit;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo cost center org unit.',
+    comment: 'Thời điểm tạo bản ghi CostCenterOrgUnit.',
     name: 'created_at',
     type: timestampColumnType,
   })

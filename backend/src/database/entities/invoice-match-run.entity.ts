@@ -13,40 +13,42 @@ export type InvoiceMatchRunStatus = 'matched' | 'exception';
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class InvoiceMatchRun {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của invoice match run.',
+    comment: 'Định danh duy nhất của bản ghi InvoiceMatchRun.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu invoice match run.',
+    comment: 'Định danh tenant sở hữu bản ghi InvoiceMatchRun.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh supplier invoice liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierInvoiceId.',
     name: 'supplier_invoice_id',
     type: 'uuid',
   })
   supplierInvoiceId!: string;
 
   @Column({
-    comment: 'Định danh purchase order liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của invoice match run.',
+    comment: 'Trạng thái hiện tại của bản ghi InvoiceMatchRun.',
     type: 'varchar',
     length: 16,
   })
   status!: InvoiceMatchRunStatus;
 
   @Column({
-    comment: 'Giá trị idempotency key của invoice match run.',
+    comment: 'Giá trị của trường idempotencyKey trong bản ghi InvoiceMatchRun.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -54,15 +56,14 @@ export class InvoiceMatchRun {
   idempotencyKey!: string;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác run trên invoice match run.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường runByUserId.',
     name: 'run_by_user_id',
     type: 'uuid',
   })
   runByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo invoice match run.',
+    comment: 'Thời điểm tạo bản ghi InvoiceMatchRun.',
     name: 'created_at',
     type: timestampColumnType,
   })

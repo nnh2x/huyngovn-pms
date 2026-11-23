@@ -11,40 +11,42 @@ import { timestampColumnType } from '../column-types';
 @Index(['supplierInvoiceId', 'lineNumber'], { unique: true })
 export class SupplierInvoiceLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của supplier invoice line.',
+    comment: 'Định danh duy nhất của bản ghi SupplierInvoiceLine.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu supplier invoice line.',
+    comment: 'Định danh tenant sở hữu bản ghi SupplierInvoiceLine.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh supplier invoice liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierInvoiceId.',
     name: 'supplier_invoice_id',
     type: 'uuid',
   })
   supplierInvoiceId!: string;
 
   @Column({
-    comment: 'Định danh purchase order line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment: 'Giá trị line number của supplier invoice line.',
+    comment: 'Giá trị của trường lineNumber trong bản ghi SupplierInvoiceLine.',
     name: 'line_number',
     type: 'int',
   })
   lineNumber!: number;
 
   @Column({
-    comment: 'Giá trị quantity của supplier invoice line.',
+    comment: 'Giá trị của trường quantity trong bản ghi SupplierInvoiceLine.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -53,7 +55,7 @@ export class SupplierInvoiceLine {
   quantity!: string | null;
 
   @Column({
-    comment: 'Giá trị unit price của supplier invoice line.',
+    comment: 'Giá trị của trường unitPrice trong bản ghi SupplierInvoiceLine.',
     name: 'unit_price',
     type: 'decimal',
     precision: 18,
@@ -62,7 +64,7 @@ export class SupplierInvoiceLine {
   unitPrice!: string;
 
   @Column({
-    comment: 'Giá trị tax amount của supplier invoice line.',
+    comment: 'Giá trị của trường taxAmount trong bản ghi SupplierInvoiceLine.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -72,7 +74,7 @@ export class SupplierInvoiceLine {
   taxAmount!: string;
 
   @Column({
-    comment: 'Giá trị line total của supplier invoice line.',
+    comment: 'Giá trị của trường lineTotal trong bản ghi SupplierInvoiceLine.',
     name: 'line_total',
     type: 'decimal',
     precision: 18,
@@ -81,7 +83,7 @@ export class SupplierInvoiceLine {
   lineTotal!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo supplier invoice line.',
+    comment: 'Thời điểm tạo bản ghi SupplierInvoiceLine.',
     name: 'created_at',
     type: timestampColumnType,
   })

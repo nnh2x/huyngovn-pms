@@ -16,12 +16,13 @@ import { CompanyProfile } from './company-profile.entity';
 @Index(['profileId', 'accountNumber'], { unique: true })
 export class CompanyBankAccount {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của company bank account.',
+    comment: 'Định danh duy nhất của bản ghi CompanyBankAccount.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh profile liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường profileId.',
     name: 'profile_id',
     type: 'uuid',
   })
@@ -34,7 +35,7 @@ export class CompanyBankAccount {
   profile!: CompanyProfile;
 
   @Column({
-    comment: 'Giá trị bank name của company bank account.',
+    comment: 'Giá trị của trường bankName trong bản ghi CompanyBankAccount.',
     name: 'bank_name',
     type: 'varchar',
     length: 128,
@@ -42,7 +43,8 @@ export class CompanyBankAccount {
   bankName!: string;
 
   @Column({
-    comment: 'Giá trị account number của company bank account.',
+    comment:
+      'Giá trị của trường accountNumber trong bản ghi CompanyBankAccount.',
     name: 'account_number',
     type: 'varchar',
     length: 64,
@@ -50,7 +52,7 @@ export class CompanyBankAccount {
   accountNumber!: string;
 
   @Column({
-    comment: 'Giá trị account name của company bank account.',
+    comment: 'Giá trị của trường accountName trong bản ghi CompanyBankAccount.',
     name: 'account_name',
     type: 'varchar',
     length: 255,
@@ -58,7 +60,7 @@ export class CompanyBankAccount {
   accountName!: string;
 
   @Column({
-    comment: 'Giá trị currency của company bank account.',
+    comment: 'Giá trị của trường currency trong bản ghi CompanyBankAccount.',
     type: 'varchar',
     length: 3,
     default: 'VND',
@@ -66,7 +68,7 @@ export class CompanyBankAccount {
   currency!: string;
 
   @Column({
-    comment: 'Cho biết company bank account có ở trạng thái primary hay không.',
+    comment: 'Cờ trạng thái được biểu diễn bởi trường isPrimary.',
     name: 'is_primary',
     type: 'boolean',
     default: false,
@@ -74,21 +76,21 @@ export class CompanyBankAccount {
   isPrimary!: boolean;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo company bank account.',
+    comment: 'Thời điểm tạo bản ghi CompanyBankAccount.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật company bank account gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi CompanyBankAccount gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })
   updatedAt!: Date;
 
   @DeleteDateColumn({
-    comment: 'Thời điểm xóa mềm company bank account.',
+    comment: 'Thời điểm xóa mềm bản ghi CompanyBankAccount.',
     name: 'deleted_at',
     type: timestampColumnType,
   })

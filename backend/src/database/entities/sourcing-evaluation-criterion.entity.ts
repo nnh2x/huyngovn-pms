@@ -21,26 +21,28 @@ export type SourcingCriterionKey = (typeof SOURCING_CRITERION_KEYS)[number];
 @Index(['sourcingEventId', 'criterionKey'], { unique: true })
 export class SourcingEvaluationCriterion {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của sourcing evaluation criterion.',
+    comment: 'Định danh duy nhất của bản ghi SourcingEvaluationCriterion.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu sourcing evaluation criterion.',
+    comment: 'Định danh tenant sở hữu bản ghi SourcingEvaluationCriterion.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh sourcing event liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment: 'Giá trị criterion key của sourcing evaluation criterion.',
+    comment:
+      'Giá trị của trường criterionKey trong bản ghi SourcingEvaluationCriterion.',
     name: 'criterion_key',
     type: 'varchar',
     length: 32,
@@ -48,14 +50,16 @@ export class SourcingEvaluationCriterion {
   criterionKey!: SourcingCriterionKey;
 
   @Column({
-    comment: 'Giá trị label của sourcing evaluation criterion.',
+    comment:
+      'Giá trị của trường label trong bản ghi SourcingEvaluationCriterion.',
     type: 'varchar',
     length: 128,
   })
   label!: string;
 
   @Column({
-    comment: 'Giá trị weight percent của sourcing evaluation criterion.',
+    comment:
+      'Giá trị của trường weightPercent trong bản ghi SourcingEvaluationCriterion.',
     name: 'weight_percent',
     type: 'decimal',
     precision: 5,
@@ -64,7 +68,8 @@ export class SourcingEvaluationCriterion {
   weightPercent!: string;
 
   @Column({
-    comment: 'Giá trị sort order của sourcing evaluation criterion.',
+    comment:
+      'Giá trị của trường sortOrder trong bản ghi SourcingEvaluationCriterion.',
     name: 'sort_order',
     type: 'int',
     default: 0,
@@ -72,7 +77,7 @@ export class SourcingEvaluationCriterion {
   sortOrder!: number;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo sourcing evaluation criterion.',
+    comment: 'Thời điểm tạo bản ghi SourcingEvaluationCriterion.',
     name: 'created_at',
     type: timestampColumnType,
   })

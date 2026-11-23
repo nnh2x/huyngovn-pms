@@ -16,33 +16,35 @@ export type ApprovalTaskStatus =
 @Index(['tenantId', 'approverRole', 'status'])
 export class ApprovalInstanceTask {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của approval instance task.',
+    comment: 'Định danh duy nhất của bản ghi ApprovalInstanceTask.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu approval instance task.',
+    comment: 'Định danh tenant sở hữu bản ghi ApprovalInstanceTask.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh instance liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường instanceId.',
     name: 'instance_id',
     type: 'uuid',
   })
   instanceId!: string;
 
   @Column({
-    comment: 'Giá trị step index của approval instance task.',
+    comment: 'Giá trị của trường stepIndex trong bản ghi ApprovalInstanceTask.',
     name: 'step_index',
     type: 'int',
   })
   stepIndex!: number;
 
   @Column({
-    comment: 'Giá trị approver role của approval instance task.',
+    comment:
+      'Giá trị của trường approverRole trong bản ghi ApprovalInstanceTask.',
     name: 'approver_role',
     type: 'varchar',
     length: 64,
@@ -50,7 +52,8 @@ export class ApprovalInstanceTask {
   approverRole!: string;
 
   @Column({
-    comment: 'Giá trị delegated to role của approval instance task.',
+    comment:
+      'Giá trị của trường delegatedToRole trong bản ghi ApprovalInstanceTask.',
     name: 'delegated_to_role',
     type: 'varchar',
     length: 64,
@@ -59,7 +62,7 @@ export class ApprovalInstanceTask {
   delegatedToRole!: string | null;
 
   @Column({
-    comment: 'Trạng thái hiện tại của approval instance task.',
+    comment: 'Trạng thái hiện tại của bản ghi ApprovalInstanceTask.',
     type: 'varchar',
     length: 16,
     default: 'waiting',
@@ -67,15 +70,14 @@ export class ApprovalInstanceTask {
   status!: ApprovalTaskStatus;
 
   @Column({
-    comment: 'Giá trị comment của approval instance task.',
+    comment: 'Giá trị của trường comment trong bản ghi ApprovalInstanceTask.',
     type: 'text',
     nullable: true,
   })
   comment!: string | null;
 
   @Column({
-    comment:
-      'Định danh người dùng thực hiện thao tác decided trên approval instance task.',
+    comment: 'Định danh người dùng được ghi nhận bởi trường decidedByUserId.',
     name: 'decided_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -83,7 +85,7 @@ export class ApprovalInstanceTask {
   decidedByUserId!: string | null;
 
   @Column({
-    comment: 'Thời điểm diễn ra thao tác decided trên approval instance task.',
+    comment: 'Thời điểm được ghi nhận bởi trường decidedAt.',
     name: 'decided_at',
     type: timestampColumnType,
     nullable: true,
@@ -91,14 +93,14 @@ export class ApprovalInstanceTask {
   decidedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo approval instance task.',
+    comment: 'Thời điểm tạo bản ghi ApprovalInstanceTask.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật approval instance task gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi ApprovalInstanceTask gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

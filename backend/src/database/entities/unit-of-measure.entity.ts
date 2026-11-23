@@ -15,34 +15,34 @@ export type UomRoundingPolicy = 'half_up' | 'down' | 'up';
 @Index(['tenantId', 'code'], { unique: true })
 export class UnitOfMeasure {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của unit of measure.',
+    comment: 'Định danh duy nhất của bản ghi UnitOfMeasure.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu unit of measure.',
+    comment: 'Định danh tenant sở hữu bản ghi UnitOfMeasure.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị code của unit of measure.',
+    comment: 'Giá trị của trường code trong bản ghi UnitOfMeasure.',
     type: 'varchar',
     length: 32,
   })
   code!: string;
 
   @Column({
-    comment: 'Giá trị name của unit of measure.',
+    comment: 'Giá trị của trường name trong bản ghi UnitOfMeasure.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Giá trị decimal precision của unit of measure.',
+    comment: 'Giá trị của trường decimalPrecision trong bản ghi UnitOfMeasure.',
     name: 'decimal_precision',
     type: 'smallint',
     default: 4,
@@ -50,7 +50,7 @@ export class UnitOfMeasure {
   decimalPrecision!: number;
 
   @Column({
-    comment: 'Giá trị rounding policy của unit of measure.',
+    comment: 'Giá trị của trường roundingPolicy trong bản ghi UnitOfMeasure.',
     name: 'rounding_policy',
     type: 'varchar',
     length: 16,
@@ -59,7 +59,7 @@ export class UnitOfMeasure {
   roundingPolicy!: UomRoundingPolicy;
 
   @Column({
-    comment: 'Trạng thái hiện tại của unit of measure.',
+    comment: 'Trạng thái hiện tại của bản ghi UnitOfMeasure.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -67,14 +67,14 @@ export class UnitOfMeasure {
   status!: UnitOfMeasureStatus;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo unit of measure.',
+    comment: 'Thời điểm tạo bản ghi UnitOfMeasure.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật unit of measure gần nhất.',
+    comment: 'Thời điểm cập nhật bản ghi UnitOfMeasure gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

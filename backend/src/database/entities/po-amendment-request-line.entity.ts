@@ -11,33 +11,36 @@ import { timestampColumnType } from '../column-types';
 @Index(['poAmendmentRequestId', 'purchaseOrderLineId'], { unique: true })
 export class PoAmendmentRequestLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của po amendment request line.',
+    comment: 'Định danh duy nhất của bản ghi PoAmendmentRequestLine.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu po amendment request line.',
+    comment: 'Định danh tenant sở hữu bản ghi PoAmendmentRequestLine.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh po amendment request liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường poAmendmentRequestId.',
     name: 'po_amendment_request_id',
     type: 'uuid',
   })
   poAmendmentRequestId!: string;
 
   @Column({
-    comment: 'Định danh purchase order line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment: 'Giá trị baseline quantity của po amendment request line.',
+    comment:
+      'Giá trị của trường baselineQuantity trong bản ghi PoAmendmentRequestLine.',
     name: 'baseline_quantity',
     type: 'decimal',
     precision: 18,
@@ -46,7 +49,8 @@ export class PoAmendmentRequestLine {
   baselineQuantity!: string;
 
   @Column({
-    comment: 'Giá trị baseline unit price của po amendment request line.',
+    comment:
+      'Giá trị của trường baselineUnitPrice trong bản ghi PoAmendmentRequestLine.',
     name: 'baseline_unit_price',
     type: 'decimal',
     precision: 18,
@@ -55,7 +59,8 @@ export class PoAmendmentRequestLine {
   baselineUnitPrice!: string;
 
   @Column({
-    comment: 'Giá trị baseline line total của po amendment request line.',
+    comment:
+      'Giá trị của trường baselineLineTotal trong bản ghi PoAmendmentRequestLine.',
     name: 'baseline_line_total',
     type: 'decimal',
     precision: 18,
@@ -64,7 +69,8 @@ export class PoAmendmentRequestLine {
   baselineLineTotal!: string;
 
   @Column({
-    comment: 'Giá trị proposed quantity của po amendment request line.',
+    comment:
+      'Giá trị của trường proposedQuantity trong bản ghi PoAmendmentRequestLine.',
     name: 'proposed_quantity',
     type: 'decimal',
     precision: 18,
@@ -73,7 +79,8 @@ export class PoAmendmentRequestLine {
   proposedQuantity!: string;
 
   @Column({
-    comment: 'Giá trị proposed unit price của po amendment request line.',
+    comment:
+      'Giá trị của trường proposedUnitPrice trong bản ghi PoAmendmentRequestLine.',
     name: 'proposed_unit_price',
     type: 'decimal',
     precision: 18,
@@ -82,7 +89,8 @@ export class PoAmendmentRequestLine {
   proposedUnitPrice!: string;
 
   @Column({
-    comment: 'Giá trị proposed line total của po amendment request line.',
+    comment:
+      'Giá trị của trường proposedLineTotal trong bản ghi PoAmendmentRequestLine.',
     name: 'proposed_line_total',
     type: 'decimal',
     precision: 18,
@@ -91,7 +99,7 @@ export class PoAmendmentRequestLine {
   proposedLineTotal!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo po amendment request line.',
+    comment: 'Thời điểm tạo bản ghi PoAmendmentRequestLine.',
     name: 'created_at',
     type: timestampColumnType,
   })

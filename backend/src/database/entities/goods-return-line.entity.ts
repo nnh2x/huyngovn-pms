@@ -11,40 +11,44 @@ import { timestampColumnType } from '../column-types';
 @Index(['goodsReturnId', 'purchaseOrderLineId'], { unique: true })
 export class GoodsReturnLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của goods return line.',
+    comment: 'Định danh duy nhất của bản ghi GoodsReturnLine.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu goods return line.',
+    comment: 'Định danh tenant sở hữu bản ghi GoodsReturnLine.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh goods return liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường goodsReturnId.',
     name: 'goods_return_id',
     type: 'uuid',
   })
   goodsReturnId!: string;
 
   @Column({
-    comment: 'Định danh purchase order line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment: 'Định danh goods receipt line liên quan.',
+    comment:
+      'Định danh bản ghi liên quan được tham chiếu bởi trường goodsReceiptLineId.',
     name: 'goods_receipt_line_id',
     type: 'uuid',
   })
   goodsReceiptLineId!: string;
 
   @Column({
-    comment: 'Giá trị quantity returned của goods return line.',
+    comment:
+      'Giá trị của trường quantityReturned trong bản ghi GoodsReturnLine.',
     name: 'quantity_returned',
     type: 'decimal',
     precision: 18,
@@ -53,7 +57,7 @@ export class GoodsReturnLine {
   quantityReturned!: string;
 
   @Column({
-    comment: 'Giá trị line reason của goods return line.',
+    comment: 'Giá trị của trường lineReason trong bản ghi GoodsReturnLine.',
     name: 'line_reason',
     type: 'varchar',
     length: 255,
@@ -62,7 +66,7 @@ export class GoodsReturnLine {
   lineReason!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo goods return line.',
+    comment: 'Thời điểm tạo bản ghi GoodsReturnLine.',
     name: 'created_at',
     type: timestampColumnType,
   })
