@@ -11,36 +11,34 @@ import { timestampColumnType } from '../column-types';
 @Index(['purchaseRequisitionId', 'storedDocumentId'], { unique: true })
 export class PurchaseRequisitionAttachment {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseRequisitionAttachment.',
+    comment: 'Định danh duy nhất của tệp đính kèm yêu cầu mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseRequisitionAttachment.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của tệp đính kèm yêu cầu mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionId.',
+    comment: 'Định danh yêu cầu mua hàng của tệp đính kèm yêu cầu mua hàng.',
     name: 'purchase_requisition_id',
     type: 'uuid',
   })
   purchaseRequisitionId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường storedDocumentId.',
+    comment: 'Định danh tệp được lưu trữ của tệp đính kèm yêu cầu mua hàng.',
     name: 'stored_document_id',
     type: 'uuid',
   })
   storedDocumentId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường label trong bản ghi PurchaseRequisitionAttachment.',
+    comment: 'Nhãn hiển thị giúp người dùng nhận biết nội dung.',
     type: 'varchar',
     length: 128,
     nullable: true,
@@ -48,7 +46,7 @@ export class PurchaseRequisitionAttachment {
   label!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseRequisitionAttachment.',
+    comment: 'Thời điểm tạo tệp đính kèm yêu cầu mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

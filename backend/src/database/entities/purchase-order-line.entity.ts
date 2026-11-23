@@ -12,74 +12,68 @@ import { timestampColumnType } from '../column-types';
 @Index(['purchaseOrderId', 'lineNumber'], { unique: true })
 export class PurchaseOrderLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrderLine.',
+    comment: 'Định danh duy nhất của dòng đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrderLine.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của dòng đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của dòng đơn mua hàng.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment: 'Giá trị của trường lineNumber trong bản ghi PurchaseOrderLine.',
+    comment: 'Số thứ tự của dòng trong chứng từ.',
     name: 'line_number',
     type: 'int',
   })
   lineNumber!: number;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+    comment: 'Định danh dòng yêu cầu mua hàng của dòng đơn mua hàng.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
   purchaseRequisitionLineId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventLineId.',
+    comment: 'Định danh dòng sự kiện tìm nguồn cung của dòng đơn mua hàng.',
     name: 'sourcing_event_line_id',
     type: 'uuid',
   })
   sourcingEventLineId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventAwardLineId.',
+    comment: 'Định danh dòng trao thầu của dòng đơn mua hàng.',
     name: 'sourcing_event_award_line_id',
     type: 'uuid',
   })
   sourcingEventAwardLineId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
+    comment: 'Định danh báo giá nhà cung cấp của dòng đơn mua hàng.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationLineId.',
+    comment: 'Định danh dòng báo giá của dòng đơn mua hàng.',
     name: 'supplier_quotation_line_id',
     type: 'uuid',
   })
   supplierQuotationLineId!: string;
 
   @Column({
-    comment: 'Giá trị của trường unitPrice trong bản ghi PurchaseOrderLine.',
+    comment: 'Đơn giá chưa thuế của một đơn vị hàng hóa hoặc dịch vụ.',
     name: 'unit_price',
     type: 'decimal',
     precision: 18,
@@ -88,7 +82,7 @@ export class PurchaseOrderLine {
   unitPrice!: string;
 
   @Column({
-    comment: 'Giá trị của trường taxAmount trong bản ghi PurchaseOrderLine.',
+    comment: 'Giá trị tiền tax của dòng đơn mua hàng.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -98,7 +92,8 @@ export class PurchaseOrderLine {
   taxAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường lineTotal trong bản ghi PurchaseOrderLine.',
+    comment:
+      'Thành tiền của dòng, được tính từ số lượng, đơn giá và các điều chỉnh liên quan.',
     name: 'line_total',
     type: 'decimal',
     precision: 18,
@@ -107,7 +102,7 @@ export class PurchaseOrderLine {
   lineTotal!: string;
 
   @Column({
-    comment: 'Giá trị của trường quantity trong bản ghi PurchaseOrderLine.',
+    comment: 'Số lượng hàng hóa hoặc dịch vụ của dòng chứng từ.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -116,7 +111,7 @@ export class PurchaseOrderLine {
   quantity!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrderLine.',
+    comment: 'Thời điểm tạo dòng đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -11,45 +11,41 @@ import { timestampColumnType } from '../column-types';
 @Index(['supplierQuotationId', 'versionNumber'], { unique: true })
 export class SupplierQuotationVersion {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierQuotationVersion.',
+    comment: 'Định danh duy nhất của phiên bản báo giá nhà cung cấp.',
   })
   id!: string;
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
+      'Định danh báo giá nhà cung cấp của phiên bản báo giá nhà cung cấp.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường versionNumber trong bản ghi SupplierQuotationVersion.',
+    comment: 'Số thứ tự phiên bản được phát hành hoặc gửi lại.',
     name: 'version_number',
     type: 'int',
   })
   versionNumber!: number;
 
   @Column({
-    comment:
-      'Giá trị của trường currency trong bản ghi SupplierQuotationVersion.',
+    comment: 'Mã tiền tệ ISO 4217 áp dụng cho các giá trị tiền.',
     type: 'varchar',
     length: 3,
   })
   currency!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường validityDate trong bản ghi SupplierQuotationVersion.',
+    comment: 'Ngày cuối cùng báo giá còn hiệu lực.',
     name: 'validity_date',
     type: 'date',
   })
   validityDate!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường leadTimeDays trong bản ghi SupplierQuotationVersion.',
+    comment: 'Số ngày nhà cung cấp cần để giao hàng kể từ khi nhận đơn.',
     name: 'lead_time_days',
     type: 'int',
     nullable: true,
@@ -57,8 +53,7 @@ export class SupplierQuotationVersion {
   leadTimeDays!: number | null;
 
   @Column({
-    comment:
-      'Giá trị của trường totalAmount trong bản ghi SupplierQuotationVersion.',
+    comment: 'Tổng giá trị tiền của phiên bản báo giá nhà cung cấp.',
     name: 'total_amount',
     type: 'decimal',
     precision: 18,
@@ -67,21 +62,23 @@ export class SupplierQuotationVersion {
   totalAmount!: string;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường submittedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác gửi xử lý đối với phiên bản báo giá nhà cung cấp.',
     name: 'submitted_at',
     type: timestampColumnType,
   })
   submittedAt!: Date;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường submittedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác gửi xử lý trên phiên bản báo giá nhà cung cấp.',
     name: 'submitted_by_user_id',
     type: 'uuid',
   })
   submittedByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierQuotationVersion.',
+    comment: 'Thời điểm tạo phiên bản báo giá nhà cung cấp.',
     name: 'created_at',
     type: timestampColumnType,
   })

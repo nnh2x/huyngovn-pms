@@ -11,12 +11,14 @@ import { timestampColumnType } from '../column-types';
 @Index(['issuedVersionId', 'lineNumber'], { unique: true })
 export class PurchaseOrderIssuedVersionLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrderIssuedVersionLine.',
+    comment:
+      'Định danh duy nhất của dòng của phiên bản đơn mua hàng đã phát hành.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrderIssuedVersionLine.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của dòng của phiên bản đơn mua hàng đã phát hành.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -24,15 +26,14 @@ export class PurchaseOrderIssuedVersionLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường issuedVersionId.',
+      'Định danh phiên bản đơn mua hàng đã phát hành của dòng của phiên bản đơn mua hàng đã phát hành.',
     name: 'issued_version_id',
     type: 'uuid',
   })
   issuedVersionId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường lineNumber trong bản ghi PurchaseOrderIssuedVersionLine.',
+    comment: 'Số thứ tự của dòng trong chứng từ.',
     name: 'line_number',
     type: 'int',
   })
@@ -40,15 +41,14 @@ export class PurchaseOrderIssuedVersionLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+      'Định danh dòng yêu cầu mua hàng của dòng của phiên bản đơn mua hàng đã phát hành.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
   purchaseRequisitionLineId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường unitPrice trong bản ghi PurchaseOrderIssuedVersionLine.',
+    comment: 'Đơn giá chưa thuế của một đơn vị hàng hóa hoặc dịch vụ.',
     name: 'unit_price',
     type: 'decimal',
     precision: 18,
@@ -58,7 +58,7 @@ export class PurchaseOrderIssuedVersionLine {
 
   @Column({
     comment:
-      'Giá trị của trường taxAmount trong bản ghi PurchaseOrderIssuedVersionLine.',
+      'Giá trị tiền tax của dòng của phiên bản đơn mua hàng đã phát hành.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -69,7 +69,7 @@ export class PurchaseOrderIssuedVersionLine {
 
   @Column({
     comment:
-      'Giá trị của trường lineTotal trong bản ghi PurchaseOrderIssuedVersionLine.',
+      'Thành tiền của dòng, được tính từ số lượng, đơn giá và các điều chỉnh liên quan.',
     name: 'line_total',
     type: 'decimal',
     precision: 18,
@@ -78,8 +78,7 @@ export class PurchaseOrderIssuedVersionLine {
   lineTotal!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường quantity trong bản ghi PurchaseOrderIssuedVersionLine.',
+    comment: 'Số lượng hàng hóa hoặc dịch vụ của dòng chứng từ.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -88,7 +87,7 @@ export class PurchaseOrderIssuedVersionLine {
   quantity!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrderIssuedVersionLine.',
+    comment: 'Thời điểm tạo dòng của phiên bản đơn mua hàng đã phát hành.',
     name: 'created_at',
     type: timestampColumnType,
   })

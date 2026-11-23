@@ -14,13 +14,13 @@ import { SupplierProfile } from './supplier-profile.entity';
 @Index(['profileId', 'accountNumber'], { unique: true })
 export class SupplierBankAccount {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierBankAccount.',
+    comment: 'Định danh duy nhất của tài khoản ngân hàng của nhà cung cấp.',
   })
   id!: string;
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường profileId.',
+      'Định danh hồ sơ chủ sở hữu của tài khoản ngân hàng của nhà cung cấp.',
     name: 'profile_id',
     type: 'uuid',
   })
@@ -33,7 +33,7 @@ export class SupplierBankAccount {
   profile!: SupplierProfile;
 
   @Column({
-    comment: 'Giá trị của trường bankName trong bản ghi SupplierBankAccount.',
+    comment: 'Tên ngân hàng mở tài khoản.',
     name: 'bank_name',
     type: 'varchar',
     length: 128,
@@ -41,8 +41,7 @@ export class SupplierBankAccount {
   bankName!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường accountNumber trong bản ghi SupplierBankAccount.',
+    comment: 'Số tài khoản dùng để nhận hoặc thực hiện thanh toán.',
     name: 'account_number',
     type: 'varchar',
     length: 64,
@@ -50,8 +49,7 @@ export class SupplierBankAccount {
   accountNumber!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường accountName trong bản ghi SupplierBankAccount.',
+    comment: 'Tên chủ tài khoản theo thông tin đăng ký tại ngân hàng.',
     name: 'account_name',
     type: 'varchar',
     length: 255,
@@ -59,7 +57,7 @@ export class SupplierBankAccount {
   accountName!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierBankAccount.',
+    comment: 'Thời điểm tạo tài khoản ngân hàng của nhà cung cấp.',
     name: 'created_at',
     type: timestampColumnType,
   })

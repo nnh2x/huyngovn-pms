@@ -16,28 +16,27 @@ export type PoConfirmationEventType =
 @Index(['purchaseOrderId', 'createdAt'])
 export class PurchaseOrderConfirmationEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Định danh duy nhất của phản hồi xác nhận đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrderConfirmationEvent.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của phản hồi xác nhận đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của phản hồi xác nhận đơn mua hàng.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường actorRole trong bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Vai trò nghiệp vụ của người thực hiện sự kiện.',
     name: 'actor_role',
     type: 'varchar',
     length: 16,
@@ -46,15 +45,14 @@ export class PurchaseOrderConfirmationEvent {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường actorUserId.',
+      'Định danh người dùng thực hiện sự kiện của phản hồi xác nhận đơn mua hàng.',
     name: 'actor_user_id',
     type: 'uuid',
   })
   actorUserId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường eventType trong bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 32,
@@ -62,16 +60,14 @@ export class PurchaseOrderConfirmationEvent {
   eventType!: PoConfirmationEventType;
 
   @Column({
-    comment:
-      'Giá trị của trường message trong bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Nội dung mô tả chi tiết của sự kiện hoặc phản hồi.',
     type: 'text',
     nullable: true,
   })
   message!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường proposedDeliveryDate trong bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Ngày giao hàng mới do nhà cung cấp đề xuất.',
     name: 'proposed_delivery_date',
     type: 'date',
     nullable: true,
@@ -79,8 +75,7 @@ export class PurchaseOrderConfirmationEvent {
   proposedDeliveryDate!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -88,7 +83,7 @@ export class PurchaseOrderConfirmationEvent {
   idempotencyKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrderConfirmationEvent.',
+    comment: 'Thời điểm tạo phản hồi xác nhận đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -14,12 +14,13 @@ export type PoAmendmentEventType =
 @Index(['idempotencyKey'], { unique: true })
 export class PoAmendmentEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PoAmendmentEvent.',
+    comment: 'Định danh duy nhất của sự kiện sửa đổi đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PoAmendmentEvent.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của sự kiện sửa đổi đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -27,14 +28,14 @@ export class PoAmendmentEvent {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường poAmendmentRequestId.',
+      'Định danh đề nghị sửa đổi đơn mua hàng của sự kiện sửa đổi đơn mua hàng.',
     name: 'po_amendment_request_id',
     type: 'uuid',
   })
   poAmendmentRequestId!: string;
 
   @Column({
-    comment: 'Giá trị của trường eventType trong bản ghi PoAmendmentEvent.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 32,
@@ -43,15 +44,14 @@ export class PoAmendmentEvent {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường actorUserId.',
+      'Định danh người dùng thực hiện sự kiện của sự kiện sửa đổi đơn mua hàng.',
     name: 'actor_user_id',
     type: 'uuid',
   })
   actorUserId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi PoAmendmentEvent.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -59,7 +59,7 @@ export class PoAmendmentEvent {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị của trường note trong bản ghi PoAmendmentEvent.',
+    comment: 'Ghi chú bổ sung cho sự kiện sửa đổi đơn mua hàng.',
     type: 'varchar',
     length: 512,
     nullable: true,
@@ -67,7 +67,7 @@ export class PoAmendmentEvent {
   note!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PoAmendmentEvent.',
+    comment: 'Thời điểm tạo sự kiện sửa đổi đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

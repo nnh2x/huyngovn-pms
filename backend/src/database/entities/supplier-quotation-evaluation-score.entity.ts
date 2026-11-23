@@ -12,37 +12,33 @@ import { timestampColumnType } from '../column-types';
 @Index(['supplierQuotationId', 'criterionId'], { unique: true })
 export class SupplierQuotationEvaluationScore {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierQuotationEvaluationScore.',
+    comment: 'Định danh duy nhất của điểm đánh giá báo giá.',
   })
   id!: string;
 
   @Column({
-    comment:
-      'Định danh tenant sở hữu bản ghi SupplierQuotationEvaluationScore.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của điểm đánh giá báo giá.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
+    comment: 'Định danh báo giá nhà cung cấp của điểm đánh giá báo giá.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường criterionId.',
+    comment: 'Định danh tiêu chí đánh giá của điểm đánh giá báo giá.',
     name: 'criterion_id',
     type: 'uuid',
   })
   criterionId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường score trong bản ghi SupplierQuotationEvaluationScore.',
+    comment: 'Điểm số nhà cung cấp đạt được theo tiêu chí đánh giá.',
     type: 'decimal',
     precision: 5,
     scale: 2,
@@ -50,7 +46,7 @@ export class SupplierQuotationEvaluationScore {
   score!: string;
 
   @Column({
-    comment: 'Cờ trạng thái được biểu diễn bởi trường isCompliant.',
+    comment: 'Cho biết báo giá có đáp ứng tiêu chí đánh giá hay không.',
     name: 'is_compliant',
     type: 'boolean',
     nullable: true,
@@ -58,22 +54,22 @@ export class SupplierQuotationEvaluationScore {
   isCompliant!: boolean | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường evaluatedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác đánh giá trên điểm đánh giá báo giá.',
     name: 'evaluated_by_user_id',
     type: 'uuid',
   })
   evaluatedByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierQuotationEvaluationScore.',
+    comment: 'Thời điểm tạo điểm đánh giá báo giá.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment:
-      'Thời điểm cập nhật bản ghi SupplierQuotationEvaluationScore gần nhất.',
+    comment: 'Thời điểm cập nhật điểm đánh giá báo giá gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

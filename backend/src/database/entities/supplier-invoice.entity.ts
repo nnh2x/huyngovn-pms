@@ -15,36 +15,33 @@ export type SupplierInvoiceStatus = 'draft' | 'submitted' | 'cancelled';
 @Index(['tenantId', 'createIdempotencyKey'], { unique: true })
 export class SupplierInvoice {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierInvoice.',
+    comment: 'Định danh duy nhất của hóa đơn nhà cung cấp.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SupplierInvoice.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của hóa đơn nhà cung cấp.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+    comment: 'Định danh tenant của nhà cung cấp của hóa đơn nhà cung cấp.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của hóa đơn nhà cung cấp.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường supplierInvoiceNumber trong bản ghi SupplierInvoice.',
+    comment: 'Số hóa đơn do nhà cung cấp phát hành.',
     name: 'supplier_invoice_number',
     type: 'varchar',
     length: 64,
@@ -52,14 +49,14 @@ export class SupplierInvoice {
   supplierInvoiceNumber!: string;
 
   @Column({
-    comment: 'Giá trị của trường invoiceDate trong bản ghi SupplierInvoice.',
+    comment: 'Ngày phát hành ghi trên hóa đơn của nhà cung cấp.',
     name: 'invoice_date',
     type: 'date',
   })
   invoiceDate!: string;
 
   @Column({
-    comment: 'Giá trị của trường currency trong bản ghi SupplierInvoice.',
+    comment: 'Mã tiền tệ ISO 4217 áp dụng cho các giá trị tiền.',
     type: 'varchar',
     length: 3,
     default: 'VND',
@@ -67,7 +64,7 @@ export class SupplierInvoice {
   currency!: string;
 
   @Column({
-    comment: 'Giá trị của trường subtotalAmount trong bản ghi SupplierInvoice.',
+    comment: 'Tổng tiền hàng trước thuế.',
     name: 'subtotal_amount',
     type: 'decimal',
     precision: 18,
@@ -77,7 +74,7 @@ export class SupplierInvoice {
   subtotalAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường taxTotalAmount trong bản ghi SupplierInvoice.',
+    comment: 'Tổng tiền thuế của hóa đơn.',
     name: 'tax_total_amount',
     type: 'decimal',
     precision: 18,
@@ -87,7 +84,7 @@ export class SupplierInvoice {
   taxTotalAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường totalAmount trong bản ghi SupplierInvoice.',
+    comment: 'Tổng giá trị tiền của hóa đơn nhà cung cấp.',
     name: 'total_amount',
     type: 'decimal',
     precision: 18,
@@ -97,7 +94,7 @@ export class SupplierInvoice {
   totalAmount!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi SupplierInvoice.',
+    comment: 'Trạng thái xử lý hiện tại của hóa đơn nhà cung cấp.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -106,7 +103,7 @@ export class SupplierInvoice {
 
   @Column({
     comment:
-      'Giá trị của trường createIdempotencyKey trong bản ghi SupplierInvoice.',
+      'Khóa chống thực hiện trùng thao tác tạo mới trên hóa đơn nhà cung cấp.',
     name: 'create_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -115,7 +112,7 @@ export class SupplierInvoice {
 
   @Column({
     comment:
-      'Giá trị của trường submitIdempotencyKey trong bản ghi SupplierInvoice.',
+      'Khóa chống thực hiện trùng thao tác gửi xử lý trên hóa đơn nhà cung cấp.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -124,8 +121,7 @@ export class SupplierInvoice {
   submitIdempotencyKey!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường storedDocumentId.',
+    comment: 'Định danh tệp được lưu trữ của hóa đơn nhà cung cấp.',
     name: 'stored_document_id',
     type: 'uuid',
     nullable: true,
@@ -133,7 +129,8 @@ export class SupplierInvoice {
   storedDocumentId!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường submittedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác gửi xử lý đối với hóa đơn nhà cung cấp.',
     name: 'submitted_at',
     type: timestampColumnType,
     nullable: true,
@@ -141,21 +138,21 @@ export class SupplierInvoice {
   submittedAt!: Date | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên hóa đơn nhà cung cấp.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierInvoice.',
+    comment: 'Thời điểm tạo hóa đơn nhà cung cấp.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi SupplierInvoice gần nhất.',
+    comment: 'Thời điểm cập nhật hóa đơn nhà cung cấp gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

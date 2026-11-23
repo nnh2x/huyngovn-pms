@@ -11,12 +11,13 @@ import { timestampColumnType } from '../column-types';
 @Index(['sourcingEventId', 'storedDocumentId'], { unique: true })
 export class SourcingEventAttachment {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEventAttachment.',
+    comment: 'Định danh duy nhất của tệp đính kèm sự kiện tìm nguồn cung.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEventAttachment.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của tệp đính kèm sự kiện tìm nguồn cung.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -24,7 +25,7 @@ export class SourcingEventAttachment {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+      'Định danh sự kiện tìm nguồn cung của tệp đính kèm sự kiện tìm nguồn cung.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
@@ -32,14 +33,14 @@ export class SourcingEventAttachment {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường storedDocumentId.',
+      'Định danh tệp được lưu trữ của tệp đính kèm sự kiện tìm nguồn cung.',
     name: 'stored_document_id',
     type: 'uuid',
   })
   storedDocumentId!: string;
 
   @Column({
-    comment: 'Giá trị của trường label trong bản ghi SourcingEventAttachment.',
+    comment: 'Nhãn hiển thị giúp người dùng nhận biết nội dung.',
     type: 'varchar',
     length: 128,
     nullable: true,
@@ -47,7 +48,7 @@ export class SourcingEventAttachment {
   label!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEventAttachment.',
+    comment: 'Thời điểm tạo tệp đính kèm sự kiện tìm nguồn cung.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -19,20 +19,21 @@ export type BudgetAdjustmentStatus =
 })
 export class BudgetAdjustmentRequest {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi BudgetAdjustmentRequest.',
+    comment: 'Định danh duy nhất của yêu cầu điều chỉnh ngân sách.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi BudgetAdjustmentRequest.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của yêu cầu điều chỉnh ngân sách.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị của trường kind trong bản ghi BudgetAdjustmentRequest.',
+    comment: 'Loại nghiệp vụ dùng để xác định cách xử lý bản ghi.',
     type: 'varchar',
     length: 16,
   })
@@ -40,7 +41,7 @@ export class BudgetAdjustmentRequest {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourceBudgetAccountId.',
+      'Định danh tài khoản ngân sách nguồn của yêu cầu điều chỉnh ngân sách.',
     name: 'source_budget_account_id',
     type: 'uuid',
     nullable: true,
@@ -49,7 +50,7 @@ export class BudgetAdjustmentRequest {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường targetBudgetAccountId.',
+      'Định danh tài khoản ngân sách đích của yêu cầu điều chỉnh ngân sách.',
     name: 'target_budget_account_id',
     type: 'uuid',
     nullable: true,
@@ -57,7 +58,7 @@ export class BudgetAdjustmentRequest {
   targetBudgetAccountId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi BudgetAdjustmentRequest.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -65,7 +66,7 @@ export class BudgetAdjustmentRequest {
   amount!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi BudgetAdjustmentRequest.',
+    comment: 'Trạng thái xử lý hiện tại của yêu cầu điều chỉnh ngân sách.',
     type: 'varchar',
     length: 24,
     default: 'pending_approval',
@@ -73,15 +74,14 @@ export class BudgetAdjustmentRequest {
   status!: BudgetAdjustmentStatus;
 
   @Column({
-    comment: 'Giá trị của trường reason trong bản ghi BudgetAdjustmentRequest.',
+    comment: 'Lý do người dùng thực hiện nghiệp vụ này.',
     type: 'text',
     nullable: true,
   })
   reason!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi BudgetAdjustmentRequest.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -90,14 +90,16 @@ export class BudgetAdjustmentRequest {
   idempotencyKey!: string | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác tạo mới trên yêu cầu điều chỉnh ngân sách.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường decidedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác ra quyết định trên yêu cầu điều chỉnh ngân sách.',
     name: 'decided_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -105,7 +107,8 @@ export class BudgetAdjustmentRequest {
   decidedByUserId!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường decidedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác ra quyết định đối với yêu cầu điều chỉnh ngân sách.',
     name: 'decided_at',
     type: timestampColumnType,
     nullable: true,
@@ -113,14 +116,14 @@ export class BudgetAdjustmentRequest {
   decidedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi BudgetAdjustmentRequest.',
+    comment: 'Thời điểm tạo yêu cầu điều chỉnh ngân sách.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi BudgetAdjustmentRequest gần nhất.',
+    comment: 'Thời điểm cập nhật yêu cầu điều chỉnh ngân sách gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

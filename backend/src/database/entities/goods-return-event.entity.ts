@@ -11,27 +11,26 @@ import { timestampColumnType } from '../column-types';
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class GoodsReturnEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi GoodsReturnEvent.',
+    comment: 'Định danh duy nhất của sự kiện trả hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi GoodsReturnEvent.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của sự kiện trả hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường goodsReturnId.',
+    comment: 'Định danh phiếu trả hàng của sự kiện trả hàng.',
     name: 'goods_return_id',
     type: 'uuid',
   })
   goodsReturnId!: string;
 
   @Column({
-    comment: 'Giá trị của trường actorRole trong bản ghi GoodsReturnEvent.',
+    comment: 'Vai trò nghiệp vụ của người thực hiện sự kiện.',
     name: 'actor_role',
     type: 'varchar',
     length: 16,
@@ -39,15 +38,14 @@ export class GoodsReturnEvent {
   actorRole!: 'buyer' | 'supplier';
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường actorUserId.',
+    comment: 'Định danh người dùng thực hiện sự kiện của sự kiện trả hàng.',
     name: 'actor_user_id',
     type: 'uuid',
   })
   actorUserId!: string;
 
   @Column({
-    comment: 'Giá trị của trường eventType trong bản ghi GoodsReturnEvent.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 32,
@@ -55,7 +53,7 @@ export class GoodsReturnEvent {
   eventType!: string;
 
   @Column({
-    comment: 'Giá trị của trường message trong bản ghi GoodsReturnEvent.',
+    comment: 'Nội dung mô tả chi tiết của sự kiện hoặc phản hồi.',
     type: 'varchar',
     length: 512,
     nullable: true,
@@ -63,8 +61,7 @@ export class GoodsReturnEvent {
   message!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường creditNoteReference trong bản ghi GoodsReturnEvent.',
+    comment: 'Số tham chiếu chứng từ giảm trừ do nhà cung cấp phát hành.',
     name: 'credit_note_reference',
     type: 'varchar',
     length: 64,
@@ -73,8 +70,7 @@ export class GoodsReturnEvent {
   creditNoteReference!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi GoodsReturnEvent.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -82,7 +78,7 @@ export class GoodsReturnEvent {
   idempotencyKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi GoodsReturnEvent.',
+    comment: 'Thời điểm tạo sự kiện trả hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

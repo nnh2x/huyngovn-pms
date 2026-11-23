@@ -22,50 +22,47 @@ export type PurchaseOrderSupplierConfirmationStatus =
 @Index(['sourcingEventId'])
 export class PurchaseOrder {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrder.',
+    comment: 'Định danh duy nhất của đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrder.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+    comment: 'Định danh tenant của nhà cung cấp của đơn mua hàng.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderGenerationId.',
+    comment: 'Định danh lần tạo đơn mua hàng của đơn mua hàng.',
     name: 'purchase_order_generation_id',
     type: 'uuid',
   })
   purchaseOrderGenerationId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+    comment: 'Định danh sự kiện tìm nguồn cung của đơn mua hàng.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường awardId.',
+    comment: 'Định danh quyết định trao thầu của đơn mua hàng.',
     name: 'award_id',
     type: 'uuid',
   })
   awardId!: string;
 
   @Column({
-    comment: 'Giá trị của trường documentNumber trong bản ghi PurchaseOrder.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -73,7 +70,7 @@ export class PurchaseOrder {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi PurchaseOrder.',
+    comment: 'Trạng thái xử lý hiện tại của đơn mua hàng.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -81,7 +78,7 @@ export class PurchaseOrder {
   status!: PurchaseOrderStatus;
 
   @Column({
-    comment: 'Giá trị của trường currency trong bản ghi PurchaseOrder.',
+    comment: 'Mã tiền tệ ISO 4217 áp dụng cho các giá trị tiền.',
     type: 'varchar',
     length: 3,
     default: 'VND',
@@ -89,7 +86,7 @@ export class PurchaseOrder {
   currency!: string;
 
   @Column({
-    comment: 'Giá trị của trường totalAmount trong bản ghi PurchaseOrder.',
+    comment: 'Tổng giá trị tiền của đơn mua hàng.',
     name: 'total_amount',
     type: 'decimal',
     precision: 18,
@@ -99,8 +96,7 @@ export class PurchaseOrder {
   totalAmount!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường deliveryLocationId.',
+    comment: 'Định danh địa điểm giao nhận của đơn mua hàng.',
     name: 'delivery_location_id',
     type: 'uuid',
     nullable: true,
@@ -108,7 +104,7 @@ export class PurchaseOrder {
   deliveryLocationId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường paymentTerms trong bản ghi PurchaseOrder.',
+    comment: 'Điều khoản và thời hạn thanh toán đã thỏa thuận.',
     name: 'payment_terms',
     type: 'varchar',
     length: 255,
@@ -117,7 +113,8 @@ export class PurchaseOrder {
   paymentTerms!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường budgetCommittedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác cam kết ngân sách đối với đơn mua hàng.',
     name: 'budget_committed_at',
     type: timestampColumnType,
     nullable: true,
@@ -125,8 +122,7 @@ export class PurchaseOrder {
   budgetCommittedAt!: Date | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường approvalInstanceId.',
+    comment: 'Định danh phiên phê duyệt của đơn mua hàng.',
     name: 'approval_instance_id',
     type: 'uuid',
     nullable: true,
@@ -134,7 +130,7 @@ export class PurchaseOrder {
   approvalInstanceId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường approvalStatus trong bản ghi PurchaseOrder.',
+    comment: 'Trạng thái phê duyệt hiện tại của chứng từ.',
     name: 'approval_status',
     type: 'varchar',
     length: 24,
@@ -143,8 +139,7 @@ export class PurchaseOrder {
   approvalStatus!: PurchaseOrderApprovalStatus;
 
   @Column({
-    comment:
-      'Giá trị của trường submitIdempotencyKey trong bản ghi PurchaseOrder.',
+    comment: 'Khóa chống thực hiện trùng thao tác gửi xử lý trên đơn mua hàng.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -153,7 +148,7 @@ export class PurchaseOrder {
   submitIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Cờ trạng thái được biểu diễn bởi trường issuedVersionNumber.',
+    comment: 'Số thứ tự hoặc số chứng từ dùng để nhận diện đơn mua hàng.',
     name: 'issued_version_number',
     type: 'int',
     nullable: true,
@@ -161,7 +156,7 @@ export class PurchaseOrder {
   issuedVersionNumber!: number | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường issuedAt.',
+    comment: 'Thời điểm hoàn tất thao tác phát hành đối với đơn mua hàng.',
     name: 'issued_at',
     type: timestampColumnType,
     nullable: true,
@@ -169,8 +164,7 @@ export class PurchaseOrder {
   issuedAt!: Date | null;
 
   @Column({
-    comment:
-      'Giá trị của trường supplierConfirmationStatus trong bản ghi PurchaseOrder.',
+    comment: 'Trạng thái nhà cung cấp xác nhận tiếp nhận đơn mua hàng.',
     name: 'supplier_confirmation_status',
     type: 'varchar',
     length: 32,
@@ -179,7 +173,7 @@ export class PurchaseOrder {
   supplierConfirmationStatus!: PurchaseOrderSupplierConfirmationStatus;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường cancelledAt.',
+    comment: 'Thời điểm hoàn tất thao tác hủy đối với đơn mua hàng.',
     name: 'cancelled_at',
     type: timestampColumnType,
     nullable: true,
@@ -187,8 +181,7 @@ export class PurchaseOrder {
   cancelledAt!: Date | null;
 
   @Column({
-    comment:
-      'Giá trị của trường cancellationReason trong bản ghi PurchaseOrder.',
+    comment: 'Lý do hủy đơn mua hàng.',
     name: 'cancellation_reason',
     type: 'varchar',
     length: 512,
@@ -197,8 +190,7 @@ export class PurchaseOrder {
   cancellationReason!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường cancelIdempotencyKey trong bản ghi PurchaseOrder.',
+    comment: 'Khóa chống thực hiện trùng thao tác hủy trên đơn mua hàng.',
     name: 'cancel_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -207,21 +199,21 @@ export class PurchaseOrder {
   cancelIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên đơn mua hàng.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrder.',
+    comment: 'Thời điểm tạo đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi PurchaseOrder gần nhất.',
+    comment: 'Thời điểm cập nhật đơn mua hàng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

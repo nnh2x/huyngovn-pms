@@ -11,36 +11,33 @@ import { timestampColumnType } from '../column-types';
 @Index(['goodsReceiptId', 'purchaseOrderLineId'], { unique: true })
 export class GoodsReceiptLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi GoodsReceiptLine.',
+    comment: 'Định danh duy nhất của dòng phiếu nhập hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi GoodsReceiptLine.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của dòng phiếu nhập hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường goodsReceiptId.',
+    comment: 'Định danh phiếu nhập hàng của dòng phiếu nhập hàng.',
     name: 'goods_receipt_id',
     type: 'uuid',
   })
   goodsReceiptId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
+    comment: 'Định danh dòng đơn mua hàng của dòng phiếu nhập hàng.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường quantityAccepted trong bản ghi GoodsReceiptLine.',
+    comment: 'Số lượng thực tế được chấp nhận sau khi kiểm nhận hàng.',
     name: 'quantity_accepted',
     type: 'decimal',
     precision: 18,
@@ -50,8 +47,7 @@ export class GoodsReceiptLine {
   quantityAccepted!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường quantityRejected trong bản ghi GoodsReceiptLine.',
+    comment: 'Số lượng bị từ chối sau khi kiểm nhận hàng.',
     name: 'quantity_rejected',
     type: 'decimal',
     precision: 18,
@@ -61,8 +57,7 @@ export class GoodsReceiptLine {
   quantityRejected!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường rejectionReason trong bản ghi GoodsReceiptLine.',
+    comment: 'Lý do bản ghi hoặc hàng nhận bị từ chối.',
     name: 'rejection_reason',
     type: 'varchar',
     length: 255,
@@ -71,7 +66,7 @@ export class GoodsReceiptLine {
   rejectionReason!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi GoodsReceiptLine.',
+    comment: 'Thời điểm tạo dòng phiếu nhập hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

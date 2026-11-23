@@ -15,29 +15,27 @@ export type BudgetAccountStatus = 'active' | 'inactive';
 @Index(['tenantId', 'code'], { unique: true })
 export class BudgetAccount {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi BudgetAccount.',
+    comment: 'Định danh duy nhất của tài khoản ngân sách.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi BudgetAccount.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của tài khoản ngân sách.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường fiscalPeriodId.',
+    comment: 'Định danh kỳ tài chính của tài khoản ngân sách.',
     name: 'fiscal_period_id',
     type: 'uuid',
   })
   fiscalPeriodId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường costCenterId.',
+    comment: 'Định danh trung tâm chi phí của tài khoản ngân sách.',
     name: 'cost_center_id',
     type: 'uuid',
     nullable: true,
@@ -45,8 +43,7 @@ export class BudgetAccount {
   costCenterId!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường itemCategoryId.',
+    comment: 'Định danh danh mục hàng hóa của tài khoản ngân sách.',
     name: 'item_category_id',
     type: 'uuid',
     nullable: true,
@@ -54,22 +51,21 @@ export class BudgetAccount {
   itemCategoryId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường code trong bản ghi BudgetAccount.',
+    comment: 'Mã nghiệp vụ duy nhất dùng để nhận diện bản ghi.',
     type: 'varchar',
     length: 64,
   })
   code!: string;
 
   @Column({
-    comment: 'Giá trị của trường name trong bản ghi BudgetAccount.',
+    comment: 'Tên hiển thị của bản ghi.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường approvalThresholdAmount trong bản ghi BudgetAccount.',
+    comment: 'Ngưỡng số tiền bắt đầu áp dụng yêu cầu phê duyệt.',
     name: 'approval_threshold_amount',
     type: 'decimal',
     precision: 18,
@@ -79,7 +75,7 @@ export class BudgetAccount {
   approvalThresholdAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường allocatedAmount trong bản ghi BudgetAccount.',
+    comment: 'Số ngân sách được phân bổ ban đầu.',
     name: 'allocated_amount',
     type: 'decimal',
     precision: 18,
@@ -89,7 +85,7 @@ export class BudgetAccount {
   allocatedAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường reservedAmount trong bản ghi BudgetAccount.',
+    comment: 'Số ngân sách đang được giữ chỗ.',
     name: 'reserved_amount',
     type: 'decimal',
     precision: 18,
@@ -99,7 +95,7 @@ export class BudgetAccount {
   reservedAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường committedAmount trong bản ghi BudgetAccount.',
+    comment: 'Số ngân sách đã cam kết cho giao dịch.',
     name: 'committed_amount',
     type: 'decimal',
     precision: 18,
@@ -109,7 +105,7 @@ export class BudgetAccount {
   committedAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường consumedAmount trong bản ghi BudgetAccount.',
+    comment: 'Số ngân sách đã thực tế sử dụng.',
     name: 'consumed_amount',
     type: 'decimal',
     precision: 18,
@@ -119,7 +115,7 @@ export class BudgetAccount {
   consumedAmount!: string;
 
   @Column({
-    comment: 'Giá trị của trường overspendPolicy trong bản ghi BudgetAccount.',
+    comment: 'Quy tắc xử lý khi giao dịch vượt ngân sách khả dụng.',
     name: 'overspend_policy',
     type: 'varchar',
     length: 32,
@@ -128,7 +124,7 @@ export class BudgetAccount {
   overspendPolicy!: OverspendPolicy;
 
   @Column({
-    comment: 'Giá trị của trường policyVersion trong bản ghi BudgetAccount.',
+    comment: 'Phiên bản chính sách ngân sách đang được áp dụng.',
     name: 'policy_version',
     type: 'int',
     default: 1,
@@ -136,7 +132,7 @@ export class BudgetAccount {
   policyVersion!: number;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi BudgetAccount.',
+    comment: 'Trạng thái xử lý hiện tại của tài khoản ngân sách.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -144,14 +140,14 @@ export class BudgetAccount {
   status!: BudgetAccountStatus;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi BudgetAccount.',
+    comment: 'Thời điểm tạo tài khoản ngân sách.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi BudgetAccount gần nhất.',
+    comment: 'Thời điểm cập nhật tài khoản ngân sách gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -13,12 +13,13 @@ import { timestampColumnType } from '../column-types';
 })
 export class PoBudgetCommitment {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PoBudgetCommitment.',
+    comment: 'Định danh duy nhất của cam kết ngân sách cho đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PoBudgetCommitment.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của cam kết ngân sách cho đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -26,7 +27,7 @@ export class PoBudgetCommitment {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionId.',
+      'Định danh yêu cầu mua hàng của cam kết ngân sách cho đơn mua hàng.',
     name: 'purchase_requisition_id',
     type: 'uuid',
   })
@@ -34,7 +35,7 @@ export class PoBudgetCommitment {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+      'Định danh dòng yêu cầu mua hàng của cam kết ngân sách cho đơn mua hàng.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
@@ -42,15 +43,14 @@ export class PoBudgetCommitment {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
+      'Định danh tài khoản ngân sách của cam kết ngân sách cho đơn mua hàng.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường purchaseOrderReference trong bản ghi PoBudgetCommitment.',
+    comment: 'Số tham chiếu đơn mua hàng được lưu cùng cam kết ngân sách.',
     name: 'purchase_order_reference',
     type: 'varchar',
     length: 64,
@@ -58,8 +58,7 @@ export class PoBudgetCommitment {
   purchaseOrderReference!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của cam kết ngân sách cho đơn mua hàng.',
     name: 'purchase_order_id',
     type: 'uuid',
     nullable: true,
@@ -67,7 +66,7 @@ export class PoBudgetCommitment {
   purchaseOrderId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi PoBudgetCommitment.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -75,8 +74,7 @@ export class PoBudgetCommitment {
   amount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường consumedAmount trong bản ghi PoBudgetCommitment.',
+    comment: 'Số ngân sách đã thực tế sử dụng.',
     name: 'consumed_amount',
     type: 'decimal',
     precision: 18,
@@ -86,8 +84,7 @@ export class PoBudgetCommitment {
   consumedAmount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường releasedAmount trong bản ghi PoBudgetCommitment.',
+    comment: 'Số ngân sách được giải phóng khỏi cam kết.',
     name: 'released_amount',
     type: 'decimal',
     precision: 18,
@@ -98,7 +95,7 @@ export class PoBudgetCommitment {
 
   @Column({
     comment:
-      'Giá trị của trường reservedAmountApplied trong bản ghi PoBudgetCommitment.',
+      'Phần ngân sách giữ chỗ của PR đã được chuyển sang cam kết cho PO.',
     name: 'reserved_amount_applied',
     type: 'decimal',
     precision: 18,
@@ -107,8 +104,7 @@ export class PoBudgetCommitment {
   reservedAmountApplied!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi PoBudgetCommitment.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -116,7 +112,7 @@ export class PoBudgetCommitment {
   idempotencyKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PoBudgetCommitment.',
+    comment: 'Thời điểm tạo cam kết ngân sách cho đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })

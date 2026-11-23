@@ -15,19 +15,20 @@ import { User } from './user.entity';
 @Index(['tenantId', 'userId'], { unique: true })
 export class TenantMembership {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi TenantMembership.',
+    comment: 'Định danh duy nhất của quan hệ người dùng với tenant.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi TenantMembership.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của quan hệ người dùng với tenant.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường userId.',
+    comment: 'Định danh người dùng của quan hệ người dùng với tenant.',
     name: 'user_id',
     type: 'uuid',
   })
@@ -44,7 +45,7 @@ export class TenantMembership {
   user!: User;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi TenantMembership.',
+    comment: 'Thời điểm tạo quan hệ người dùng với tenant.',
     name: 'created_at',
     type: timestampColumnType,
   })

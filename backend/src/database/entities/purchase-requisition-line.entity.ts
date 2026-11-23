@@ -12,45 +12,41 @@ import { timestampColumnType } from '../column-types';
 @Index(['purchaseRequisitionId', 'lineNumber'], { unique: true })
 export class PurchaseRequisitionLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseRequisitionLine.',
+    comment: 'Định danh duy nhất của dòng yêu cầu mua hàng.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseRequisitionLine.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của dòng yêu cầu mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionId.',
+    comment: 'Định danh yêu cầu mua hàng của dòng yêu cầu mua hàng.',
     name: 'purchase_requisition_id',
     type: 'uuid',
   })
   purchaseRequisitionId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường lineNumber trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Số thứ tự của dòng trong chứng từ.',
     name: 'line_number',
     type: 'int',
   })
   lineNumber!: number;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
+    comment: 'Định danh tài khoản ngân sách của dòng yêu cầu mua hàng.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường itemMasterId.',
+    comment: 'Định danh hàng hóa chuẩn của dòng yêu cầu mua hàng.',
     name: 'item_master_id',
     type: 'uuid',
     nullable: true,
@@ -58,8 +54,7 @@ export class PurchaseRequisitionLine {
   itemMasterId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường quantity trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Số lượng hàng hóa hoặc dịch vụ của dòng chứng từ.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -68,8 +63,7 @@ export class PurchaseRequisitionLine {
   quantity!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường unitPrice trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Đơn giá chưa thuế của một đơn vị hàng hóa hoặc dịch vụ.',
     name: 'unit_price',
     type: 'decimal',
     precision: 18,
@@ -79,8 +73,7 @@ export class PurchaseRequisitionLine {
   unitPrice!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường neededByDate trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Ngày bên yêu cầu cần nhận hàng hoặc hoàn tất dịch vụ.',
     name: 'needed_by_date',
     type: 'date',
     nullable: true,
@@ -88,7 +81,7 @@ export class PurchaseRequisitionLine {
   neededByDate!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -96,8 +89,7 @@ export class PurchaseRequisitionLine {
   amount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường orderedAmount trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Giá trị đã đặt mua từ dòng yêu cầu.',
     name: 'ordered_amount',
     type: 'decimal',
     precision: 18,
@@ -107,8 +99,7 @@ export class PurchaseRequisitionLine {
   orderedAmount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường committedAmount trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Số ngân sách đã cam kết cho giao dịch.',
     name: 'committed_amount',
     type: 'decimal',
     precision: 18,
@@ -118,8 +109,7 @@ export class PurchaseRequisitionLine {
   committedAmount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường description trong bản ghi PurchaseRequisitionLine.',
+    comment: 'Mô tả hàng hóa hoặc nhu cầu mua sắm của dòng yêu cầu.',
     type: 'varchar',
     length: 255,
     nullable: true,
@@ -127,14 +117,14 @@ export class PurchaseRequisitionLine {
   description!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseRequisitionLine.',
+    comment: 'Thời điểm tạo dòng yêu cầu mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi PurchaseRequisitionLine gần nhất.',
+    comment: 'Thời điểm cập nhật dòng yêu cầu mua hàng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

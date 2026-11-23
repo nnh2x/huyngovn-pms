@@ -11,12 +11,13 @@ import { timestampColumnType } from '../column-types';
 @Index(['sourcingEventId', 'purchaseRequisitionLineId'], { unique: true })
 export class SourcingEventLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEventLine.',
+    comment: 'Định danh duy nhất của dòng hàng trong sự kiện tìm nguồn cung.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEventLine.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -24,7 +25,7 @@ export class SourcingEventLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+      'Định danh sự kiện tìm nguồn cung của dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
@@ -32,7 +33,7 @@ export class SourcingEventLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionId.',
+      'Định danh yêu cầu mua hàng của dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'purchase_requisition_id',
     type: 'uuid',
   })
@@ -40,14 +41,14 @@ export class SourcingEventLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+      'Định danh dòng yêu cầu mua hàng của dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
   purchaseRequisitionLineId!: string;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi SourcingEventLine.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -55,7 +56,7 @@ export class SourcingEventLine {
   amount!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEventLine.',
+    comment: 'Thời điểm tạo dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'created_at',
     type: timestampColumnType,
   })

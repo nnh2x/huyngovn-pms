@@ -11,13 +11,12 @@ import { timestampColumnType } from '../column-types';
 @Index(['supplierQuotationVersionId', 'sourcingEventLineId'], { unique: true })
 export class SupplierQuotationVersionLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierQuotationVersionLine.',
+    comment: 'Định danh duy nhất của dòng của phiên bản báo giá.',
   })
   id!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationVersionId.',
+    comment: 'Định danh phiên bản báo giá của dòng của phiên bản báo giá.',
     name: 'supplier_quotation_version_id',
     type: 'uuid',
   })
@@ -25,15 +24,14 @@ export class SupplierQuotationVersionLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventLineId.',
+      'Định danh dòng sự kiện tìm nguồn cung của dòng của phiên bản báo giá.',
     name: 'sourcing_event_line_id',
     type: 'uuid',
   })
   sourcingEventLineId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường quantity trong bản ghi SupplierQuotationVersionLine.',
+    comment: 'Số lượng hàng hóa hoặc dịch vụ của dòng chứng từ.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -42,8 +40,7 @@ export class SupplierQuotationVersionLine {
   quantity!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường unitPrice trong bản ghi SupplierQuotationVersionLine.',
+    comment: 'Đơn giá chưa thuế của một đơn vị hàng hóa hoặc dịch vụ.',
     name: 'unit_price',
     type: 'decimal',
     precision: 18,
@@ -52,8 +49,7 @@ export class SupplierQuotationVersionLine {
   unitPrice!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường taxAmount trong bản ghi SupplierQuotationVersionLine.',
+    comment: 'Giá trị tiền tax của dòng của phiên bản báo giá.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -63,7 +59,7 @@ export class SupplierQuotationVersionLine {
 
   @Column({
     comment:
-      'Giá trị của trường lineTotal trong bản ghi SupplierQuotationVersionLine.',
+      'Thành tiền của dòng, được tính từ số lượng, đơn giá và các điều chỉnh liên quan.',
     name: 'line_total',
     type: 'decimal',
     precision: 18,
@@ -72,7 +68,7 @@ export class SupplierQuotationVersionLine {
   lineTotal!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierQuotationVersionLine.',
+    comment: 'Thời điểm tạo dòng của phiên bản báo giá.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -14,13 +14,13 @@ import { User } from './user.entity';
 @Entity({ name: 'employee_profiles' })
 export class EmployeeProfile {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi EmployeeProfile.',
+    comment: 'Định danh duy nhất của hồ sơ nhân viên.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường userId.',
+    comment: 'Định danh người dùng của hồ sơ nhân viên.',
     name: 'user_id',
     type: 'uuid',
   })
@@ -32,14 +32,14 @@ export class EmployeeProfile {
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi EmployeeProfile.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của hồ sơ nhân viên.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị của trường employeeCode trong bản ghi EmployeeProfile.',
+    comment: 'Mã nhân viên duy nhất trong tenant.',
     name: 'employee_code',
     type: 'varchar',
     length: 64,
@@ -47,7 +47,7 @@ export class EmployeeProfile {
   employeeCode!: string;
 
   @Column({
-    comment: 'Giá trị của trường fullName trong bản ghi EmployeeProfile.',
+    comment: 'Họ và tên đầy đủ của nhân viên.',
     name: 'full_name',
     type: 'varchar',
     length: 255,
@@ -55,7 +55,7 @@ export class EmployeeProfile {
   fullName!: string;
 
   @Column({
-    comment: 'Giá trị của trường jobTitle trong bản ghi EmployeeProfile.',
+    comment: 'Chức danh công việc của nhân viên.',
     name: 'job_title',
     type: 'varchar',
     length: 128,
@@ -64,8 +64,7 @@ export class EmployeeProfile {
   jobTitle!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường reportsToUserId.',
+    comment: 'Định danh người quản lý trực tiếp của hồ sơ nhân viên.',
     name: 'reports_to_user_id',
     type: 'uuid',
     nullable: true,
@@ -77,14 +76,14 @@ export class EmployeeProfile {
   reportsTo!: User | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi EmployeeProfile.',
+    comment: 'Thời điểm tạo hồ sơ nhân viên.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi EmployeeProfile gần nhất.',
+    comment: 'Thời điểm cập nhật hồ sơ nhân viên gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

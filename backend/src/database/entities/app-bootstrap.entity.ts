@@ -11,12 +11,12 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'app_bootstrap' })
 export class AppBootstrap {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi AppBootstrap.',
+    comment: 'Định danh duy nhất của thông tin khởi tạo ứng dụng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Giá trị của trường productCode trong bản ghi AppBootstrap.',
+    comment: 'Mã sản phẩm dùng để nhận diện ứng dụng khi khởi tạo.',
     name: 'product_code',
     type: 'varchar',
     length: 64,
@@ -25,7 +25,7 @@ export class AppBootstrap {
   productCode!: string;
 
   @Column({
-    comment: 'Giá trị của trường schemaVersion trong bản ghi AppBootstrap.',
+    comment: 'Phiên bản lược đồ dữ liệu mà ứng dụng đã khởi tạo.',
     name: 'schema_version',
     type: 'varchar',
     length: 32,
@@ -34,14 +34,14 @@ export class AppBootstrap {
   schemaVersion!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi AppBootstrap.',
+    comment: 'Thời điểm tạo thông tin khởi tạo ứng dụng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi AppBootstrap gần nhất.',
+    comment: 'Thời điểm cập nhật thông tin khởi tạo ứng dụng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

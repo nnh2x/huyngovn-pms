@@ -13,12 +13,13 @@ export type BudgetConsumptionKind = 'consume' | 'reverse';
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class BudgetConsumption {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi BudgetConsumption.',
+    comment: 'Định danh duy nhất của ghi nhận sử dụng ngân sách.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi BudgetConsumption.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của ghi nhận sử dụng ngân sách.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -26,29 +27,28 @@ export class BudgetConsumption {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường poBudgetCommitmentId.',
+      'Định danh cam kết ngân sách đơn mua hàng của ghi nhận sử dụng ngân sách.',
     name: 'po_budget_commitment_id',
     type: 'uuid',
   })
   poBudgetCommitmentId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
+    comment: 'Định danh tài khoản ngân sách của ghi nhận sử dụng ngân sách.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment: 'Giá trị của trường kind trong bản ghi BudgetConsumption.',
+    comment: 'Loại nghiệp vụ dùng để xác định cách xử lý bản ghi.',
     type: 'varchar',
     length: 16,
   })
   kind!: BudgetConsumptionKind;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi BudgetConsumption.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -56,8 +56,7 @@ export class BudgetConsumption {
   amount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường sourceReference trong bản ghi BudgetConsumption.',
+    comment: 'Mã tham chiếu chứng từ nguồn làm phát sinh sử dụng ngân sách.',
     name: 'source_reference',
     type: 'varchar',
     length: 128,
@@ -65,8 +64,7 @@ export class BudgetConsumption {
   sourceReference!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi BudgetConsumption.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -74,7 +72,7 @@ export class BudgetConsumption {
   idempotencyKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi BudgetConsumption.',
+    comment: 'Thời điểm tạo ghi nhận sử dụng ngân sách.',
     name: 'created_at',
     type: timestampColumnType,
   })

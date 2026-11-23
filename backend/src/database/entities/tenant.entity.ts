@@ -16,27 +16,27 @@ export type TenantStatus = 'active' | 'suspended';
 @Entity({ name: 'tenants' })
 export class Tenant {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi Tenant.',
+    comment: 'Định danh duy nhất của tenant.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Giá trị của trường slug trong bản ghi Tenant.',
+    comment: 'Tên định danh ngắn, thân thiện với URL của tenant.',
     type: 'varchar',
     length: 64,
   })
   slug!: string;
 
   @Column({
-    comment: 'Giá trị của trường name trong bản ghi Tenant.',
+    comment: 'Tên hiển thị của bản ghi.',
     type: 'varchar',
     length: 255,
   })
   name!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi Tenant.',
+    comment: 'Trạng thái xử lý hiện tại của tenant.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -50,14 +50,14 @@ export class Tenant {
   memberships!: TenantMembership[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi Tenant.',
+    comment: 'Thời điểm tạo tenant.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi Tenant gần nhất.',
+    comment: 'Thời điểm cập nhật tenant gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

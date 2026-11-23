@@ -11,12 +11,12 @@ import { timestampColumnType } from '../column-types';
 @Index(['tenantId', 'sequenceKey'], { unique: true })
 export class NumberSequence {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi NumberSequence.',
+    comment: 'Định danh duy nhất của bộ đếm sinh số chứng từ.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi NumberSequence.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của bộ đếm sinh số chứng từ.',
     name: 'tenant_id',
     type: 'uuid',
     nullable: true,
@@ -24,7 +24,7 @@ export class NumberSequence {
   tenantId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường sequenceKey trong bản ghi NumberSequence.',
+    comment: 'Khóa nhận diện chuỗi sinh số chứng từ.',
     name: 'sequence_key',
     type: 'varchar',
     length: 64,
@@ -32,7 +32,7 @@ export class NumberSequence {
   sequenceKey!: string;
 
   @Column({
-    comment: 'Giá trị của trường lastValue trong bản ghi NumberSequence.',
+    comment: 'Giá trị số cuối cùng đã cấp cho chuỗi số chứng từ.',
     name: 'last_value',
     type: 'integer',
     default: 0,
@@ -40,7 +40,7 @@ export class NumberSequence {
   lastValue!: number;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi NumberSequence gần nhất.',
+    comment: 'Thời điểm cập nhật bộ đếm sinh số chứng từ gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

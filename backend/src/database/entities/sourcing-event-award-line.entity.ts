@@ -13,67 +13,61 @@ import { timestampColumnType } from '../column-types';
 })
 export class SourcingEventAwardLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEventAwardLine.',
+    comment: 'Định danh duy nhất của dòng trao thầu.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEventAwardLine.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của dòng trao thầu.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường awardId.',
+    comment: 'Định danh quyết định trao thầu của dòng trao thầu.',
     name: 'award_id',
     type: 'uuid',
   })
   awardId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventLineId.',
+    comment: 'Định danh dòng sự kiện tìm nguồn cung của dòng trao thầu.',
     name: 'sourcing_event_line_id',
     type: 'uuid',
   })
   sourcingEventLineId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationId.',
+    comment: 'Định danh báo giá nhà cung cấp của dòng trao thầu.',
     name: 'supplier_quotation_id',
     type: 'uuid',
   })
   supplierQuotationId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierQuotationLineId.',
+    comment: 'Định danh dòng báo giá của dòng trao thầu.',
     name: 'supplier_quotation_line_id',
     type: 'uuid',
   })
   supplierQuotationLineId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+    comment: 'Định danh tenant của nhà cung cấp của dòng trao thầu.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+    comment: 'Định danh dòng yêu cầu mua hàng của dòng trao thầu.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
   purchaseRequisitionLineId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường awardedAmount trong bản ghi SourcingEventAwardLine.',
+    comment: 'Số tiền được trao cho nhà cung cấp ở dòng trao thầu.',
     name: 'awarded_amount',
     type: 'decimal',
     precision: 18,
@@ -82,7 +76,7 @@ export class SourcingEventAwardLine {
   awardedAmount!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEventAwardLine.',
+    comment: 'Thời điểm tạo dòng trao thầu.',
     name: 'created_at',
     type: timestampColumnType,
   })

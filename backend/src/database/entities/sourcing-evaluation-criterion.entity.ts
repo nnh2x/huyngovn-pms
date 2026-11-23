@@ -21,12 +21,13 @@ export type SourcingCriterionKey = (typeof SOURCING_CRITERION_KEYS)[number];
 @Index(['sourcingEventId', 'criterionKey'], { unique: true })
 export class SourcingEvaluationCriterion {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEvaluationCriterion.',
+    comment: 'Định danh duy nhất của tiêu chí đánh giá sự kiện tìm nguồn cung.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEvaluationCriterion.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của tiêu chí đánh giá sự kiện tìm nguồn cung.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -34,15 +35,14 @@ export class SourcingEvaluationCriterion {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+      'Định danh sự kiện tìm nguồn cung của tiêu chí đánh giá sự kiện tìm nguồn cung.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường criterionKey trong bản ghi SourcingEvaluationCriterion.',
+    comment: 'Khóa ổn định dùng để nhận diện tiêu chí đánh giá.',
     name: 'criterion_key',
     type: 'varchar',
     length: 32,
@@ -50,16 +50,14 @@ export class SourcingEvaluationCriterion {
   criterionKey!: SourcingCriterionKey;
 
   @Column({
-    comment:
-      'Giá trị của trường label trong bản ghi SourcingEvaluationCriterion.',
+    comment: 'Nhãn hiển thị giúp người dùng nhận biết nội dung.',
     type: 'varchar',
     length: 128,
   })
   label!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường weightPercent trong bản ghi SourcingEvaluationCriterion.',
+    comment: 'Tỷ trọng phần trăm của tiêu chí trong tổng điểm đánh giá.',
     name: 'weight_percent',
     type: 'decimal',
     precision: 5,
@@ -68,8 +66,7 @@ export class SourcingEvaluationCriterion {
   weightPercent!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường sortOrder trong bản ghi SourcingEvaluationCriterion.',
+    comment: 'Thứ tự hiển thị và đánh giá của tiêu chí.',
     name: 'sort_order',
     type: 'int',
     default: 0,
@@ -77,7 +74,7 @@ export class SourcingEvaluationCriterion {
   sortOrder!: number;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEvaluationCriterion.',
+    comment: 'Thời điểm tạo tiêu chí đánh giá sự kiện tìm nguồn cung.',
     name: 'created_at',
     type: timestampColumnType,
   })

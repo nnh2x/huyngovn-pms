@@ -11,21 +11,20 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'in_app_notifications' })
 export class InAppNotification {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi InAppNotification.',
+    comment: 'Định danh duy nhất của thông báo trong ứng dụng.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi InAppNotification.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của thông báo trong ứng dụng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường recipientUserId.',
+    comment: 'Định danh người nhận thông báo của thông báo trong ứng dụng.',
     name: 'recipient_user_id',
     type: 'uuid',
     nullable: true,
@@ -33,7 +32,7 @@ export class InAppNotification {
   recipientUserId!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường eventType trong bản ghi InAppNotification.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 64,
@@ -41,20 +40,20 @@ export class InAppNotification {
   eventType!: string;
 
   @Column({
-    comment: 'Giá trị của trường title trong bản ghi InAppNotification.',
+    comment: 'Tiêu đề ngắn mô tả nội dung bản ghi.',
     type: 'varchar',
     length: 255,
   })
   title!: string;
 
   @Column({
-    comment: 'Giá trị của trường body trong bản ghi InAppNotification.',
+    comment: 'Nội dung chi tiết hiển thị trong thông báo.',
     type: 'text',
   })
   body!: string;
 
   @Column({
-    comment: 'Giá trị của trường payload trong bản ghi InAppNotification.',
+    comment: 'Dữ liệu có cấu trúc được gửi kèm thông báo hoặc sự kiện.',
     type: 'simple-json',
     nullable: true,
   })
@@ -62,7 +61,7 @@ export class InAppNotification {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourceOutboxId.',
+      'Định danh thông điệp nguồn trong outbox của thông báo trong ứng dụng.',
     name: 'source_outbox_id',
     type: 'uuid',
     nullable: true,
@@ -70,7 +69,8 @@ export class InAppNotification {
   sourceOutboxId!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường readAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác đọc đối với thông báo trong ứng dụng.',
     name: 'read_at',
     type: timestampColumnType,
     nullable: true,
@@ -78,14 +78,14 @@ export class InAppNotification {
   readAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi InAppNotification.',
+    comment: 'Thời điểm tạo thông báo trong ứng dụng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi InAppNotification gần nhất.',
+    comment: 'Thời điểm cập nhật thông báo trong ứng dụng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -19,13 +19,15 @@ export type PrBudgetReleaseReason =
 })
 export class PrBudgetReservation {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PrBudgetReservation.',
+    comment:
+      'Định danh duy nhất của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PrBudgetReservation.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -33,7 +35,7 @@ export class PrBudgetReservation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionId.',
+      'Định danh yêu cầu mua hàng của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'purchase_requisition_id',
     type: 'uuid',
   })
@@ -41,7 +43,7 @@ export class PrBudgetReservation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseRequisitionLineId.',
+      'Định danh dòng yêu cầu mua hàng của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'purchase_requisition_line_id',
     type: 'uuid',
   })
@@ -49,14 +51,14 @@ export class PrBudgetReservation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
+      'Định danh tài khoản ngân sách của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi PrBudgetReservation.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -64,8 +66,7 @@ export class PrBudgetReservation {
   amount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường committedAmount trong bản ghi PrBudgetReservation.',
+    comment: 'Số ngân sách đã cam kết cho giao dịch.',
     name: 'committed_amount',
     type: 'decimal',
     precision: 18,
@@ -75,7 +76,8 @@ export class PrBudgetReservation {
   committedAmount!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi PrBudgetReservation.',
+    comment:
+      'Trạng thái xử lý hiện tại của khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     type: 'varchar',
     length: 16,
     default: 'active',
@@ -84,15 +86,14 @@ export class PrBudgetReservation {
 
   @Column({
     comment:
-      'Giá trị của trường lineVersion trong bản ghi PrBudgetReservation.',
+      'Phiên bản tập dòng dùng để phát hiện dữ liệu đã thay đổi khi xử lý.',
     name: 'line_version',
     type: 'int',
   })
   lineVersion!: number;
 
   @Column({
-    comment:
-      'Giá trị của trường releaseReason trong bản ghi PrBudgetReservation.',
+    comment: 'Lý do giải phóng khoản ngân sách đã giữ chỗ.',
     name: 'release_reason',
     type: 'varchar',
     length: 16,
@@ -101,7 +102,8 @@ export class PrBudgetReservation {
   releaseReason!: PrBudgetReleaseReason | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường releasedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác giải phóng ngân sách đối với khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'released_at',
     type: timestampColumnType,
     nullable: true,
@@ -109,14 +111,15 @@ export class PrBudgetReservation {
   releasedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PrBudgetReservation.',
+    comment: 'Thời điểm tạo khoản giữ chỗ ngân sách cho yêu cầu mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi PrBudgetReservation gần nhất.',
+    comment:
+      'Thời điểm cập nhật khoản giữ chỗ ngân sách cho yêu cầu mua hàng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -17,19 +17,19 @@ export type ApprovalInstanceStatus =
 @Index(['tenantId', 'documentType', 'documentId'])
 export class ApprovalInstance {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi ApprovalInstance.',
+    comment: 'Định danh duy nhất của phiên phê duyệt.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi ApprovalInstance.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của phiên phê duyệt.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị của trường documentType trong bản ghi ApprovalInstance.',
+    comment: 'Loại chứng từ được đưa vào quy trình phê duyệt.',
     name: 'document_type',
     type: 'varchar',
     length: 32,
@@ -37,16 +37,14 @@ export class ApprovalInstance {
   documentType!: ApprovalDocumentType;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường documentId.',
+    comment: 'Định danh chứng từ nghiệp vụ của phiên phê duyệt.',
     name: 'document_id',
     type: 'uuid',
   })
   documentId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường workflowDefinitionId.',
+    comment: 'Định danh định nghĩa quy trình phê duyệt của phiên phê duyệt.',
     name: 'workflow_definition_id',
     type: 'uuid',
   })
@@ -54,14 +52,14 @@ export class ApprovalInstance {
 
   @Column({
     comment:
-      'Giá trị của trường workflowDefinitionVersion trong bản ghi ApprovalInstance.',
+      'Phiên bản định nghĩa quy trình được chụp tại lúc khởi tạo phê duyệt.',
     name: 'workflow_definition_version',
     type: 'int',
   })
   workflowDefinitionVersion!: number;
 
   @Column({
-    comment: 'Giá trị của trường workflowName trong bản ghi ApprovalInstance.',
+    comment: 'Tên quy trình phê duyệt được áp dụng.',
     name: 'workflow_name',
     type: 'varchar',
     length: 128,
@@ -69,7 +67,7 @@ export class ApprovalInstance {
   workflowName!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi ApprovalInstance.',
+    comment: 'Trạng thái xử lý hiện tại của phiên phê duyệt.',
     type: 'varchar',
     length: 24,
     default: 'in_progress',
@@ -77,15 +75,14 @@ export class ApprovalInstance {
   status!: ApprovalInstanceStatus;
 
   @Column({
-    comment:
-      'Giá trị của trường currentStepIndex trong bản ghi ApprovalInstance.',
+    comment: 'Chỉ số bước phê duyệt đang chờ xử lý.',
     name: 'current_step_index',
     type: 'int',
   })
   currentStepIndex!: number;
 
   @Column({
-    comment: 'Giá trị của trường amount trong bản ghi ApprovalInstance.',
+    comment: 'Số tiền phát sinh hoặc được yêu cầu xử lý trong nghiệp vụ.',
     type: 'decimal',
     precision: 18,
     scale: 2,
@@ -93,8 +90,7 @@ export class ApprovalInstance {
   amount!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường orgUnitId.',
+    comment: 'Định danh đơn vị tổ chức của phiên phê duyệt.',
     name: 'org_unit_id',
     type: 'uuid',
     nullable: true,
@@ -102,8 +98,7 @@ export class ApprovalInstance {
   orgUnitId!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường costCenterId.',
+    comment: 'Định danh trung tâm chi phí của phiên phê duyệt.',
     name: 'cost_center_id',
     type: 'uuid',
     nullable: true,
@@ -111,8 +106,7 @@ export class ApprovalInstance {
   costCenterId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi ApprovalInstance.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -120,14 +114,14 @@ export class ApprovalInstance {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường requestedByUserId.',
+    comment: 'Người dùng thực hiện thao tác gửi yêu cầu trên phiên phê duyệt.',
     name: 'requested_by_user_id',
     type: 'uuid',
   })
   requestedByUserId!: string;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường completedAt.',
+    comment: 'Thời điểm hoàn tất thao tác hoàn tất đối với phiên phê duyệt.',
     name: 'completed_at',
     type: timestampColumnType,
     nullable: true,
@@ -135,14 +129,14 @@ export class ApprovalInstance {
   completedAt!: Date | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi ApprovalInstance.',
+    comment: 'Thời điểm tạo phiên phê duyệt.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi ApprovalInstance gần nhất.',
+    comment: 'Thời điểm cập nhật phiên phê duyệt gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -15,45 +15,40 @@ export type SupplierQuotationStatus = 'draft' | 'submitted' | 'withdrawn';
 @Index(['sourcingEventSupplierInvitationId'], { unique: true })
 export class SupplierQuotation {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SupplierQuotation.',
+    comment: 'Định danh duy nhất của báo giá nhà cung cấp.',
   })
   id!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường buyerTenantId.',
+    comment: 'Định danh tenant của bên mua của báo giá nhà cung cấp.',
     name: 'buyer_tenant_id',
     type: 'uuid',
   })
   buyerTenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+    comment: 'Định danh tenant của nhà cung cấp của báo giá nhà cung cấp.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+    comment: 'Định danh sự kiện tìm nguồn cung của báo giá nhà cung cấp.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventSupplierInvitationId.',
+    comment: 'Định danh lời mời nhà cung cấp của báo giá nhà cung cấp.',
     name: 'sourcing_event_supplier_invitation_id',
     type: 'uuid',
   })
   sourcingEventSupplierInvitationId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường documentNumber trong bản ghi SupplierQuotation.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -61,7 +56,7 @@ export class SupplierQuotation {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi SupplierQuotation.',
+    comment: 'Trạng thái xử lý hiện tại của báo giá nhà cung cấp.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -69,7 +64,7 @@ export class SupplierQuotation {
   status!: SupplierQuotationStatus;
 
   @Column({
-    comment: 'Giá trị của trường currency trong bản ghi SupplierQuotation.',
+    comment: 'Mã tiền tệ ISO 4217 áp dụng cho các giá trị tiền.',
     type: 'varchar',
     length: 3,
     default: 'VND',
@@ -77,14 +72,14 @@ export class SupplierQuotation {
   currency!: string;
 
   @Column({
-    comment: 'Giá trị của trường validityDate trong bản ghi SupplierQuotation.',
+    comment: 'Ngày cuối cùng báo giá còn hiệu lực.',
     name: 'validity_date',
     type: 'date',
   })
   validityDate!: string;
 
   @Column({
-    comment: 'Giá trị của trường leadTimeDays trong bản ghi SupplierQuotation.',
+    comment: 'Số ngày nhà cung cấp cần để giao hàng kể từ khi nhận đơn.',
     name: 'lead_time_days',
     type: 'int',
     nullable: true,
@@ -92,7 +87,7 @@ export class SupplierQuotation {
   leadTimeDays!: number | null;
 
   @Column({
-    comment: 'Giá trị của trường totalAmount trong bản ghi SupplierQuotation.',
+    comment: 'Tổng giá trị tiền của báo giá nhà cung cấp.',
     name: 'total_amount',
     type: 'decimal',
     precision: 18,
@@ -103,7 +98,7 @@ export class SupplierQuotation {
 
   @Column({
     comment:
-      'Giá trị của trường submitIdempotencyKey trong bản ghi SupplierQuotation.',
+      'Khóa chống thực hiện trùng thao tác gửi xử lý trên báo giá nhà cung cấp.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -112,7 +107,8 @@ export class SupplierQuotation {
   submitIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường submittedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác gửi xử lý đối với báo giá nhà cung cấp.',
     name: 'submitted_at',
     type: timestampColumnType,
     nullable: true,
@@ -120,15 +116,14 @@ export class SupplierQuotation {
   submittedAt!: Date | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên báo giá nhà cung cấp.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường revisionNumber trong bản ghi SupplierQuotation.',
+    comment: 'Số phiên bản chỉnh sửa của chứng từ.',
     name: 'revision_number',
     type: 'int',
     default: 0,
@@ -136,14 +131,14 @@ export class SupplierQuotation {
   revisionNumber!: number;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SupplierQuotation.',
+    comment: 'Thời điểm tạo báo giá nhà cung cấp.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi SupplierQuotation gần nhất.',
+    comment: 'Thời điểm cập nhật báo giá nhà cung cấp gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

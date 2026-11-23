@@ -11,12 +11,13 @@ import { timestampColumnType } from '../column-types';
 @Index(['invoiceMatchRunId', 'purchaseOrderLineId'], { unique: true })
 export class InvoiceMatchRunLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi InvoiceMatchRunLine.',
+    comment: 'Định danh duy nhất của kết quả đối soát từng dòng hóa đơn.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi InvoiceMatchRunLine.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của kết quả đối soát từng dòng hóa đơn.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -24,7 +25,7 @@ export class InvoiceMatchRunLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường invoiceMatchRunId.',
+      'Định danh lần đối soát hóa đơn của kết quả đối soát từng dòng hóa đơn.',
     name: 'invoice_match_run_id',
     type: 'uuid',
   })
@@ -32,14 +33,14 @@ export class InvoiceMatchRunLine {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
+      'Định danh dòng đơn mua hàng của kết quả đối soát từng dòng hóa đơn.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment: 'Giá trị của trường poQuantity trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Số lượng đặt mua trên dòng PO dùng làm cơ sở đối soát.',
     name: 'po_quantity',
     type: 'decimal',
     precision: 18,
@@ -48,8 +49,7 @@ export class InvoiceMatchRunLine {
   poQuantity!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường poUnitPrice trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Đơn giá trên PO dùng làm cơ sở đối soát.',
     name: 'po_unit_price',
     type: 'decimal',
     precision: 18,
@@ -59,7 +59,7 @@ export class InvoiceMatchRunLine {
 
   @Column({
     comment:
-      'Giá trị của trường grnQuantityAccepted trong bản ghi InvoiceMatchRunLine.',
+      'Số lượng đã nhập và được chấp nhận trên GRN, dùng để đối soát hóa đơn.',
     name: 'grn_quantity_accepted',
     type: 'decimal',
     precision: 18,
@@ -69,8 +69,7 @@ export class InvoiceMatchRunLine {
   grnQuantityAccepted!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường invoiceQuantity trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Số lượng nhà cung cấp xuất trên hóa đơn.',
     name: 'invoice_quantity',
     type: 'decimal',
     precision: 18,
@@ -80,8 +79,7 @@ export class InvoiceMatchRunLine {
   invoiceQuantity!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường invoiceUnitPrice trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Đơn giá nhà cung cấp ghi trên hóa đơn.',
     name: 'invoice_unit_price',
     type: 'decimal',
     precision: 18,
@@ -91,22 +89,21 @@ export class InvoiceMatchRunLine {
 
   @Column({
     comment:
-      'Giá trị của trường quantityMatch trong bản ghi InvoiceMatchRunLine.',
+      'Cho biết số lượng hóa đơn có nằm trong số lượng đã nhận hay không.',
     name: 'quantity_match',
     type: 'boolean',
   })
   quantityMatch!: boolean;
 
   @Column({
-    comment: 'Giá trị của trường priceMatch trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Cho biết đơn giá hóa đơn có khớp đơn giá đơn mua hàng hay không.',
     name: 'price_match',
     type: 'boolean',
   })
   priceMatch!: boolean;
 
   @Column({
-    comment:
-      'Giá trị của trường exceptionReason trong bản ghi InvoiceMatchRunLine.',
+    comment: 'Lý do dòng hóa đơn không đạt điều kiện đối soát.',
     name: 'exception_reason',
     type: 'varchar',
     length: 255,
@@ -115,7 +112,7 @@ export class InvoiceMatchRunLine {
   exceptionReason!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi InvoiceMatchRunLine.',
+    comment: 'Thời điểm tạo kết quả đối soát từng dòng hóa đơn.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -26,21 +26,20 @@ export type PurchaseRequisitionApprovalStatus =
 @Index(['tenantId', 'documentNumber'], { unique: true })
 export class PurchaseRequisition {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseRequisition.',
+    comment: 'Định danh duy nhất của yêu cầu mua hàng.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseRequisition.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của yêu cầu mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường documentNumber trong bản ghi PurchaseRequisition.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -48,7 +47,7 @@ export class PurchaseRequisition {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi PurchaseRequisition.',
+    comment: 'Trạng thái xử lý hiện tại của yêu cầu mua hàng.',
     type: 'varchar',
     length: 24,
     default: 'draft',
@@ -56,15 +55,14 @@ export class PurchaseRequisition {
   status!: PurchaseRequisitionStatus;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường fiscalPeriodId.',
+    comment: 'Định danh kỳ tài chính của yêu cầu mua hàng.',
     name: 'fiscal_period_id',
     type: 'uuid',
   })
   fiscalPeriodId!: string;
 
   @Column({
-    comment: 'Giá trị của trường title trong bản ghi PurchaseRequisition.',
+    comment: 'Tiêu đề ngắn mô tả nội dung bản ghi.',
     type: 'varchar',
     length: 255,
     nullable: true,
@@ -72,8 +70,7 @@ export class PurchaseRequisition {
   title!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường orgUnitId.',
+    comment: 'Định danh đơn vị tổ chức của yêu cầu mua hàng.',
     name: 'org_unit_id',
     type: 'uuid',
     nullable: true,
@@ -81,8 +78,7 @@ export class PurchaseRequisition {
   orgUnitId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường neededByDate trong bản ghi PurchaseRequisition.',
+    comment: 'Ngày bên yêu cầu cần nhận hàng hoặc hoàn tất dịch vụ.',
     name: 'needed_by_date',
     type: 'date',
     nullable: true,
@@ -90,15 +86,14 @@ export class PurchaseRequisition {
   neededByDate!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường notes trong bản ghi PurchaseRequisition.',
+    comment: 'Ghi chú chung của yêu cầu mua hàng.',
     type: 'text',
     nullable: true,
   })
   notes!: string | null;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường approvalInstanceId.',
+    comment: 'Định danh phiên phê duyệt của yêu cầu mua hàng.',
     name: 'approval_instance_id',
     type: 'uuid',
     nullable: true,
@@ -106,8 +101,7 @@ export class PurchaseRequisition {
   approvalInstanceId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường approvalStatus trong bản ghi PurchaseRequisition.',
+    comment: 'Trạng thái phê duyệt hiện tại của chứng từ.',
     name: 'approval_status',
     type: 'varchar',
     length: 24,
@@ -116,8 +110,7 @@ export class PurchaseRequisition {
   approvalStatus!: PurchaseRequisitionApprovalStatus;
 
   @Column({
-    comment:
-      'Giá trị của trường revisionNumber trong bản ghi PurchaseRequisition.',
+    comment: 'Số phiên bản chỉnh sửa của chứng từ.',
     name: 'revision_number',
     type: 'int',
     default: 1,
@@ -126,7 +119,7 @@ export class PurchaseRequisition {
 
   @Column({
     comment:
-      'Giá trị của trường submitIdempotencyKey trong bản ghi PurchaseRequisition.',
+      'Khóa chống thực hiện trùng thao tác gửi xử lý trên yêu cầu mua hàng.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -136,7 +129,7 @@ export class PurchaseRequisition {
 
   @Column({
     comment:
-      'Giá trị của trường lineVersion trong bản ghi PurchaseRequisition.',
+      'Phiên bản tập dòng dùng để phát hiện dữ liệu đã thay đổi khi xử lý.',
     name: 'line_version',
     type: 'int',
     default: 1,
@@ -144,21 +137,21 @@ export class PurchaseRequisition {
   lineVersion!: number;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên yêu cầu mua hàng.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseRequisition.',
+    comment: 'Thời điểm tạo yêu cầu mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi PurchaseRequisition gần nhất.',
+    comment: 'Thời điểm cập nhật yêu cầu mua hàng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

@@ -15,14 +15,14 @@ export type BuyerSupplierLinkStatus =
 @Index(['buyerTenantId', 'supplierTenantId'], { unique: true })
 export class BuyerSupplierRelationship {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi BuyerSupplierRelationship.',
+    comment: 'Định danh duy nhất của quan hệ giữa bên mua và nhà cung cấp.',
   })
   id!: string;
 
   @Index()
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường buyerTenantId.',
+      'Định danh tenant của bên mua của quan hệ giữa bên mua và nhà cung cấp.',
     name: 'buyer_tenant_id',
     type: 'uuid',
   })
@@ -31,7 +31,7 @@ export class BuyerSupplierRelationship {
   @Index()
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+      'Định danh tenant của nhà cung cấp của quan hệ giữa bên mua và nhà cung cấp.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
@@ -39,14 +39,15 @@ export class BuyerSupplierRelationship {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierProfileId.',
+      'Định danh hồ sơ nhà cung cấp của quan hệ giữa bên mua và nhà cung cấp.',
     name: 'supplier_profile_id',
     type: 'uuid',
   })
   supplierProfileId!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi BuyerSupplierRelationship.',
+    comment:
+      'Trạng thái xử lý hiện tại của quan hệ giữa bên mua và nhà cung cấp.',
     type: 'varchar',
     length: 32,
     default: 'invited',
@@ -54,22 +55,22 @@ export class BuyerSupplierRelationship {
   status!: BuyerSupplierLinkStatus;
 
   @Column({
-    comment:
-      'Giá trị của trường categories trong bản ghi BuyerSupplierRelationship.',
+    comment: 'Các nhóm hàng mà nhà cung cấp có khả năng cung ứng.',
     type: 'simple-json',
     default: '[]',
   })
   categories!: string[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi BuyerSupplierRelationship.',
+    comment: 'Thời điểm tạo quan hệ giữa bên mua và nhà cung cấp.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi BuyerSupplierRelationship gần nhất.',
+    comment:
+      'Thời điểm cập nhật quan hệ giữa bên mua và nhà cung cấp gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

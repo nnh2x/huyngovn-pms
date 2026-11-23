@@ -17,19 +17,19 @@ export type SourcingEventStatus = 'draft' | 'cancelled';
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class SourcingEvent {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEvent.',
+    comment: 'Định danh duy nhất của sự kiện tìm nguồn cung.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEvent.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của sự kiện tìm nguồn cung.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị của trường documentNumber trong bản ghi SourcingEvent.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -37,7 +37,7 @@ export class SourcingEvent {
   documentNumber!: string;
 
   @Column({
-    comment: 'Giá trị của trường eventType trong bản ghi SourcingEvent.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 8,
@@ -45,7 +45,7 @@ export class SourcingEvent {
   eventType!: SourcingEventType;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi SourcingEvent.',
+    comment: 'Trạng thái xử lý hiện tại của sự kiện tìm nguồn cung.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -53,21 +53,23 @@ export class SourcingEvent {
   status!: SourcingEventStatus;
 
   @Column({
-    comment: 'Giá trị của trường title trong bản ghi SourcingEvent.',
+    comment: 'Tiêu đề ngắn mô tả nội dung bản ghi.',
     type: 'varchar',
     length: 255,
   })
   title!: string;
 
   @Column({
-    comment: 'Giá trị của trường responseDeadline trong bản ghi SourcingEvent.',
+    comment:
+      'Thời hạn cuối cùng nhà cung cấp được phép gửi hoặc cập nhật báo giá.',
     name: 'response_deadline',
     type: timestampColumnType,
   })
   responseDeadline!: Date;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường quotationsOpenedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác mở các báo giá để đánh giá đối với sự kiện tìm nguồn cung.',
     name: 'quotations_opened_at',
     type: timestampColumnType,
     nullable: true,
@@ -75,7 +77,7 @@ export class SourcingEvent {
   quotationsOpenedAt!: Date | null;
 
   @Column({
-    comment: 'Giá trị của trường sourcingCriteria trong bản ghi SourcingEvent.',
+    comment: 'Yêu cầu và điều kiện nhà cung cấp cần đáp ứng.',
     name: 'sourcing_criteria',
     type: 'text',
     nullable: true,
@@ -83,8 +85,7 @@ export class SourcingEvent {
   sourcingCriteria!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường evaluationCriteria trong bản ghi SourcingEvent.',
+    comment: 'Mô tả phương pháp và tiêu chí dùng để đánh giá báo giá.',
     name: 'evaluation_criteria',
     type: 'text',
     nullable: true,
@@ -92,7 +93,7 @@ export class SourcingEvent {
   evaluationCriteria!: string | null;
 
   @Column({
-    comment: 'Giá trị của trường idempotencyKey trong bản ghi SourcingEvent.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -100,21 +101,22 @@ export class SourcingEvent {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác tạo mới trên sự kiện tìm nguồn cung.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEvent.',
+    comment: 'Thời điểm tạo sự kiện tìm nguồn cung.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi SourcingEvent gần nhất.',
+    comment: 'Thời điểm cập nhật sự kiện tìm nguồn cung gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

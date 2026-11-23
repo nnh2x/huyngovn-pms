@@ -21,20 +21,20 @@ import { Tenant } from './tenant.entity';
 @Entity({ name: 'users' })
 export class User {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi User.',
+    comment: 'Định danh duy nhất của người dùng.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Giá trị của trường email trong bản ghi User.',
+    comment: 'Địa chỉ email dùng để liên hệ hoặc đăng nhập.',
     type: 'varchar',
     length: 320,
   })
   email!: string;
 
   @Column({
-    comment: 'Giá trị của trường passwordHash trong bản ghi User.',
+    comment: 'Giá trị băm của mật khẩu; không lưu mật khẩu dạng rõ.',
     name: 'password_hash',
     type: 'varchar',
     length: 255,
@@ -42,14 +42,15 @@ export class User {
   passwordHash!: string;
 
   @Column({
-    comment: 'Giá trị của trường role trong bản ghi User.',
+    comment: 'Vai trò phân quyền của người dùng trong hệ thống.',
     type: 'varchar',
     length: 32,
   })
   role!: UserRole;
 
   @Column({
-    comment: 'Giá trị của trường accountStatus trong bản ghi User.',
+    comment:
+      'Trạng thái hoạt động và quyền đăng nhập của tài khoản người dùng.',
     name: 'account_status',
     type: 'varchar',
     length: 16,
@@ -58,7 +59,7 @@ export class User {
   accountStatus!: 'active' | 'inactive';
 
   @Column({
-    comment: 'Giá trị của trường supplierPortalRole trong bản ghi User.',
+    comment: 'Vai trò của người dùng trên cổng nhà cung cấp.',
     name: 'supplier_portal_role',
     type: 'varchar',
     length: 32,
@@ -68,7 +69,7 @@ export class User {
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi User.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của người dùng.',
     name: 'tenant_id',
     type: 'uuid',
     nullable: true,
@@ -86,14 +87,14 @@ export class User {
   memberships!: TenantMembership[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi User.',
+    comment: 'Thời điểm tạo người dùng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi User gần nhất.',
+    comment: 'Thời điểm cập nhật người dùng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

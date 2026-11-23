@@ -12,13 +12,14 @@ import type { OverspendPolicy } from './budget-account.entity';
 @Index(['budgetAccountId', 'version'], { unique: true })
 export class BudgetAccountPolicyRevision {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi BudgetAccountPolicyRevision.',
+    comment: 'Định danh duy nhất của phiên bản chính sách tài khoản ngân sách.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi BudgetAccountPolicyRevision.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của phiên bản chính sách tài khoản ngân sách.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -26,22 +27,20 @@ export class BudgetAccountPolicyRevision {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường budgetAccountId.',
+      'Định danh tài khoản ngân sách của phiên bản chính sách tài khoản ngân sách.',
     name: 'budget_account_id',
     type: 'uuid',
   })
   budgetAccountId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường version trong bản ghi BudgetAccountPolicyRevision.',
+    comment: 'Số phiên bản của cấu hình hoặc chính sách.',
     type: 'int',
   })
   version!: number;
 
   @Column({
-    comment:
-      'Giá trị của trường approvalThresholdAmount trong bản ghi BudgetAccountPolicyRevision.',
+    comment: 'Ngưỡng số tiền bắt đầu áp dụng yêu cầu phê duyệt.',
     name: 'approval_threshold_amount',
     type: 'decimal',
     precision: 18,
@@ -50,8 +49,7 @@ export class BudgetAccountPolicyRevision {
   approvalThresholdAmount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường overspendPolicy trong bản ghi BudgetAccountPolicyRevision.',
+    comment: 'Quy tắc xử lý khi giao dịch vượt ngân sách khả dụng.',
     name: 'overspend_policy',
     type: 'varchar',
     length: 32,
@@ -59,14 +57,15 @@ export class BudgetAccountPolicyRevision {
   overspendPolicy!: OverspendPolicy;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác tạo mới trên phiên bản chính sách tài khoản ngân sách.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi BudgetAccountPolicyRevision.',
+    comment: 'Thời điểm tạo phiên bản chính sách tài khoản ngân sách.',
     name: 'created_at',
     type: timestampColumnType,
   })

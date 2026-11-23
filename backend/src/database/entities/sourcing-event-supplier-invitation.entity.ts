@@ -15,12 +15,14 @@ export type SourcingSupplierInvitationStatus =
 @Index(['sourcingEventId', 'buyerSupplierRelationshipId'], { unique: true })
 export class SourcingEventSupplierInvitation {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi SourcingEventSupplierInvitation.',
+    comment:
+      'Định danh duy nhất của lời mời nhà cung cấp tham gia tìm nguồn cung.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi SourcingEventSupplierInvitation.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'tenant_id',
     type: 'uuid',
   })
@@ -28,7 +30,7 @@ export class SourcingEventSupplierInvitation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+      'Định danh sự kiện tìm nguồn cung của lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
@@ -36,7 +38,7 @@ export class SourcingEventSupplierInvitation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường buyerSupplierRelationshipId.',
+      'Định danh quan hệ bên mua và nhà cung cấp của lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'buyer_supplier_relationship_id',
     type: 'uuid',
   })
@@ -44,14 +46,15 @@ export class SourcingEventSupplierInvitation {
 
   @Column({
     comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường supplierTenantId.',
+      'Định danh tenant của nhà cung cấp của lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'supplier_tenant_id',
     type: 'uuid',
   })
   supplierTenantId!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi SourcingEventSupplierInvitation.',
+    comment:
+      'Trạng thái xử lý hiện tại của lời mời nhà cung cấp tham gia tìm nguồn cung.',
     type: 'varchar',
     length: 16,
     default: 'pending',
@@ -59,14 +62,16 @@ export class SourcingEventSupplierInvitation {
   status!: SourcingSupplierInvitationStatus;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường invitedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác gửi lời mời trên lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'invited_by_user_id',
     type: 'uuid',
   })
   invitedByUserId!: string;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường respondedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác phản hồi đối với lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'responded_at',
     type: timestampColumnType,
     nullable: true,
@@ -74,7 +79,8 @@ export class SourcingEventSupplierInvitation {
   respondedAt!: Date | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường respondedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác phản hồi trên lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'responded_by_user_id',
     type: 'uuid',
     nullable: true,
@@ -82,8 +88,7 @@ export class SourcingEventSupplierInvitation {
   respondedByUserId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường inviteBatchKey trong bản ghi SourcingEventSupplierInvitation.',
+    comment: 'Khóa nhận diện đợt gửi lời mời để tránh gửi trùng.',
     name: 'invite_batch_key',
     type: 'varchar',
     length: 128,
@@ -91,7 +96,7 @@ export class SourcingEventSupplierInvitation {
   inviteBatchKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi SourcingEventSupplierInvitation.',
+    comment: 'Thời điểm tạo lời mời nhà cung cấp tham gia tìm nguồn cung.',
     name: 'created_at',
     type: timestampColumnType,
   })
@@ -99,7 +104,7 @@ export class SourcingEventSupplierInvitation {
 
   @UpdateDateColumn({
     comment:
-      'Thời điểm cập nhật bản ghi SourcingEventSupplierInvitation gần nhất.',
+      'Thời điểm cập nhật lời mời nhà cung cấp tham gia tìm nguồn cung gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

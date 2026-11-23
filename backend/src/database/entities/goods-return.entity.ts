@@ -19,35 +19,33 @@ export type GoodsReturnSupplierResponseStatus =
 @Index(['tenantId', 'submitIdempotencyKey'], { unique: true })
 export class GoodsReturn {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi GoodsReturn.',
+    comment: 'Định danh duy nhất của phiếu trả hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi GoodsReturn.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của phiếu trả hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của phiếu trả hàng.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường goodsReceiptId.',
+    comment: 'Định danh phiếu nhập hàng của phiếu trả hàng.',
     name: 'goods_receipt_id',
     type: 'uuid',
   })
   goodsReceiptId!: string;
 
   @Column({
-    comment: 'Giá trị của trường documentNumber trong bản ghi GoodsReturn.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -55,7 +53,7 @@ export class GoodsReturn {
   documentNumber!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi GoodsReturn.',
+    comment: 'Trạng thái xử lý hiện tại của phiếu trả hàng.',
     type: 'varchar',
     length: 16,
     default: 'draft',
@@ -63,8 +61,7 @@ export class GoodsReturn {
   status!: GoodsReturnStatus;
 
   @Column({
-    comment:
-      'Giá trị của trường supplierResponseStatus trong bản ghi GoodsReturn.',
+    comment: 'Trạng thái phản hồi của nhà cung cấp đối với yêu cầu trả hàng.',
     name: 'supplier_response_status',
     type: 'varchar',
     length: 16,
@@ -73,7 +70,7 @@ export class GoodsReturn {
   supplierResponseStatus!: GoodsReturnSupplierResponseStatus;
 
   @Column({
-    comment: 'Giá trị của trường reason trong bản ghi GoodsReturn.',
+    comment: 'Lý do người dùng thực hiện nghiệp vụ này.',
     type: 'varchar',
     length: 255,
     nullable: true,
@@ -81,8 +78,7 @@ export class GoodsReturn {
   reason!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường creditNoteReference trong bản ghi GoodsReturn.',
+    comment: 'Số tham chiếu chứng từ giảm trừ do nhà cung cấp phát hành.',
     name: 'credit_note_reference',
     type: 'varchar',
     length: 64,
@@ -91,8 +87,7 @@ export class GoodsReturn {
   creditNoteReference!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường replacementReference trong bản ghi GoodsReturn.',
+    comment: 'Số tham chiếu lô hàng thay thế cho hàng bị trả.',
     name: 'replacement_reference',
     type: 'varchar',
     length: 64,
@@ -101,8 +96,7 @@ export class GoodsReturn {
   replacementReference!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường createIdempotencyKey trong bản ghi GoodsReturn.',
+    comment: 'Khóa chống thực hiện trùng thao tác tạo mới trên phiếu trả hàng.',
     name: 'create_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -111,7 +105,7 @@ export class GoodsReturn {
 
   @Column({
     comment:
-      'Giá trị của trường submitIdempotencyKey trong bản ghi GoodsReturn.',
+      'Khóa chống thực hiện trùng thao tác gửi xử lý trên phiếu trả hàng.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -120,7 +114,7 @@ export class GoodsReturn {
   submitIdempotencyKey!: string | null;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường submittedAt.',
+    comment: 'Thời điểm hoàn tất thao tác gửi xử lý đối với phiếu trả hàng.',
     name: 'submitted_at',
     type: timestampColumnType,
     nullable: true,
@@ -128,21 +122,21 @@ export class GoodsReturn {
   submittedAt!: Date | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên phiếu trả hàng.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi GoodsReturn.',
+    comment: 'Thời điểm tạo phiếu trả hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi GoodsReturn gần nhất.',
+    comment: 'Thời điểm cập nhật phiếu trả hàng gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

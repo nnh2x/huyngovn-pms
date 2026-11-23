@@ -13,13 +13,13 @@ export type OutboxStatus = 'pending' | 'sent' | 'failed';
 @Entity({ name: 'outbox_messages' })
 export class OutboxMessage {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi OutboxMessage.',
+    comment: 'Định danh duy nhất của thông điệp chờ phát hành.',
   })
   id!: string;
 
   @Index({ unique: true })
   @Column({
-    comment: 'Giá trị của trường idempotencyKey trong bản ghi OutboxMessage.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -27,7 +27,7 @@ export class OutboxMessage {
   idempotencyKey!: string;
 
   @Column({
-    comment: 'Giá trị của trường eventType trong bản ghi OutboxMessage.',
+    comment: 'Loại sự kiện nghiệp vụ đã phát sinh.',
     name: 'event_type',
     type: 'varchar',
     length: 64,
@@ -35,13 +35,13 @@ export class OutboxMessage {
   eventType!: string;
 
   @Column({
-    comment: 'Giá trị của trường payload trong bản ghi OutboxMessage.',
+    comment: 'Dữ liệu có cấu trúc được gửi kèm thông báo hoặc sự kiện.',
     type: 'simple-json',
   })
   payload!: Record<string, unknown>;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi OutboxMessage.',
+    comment: 'Trạng thái xử lý hiện tại của thông điệp chờ phát hành.',
     type: 'varchar',
     length: 16,
     default: 'pending',
@@ -49,14 +49,14 @@ export class OutboxMessage {
   status!: OutboxStatus;
 
   @Column({
-    comment: 'Giá trị của trường attempts trong bản ghi OutboxMessage.',
+    comment: 'Số lần hệ thống đã thử phát hành thông điệp.',
     type: 'integer',
     default: 0,
   })
   attempts!: number;
 
   @Column({
-    comment: 'Giá trị của trường lastError trong bản ghi OutboxMessage.',
+    comment: 'Thông báo lỗi gần nhất khi phát hành thông điệp thất bại.',
     name: 'last_error',
     type: 'text',
     nullable: true,
@@ -64,14 +64,14 @@ export class OutboxMessage {
   lastError!: string | null;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi OutboxMessage.',
+    comment: 'Thời điểm tạo thông điệp chờ phát hành.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi OutboxMessage gần nhất.',
+    comment: 'Thời điểm cập nhật thông điệp chờ phát hành gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

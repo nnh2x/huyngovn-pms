@@ -11,36 +11,34 @@ import { timestampColumnType } from '../column-types';
 @Index(['shipmentId', 'purchaseOrderLineId'], { unique: true })
 export class PoDeliveryShipmentLine {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PoDeliveryShipmentLine.',
+    comment: 'Định danh duy nhất của dòng hàng trong chuyến giao.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PoDeliveryShipmentLine.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của dòng hàng trong chuyến giao.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường shipmentId.',
+    comment: 'Định danh chuyến giao hàng của dòng hàng trong chuyến giao.',
     name: 'shipment_id',
     type: 'uuid',
   })
   shipmentId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderLineId.',
+    comment: 'Định danh dòng đơn mua hàng của dòng hàng trong chuyến giao.',
     name: 'purchase_order_line_id',
     type: 'uuid',
   })
   purchaseOrderLineId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường quantity trong bản ghi PoDeliveryShipmentLine.',
+    comment: 'Số lượng hàng hóa hoặc dịch vụ của dòng chứng từ.',
     type: 'decimal',
     precision: 18,
     scale: 4,
@@ -48,7 +46,7 @@ export class PoDeliveryShipmentLine {
   quantity!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PoDeliveryShipmentLine.',
+    comment: 'Thời điểm tạo dòng hàng trong chuyến giao.',
     name: 'created_at',
     type: timestampColumnType,
   })

@@ -16,41 +16,41 @@ export type FiscalYearStatus = 'open' | 'closed';
 @Index(['tenantId', 'code'], { unique: true })
 export class FiscalYear {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi FiscalYear.',
+    comment: 'Định danh duy nhất của năm tài chính.',
   })
   id!: string;
 
   @Index()
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi FiscalYear.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của năm tài chính.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment: 'Giá trị của trường code trong bản ghi FiscalYear.',
+    comment: 'Mã nghiệp vụ duy nhất dùng để nhận diện bản ghi.',
     type: 'varchar',
     length: 32,
   })
   code!: string;
 
   @Column({
-    comment: 'Giá trị của trường startsOn trong bản ghi FiscalYear.',
+    comment: 'Ngày bắt đầu hiệu lực của kỳ tài chính.',
     name: 'starts_on',
     type: 'date',
   })
   startsOn!: string;
 
   @Column({
-    comment: 'Giá trị của trường endsOn trong bản ghi FiscalYear.',
+    comment: 'Ngày kết thúc hiệu lực của kỳ tài chính.',
     name: 'ends_on',
     type: 'date',
   })
   endsOn!: string;
 
   @Column({
-    comment: 'Trạng thái hiện tại của bản ghi FiscalYear.',
+    comment: 'Trạng thái xử lý hiện tại của năm tài chính.',
     type: 'varchar',
     length: 16,
     default: 'open',
@@ -61,14 +61,14 @@ export class FiscalYear {
   periods!: FiscalPeriod[];
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi FiscalYear.',
+    comment: 'Thời điểm tạo năm tài chính.',
     name: 'created_at',
     type: timestampColumnType,
   })
   createdAt!: Date;
 
   @UpdateDateColumn({
-    comment: 'Thời điểm cập nhật bản ghi FiscalYear gần nhất.',
+    comment: 'Thời điểm cập nhật năm tài chính gần nhất.',
     name: 'updated_at',
     type: timestampColumnType,
   })

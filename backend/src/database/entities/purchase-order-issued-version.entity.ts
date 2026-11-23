@@ -12,36 +12,34 @@ import { timestampColumnType } from '../column-types';
 @Index(['tenantId', 'issueIdempotencyKey'], { unique: true })
 export class PurchaseOrderIssuedVersion {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Định danh duy nhất của phiên bản đơn mua hàng đã phát hành.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrderIssuedVersion.',
+    comment:
+      'Tenant sở hữu và phân vùng dữ liệu của phiên bản đơn mua hàng đã phát hành.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường purchaseOrderId.',
+    comment: 'Định danh đơn mua hàng của phiên bản đơn mua hàng đã phát hành.',
     name: 'purchase_order_id',
     type: 'uuid',
   })
   purchaseOrderId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường versionNumber trong bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Số thứ tự phiên bản được phát hành hoặc gửi lại.',
     name: 'version_number',
     type: 'int',
   })
   versionNumber!: number;
 
   @Column({
-    comment:
-      'Giá trị của trường documentNumber trong bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
     name: 'document_number',
     type: 'varchar',
     length: 32,
@@ -49,16 +47,14 @@ export class PurchaseOrderIssuedVersion {
   documentNumber!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường currency trong bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Mã tiền tệ ISO 4217 áp dụng cho các giá trị tiền.',
     type: 'varchar',
     length: 3,
   })
   currency!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường totalAmount trong bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Tổng giá trị tiền của phiên bản đơn mua hàng đã phát hành.',
     name: 'total_amount',
     type: 'decimal',
     precision: 18,
@@ -67,8 +63,7 @@ export class PurchaseOrderIssuedVersion {
   totalAmount!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường paymentTerms trong bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Điều khoản và thời hạn thanh toán đã thỏa thuận.',
     name: 'payment_terms',
     type: 'varchar',
     length: 255,
@@ -77,21 +72,24 @@ export class PurchaseOrderIssuedVersion {
   paymentTerms!: string | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường issuedByUserId.',
+    comment:
+      'Người dùng thực hiện thao tác phát hành trên phiên bản đơn mua hàng đã phát hành.',
     name: 'issued_by_user_id',
     type: 'uuid',
   })
   issuedByUserId!: string;
 
   @Column({
-    comment: 'Thời điểm được ghi nhận bởi trường issuedAt.',
+    comment:
+      'Thời điểm hoàn tất thao tác phát hành đối với phiên bản đơn mua hàng đã phát hành.',
     name: 'issued_at',
     type: timestampColumnType,
   })
   issuedAt!: Date;
 
   @Column({
-    comment: 'Cờ trạng thái được biểu diễn bởi trường issueIdempotencyKey.',
+    comment:
+      'Khóa chống thực hiện trùng thao tác issue trên phiên bản đơn mua hàng đã phát hành.',
     name: 'issue_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -99,7 +97,7 @@ export class PurchaseOrderIssuedVersion {
   issueIdempotencyKey!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrderIssuedVersion.',
+    comment: 'Thời điểm tạo phiên bản đơn mua hàng đã phát hành.',
     name: 'created_at',
     type: timestampColumnType,
   })

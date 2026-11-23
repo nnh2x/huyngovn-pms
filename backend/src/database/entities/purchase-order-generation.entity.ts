@@ -11,35 +11,33 @@ import { timestampColumnType } from '../column-types';
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class PurchaseOrderGeneration {
   @PrimaryGeneratedColumn('uuid', {
-    comment: 'Định danh duy nhất của bản ghi PurchaseOrderGeneration.',
+    comment: 'Định danh duy nhất của lần tạo đơn mua hàng.',
   })
   id!: string;
 
   @Column({
-    comment: 'Định danh tenant sở hữu bản ghi PurchaseOrderGeneration.',
+    comment: 'Tenant sở hữu và phân vùng dữ liệu của lần tạo đơn mua hàng.',
     name: 'tenant_id',
     type: 'uuid',
   })
   tenantId!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường sourcingEventId.',
+    comment: 'Định danh sự kiện tìm nguồn cung của lần tạo đơn mua hàng.',
     name: 'sourcing_event_id',
     type: 'uuid',
   })
   sourcingEventId!: string;
 
   @Column({
-    comment: 'Định danh bản ghi liên quan được tham chiếu bởi trường awardId.',
+    comment: 'Định danh quyết định trao thầu của lần tạo đơn mua hàng.',
     name: 'award_id',
     type: 'uuid',
   })
   awardId!: string;
 
   @Column({
-    comment:
-      'Giá trị của trường idempotencyKey trong bản ghi PurchaseOrderGeneration.',
+    comment: 'Khóa chống xử lý lặp lại cùng một yêu cầu nghiệp vụ.',
     name: 'idempotency_key',
     type: 'varchar',
     length: 128,
@@ -47,8 +45,7 @@ export class PurchaseOrderGeneration {
   idempotencyKey!: string;
 
   @Column({
-    comment:
-      'Định danh bản ghi liên quan được tham chiếu bởi trường deliveryLocationId.',
+    comment: 'Định danh địa điểm giao nhận của lần tạo đơn mua hàng.',
     name: 'delivery_location_id',
     type: 'uuid',
     nullable: true,
@@ -56,8 +53,7 @@ export class PurchaseOrderGeneration {
   deliveryLocationId!: string | null;
 
   @Column({
-    comment:
-      'Giá trị của trường paymentTerms trong bản ghi PurchaseOrderGeneration.',
+    comment: 'Điều khoản và thời hạn thanh toán đã thỏa thuận.',
     name: 'payment_terms',
     type: 'varchar',
     length: 255,
@@ -66,14 +62,14 @@ export class PurchaseOrderGeneration {
   paymentTerms!: string | null;
 
   @Column({
-    comment: 'Định danh người dùng được ghi nhận bởi trường createdByUserId.',
+    comment: 'Người dùng thực hiện thao tác tạo mới trên lần tạo đơn mua hàng.',
     name: 'created_by_user_id',
     type: 'uuid',
   })
   createdByUserId!: string;
 
   @CreateDateColumn({
-    comment: 'Thời điểm tạo bản ghi PurchaseOrderGeneration.',
+    comment: 'Thời điểm tạo lần tạo đơn mua hàng.',
     name: 'created_at',
     type: timestampColumnType,
   })
