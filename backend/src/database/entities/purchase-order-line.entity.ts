@@ -11,37 +11,78 @@ import { timestampColumnType } from '../column-types';
 @Index(['sourcingEventAwardLineId'], { unique: true })
 @Index(['purchaseOrderId', 'lineNumber'], { unique: true })
 export class PurchaseOrderLine {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của purchase order line.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu purchase order line.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_order_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase order liên quan.',
+    name: 'purchase_order_id',
+    type: 'uuid',
+  })
   purchaseOrderId!: string;
 
-  @Column({ name: 'line_number', type: 'int' })
+  @Column({
+    comment: 'Giá trị line number của purchase order line.',
+    name: 'line_number',
+    type: 'int',
+  })
   lineNumber!: number;
 
-  @Column({ name: 'purchase_requisition_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition line liên quan.',
+    name: 'purchase_requisition_line_id',
+    type: 'uuid',
+  })
   purchaseRequisitionLineId!: string;
 
-  @Column({ name: 'sourcing_event_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh sourcing event line liên quan.',
+    name: 'sourcing_event_line_id',
+    type: 'uuid',
+  })
   sourcingEventLineId!: string;
 
-  @Column({ name: 'sourcing_event_award_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh sourcing event award line liên quan.',
+    name: 'sourcing_event_award_line_id',
+    type: 'uuid',
+  })
   sourcingEventAwardLineId!: string;
 
-  @Column({ name: 'supplier_quotation_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier quotation liên quan.',
+    name: 'supplier_quotation_id',
+    type: 'uuid',
+  })
   supplierQuotationId!: string;
 
-  @Column({ name: 'supplier_quotation_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier quotation line liên quan.',
+    name: 'supplier_quotation_line_id',
+    type: 'uuid',
+  })
   supplierQuotationLineId!: string;
 
-  @Column({ name: 'unit_price', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị unit price của purchase order line.',
+    name: 'unit_price',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   unitPrice!: string;
 
   @Column({
+    comment: 'Giá trị tax amount của purchase order line.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -50,12 +91,28 @@ export class PurchaseOrderLine {
   })
   taxAmount!: string;
 
-  @Column({ name: 'line_total', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị line total của purchase order line.',
+    name: 'line_total',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   lineTotal!: string;
 
-  @Column({ type: 'decimal', precision: 18, scale: 4, nullable: true })
+  @Column({
+    comment: 'Giá trị quantity của purchase order line.',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+    nullable: true,
+  })
   quantity!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo purchase order line.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

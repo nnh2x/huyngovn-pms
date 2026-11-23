@@ -13,13 +13,23 @@ import { ApprovalWorkflowDefinition } from './approval-workflow-definition.entit
 @Entity({ name: 'approval_workflow_steps' })
 @Index(['definitionId', 'stepIndex', 'approverRole'])
 export class ApprovalWorkflowStep {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của approval workflow step.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu approval workflow step.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'definition_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh definition liên quan.',
+    name: 'definition_id',
+    type: 'uuid',
+  })
   definitionId!: string;
 
   @ManyToOne(() => ApprovalWorkflowDefinition, (def) => def.steps, {
@@ -28,12 +38,25 @@ export class ApprovalWorkflowStep {
   @JoinColumn({ name: 'definition_id' })
   definition!: ApprovalWorkflowDefinition;
 
-  @Column({ name: 'step_index', type: 'int' })
+  @Column({
+    comment: 'Giá trị step index của approval workflow step.',
+    name: 'step_index',
+    type: 'int',
+  })
   stepIndex!: number;
 
-  @Column({ name: 'approver_role', type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị approver role của approval workflow step.',
+    name: 'approver_role',
+    type: 'varchar',
+    length: 64,
+  })
   approverRole!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo approval workflow step.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

@@ -11,28 +11,58 @@ import { timestampColumnType } from '../column-types';
 @Index(['purchaseOrderId', 'versionNumber'], { unique: true })
 @Index(['tenantId', 'issueIdempotencyKey'], { unique: true })
 export class PurchaseOrderIssuedVersion {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của purchase order issued version.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu purchase order issued version.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_order_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase order liên quan.',
+    name: 'purchase_order_id',
+    type: 'uuid',
+  })
   purchaseOrderId!: string;
 
-  @Column({ name: 'version_number', type: 'int' })
+  @Column({
+    comment: 'Giá trị version number của purchase order issued version.',
+    name: 'version_number',
+    type: 'int',
+  })
   versionNumber!: number;
 
-  @Column({ name: 'document_number', type: 'varchar', length: 32 })
+  @Column({
+    comment: 'Giá trị document number của purchase order issued version.',
+    name: 'document_number',
+    type: 'varchar',
+    length: 32,
+  })
   documentNumber!: string;
 
-  @Column({ type: 'varchar', length: 3 })
+  @Column({
+    comment: 'Giá trị currency của purchase order issued version.',
+    type: 'varchar',
+    length: 3,
+  })
   currency!: string;
 
-  @Column({ name: 'total_amount', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị total amount của purchase order issued version.',
+    name: 'total_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   totalAmount!: string;
 
   @Column({
+    comment: 'Giá trị payment terms của purchase order issued version.',
     name: 'payment_terms',
     type: 'varchar',
     length: 255,
@@ -40,15 +70,35 @@ export class PurchaseOrderIssuedVersion {
   })
   paymentTerms!: string | null;
 
-  @Column({ name: 'issued_by_user_id', type: 'uuid' })
+  @Column({
+    comment:
+      'Định danh người dùng thực hiện thao tác issued trên purchase order issued version.',
+    name: 'issued_by_user_id',
+    type: 'uuid',
+  })
   issuedByUserId!: string;
 
-  @Column({ name: 'issued_at', type: timestampColumnType })
+  @Column({
+    comment:
+      'Thời điểm diễn ra thao tác issued trên purchase order issued version.',
+    name: 'issued_at',
+    type: timestampColumnType,
+  })
   issuedAt!: Date;
 
-  @Column({ name: 'issue_idempotency_key', type: 'varchar', length: 128 })
+  @Column({
+    comment:
+      'Cho biết purchase order issued version có ở trạng thái sue idempotency key hay không.',
+    name: 'issue_idempotency_key',
+    type: 'varchar',
+    length: 128,
+  })
   issueIdempotencyKey!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo purchase order issued version.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

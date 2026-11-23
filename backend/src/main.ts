@@ -39,7 +39,11 @@ async function bootstrap(): Promise<void> {
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup(`${apiPrefix}/docs`, app, document);
 
+  // console.log the api prefix
+  console.log(`API prefix: ${apiPrefix}`);
+  // console.log the swagger setup
+  console.log(`Swagger setup: ${`http://localhost:${port}/${apiPrefix}/docs`}`);
+
   await app.listen(port);
 }
-
 void bootstrap();

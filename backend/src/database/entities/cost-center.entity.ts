@@ -13,28 +13,60 @@ export type CostCenterStatus = 'active' | 'inactive';
 @Entity({ name: 'cost_centers' })
 @Index(['tenantId', 'code'], { unique: true })
 export class CostCenter {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của cost center.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu cost center.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị code của cost center.',
+    type: 'varchar',
+    length: 64,
+  })
   code!: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị name của cost center.',
+    type: 'varchar',
+    length: 255,
+  })
   name!: string;
 
-  @Column({ name: 'parent_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh parent liên quan.',
+    name: 'parent_id',
+    type: 'uuid',
+    nullable: true,
+  })
   parentId!: string | null;
 
-  @Column({ type: 'varchar', length: 16, default: 'active' })
+  @Column({
+    comment: 'Trạng thái hiện tại của cost center.',
+    type: 'varchar',
+    length: 16,
+    default: 'active',
+  })
   status!: CostCenterStatus;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo cost center.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật cost center gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

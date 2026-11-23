@@ -14,27 +14,45 @@ import { User } from './user.entity';
 @Entity({ name: 'cost_center_budget_managers' })
 @Index(['costCenterId', 'userId'], { unique: true })
 export class CostCenterBudgetManager {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của cost center budget manager.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu cost center budget manager.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'cost_center_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh cost center liên quan.',
+    name: 'cost_center_id',
+    type: 'uuid',
+  })
   costCenterId!: string;
 
   @ManyToOne(() => CostCenter, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'cost_center_id' })
   costCenter!: CostCenter;
 
-  @Column({ name: 'user_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh user liên quan.',
+    name: 'user_id',
+    type: 'uuid',
+  })
   userId!: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user!: User;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo cost center budget manager.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

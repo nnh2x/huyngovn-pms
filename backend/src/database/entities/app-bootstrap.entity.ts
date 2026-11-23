@@ -10,13 +10,22 @@ import { timestampColumnType } from '../column-types';
 /** Placeholder schema for PMS-16 migration smoke tests. */
 @Entity({ name: 'app_bootstrap' })
 export class AppBootstrap {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của app bootstrap.',
+  })
   id!: string;
 
-  @Column({ name: 'product_code', type: 'varchar', length: 64, default: 'pms' })
+  @Column({
+    comment: 'Giá trị product code của app bootstrap.',
+    name: 'product_code',
+    type: 'varchar',
+    length: 64,
+    default: 'pms',
+  })
   productCode!: string;
 
   @Column({
+    comment: 'Giá trị schema version của app bootstrap.',
     name: 'schema_version',
     type: 'varchar',
     length: 32,
@@ -24,9 +33,17 @@ export class AppBootstrap {
   })
   schemaVersion!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo app bootstrap.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật app bootstrap gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

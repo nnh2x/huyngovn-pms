@@ -14,22 +14,42 @@ export type PaymentRequestStatus = 'draft' | 'posted' | 'cancelled';
 @Index(['tenantId', 'documentNumber'], { unique: true })
 @Index(['tenantId', 'createIdempotencyKey'], { unique: true })
 export class PaymentRequest {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của payment request.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu payment request.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'supplier_tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier tenant liên quan.',
+    name: 'supplier_tenant_id',
+    type: 'uuid',
+  })
   supplierTenantId!: string;
 
-  @Column({ name: 'supplier_invoice_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier invoice liên quan.',
+    name: 'supplier_invoice_id',
+    type: 'uuid',
+  })
   supplierInvoiceId!: string;
 
-  @Column({ name: 'document_number', type: 'varchar', length: 32 })
+  @Column({
+    comment: 'Giá trị document number của payment request.',
+    name: 'document_number',
+    type: 'varchar',
+    length: 32,
+  })
   documentNumber!: string;
 
   @Column({
+    comment: 'Giá trị payment amount của payment request.',
     name: 'payment_amount',
     type: 'decimal',
     precision: 18,
@@ -37,13 +57,24 @@ export class PaymentRequest {
   })
   paymentAmount!: string;
 
-  @Column({ type: 'varchar', length: 3, default: 'VND' })
+  @Column({
+    comment: 'Giá trị currency của payment request.',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
   currency!: string;
 
-  @Column({ type: 'varchar', length: 16, default: 'draft' })
+  @Column({
+    comment: 'Trạng thái hiện tại của payment request.',
+    type: 'varchar',
+    length: 16,
+    default: 'draft',
+  })
   status!: PaymentRequestStatus;
 
   @Column({
+    comment: 'Giá trị payment reference của payment request.',
     name: 'payment_reference',
     type: 'varchar',
     length: 128,
@@ -52,6 +83,7 @@ export class PaymentRequest {
   paymentReference!: string | null;
 
   @Column({
+    comment: 'Giá trị create idempotency key của payment request.',
     name: 'create_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -59,6 +91,7 @@ export class PaymentRequest {
   createIdempotencyKey!: string;
 
   @Column({
+    comment: 'Giá trị post idempotency key của payment request.',
     name: 'post_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -66,15 +99,33 @@ export class PaymentRequest {
   })
   postIdempotencyKey!: string | null;
 
-  @Column({ name: 'posted_at', type: timestampColumnType, nullable: true })
+  @Column({
+    comment: 'Thời điểm diễn ra thao tác posted trên payment request.',
+    name: 'posted_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
   postedAt!: Date | null;
 
-  @Column({ name: 'created_by_user_id', type: 'uuid' })
+  @Column({
+    comment:
+      'Định danh người dùng thực hiện thao tác created trên payment request.',
+    name: 'created_by_user_id',
+    type: 'uuid',
+  })
   createdByUserId!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo payment request.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật payment request gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

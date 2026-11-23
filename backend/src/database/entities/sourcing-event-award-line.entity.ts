@@ -12,33 +12,73 @@ import { timestampColumnType } from '../column-types';
   unique: true,
 })
 export class SourcingEventAwardLine {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của sourcing event award line.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu sourcing event award line.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'award_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh award liên quan.',
+    name: 'award_id',
+    type: 'uuid',
+  })
   awardId!: string;
 
-  @Column({ name: 'sourcing_event_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh sourcing event line liên quan.',
+    name: 'sourcing_event_line_id',
+    type: 'uuid',
+  })
   sourcingEventLineId!: string;
 
-  @Column({ name: 'supplier_quotation_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier quotation liên quan.',
+    name: 'supplier_quotation_id',
+    type: 'uuid',
+  })
   supplierQuotationId!: string;
 
-  @Column({ name: 'supplier_quotation_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier quotation line liên quan.',
+    name: 'supplier_quotation_line_id',
+    type: 'uuid',
+  })
   supplierQuotationLineId!: string;
 
-  @Column({ name: 'supplier_tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier tenant liên quan.',
+    name: 'supplier_tenant_id',
+    type: 'uuid',
+  })
   supplierTenantId!: string;
 
-  @Column({ name: 'purchase_requisition_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition line liên quan.',
+    name: 'purchase_requisition_line_id',
+    type: 'uuid',
+  })
   purchaseRequisitionLineId!: string;
 
-  @Column({ name: 'awarded_amount', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị awarded amount của sourcing event award line.',
+    name: 'awarded_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   awardedAmount!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo sourcing event award line.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

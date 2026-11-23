@@ -10,25 +10,52 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'invoice_match_run_lines' })
 @Index(['invoiceMatchRunId', 'purchaseOrderLineId'], { unique: true })
 export class InvoiceMatchRunLine {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của invoice match run line.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu invoice match run line.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'invoice_match_run_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh invoice match run liên quan.',
+    name: 'invoice_match_run_id',
+    type: 'uuid',
+  })
   invoiceMatchRunId!: string;
 
-  @Column({ name: 'purchase_order_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase order line liên quan.',
+    name: 'purchase_order_line_id',
+    type: 'uuid',
+  })
   purchaseOrderLineId!: string;
 
-  @Column({ name: 'po_quantity', type: 'decimal', precision: 18, scale: 4 })
+  @Column({
+    comment: 'Giá trị po quantity của invoice match run line.',
+    name: 'po_quantity',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+  })
   poQuantity!: string;
 
-  @Column({ name: 'po_unit_price', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị po unit price của invoice match run line.',
+    name: 'po_unit_price',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   poUnitPrice!: string;
 
   @Column({
+    comment: 'Giá trị grn quantity accepted của invoice match run line.',
     name: 'grn_quantity_accepted',
     type: 'decimal',
     precision: 18,
@@ -38,6 +65,7 @@ export class InvoiceMatchRunLine {
   grnQuantityAccepted!: string;
 
   @Column({
+    comment: 'Giá trị invoice quantity của invoice match run line.',
     name: 'invoice_quantity',
     type: 'decimal',
     precision: 18,
@@ -47,6 +75,7 @@ export class InvoiceMatchRunLine {
   invoiceQuantity!: string | null;
 
   @Column({
+    comment: 'Giá trị invoice unit price của invoice match run line.',
     name: 'invoice_unit_price',
     type: 'decimal',
     precision: 18,
@@ -54,13 +83,22 @@ export class InvoiceMatchRunLine {
   })
   invoiceUnitPrice!: string;
 
-  @Column({ name: 'quantity_match', type: 'boolean' })
+  @Column({
+    comment: 'Giá trị quantity match của invoice match run line.',
+    name: 'quantity_match',
+    type: 'boolean',
+  })
   quantityMatch!: boolean;
 
-  @Column({ name: 'price_match', type: 'boolean' })
+  @Column({
+    comment: 'Giá trị price match của invoice match run line.',
+    name: 'price_match',
+    type: 'boolean',
+  })
   priceMatch!: boolean;
 
   @Column({
+    comment: 'Giá trị exception reason của invoice match run line.',
     name: 'exception_reason',
     type: 'varchar',
     length: 255,
@@ -68,6 +106,10 @@ export class InvoiceMatchRunLine {
   })
   exceptionReason!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo invoice match run line.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

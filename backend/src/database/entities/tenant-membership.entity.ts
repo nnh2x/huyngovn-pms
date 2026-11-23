@@ -14,13 +14,23 @@ import { User } from './user.entity';
 @Entity({ name: 'tenant_memberships' })
 @Index(['tenantId', 'userId'], { unique: true })
 export class TenantMembership {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của tenant membership.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu tenant membership.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'user_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh user liên quan.',
+    name: 'user_id',
+    type: 'uuid',
+  })
   userId!: string;
 
   @ManyToOne(() => Tenant, (tenant) => tenant.memberships, {
@@ -33,6 +43,10 @@ export class TenantMembership {
   @JoinColumn({ name: 'user_id' })
   user!: User;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo tenant membership.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

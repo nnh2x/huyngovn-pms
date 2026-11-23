@@ -13,27 +13,60 @@ export type PoAmendmentEventType =
 @Entity({ name: 'po_amendment_events' })
 @Index(['idempotencyKey'], { unique: true })
 export class PoAmendmentEvent {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của po amendment event.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu po amendment event.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'po_amendment_request_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh po amendment request liên quan.',
+    name: 'po_amendment_request_id',
+    type: 'uuid',
+  })
   poAmendmentRequestId!: string;
 
-  @Column({ name: 'event_type', type: 'varchar', length: 32 })
+  @Column({
+    comment: 'Giá trị event type của po amendment event.',
+    name: 'event_type',
+    type: 'varchar',
+    length: 32,
+  })
   eventType!: PoAmendmentEventType;
 
-  @Column({ name: 'actor_user_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh actor user liên quan.',
+    name: 'actor_user_id',
+    type: 'uuid',
+  })
   actorUserId!: string;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128 })
+  @Column({
+    comment: 'Giá trị idempotency key của po amendment event.',
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+  })
   idempotencyKey!: string;
 
-  @Column({ type: 'varchar', length: 512, nullable: true })
+  @Column({
+    comment: 'Giá trị note của po amendment event.',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
   note!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo po amendment event.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

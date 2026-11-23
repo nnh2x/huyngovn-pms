@@ -14,29 +14,60 @@ export type BuyerSupplierLinkStatus =
 @Entity({ name: 'buyer_supplier_relationships' })
 @Index(['buyerTenantId', 'supplierTenantId'], { unique: true })
 export class BuyerSupplierRelationship {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của buyer supplier relationship.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'buyer_tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh buyer tenant liên quan.',
+    name: 'buyer_tenant_id',
+    type: 'uuid',
+  })
   buyerTenantId!: string;
 
   @Index()
-  @Column({ name: 'supplier_tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier tenant liên quan.',
+    name: 'supplier_tenant_id',
+    type: 'uuid',
+  })
   supplierTenantId!: string;
 
-  @Column({ name: 'supplier_profile_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier profile liên quan.',
+    name: 'supplier_profile_id',
+    type: 'uuid',
+  })
   supplierProfileId!: string;
 
-  @Column({ type: 'varchar', length: 32, default: 'invited' })
+  @Column({
+    comment: 'Trạng thái hiện tại của buyer supplier relationship.',
+    type: 'varchar',
+    length: 32,
+    default: 'invited',
+  })
   status!: BuyerSupplierLinkStatus;
 
-  @Column({ type: 'simple-json', default: '[]' })
+  @Column({
+    comment: 'Giá trị categories của buyer supplier relationship.',
+    type: 'simple-json',
+    default: '[]',
+  })
   categories!: string[];
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo buyer supplier relationship.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật buyer supplier relationship gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

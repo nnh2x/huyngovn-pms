@@ -12,31 +12,68 @@ export type OutboxStatus = 'pending' | 'sent' | 'failed';
 
 @Entity({ name: 'outbox_messages' })
 export class OutboxMessage {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của outbox message.',
+  })
   id!: string;
 
   @Index({ unique: true })
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128 })
+  @Column({
+    comment: 'Giá trị idempotency key của outbox message.',
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+  })
   idempotencyKey!: string;
 
-  @Column({ name: 'event_type', type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị event type của outbox message.',
+    name: 'event_type',
+    type: 'varchar',
+    length: 64,
+  })
   eventType!: string;
 
-  @Column({ type: 'simple-json' })
+  @Column({
+    comment: 'Giá trị payload của outbox message.',
+    type: 'simple-json',
+  })
   payload!: Record<string, unknown>;
 
-  @Column({ type: 'varchar', length: 16, default: 'pending' })
+  @Column({
+    comment: 'Trạng thái hiện tại của outbox message.',
+    type: 'varchar',
+    length: 16,
+    default: 'pending',
+  })
   status!: OutboxStatus;
 
-  @Column({ type: 'integer', default: 0 })
+  @Column({
+    comment: 'Giá trị attempts của outbox message.',
+    type: 'integer',
+    default: 0,
+  })
   attempts!: number;
 
-  @Column({ name: 'last_error', type: 'text', nullable: true })
+  @Column({
+    comment: 'Giá trị last error của outbox message.',
+    name: 'last_error',
+    type: 'text',
+    nullable: true,
+  })
   lastError!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo outbox message.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật outbox message gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

@@ -31,25 +31,49 @@ export type PoAmendmentSupplierStatus =
   where: '"apply_idempotency_key" IS NOT NULL',
 })
 export class PoAmendmentRequest {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của po amendment request.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu po amendment request.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_order_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase order liên quan.',
+    name: 'purchase_order_id',
+    type: 'uuid',
+  })
   purchaseOrderId!: string;
 
-  @Column({ name: 'amendment_number', type: 'int' })
+  @Column({
+    comment: 'Giá trị amendment number của po amendment request.',
+    name: 'amendment_number',
+    type: 'int',
+  })
   amendmentNumber!: number;
 
-  @Column({ type: 'varchar', length: 24, default: 'draft' })
+  @Column({
+    comment: 'Trạng thái hiện tại của po amendment request.',
+    type: 'varchar',
+    length: 24,
+    default: 'draft',
+  })
   status!: PoAmendmentRequestStatus;
 
-  @Column({ type: 'varchar', length: 512 })
+  @Column({
+    comment: 'Giá trị reason của po amendment request.',
+    type: 'varchar',
+    length: 512,
+  })
   reason!: string;
 
   @Column({
+    comment: 'Giá trị payment terms của po amendment request.',
     name: 'payment_terms',
     type: 'varchar',
     length: 255,
@@ -58,6 +82,7 @@ export class PoAmendmentRequest {
   paymentTerms!: string | null;
 
   @Column({
+    comment: 'Giá trị baseline total amount của po amendment request.',
     name: 'baseline_total_amount',
     type: 'decimal',
     precision: 18,
@@ -66,6 +91,7 @@ export class PoAmendmentRequest {
   baselineTotalAmount!: string;
 
   @Column({
+    comment: 'Giá trị proposed total amount của po amendment request.',
     name: 'proposed_total_amount',
     type: 'decimal',
     precision: 18,
@@ -73,10 +99,16 @@ export class PoAmendmentRequest {
   })
   proposedTotalAmount!: string;
 
-  @Column({ name: 'approval_instance_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh approval instance liên quan.',
+    name: 'approval_instance_id',
+    type: 'uuid',
+    nullable: true,
+  })
   approvalInstanceId!: string | null;
 
   @Column({
+    comment: 'Giá trị approval status của po amendment request.',
     name: 'approval_status',
     type: 'varchar',
     length: 24,
@@ -85,6 +117,7 @@ export class PoAmendmentRequest {
   approvalStatus!: PoAmendmentApprovalStatus;
 
   @Column({
+    comment: 'Giá trị supplier status của po amendment request.',
     name: 'supplier_status',
     type: 'varchar',
     length: 24,
@@ -93,6 +126,7 @@ export class PoAmendmentRequest {
   supplierStatus!: PoAmendmentSupplierStatus;
 
   @Column({
+    comment: 'Giá trị submit idempotency key của po amendment request.',
     name: 'submit_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -101,6 +135,7 @@ export class PoAmendmentRequest {
   submitIdempotencyKey!: string | null;
 
   @Column({
+    comment: 'Giá trị apply idempotency key của po amendment request.',
     name: 'apply_idempotency_key',
     type: 'varchar',
     length: 128,
@@ -108,15 +143,33 @@ export class PoAmendmentRequest {
   })
   applyIdempotencyKey!: string | null;
 
-  @Column({ name: 'applied_at', type: timestampColumnType, nullable: true })
+  @Column({
+    comment: 'Thời điểm diễn ra thao tác applied trên po amendment request.',
+    name: 'applied_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
   appliedAt!: Date | null;
 
-  @Column({ name: 'created_by_user_id', type: 'uuid' })
+  @Column({
+    comment:
+      'Định danh người dùng thực hiện thao tác created trên po amendment request.',
+    name: 'created_by_user_id',
+    type: 'uuid',
+  })
   createdByUserId!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo po amendment request.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật po amendment request gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

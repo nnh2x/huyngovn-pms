@@ -13,29 +13,61 @@ export type ItemCategoryStatus = 'active' | 'inactive';
 @Entity({ name: 'item_categories' })
 @Index(['tenantId', 'code'], { unique: true })
 export class ItemCategory {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của item category.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu item category.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị code của item category.',
+    type: 'varchar',
+    length: 64,
+  })
   code!: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị name của item category.',
+    type: 'varchar',
+    length: 255,
+  })
   name!: string;
 
   @Index()
-  @Column({ name: 'parent_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh parent liên quan.',
+    name: 'parent_id',
+    type: 'uuid',
+    nullable: true,
+  })
   parentId!: string | null;
 
-  @Column({ type: 'varchar', length: 16, default: 'active' })
+  @Column({
+    comment: 'Trạng thái hiện tại của item category.',
+    type: 'varchar',
+    length: 16,
+    default: 'active',
+  })
   status!: ItemCategoryStatus;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo item category.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật item category gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

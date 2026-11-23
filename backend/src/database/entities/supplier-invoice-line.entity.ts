@@ -10,28 +10,59 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'supplier_invoice_lines' })
 @Index(['supplierInvoiceId', 'lineNumber'], { unique: true })
 export class SupplierInvoiceLine {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của supplier invoice line.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu supplier invoice line.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'supplier_invoice_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh supplier invoice liên quan.',
+    name: 'supplier_invoice_id',
+    type: 'uuid',
+  })
   supplierInvoiceId!: string;
 
-  @Column({ name: 'purchase_order_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase order line liên quan.',
+    name: 'purchase_order_line_id',
+    type: 'uuid',
+  })
   purchaseOrderLineId!: string;
 
-  @Column({ name: 'line_number', type: 'int' })
+  @Column({
+    comment: 'Giá trị line number của supplier invoice line.',
+    name: 'line_number',
+    type: 'int',
+  })
   lineNumber!: number;
 
-  @Column({ type: 'decimal', precision: 18, scale: 4, nullable: true })
+  @Column({
+    comment: 'Giá trị quantity của supplier invoice line.',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+    nullable: true,
+  })
   quantity!: string | null;
 
-  @Column({ name: 'unit_price', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị unit price của supplier invoice line.',
+    name: 'unit_price',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   unitPrice!: string;
 
   @Column({
+    comment: 'Giá trị tax amount của supplier invoice line.',
     name: 'tax_amount',
     type: 'decimal',
     precision: 18,
@@ -40,9 +71,19 @@ export class SupplierInvoiceLine {
   })
   taxAmount!: string;
 
-  @Column({ name: 'line_total', type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị line total của supplier invoice line.',
+    name: 'line_total',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   lineTotal!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo supplier invoice line.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

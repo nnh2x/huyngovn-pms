@@ -18,26 +18,53 @@ export type SupplierRegistrationStatus =
 @Entity({ name: 'supplier_profiles' })
 @Index(['tenantId', 'taxId'], { unique: true })
 export class SupplierProfile {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của supplier profile.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu supplier profile.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'legal_name', type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị legal name của supplier profile.',
+    name: 'legal_name',
+    type: 'varchar',
+    length: 255,
+  })
   legalName!: string;
 
-  @Column({ name: 'tax_id', type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Định danh tax liên quan.',
+    name: 'tax_id',
+    type: 'varchar',
+    length: 64,
+  })
   taxId!: string;
 
-  @Column({ name: 'legal_address', type: 'varchar', length: 512 })
+  @Column({
+    comment: 'Giá trị legal address của supplier profile.',
+    name: 'legal_address',
+    type: 'varchar',
+    length: 512,
+  })
   legalAddress!: string;
 
-  @Column({ type: 'varchar', length: 32, default: 'draft' })
+  @Column({
+    comment: 'Trạng thái hiện tại của supplier profile.',
+    type: 'varchar',
+    length: 32,
+    default: 'draft',
+  })
   status!: SupplierRegistrationStatus;
 
   @Column({
+    comment: 'Giá trị rejection reason của supplier profile.',
     name: 'rejection_reason',
     type: 'varchar',
     length: 512,
@@ -54,9 +81,17 @@ export class SupplierProfile {
   @OneToMany(() => SupplierDocumentLink, (d) => d.profile)
   documents!: SupplierDocumentLink[];
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo supplier profile.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật supplier profile gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

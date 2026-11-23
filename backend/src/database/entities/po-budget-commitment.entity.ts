@@ -12,31 +12,65 @@ import { timestampColumnType } from '../column-types';
   unique: true,
 })
 export class PoBudgetCommitment {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của po budget commitment.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu po budget commitment.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_requisition_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition liên quan.',
+    name: 'purchase_requisition_id',
+    type: 'uuid',
+  })
   purchaseRequisitionId!: string;
 
-  @Column({ name: 'purchase_requisition_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition line liên quan.',
+    name: 'purchase_requisition_line_id',
+    type: 'uuid',
+  })
   purchaseRequisitionLineId!: string;
 
-  @Column({ name: 'budget_account_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh budget account liên quan.',
+    name: 'budget_account_id',
+    type: 'uuid',
+  })
   budgetAccountId!: string;
 
-  @Column({ name: 'purchase_order_reference', type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị purchase order reference của po budget commitment.',
+    name: 'purchase_order_reference',
+    type: 'varchar',
+    length: 64,
+  })
   purchaseOrderReference!: string;
 
-  @Column({ name: 'purchase_order_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh purchase order liên quan.',
+    name: 'purchase_order_id',
+    type: 'uuid',
+    nullable: true,
+  })
   purchaseOrderId!: string | null;
 
-  @Column({ type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị amount của po budget commitment.',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   amount!: string;
 
   @Column({
+    comment: 'Giá trị consumed amount của po budget commitment.',
     name: 'consumed_amount',
     type: 'decimal',
     precision: 18,
@@ -46,6 +80,7 @@ export class PoBudgetCommitment {
   consumedAmount!: string;
 
   @Column({
+    comment: 'Giá trị released amount của po budget commitment.',
     name: 'released_amount',
     type: 'decimal',
     precision: 18,
@@ -55,6 +90,7 @@ export class PoBudgetCommitment {
   releasedAmount!: string;
 
   @Column({
+    comment: 'Giá trị reserved amount applied của po budget commitment.',
     name: 'reserved_amount_applied',
     type: 'decimal',
     precision: 18,
@@ -62,9 +98,18 @@ export class PoBudgetCommitment {
   })
   reservedAmountApplied!: string;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128 })
+  @Column({
+    comment: 'Giá trị idempotency key của po budget commitment.',
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+  })
   idempotencyKey!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo po budget commitment.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

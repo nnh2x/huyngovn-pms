@@ -20,20 +20,28 @@ import { Tenant } from './tenant.entity';
 
 @Entity({ name: 'users' })
 export class User {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của user.',
+  })
   id!: string;
 
   @Index({ unique: true })
-  @Column({ type: 'varchar', length: 320 })
+  @Column({ comment: 'Giá trị email của user.', type: 'varchar', length: 320 })
   email!: string;
 
-  @Column({ name: 'password_hash', type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị password hash của user.',
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+  })
   passwordHash!: string;
 
-  @Column({ type: 'varchar', length: 32 })
+  @Column({ comment: 'Giá trị role của user.', type: 'varchar', length: 32 })
   role!: UserRole;
 
   @Column({
+    comment: 'Giá trị account status của user.',
     name: 'account_status',
     type: 'varchar',
     length: 16,
@@ -42,6 +50,7 @@ export class User {
   accountStatus!: 'active' | 'inactive';
 
   @Column({
+    comment: 'Giá trị supplier portal role của user.',
     name: 'supplier_portal_role',
     type: 'varchar',
     length: 32,
@@ -50,7 +59,12 @@ export class User {
   supplierPortalRole!: SupplierPortalRole | null;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh tenant sở hữu user.',
+    name: 'tenant_id',
+    type: 'uuid',
+    nullable: true,
+  })
   tenantId!: string | null;
 
   @ManyToOne(() => Tenant, (tenant) => tenant.users, { nullable: true })
@@ -63,9 +77,17 @@ export class User {
   @OneToMany(() => TenantMembership, (m) => m.user)
   memberships!: TenantMembership[];
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo user.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật user gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

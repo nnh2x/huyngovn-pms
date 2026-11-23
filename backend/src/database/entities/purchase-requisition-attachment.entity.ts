@@ -10,21 +10,44 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'purchase_requisition_attachments' })
 @Index(['purchaseRequisitionId', 'storedDocumentId'], { unique: true })
 export class PurchaseRequisitionAttachment {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của purchase requisition attachment.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu purchase requisition attachment.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_requisition_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition liên quan.',
+    name: 'purchase_requisition_id',
+    type: 'uuid',
+  })
   purchaseRequisitionId!: string;
 
-  @Column({ name: 'stored_document_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh stored document liên quan.',
+    name: 'stored_document_id',
+    type: 'uuid',
+  })
   storedDocumentId!: string;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({
+    comment: 'Giá trị label của purchase requisition attachment.',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
   label!: string | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo purchase requisition attachment.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 }

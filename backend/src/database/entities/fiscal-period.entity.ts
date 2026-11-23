@@ -17,38 +17,77 @@ export type FiscalPeriodGranularity = 'month' | 'quarter';
 @Entity({ name: 'fiscal_periods' })
 @Index(['fiscalYearId', 'code'], { unique: true })
 export class FiscalPeriod {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của fiscal period.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'fiscal_year_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh fiscal year liên quan.',
+    name: 'fiscal_year_id',
+    type: 'uuid',
+  })
   fiscalYearId!: string;
 
   @ManyToOne(() => FiscalYear, (y) => y.periods, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'fiscal_year_id' })
   fiscalYear!: FiscalYear;
 
-  @Column({ type: 'varchar', length: 32 })
+  @Column({
+    comment: 'Giá trị code của fiscal period.',
+    type: 'varchar',
+    length: 32,
+  })
   code!: string;
 
-  @Column({ type: 'varchar', length: 16 })
+  @Column({
+    comment: 'Giá trị granularity của fiscal period.',
+    type: 'varchar',
+    length: 16,
+  })
   granularity!: FiscalPeriodGranularity;
 
-  @Column({ name: 'period_index', type: 'int' })
+  @Column({
+    comment: 'Giá trị period index của fiscal period.',
+    name: 'period_index',
+    type: 'int',
+  })
   periodIndex!: number;
 
-  @Column({ name: 'starts_on', type: 'date' })
+  @Column({
+    comment: 'Giá trị starts on của fiscal period.',
+    name: 'starts_on',
+    type: 'date',
+  })
   startsOn!: string;
 
-  @Column({ name: 'ends_on', type: 'date' })
+  @Column({
+    comment: 'Giá trị ends on của fiscal period.',
+    name: 'ends_on',
+    type: 'date',
+  })
   endsOn!: string;
 
-  @Column({ type: 'varchar', length: 16, default: 'open' })
+  @Column({
+    comment: 'Trạng thái hiện tại của fiscal period.',
+    type: 'varchar',
+    length: 16,
+    default: 'open',
+  })
   status!: FiscalPeriodStatus;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo fiscal period.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật fiscal period gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

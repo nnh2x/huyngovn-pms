@@ -15,17 +15,24 @@ export type TenantStatus = 'active' | 'suspended';
 
 @Entity({ name: 'tenants' })
 export class Tenant {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của tenant.',
+  })
   id!: string;
 
   @Index({ unique: true })
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ comment: 'Giá trị slug của tenant.', type: 'varchar', length: 64 })
   slug!: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ comment: 'Giá trị name của tenant.', type: 'varchar', length: 255 })
   name!: string;
 
-  @Column({ type: 'varchar', length: 16, default: 'active' })
+  @Column({
+    comment: 'Trạng thái hiện tại của tenant.',
+    type: 'varchar',
+    length: 16,
+    default: 'active',
+  })
   status!: TenantStatus;
 
   @OneToMany(() => User, (user) => user.tenant)
@@ -34,9 +41,17 @@ export class Tenant {
   @OneToMany(() => TenantMembership, (m) => m.tenant)
   memberships!: TenantMembership[];
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo tenant.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật tenant gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

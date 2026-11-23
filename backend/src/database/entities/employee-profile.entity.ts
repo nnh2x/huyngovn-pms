@@ -13,11 +13,17 @@ import { User } from './user.entity';
 
 @Entity({ name: 'employee_profiles' })
 export class EmployeeProfile {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của employee profile.',
+  })
   id!: string;
 
   @Index({ unique: true })
-  @Column({ name: 'user_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh user liên quan.',
+    name: 'user_id',
+    type: 'uuid',
+  })
   userId!: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
@@ -25,28 +31,61 @@ export class EmployeeProfile {
   user!: User;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu employee profile.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'employee_code', type: 'varchar', length: 64 })
+  @Column({
+    comment: 'Giá trị employee code của employee profile.',
+    name: 'employee_code',
+    type: 'varchar',
+    length: 64,
+  })
   employeeCode!: string;
 
-  @Column({ name: 'full_name', type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị full name của employee profile.',
+    name: 'full_name',
+    type: 'varchar',
+    length: 255,
+  })
   fullName!: string;
 
-  @Column({ name: 'job_title', type: 'varchar', length: 128, nullable: true })
+  @Column({
+    comment: 'Giá trị job title của employee profile.',
+    name: 'job_title',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
   jobTitle!: string | null;
 
-  @Column({ name: 'reports_to_user_id', type: 'uuid', nullable: true })
+  @Column({
+    comment: 'Định danh reports to user liên quan.',
+    name: 'reports_to_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
   reportsToUserId!: string | null;
 
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'reports_to_user_id' })
   reportsTo!: User | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo employee profile.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật employee profile gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

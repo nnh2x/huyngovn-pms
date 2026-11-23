@@ -16,49 +16,108 @@ export type SourcingEventStatus = 'draft' | 'cancelled';
 @Index(['tenantId', 'documentNumber'], { unique: true })
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
 export class SourcingEvent {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của sourcing event.',
+  })
   id!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu sourcing event.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'document_number', type: 'varchar', length: 32 })
+  @Column({
+    comment: 'Giá trị document number của sourcing event.',
+    name: 'document_number',
+    type: 'varchar',
+    length: 32,
+  })
   documentNumber!: string;
 
-  @Column({ name: 'event_type', type: 'varchar', length: 8 })
+  @Column({
+    comment: 'Giá trị event type của sourcing event.',
+    name: 'event_type',
+    type: 'varchar',
+    length: 8,
+  })
   eventType!: SourcingEventType;
 
-  @Column({ type: 'varchar', length: 16, default: 'draft' })
+  @Column({
+    comment: 'Trạng thái hiện tại của sourcing event.',
+    type: 'varchar',
+    length: 16,
+    default: 'draft',
+  })
   status!: SourcingEventStatus;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({
+    comment: 'Giá trị title của sourcing event.',
+    type: 'varchar',
+    length: 255,
+  })
   title!: string;
 
-  @Column({ name: 'response_deadline', type: timestampColumnType })
+  @Column({
+    comment: 'Giá trị response deadline của sourcing event.',
+    name: 'response_deadline',
+    type: timestampColumnType,
+  })
   responseDeadline!: Date;
 
   @Column({
+    comment:
+      'Thời điểm diễn ra thao tác quotations opened trên sourcing event.',
     name: 'quotations_opened_at',
     type: timestampColumnType,
     nullable: true,
   })
   quotationsOpenedAt!: Date | null;
 
-  @Column({ name: 'sourcing_criteria', type: 'text', nullable: true })
+  @Column({
+    comment: 'Giá trị sourcing criteria của sourcing event.',
+    name: 'sourcing_criteria',
+    type: 'text',
+    nullable: true,
+  })
   sourcingCriteria!: string | null;
 
-  @Column({ name: 'evaluation_criteria', type: 'text', nullable: true })
+  @Column({
+    comment: 'Giá trị evaluation criteria của sourcing event.',
+    name: 'evaluation_criteria',
+    type: 'text',
+    nullable: true,
+  })
   evaluationCriteria!: string | null;
 
-  @Column({ name: 'idempotency_key', type: 'varchar', length: 128 })
+  @Column({
+    comment: 'Giá trị idempotency key của sourcing event.',
+    name: 'idempotency_key',
+    type: 'varchar',
+    length: 128,
+  })
   idempotencyKey!: string;
 
-  @Column({ name: 'created_by_user_id', type: 'uuid' })
+  @Column({
+    comment:
+      'Định danh người dùng thực hiện thao tác created trên sourcing event.',
+    name: 'created_by_user_id',
+    type: 'uuid',
+  })
   createdByUserId!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo sourcing event.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật sourcing event gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

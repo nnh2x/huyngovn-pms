@@ -11,25 +11,52 @@ import { timestampColumnType } from '../column-types';
 @Entity({ name: 'uom_conversions' })
 @Index(['tenantId', 'fromUomId', 'toUomId'], { unique: true })
 export class UomConversion {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của uom conversion.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu uom conversion.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'from_uom_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh from uom liên quan.',
+    name: 'from_uom_id',
+    type: 'uuid',
+  })
   fromUomId!: string;
 
-  @Column({ name: 'to_uom_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh to uom liên quan.',
+    name: 'to_uom_id',
+    type: 'uuid',
+  })
   toUomId!: string;
 
-  @Column({ type: 'decimal', precision: 20, scale: 10 })
+  @Column({
+    comment: 'Giá trị factor của uom conversion.',
+    type: 'decimal',
+    precision: 20,
+    scale: 10,
+  })
   factor!: string;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo uom conversion.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật uom conversion gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }

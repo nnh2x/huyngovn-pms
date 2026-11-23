@@ -18,26 +18,50 @@ export type PrBudgetReleaseReason =
   where: "status = 'active'",
 })
 export class PrBudgetReservation {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    comment: 'Định danh duy nhất của pr budget reservation.',
+  })
   id!: string;
 
   @Index()
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh tenant sở hữu pr budget reservation.',
+    name: 'tenant_id',
+    type: 'uuid',
+  })
   tenantId!: string;
 
-  @Column({ name: 'purchase_requisition_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition liên quan.',
+    name: 'purchase_requisition_id',
+    type: 'uuid',
+  })
   purchaseRequisitionId!: string;
 
-  @Column({ name: 'purchase_requisition_line_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh purchase requisition line liên quan.',
+    name: 'purchase_requisition_line_id',
+    type: 'uuid',
+  })
   purchaseRequisitionLineId!: string;
 
-  @Column({ name: 'budget_account_id', type: 'uuid' })
+  @Column({
+    comment: 'Định danh budget account liên quan.',
+    name: 'budget_account_id',
+    type: 'uuid',
+  })
   budgetAccountId!: string;
 
-  @Column({ type: 'decimal', precision: 18, scale: 2 })
+  @Column({
+    comment: 'Giá trị amount của pr budget reservation.',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+  })
   amount!: string;
 
   @Column({
+    comment: 'Giá trị committed amount của pr budget reservation.',
     name: 'committed_amount',
     type: 'decimal',
     precision: 18,
@@ -46,13 +70,23 @@ export class PrBudgetReservation {
   })
   committedAmount!: string;
 
-  @Column({ type: 'varchar', length: 16, default: 'active' })
+  @Column({
+    comment: 'Trạng thái hiện tại của pr budget reservation.',
+    type: 'varchar',
+    length: 16,
+    default: 'active',
+  })
   status!: PrBudgetReservationStatus;
 
-  @Column({ name: 'line_version', type: 'int' })
+  @Column({
+    comment: 'Giá trị line version của pr budget reservation.',
+    name: 'line_version',
+    type: 'int',
+  })
   lineVersion!: number;
 
   @Column({
+    comment: 'Giá trị release reason của pr budget reservation.',
     name: 'release_reason',
     type: 'varchar',
     length: 16,
@@ -60,12 +94,25 @@ export class PrBudgetReservation {
   })
   releaseReason!: PrBudgetReleaseReason | null;
 
-  @Column({ name: 'released_at', type: timestampColumnType, nullable: true })
+  @Column({
+    comment: 'Thời điểm diễn ra thao tác released trên pr budget reservation.',
+    name: 'released_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
   releasedAt!: Date | null;
 
-  @CreateDateColumn({ name: 'created_at', type: timestampColumnType })
+  @CreateDateColumn({
+    comment: 'Thời điểm tạo pr budget reservation.',
+    name: 'created_at',
+    type: timestampColumnType,
+  })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', type: timestampColumnType })
+  @UpdateDateColumn({
+    comment: 'Thời điểm cập nhật pr budget reservation gần nhất.',
+    name: 'updated_at',
+    type: timestampColumnType,
+  })
   updatedAt!: Date;
 }
