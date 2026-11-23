@@ -718,7 +718,7 @@ export class AddEntityColumnComments1731994500000 implements MigrationInterface 
       COMMENT ON COLUMN "supplier_document_links"."id" IS 'Định danh duy nhất của bản ghi SupplierDocumentLink.';
       COMMENT ON COLUMN "supplier_document_links"."profile_id" IS 'Định danh bản ghi liên quan được tham chiếu bởi trường profileId.';
       COMMENT ON COLUMN "supplier_document_links"."document_id" IS 'Định danh bản ghi liên quan được tham chiếu bởi trường documentId.';
-      COMMENT ON COLUMN "supplier_document_links"."docType" IS 'Giá trị của trường docType trong bản ghi SupplierDocumentLink.';
+      COMMENT ON COLUMN "supplier_document_links"."doc_type" IS 'Giá trị của trường docType trong bản ghi SupplierDocumentLink.';
       COMMENT ON COLUMN "supplier_document_links"."created_at" IS 'Thời điểm tạo bản ghi SupplierDocumentLink.';
       COMMENT ON COLUMN "supplier_invoice_lines"."id" IS 'Định danh duy nhất của bản ghi SupplierInvoiceLine.';
       COMMENT ON COLUMN "supplier_invoice_lines"."tenant_id" IS 'Định danh tenant sở hữu bản ghi SupplierInvoiceLine.';
@@ -1576,7 +1576,7 @@ export class AddEntityColumnComments1731994500000 implements MigrationInterface 
       COMMENT ON COLUMN "supplier_document_links"."id" IS NULL;
       COMMENT ON COLUMN "supplier_document_links"."profile_id" IS NULL;
       COMMENT ON COLUMN "supplier_document_links"."document_id" IS NULL;
-      COMMENT ON COLUMN "supplier_document_links"."docType" IS NULL;
+      COMMENT ON COLUMN "supplier_document_links"."doc_type" IS NULL;
       COMMENT ON COLUMN "supplier_document_links"."created_at" IS NULL;
       COMMENT ON COLUMN "supplier_invoice_lines"."id" IS NULL;
       COMMENT ON COLUMN "supplier_invoice_lines"."tenant_id" IS NULL;

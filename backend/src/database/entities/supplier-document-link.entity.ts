@@ -46,6 +46,8 @@ export class SupplierDocumentLink {
     type: 'varchar',
     length: 64,
     default: 'supporting',
+    nullable: true,
+    name: 'doc_type',
   })
   docType!: string;
 
