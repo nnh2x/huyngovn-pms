@@ -11,14 +11,14 @@ User → Cloudflare (DNS + CDN)
                                       └─ PostgreSQL (Neon / Supabase / VPS)
 ```
 
-## 1. PostgreSQL
+## 1. PostgreSQL (Supabase)
 
-1. Tạo DB (Neon, Supabase, hoặc Postgres trên VPS).
-2. Lấy connection string; map sang biến trong `backend/.env`:
+1. Tạo project Supabase → **Session pooler** URI (thường `aws-1-<region>.pooler.supabase.com:6543`, user `postgres.<ref>`).
+2. Production/staging env:
 
-   `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`
+   `DATABASE_URL=<pooler-uri>` và `DB_SSL=true` (xem `docs/deploy/README.md`).
 
-3. Chạy migration **một lần** từ máy CI hoặc container backend:
+3. Migration **một lần** trước khi bật API:
 
    ```bash
    npm ci && npm run db:migrate
