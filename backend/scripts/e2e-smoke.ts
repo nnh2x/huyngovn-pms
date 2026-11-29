@@ -3,6 +3,8 @@
  * Run: npm run e2e:smoke -w backend
  */
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcrypt';
 import '../test/setup-e2e-env';
 import {
   INestApplication,
@@ -14,7 +16,9 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
 import { Tenant } from '../src/database/entities/tenant.entity';
+import { User } from '../src/database/entities/user.entity';
 import { BudgetAccount } from '../src/database/entities/budget-account.entity';
 import { OutboxMessage } from '../src/database/entities/outbox-message.entity';
 import type { Repository } from 'typeorm';
@@ -41,11 +45,58 @@ async function bootstrap(): Promise<{
   return { app, moduleRef };
 }
 
+type SeedTenantOptions = {
+  /** When false, skip PMS_SEED_TENANT_ID (ephemeral or supplier fixed tenant). */
+  usePrimaryFixedTenant?: boolean;
+  /** When true (and not primary), bind to PMS_SEED_SUPPLIER_TENANT_ID. */
+  useSupplierFixedTenant?: boolean;
+};
+
 async function seedTenant(
   moduleRef: TestingModule,
   label = 'E2E Tenant',
+  options?: SeedTenantOptions,
 ): Promise<string> {
   const repo = moduleRef.get<Repository<Tenant>>(getRepositoryToken(Tenant));
+  const usePrimary = options?.usePrimaryFixedTenant !== false;
+  const useSupplierFixed = Boolean(options?.useSupplierFixedTenant);
+  const fixedId = (
+    usePrimary
+      ? process.env.PMS_SEED_TENANT_ID
+      : useSupplierFixed
+        ? process.env.PMS_SEED_SUPPLIER_TENANT_ID
+        : undefined
+  )?.trim();
+  if (fixedId) {
+    const existing = await repo.findOne({ where: { id: fixedId } });
+    if (existing) {
+      if (existing.status !== 'active') {
+        throw new Error(`tenant ${fixedId} is not active`);
+      }
+      return existing.id;
+    }
+    const slugEnv = usePrimary
+      ? process.env.PMS_SEED_TENANT_SLUG
+      : useSupplierFixed
+        ? process.env.PMS_SEED_SUPPLIER_TENANT_SLUG
+        : undefined;
+    const labelEnv = usePrimary
+      ? process.env.PMS_SEED_TENANT_LABEL
+      : useSupplierFixed
+        ? process.env.PMS_SEED_SUPPLIER_TENANT_LABEL
+        : undefined;
+    const slug =
+      slugEnv?.trim() ?? `e2e-fixed-${fixedId.slice(0, 8)}`;
+    const tenant = await repo.save(
+      repo.create({
+        id: fixedId,
+        slug,
+        name: labelEnv?.trim() ?? label,
+        status: 'active',
+      }),
+    );
+    return tenant.id;
+  }
   const tenant = await repo.save(
     repo.create({
       slug: `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -54,6 +105,102 @@ async function seedTenant(
     }),
   );
   return tenant.id;
+}
+
+async function ensureUnitOfMeasure(
+  server: ReturnType<INestApplication<App>['getHttpServer']>,
+  token: string,
+  payload: { code: string; name: string; decimalPrecision?: number },
+) {
+  const created = await request(server)
+    .post('/api/v1/units-of-measure')
+    .set('Authorization', `Bearer ${token}`)
+    .send(payload);
+  if (created.status === 201) {
+    return created;
+  }
+  if (created.status === 409) {
+    const list = await request(server)
+      .get('/api/v1/units-of-measure')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const match = (
+      list.body as Array<{ id: string; code: string; name: string }>
+    ).find((u) => u.code === payload.code);
+    if (!match) {
+      throw new Error(`UOM ${payload.code} missing after conflict`);
+    }
+    return { ...created, status: 200, body: match };
+  }
+  throw new Error(`UOM create ${payload.code} failed with HTTP ${created.status}`);
+}
+
+const PMS_E2E_PLATFORM_ADMIN_EMAIL = 'platform-admin-e2e@pms.seed';
+
+async function ensurePlatformAdminToken(
+  moduleRef: TestingModule,
+  server: ReturnType<INestApplication<App>['getHttpServer']>,
+  password: string,
+): Promise<string> {
+  const users = moduleRef.get<Repository<User>>(getRepositoryToken(User));
+  const config = moduleRef.get(ConfigService);
+  let user = await users.findOne({
+    where: { email: PMS_E2E_PLATFORM_ADMIN_EMAIL },
+  });
+  if (!user) {
+    const rounds = config.get('auth.bcryptRounds', { infer: true }) ?? 12;
+    const passwordHash = await bcrypt.hash(password, rounds);
+    user = await users.save(
+      users.create({
+        email: PMS_E2E_PLATFORM_ADMIN_EMAIL,
+        passwordHash,
+        role: 'platform_admin',
+        accountStatus: 'active',
+        tenantId: null,
+        supplierPortalRole: null,
+      }),
+    );
+  }
+  const login = await request(server)
+    .post('/api/v1/auth/login')
+    .send({ email: PMS_E2E_PLATFORM_ADMIN_EMAIL, password })
+    .expect(201);
+  const token = login.body.accessToken as string;
+  if (!token) throw new Error('missing platform admin accessToken');
+  return token;
+}
+
+async function ensureSupplierRegister(
+  server: ReturnType<INestApplication<App>['getHttpServer']>,
+  token: string,
+  payload: {
+    legalName: string;
+    taxId: string;
+    legalAddress: string;
+    contacts?: Array<{
+      name: string;
+      email: string;
+      isPrimary?: boolean;
+    }>;
+  },
+  fixedTenantSeed: boolean,
+) {
+  const created = await request(server)
+    .post('/api/v1/suppliers/register')
+    .set('Authorization', `Bearer ${token}`)
+    .send(payload);
+  if (created.status === 201) {
+    return created;
+  }
+  if (fixedTenantSeed && created.status === 409) {
+    return request(server)
+      .get('/api/v1/suppliers/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+  }
+  throw new Error(
+    `supplier register failed with HTTP ${created.status}: ${JSON.stringify(created.body)}`,
+  );
 }
 
 async function main(): Promise<void> {
@@ -65,6 +212,7 @@ async function main(): Promise<void> {
     await request(server).get('/api/v1/health').expect(200);
 
     const tenantId = await seedTenant(moduleRef);
+    const fixedTenantSeed = Boolean(process.env.PMS_SEED_TENANT_ID?.trim());
     const password = 'SecurePass123!';
     const email = `buyer-e2e-${Date.now()}@test.local`;
 
@@ -112,20 +260,30 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .send({})
       .expect(201);
-    if (seq1.body.value !== 1 || seq2.body.value !== 2) {
+    if (fixedTenantSeed) {
+      if (Number(seq2.body.value) !== Number(seq1.body.value) + 1) {
+        throw new Error('sequence increment failed');
+      }
+    } else if (seq1.body.value !== 1 || seq2.body.value !== 2) {
       throw new Error('sequence increment failed');
     }
 
-    const profile = await request(server)
-      .post('/api/v1/company-profile')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        legalName: 'E2E Co Ltd',
-        taxId: `TAX-${Date.now()}`,
-        legalAddressLine1: '123 Test St',
-        legalCity: 'Hanoi',
-      })
-      .expect(201);
+    const existingProfile = await request(server)
+      .get('/api/v1/company-profile/me')
+      .set('Authorization', `Bearer ${token}`);
+    const profile =
+      existingProfile.status === 200
+        ? existingProfile
+        : await request(server)
+            .post('/api/v1/company-profile')
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+              legalName: 'E2E Co Ltd',
+              taxId: `TAX-${Date.now()}`,
+              legalAddressLine1: '123 Test St',
+              legalCity: 'Hanoi',
+            })
+            .expect(201);
 
     await request(server)
       .get('/api/v1/company-profile/me')
@@ -210,24 +368,56 @@ async function main(): Promise<void> {
       .send({ code: catRoot.body.code, name: 'Duplicate' })
       .expect(409);
 
-    const uomEa = await request(server)
-      .post('/api/v1/units-of-measure')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ code: 'EA', name: 'Each', decimalPrecision: 0 })
-      .expect(201);
+    const uomEa = fixedTenantSeed
+      ? await ensureUnitOfMeasure(server, token, {
+          code: 'EA',
+          name: 'Each',
+          decimalPrecision: 0,
+        })
+      : await request(server)
+          .post('/api/v1/units-of-measure')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ code: 'EA', name: 'Each', decimalPrecision: 0 })
+          .expect(201);
 
-    const uomBox = await request(server)
-      .post('/api/v1/units-of-measure')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ code: 'BOX', name: 'Box' })
-      .expect(201);
+    const uomBox = fixedTenantSeed
+      ? await ensureUnitOfMeasure(server, token, { code: 'BOX', name: 'Box' })
+      : await request(server)
+          .post('/api/v1/units-of-measure')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ code: 'BOX', name: 'Box' })
+          .expect(201);
 
-    const conversion = await request(server)
+    const conversionRes = await request(server)
       .post('/api/v1/units-of-measure/conversions')
       .set('Authorization', `Bearer ${token}`)
-      .send({ fromUomId: uomBox.body.id, toUomId: uomEa.body.id, factor: 12 })
-      .expect(201);
-    if (Number(conversion.body.factor) !== 12) {
+      .send({ fromUomId: uomBox.body.id, toUomId: uomEa.body.id, factor: 12 });
+    let conversionFactor: number;
+    if (fixedTenantSeed && conversionRes.status === 409) {
+      const list = await request(server)
+        .get('/api/v1/units-of-measure/conversions')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      const match = (
+        list.body as Array<{
+          fromUomId: string;
+          toUomId: string;
+          factor: number;
+        }>
+      ).find(
+        (c) =>
+          c.fromUomId === uomBox.body.id && c.toUomId === uomEa.body.id,
+      );
+      if (!match) {
+        throw new Error('UOM conversion missing after conflict');
+      }
+      conversionFactor = match.factor;
+    } else if (conversionRes.status !== 201) {
+      throw new Error(`UOM conversion failed with HTTP ${conversionRes.status}`);
+    } else {
+      conversionFactor = conversionRes.body.factor as number;
+    }
+    if (Number(conversionFactor) !== 12) {
       throw new Error('uom conversion factor mismatch');
     }
 
@@ -579,8 +769,12 @@ async function main(): Promise<void> {
         ],
       })
       .expect(200);
-    if (edited.body.lineVersion !== 2) {
-      throw new Error('PR draft line edit failed');
+    if (
+      Number(edited.body.lineVersion) !== Number(pr.body.lineVersion) + 1
+    ) {
+      throw new Error(
+        `PR draft line edit failed (before=${pr.body.lineVersion} after=${edited.body.lineVersion})`,
+      );
     }
 
     const submitKey = `pr-submit-${Date.now()}`;
@@ -1128,7 +1322,9 @@ async function main(): Promise<void> {
       throw new Error('approval workflow match should prefer scoped rule');
     }
 
-    const approvalDocId = 'a1111111-1111-4111-8111-111111111101';
+    const approvalDocId = fixedTenantSeed
+      ? randomUUID()
+      : 'a1111111-1111-4111-8111-111111111101';
     const instanceKey = `e2e-approval-inst-${Date.now()}`;
     const inst = await request(server)
       .post('/api/v1/approval-instances')
@@ -1204,7 +1400,9 @@ async function main(): Promise<void> {
       throw new Error('approval tier 2 should expose two pending tasks');
     }
 
-    const completeDocId = 'a1111111-1111-4111-8111-111111111102';
+    const completeDocId = fixedTenantSeed
+      ? randomUUID()
+      : 'a1111111-1111-4111-8111-111111111102';
     const completeInst = await request(server)
       .post('/api/v1/approval-instances')
       .set('Authorization', `Bearer ${token}`)
@@ -1212,6 +1410,8 @@ async function main(): Promise<void> {
         documentType: 'purchase_requisition',
         documentId: completeDocId,
         amount: '50.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
         idempotencyKey: `e2e-approval-complete-${Date.now()}`,
       })
       .expect(201);
@@ -1242,7 +1442,9 @@ async function main(): Promise<void> {
         }
       });
 
-    const rejectDocId = 'a1111111-1111-4111-8111-111111111103';
+    const rejectDocId = fixedTenantSeed
+      ? randomUUID()
+      : 'a1111111-1111-4111-8111-111111111103';
     const rejectInst = await request(server)
       .post('/api/v1/approval-instances')
       .set('Authorization', `Bearer ${token}`)
@@ -1250,6 +1452,8 @@ async function main(): Promise<void> {
         documentType: 'purchase_requisition',
         documentId: rejectDocId,
         amount: '50.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
         idempotencyKey: `e2e-approval-reject-${Date.now()}`,
       })
       .expect(201);
@@ -1266,7 +1470,9 @@ async function main(): Promise<void> {
         }
       });
 
-    const returnDocId = 'a1111111-1111-4111-8111-111111111104';
+    const returnDocId = fixedTenantSeed
+      ? randomUUID()
+      : 'a1111111-1111-4111-8111-111111111104';
     const returnInst = await request(server)
       .post('/api/v1/approval-instances')
       .set('Authorization', `Bearer ${token}`)
@@ -1274,6 +1480,8 @@ async function main(): Promise<void> {
         documentType: 'purchase_requisition',
         documentId: returnDocId,
         amount: '50.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
         idempotencyKey: `e2e-approval-return-${Date.now()}`,
       })
       .expect(201);
@@ -1294,18 +1502,24 @@ async function main(): Promise<void> {
         documentType: 'purchase_requisition',
         documentId: returnDocId,
         amount: '50.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
         idempotencyKey: `e2e-approval-return-resubmit-${Date.now()}`,
       })
       .expect(201);
 
-    const recallDocId = 'a1111111-1111-4111-8111-111111111105';
+    const recallDocId = fixedTenantSeed
+      ? randomUUID()
+      : 'a1111111-4111-8111-111111111105';
     const recallInst = await request(server)
       .post('/api/v1/approval-instances')
       .set('Authorization', `Bearer ${token}`)
       .send({
         documentType: 'purchase_requisition',
         documentId: recallDocId,
-        amount: '50.00',
+        amount: '5000.00',
+        orgUnitId: dept.body.id,
+        costCenterId: ccRoot.body.id,
         idempotencyKey: `e2e-approval-recall-${Date.now()}`,
       })
       .expect(201);
@@ -1353,18 +1567,19 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${supplierToken}`)
       .expect(403);
 
-    const supplierProfile = await request(server)
-      .post('/api/v1/suppliers/register')
-      .set('Authorization', `Bearer ${supplierToken}`)
-      .send({
+    const supplierProfile = await ensureSupplierRegister(
+      server,
+      supplierToken,
+      {
         legalName: 'E2E Supplier Ltd',
         taxId: `SUP-TAX-${Date.now()}`,
         legalAddress: '456 Vendor Rd',
         contacts: [
           { name: 'NCC Contact', email: 'ncc@test.local', isPrimary: true },
         ],
-      })
-      .expect(201);
+      },
+      fixedTenantSeed,
+    );
 
     await request(server)
       .post('/api/v1/suppliers/me/submit')
@@ -1384,6 +1599,7 @@ async function main(): Promise<void> {
     const supplierOnlyTenantId = await seedTenant(
       moduleRef,
       'E2E Supplier Tenant',
+      { usePrimaryFixedTenant: false, useSupplierFixedTenant: true },
     );
     const sharedTaxId = `LINK-TAX-${Date.now()}`;
     const supplierOnlyReg = await request(server)
@@ -1397,30 +1613,27 @@ async function main(): Promise<void> {
       .expect(201);
     const supplierOnlyToken = supplierOnlyReg.body.accessToken as string;
 
-    const crossProfile = await request(server)
-      .post('/api/v1/suppliers/register')
-      .set('Authorization', `Bearer ${supplierOnlyToken}`)
-      .send({
+    const crossProfile = await ensureSupplierRegister(
+      server,
+      supplierOnlyToken,
+      {
         legalName: 'Cross-tenant Supplier',
         taxId: sharedTaxId,
         legalAddress: '789 Link Ave',
-      })
-      .expect(201);
+      },
+      fixedTenantSeed,
+    );
 
     await request(server)
       .post('/api/v1/suppliers/me/submit')
       .set('Authorization', `Bearer ${supplierOnlyToken}`)
       .expect(201);
 
-    const adminReg = await request(server)
-      .post('/api/v1/auth/register')
-      .send({
-        email: `admin-e2e-${Date.now()}@test.local`,
-        password,
-        role: 'platform_admin',
-      })
-      .expect(201);
-    const adminToken = adminReg.body.accessToken as string;
+    const adminToken = await ensurePlatformAdminToken(
+      moduleRef,
+      server,
+      password,
+    );
 
     await request(server)
       .post(`/api/v1/suppliers/${crossProfile.body.id}/approve`)
@@ -1431,7 +1644,7 @@ async function main(): Promise<void> {
       .post('/api/v1/buyer-suppliers/invite')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        supplierTaxId: sharedTaxId,
+        supplierTaxId: crossProfile.body.taxId as string,
         categories: ['general'],
       })
       .expect(201);
@@ -1792,7 +2005,8 @@ async function main(): Promise<void> {
       throw new Error('PO lines missing PR traceability');
     }
 
-    const poBudgetKey = `po-budget-${poBatch.body.purchaseOrders[0].id}`;
+    // Short key: service prefixes with purchase-order:{uuid}: (varchar 128 limit).
+    const poBudgetKey = 'e2e-po-budget-batch';
     const poBudgetCommit = await request(server)
       .post(
         `/api/v1/purchase-orders/${poBatch.body.purchaseOrders[0].id}/commit-budget`,
@@ -2582,7 +2796,9 @@ async function main(): Promise<void> {
       throw new Error('buyer categories not isolated');
     }
 
-    const buyer2TenantId = await seedTenant(moduleRef, 'E2E Buyer Two');
+    const buyer2TenantId = await seedTenant(moduleRef, 'E2E Buyer Two', {
+      usePrimaryFixedTenant: false,
+    });
     const buyer2Reg = await request(server)
       .post('/api/v1/auth/register')
       .send({
@@ -2598,7 +2814,7 @@ async function main(): Promise<void> {
       .post('/api/v1/buyer-suppliers/invite')
       .set('Authorization', `Bearer ${buyer2Token}`)
       .send({
-        supplierTaxId: sharedTaxId,
+        supplierTenantId: supplierOnlyTenantId,
         categories: ['other-buyer-cat'],
       })
       .expect(201);

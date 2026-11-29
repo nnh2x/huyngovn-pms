@@ -72,8 +72,11 @@ export class PoDeliveryShipmentsService {
     return order;
   }
 
-  private async mapShipment(shipment: PoDeliveryShipment) {
-    const lines = await this.shipmentLines.find({
+  private async mapShipment(
+    shipment: PoDeliveryShipment,
+    lineRepo: Repository<PoDeliveryShipmentLine> = this.shipmentLines,
+  ) {
+    const lines = await lineRepo.find({
       where: { shipmentId: shipment.id },
       order: { createdAt: 'ASC' },
     });
@@ -169,7 +172,7 @@ export class PoDeliveryShipmentsService {
         metadata: { purchaseOrderId: order.id },
       });
 
-      return this.mapShipment(shipment);
+      return this.mapShipment(shipment, lineRepo);
     });
   }
 

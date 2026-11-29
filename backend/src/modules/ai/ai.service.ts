@@ -15,12 +15,20 @@ export type AiMessage = {
 export class AiService {
   constructor(private readonly config: ConfigService<AppConfiguration, true>) {}
 
-  async chat(messages: AiMessage[]): Promise<string> {
+  async chat(
+    messages: AiMessage[],
+    options?: {
+      timeoutMs?: number;
+      maxTokens?: number;
+      temperature?: number;
+    },
+  ): Promise<string> {
     const ai = this.config.get('ai', { infer: true });
     if (!ai.apiKey) {
       throw new ServiceUnavailableException('AI_API_KEY is not configured');
     }
 
+    const timeoutMs = options?.timeoutMs ?? ai.timeoutMs;
     let response: Response;
     try {
       response = await fetch(
@@ -34,14 +42,15 @@ export class AiService {
           body: JSON.stringify({
             model: ai.model,
             messages,
-            max_tokens: ai.maxTokens,
-            temperature: ai.temperature,
+            max_tokens: options?.maxTokens ?? ai.maxTokens,
+            temperature: options?.temperature ?? ai.temperature,
           }),
-          signal: AbortSignal.timeout(ai.timeoutMs),
+          signal: AbortSignal.timeout(timeoutMs),
         },
       );
-    } catch {
-      throw new BadGatewayException('AI provider request failed');
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'unknown error';
+      throw new BadGatewayException(`AI provider request failed: ${detail}`);
     }
 
     if (!response.ok) {
@@ -66,5 +75,19 @@ export class AiService {
   async generateText(input: { prompt: string }): Promise<{ content: string }> {
     const content = await this.chat([{ role: 'user', content: input.prompt }]);
     return { content };
+  }
+
+  /** Parse model output as JSON (strips optional markdown fences). */
+  parseJsonContent<T>(raw: string): T {
+    const trimmed = raw.trim();
+    const unfenced = trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    try {
+      return JSON.parse(unfenced) as T;
+    } catch {
+      throw new BadGatewayException('AI provider returned non-JSON content');
+    }
   }
 }

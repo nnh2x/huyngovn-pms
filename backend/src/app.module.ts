@@ -9,6 +9,7 @@ import { AppBootstrap } from './database/entities/app-bootstrap.entity';
 import { RefreshSession } from './database/entities/refresh-session.entity';
 import { TenantMembership } from './database/entities/tenant-membership.entity';
 import { Tenant } from './database/entities/tenant.entity';
+import { TenantSeedRun } from './database/entities/tenant-seed-run.entity';
 import { User } from './database/entities/user.entity';
 import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
@@ -42,6 +43,7 @@ import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
 import { AiModule } from './modules/ai/ai.module';
+import { TenantSeedModule } from './modules/tenant-seed/tenant-seed.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -160,6 +162,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
               User,
               RefreshSession,
               Tenant,
+              TenantSeedRun,
               TenantMembership,
               AuditEvent,
               NumberSequence,
@@ -303,6 +306,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     ProcurementDashboardModule,
     HealthModule,
     MetaModule,
+    TenantSeedModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

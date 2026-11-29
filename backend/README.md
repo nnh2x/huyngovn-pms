@@ -96,3 +96,15 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+
+cd backend
+npm run migration:run   # đã chạy rồi thì bỏ qua
+
+LOG_LEVEL=error NODE_ENV=development npm run seed:tenant -- \
+  --execute \
+  --tenant-id=32f5e8bd-2150-4f8b-9b33-2177689c5f4b \
+  --scenario=full-procurement \
+  --seed-key=pms-full-e2e-v1 \
+  --allow-bootstrap \
+  --force

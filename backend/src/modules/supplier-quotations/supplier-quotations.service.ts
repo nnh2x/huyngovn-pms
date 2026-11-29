@@ -7,6 +7,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { addMoney, asMoney, parseMoney } from '../../common/money';
+import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
@@ -314,20 +315,45 @@ export class SupplierQuotationsService {
 
       if (dto.lines != null && lineTotals) {
         const lineRepo = manager.getRepository(SupplierQuotationLine);
-        await lineRepo.delete({ supplierQuotationId: quote.id });
+        const awardLineRepo = manager.getRepository(SourcingEventAwardLine);
+        const existing = await lineRepo.find({
+          where: { supplierQuotationId: quote.id },
+        });
+        const byEventLine = new Map(
+          existing.map((line) => [line.sourcingEventLineId, line]),
+        );
+
         for (let i = 0; i < dto.lines.length; i += 1) {
           const input = dto.lines[i];
-          await lineRepo.save(
-            lineRepo.create({
-              tenantId: supplierTenantId,
-              supplierQuotationId: quote.id,
-              sourcingEventLineId: input.sourcingEventLineId,
-              quantity: input.quantity ?? '1.0000',
-              unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
-              taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
-              lineTotal: lineTotals[i],
-            }),
-          );
+          const prior = byEventLine.get(input.sourcingEventLineId);
+          const payload = {
+            quantity: input.quantity ?? '1.0000',
+            unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
+            taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
+            lineTotal: lineTotals[i],
+          };
+          if (prior) {
+            Object.assign(prior, payload);
+            await lineRepo.save(prior);
+            byEventLine.delete(input.sourcingEventLineId);
+          } else {
+            await lineRepo.save(
+              lineRepo.create({
+                tenantId: supplierTenantId,
+                supplierQuotationId: quote.id,
+                sourcingEventLineId: input.sourcingEventLineId,
+                ...payload,
+              }),
+            );
+          }
+        }
+
+        for (const orphan of byEventLine.values()) {
+          const awardRefs = await awardLineRepo.count({
+            where: { supplierQuotationLineId: orphan.id },
+          });
+          if (awardRefs > 0) continue;
+          await lineRepo.delete({ id: orphan.id });
         }
       }
 

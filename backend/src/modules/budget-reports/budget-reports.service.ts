@@ -93,6 +93,9 @@ export class BudgetReportsService {
         createdTo: new Date(query.createdTo),
       });
     }
-    return qb.orderBy('entry.createdAt', 'DESC').addOrderBy('entry.id', 'DESC').getMany();
+    return qb
+      .orderBy('entry.createdAt', 'DESC')
+      .addOrderBy('entry.id', 'DESC')
+      .getMany();
   }
 }

@@ -4,6 +4,7 @@ import { AppBootstrap } from './entities/app-bootstrap.entity';
 import { RefreshSession } from './entities/refresh-session.entity';
 import { TenantMembership } from './entities/tenant-membership.entity';
 import { Tenant } from './entities/tenant.entity';
+import { TenantSeedRun } from './entities/tenant-seed-run.entity';
 import { User } from './entities/user.entity';
 import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
@@ -100,6 +101,7 @@ export const AppDataSource = new DataSource({
     User,
     RefreshSession,
     Tenant,
+    TenantSeedRun,
     TenantMembership,
     AuditEvent,
     NumberSequence,
