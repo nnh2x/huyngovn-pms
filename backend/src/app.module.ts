@@ -254,14 +254,19 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
         if (!db) {
           throw new Error('Database configuration is missing');
         }
+        const ssl = db.ssl ? { rejectUnauthorized: false } : false;
         return {
-          type: 'postgres' as const,
-          host: db.host,
-          port: db.port,
-          username: db.username,
-          password: db.password,
-          database: db.name,
-          ssl: db.ssl ? { rejectUnauthorized: false } : false,
+          ...(db.url
+            ? { type: 'postgres' as const, url: db.url, ssl }
+            : {
+                type: 'postgres' as const,
+                host: db.host,
+                port: db.port,
+                username: db.username,
+                password: db.password,
+                database: db.name,
+                ssl,
+              }),
           autoLoadEntities: true,
           entities: [AppBootstrap],
           migrations: [`${__dirname}/database/migrations/*.{ts,js}`],

@@ -71,4 +71,4 @@ Re-running `--execute` with the same `tenant_id` + `seed_key` + `seed_version` f
 - **Full procurement documents** created through existing domain APIs in `scripts/e2e-smoke.ts` (not raw SQL)
 - Coverage report with per-table row counts for `tenant_id`
 
-`--execute` fails if **coverage gate** không đạt (`coverage_gate` trong `coverage-report.json`). CI: job `seed-tenant-coverage` trong `.github/workflows/pms-e2e.yml` (Postgres).
+`--execute` fails if **coverage gate** không đạt (`coverage_gate` trong `coverage-report.json`). Postgres seed gate: chạy tay **Actions → PMS E2E Smoke → workflow_dispatch** (job `seed-tenant-coverage`, scenario `full-procurement`); không chạy trên mọi PR.

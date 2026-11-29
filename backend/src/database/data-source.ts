@@ -85,17 +85,24 @@ import { SupplierQuotationVersion } from './entities/supplier-quotation-version.
 import { SupplierQuotationVersionLine } from './entities/supplier-quotation-version-line.entity';
 import { SourcingEventLine } from './entities/sourcing-event-line.entity';
 import { CostCenter } from './entities/cost-center.entity';
-
-const ssl = (process.env.DB_SSL ?? 'false') === 'true';
+const ssl =
+  (process.env.DB_SSL ?? 'false') === 'true'
+    ? { rejectUnauthorized: false }
+    : false;
+const databaseUrl = (process.env.DATABASE_URL ?? '').trim();
 
 export const AppDataSource = new DataSource({
-  type: 'postgres',
-  host: process.env.DB_HOST ?? 'localhost',
-  port: Number(process.env.DB_PORT ?? 5432),
-  username: process.env.DB_USERNAME ?? 'postgres',
-  password: process.env.DB_PASSWORD ?? 'postgres',
-  database: process.env.DB_NAME ?? 'pms',
-  ssl: ssl ? { rejectUnauthorized: false } : false,
+  ...(databaseUrl
+    ? { type: 'postgres' as const, url: databaseUrl, ssl }
+    : {
+        type: 'postgres' as const,
+        host: process.env.DB_HOST ?? 'localhost',
+        port: Number(process.env.DB_PORT ?? 5432),
+        username: process.env.DB_USERNAME ?? 'postgres',
+        password: process.env.DB_PASSWORD ?? 'postgres',
+        database: process.env.DB_NAME ?? 'pms',
+        ssl,
+      }),
   entities: [
     AppBootstrap,
     User,

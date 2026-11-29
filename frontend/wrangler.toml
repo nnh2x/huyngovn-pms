@@ -1,0 +1,4 @@
+# Cloudflare Pages — deploy from frontend/: npm run build && npx wrangler pages deploy dist
+name = "huyngovn-pms"
+compatibility_date = "2025-11-30"
+pages_build_output_dir = "dist"

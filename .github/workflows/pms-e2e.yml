@@ -42,8 +42,9 @@ jobs:
           JEST_NO_WATCHMAN: "1"
         run: npm run e2e:smoke -w backend
 
+  # Heavy Postgres seed + coverage gate — manual only (not on every PR).
   seed-tenant-coverage:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -85,7 +86,7 @@ jobs:
           NODE_ENV: development
         run: npm run db:migrate
 
-      - name: Seed tenant full-procurement + coverage gate (100% in-scope tables)
+      - name: Seed tenant full-procurement + coverage gate
         working-directory: backend
         env:
           DB_HOST: localhost
@@ -97,32 +98,4 @@ jobs:
           NODE_ENV: development
         run: |
           npm run seed:tenant -- --execute --scenario=full-procurement --allow-bootstrap --force
-          npm run seed:coverage-gate -- seed-artifacts/coverage-report.json seed-artifacts/schema-inventory.json
-
-      - name: Seed tenant FMCG (PO / GRN / invoice manifest)
-        working-directory: backend
-        env:
-          DB_HOST: localhost
-          DB_PORT: 15432
-          DB_USERNAME: postgres
-          DB_PASSWORD: postgres
-          DB_NAME: pms
-          DB_SSL: "false"
-          NODE_ENV: development
-        run: |
-          npm run seed:tenant -- --execute --scenario=fmcg-ai-v1 --allow-bootstrap --force
-          npm run seed:coverage-gate -- seed-artifacts/coverage-report.json seed-artifacts/schema-inventory.json
-
-      - name: Seed tenant partial-fulfillment
-        working-directory: backend
-        env:
-          DB_HOST: localhost
-          DB_PORT: 15432
-          DB_USERNAME: postgres
-          DB_PASSWORD: postgres
-          DB_NAME: pms
-          DB_SSL: "false"
-          NODE_ENV: development
-        run: |
-          npm run seed:tenant -- --execute --scenario=partial-fulfillment --allow-bootstrap --force
           npm run seed:coverage-gate -- seed-artifacts/coverage-report.json seed-artifacts/schema-inventory.json

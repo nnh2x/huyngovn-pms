@@ -11,6 +11,7 @@ export type AppConfiguration = {
     password: string;
     name: string;
     ssl: boolean;
+    url: string;
   };
   logLevel: string;
   auth: {
@@ -67,6 +68,7 @@ export default (): AppConfiguration => ({
     password: process.env.DB_PASSWORD ?? 'postgres',
     name: process.env.DB_NAME ?? 'pms',
     ssl: (process.env.DB_SSL ?? 'false') === 'true',
+    url: (process.env.DATABASE_URL ?? '').trim(),
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   auth: {
