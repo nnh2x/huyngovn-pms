@@ -457,7 +457,7 @@ export class PurchaseRequisitionsService {
     const tenantId = this.requireTenant(user);
     this.validateLineInputs(dto.lines);
 
-    return this.dataSource.transaction(async (manager) => {
+    await this.dataSource.transaction(async (manager) => {
       const prRepo = manager.getRepository(PurchaseRequisition);
       const pr = await prRepo.findOne({
         where: { id, tenantId },
@@ -470,7 +470,7 @@ export class PurchaseRequisitionsService {
       if (pr.status !== 'draft') {
         throw new BadRequestException('Only draft PR lines can be edited');
       }
-      if (pr.lineVersion !== dto.lineVersion) {
+      if (Number(pr.lineVersion) !== Number(dto.lineVersion)) {
         throw new ConflictException('Stale line version');
       }
 
@@ -489,9 +489,8 @@ export class PurchaseRequisitionsService {
         resourceType: 'purchase_requisition',
         resourceId: pr.id,
       });
-
-      return this.get(id, user);
     });
+    return this.get(id, user);
   }
 
   async submit(

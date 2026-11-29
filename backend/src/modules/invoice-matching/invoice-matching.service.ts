@@ -58,8 +58,11 @@ export class InvoiceMatchingService {
     return user.tenantId;
   }
 
-  private async mapRun(run: InvoiceMatchRun) {
-    const lines = await this.runLines.find({
+  private async mapRun(
+    run: InvoiceMatchRun,
+    lineRepo: Repository<InvoiceMatchRunLine> = this.runLines,
+  ) {
+    const lines = await lineRepo.find({
       where: { invoiceMatchRunId: run.id },
       order: { createdAt: 'ASC' },
     });
@@ -195,7 +198,7 @@ export class InvoiceMatchingService {
         metadata: { status, supplierInvoiceId: invoice.id },
       });
 
-      return this.mapRun(run);
+      return this.mapRun(run, lineRepo);
     });
   }
 

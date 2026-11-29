@@ -75,8 +75,11 @@ export class SupplierInvoicesService {
     };
   }
 
-  private async mapInvoice(row: SupplierInvoice) {
-    const lines = await this.invoiceLines.find({
+  private async mapInvoice(
+    row: SupplierInvoice,
+    lineRepo: Repository<SupplierInvoiceLine> = this.invoiceLines,
+  ) {
+    const lines = await lineRepo.find({
       where: { supplierInvoiceId: row.id },
       order: { lineNumber: 'ASC' },
     });
@@ -229,7 +232,7 @@ export class SupplierInvoicesService {
           },
         });
 
-        return this.mapInvoice(invoice);
+        return this.mapInvoice(invoice, lineRepo);
       });
     } catch (err: unknown) {
       const code =

@@ -10,6 +10,7 @@ frontend/.env
 backend/dist/
 uploads/
 backend/uploads/
+backend/seed-artifacts/
 tools/ui-agent/.credentials.local.json
 tools/ui-agent/artifacts/
 tools/ui-agent/.playwright-browsers/

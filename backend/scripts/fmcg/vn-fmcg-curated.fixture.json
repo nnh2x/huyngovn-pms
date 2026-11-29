@@ -1,0 +1,166 @@
+{
+  "meta": {
+    "companyName": "Công ty TNHH Phân Phối FMCG Nam Việt",
+    "industry": "FMCG",
+    "currency": "VND",
+    "locale": "vi-VN",
+    "description": "Nhà phân phối đồ uống và bánh kẹo khu vực miền Nam; dữ liệu tham chiếu cho demo AI, không chứa label e2e."
+  },
+  "categories": [
+    { "code": "DRINK", "name": "Đồ uống đóng chai" },
+    { "code": "SNACK", "name": "Bánh kẹo & snack" },
+    { "code": "DAIRY", "name": "Sữa & sản phẩm từ sữa" },
+    { "code": "CARE", "name": "Chăm sóc cá nhân" }
+  ],
+  "units": [
+    { "code": "THUNG", "name": "Thùng (24 chai)" },
+    { "code": "LOC", "name": "Lốc (6 chai)" },
+    { "code": "GOI", "name": "Gói" },
+    { "code": "HOP", "name": "Hộp" }
+  ],
+  "items": [
+    {
+      "itemCode": "FMCG-DRINK-001",
+      "name": "Nước giải khát có gas 320ml",
+      "categoryCode": "DRINK",
+      "uomCode": "THUNG",
+      "unitPriceVnd": 285000,
+      "taxRatePercent": 10,
+      "brand": "Aquafina",
+      "packSize": "24 chai"
+    },
+    {
+      "itemCode": "FMCG-DRINK-002",
+      "name": "Trà xanh không độ 450ml",
+      "categoryCode": "DRINK",
+      "uomCode": "THUNG",
+      "unitPriceVnd": 312000,
+      "taxRatePercent": 10,
+      "brand": "Không Độ",
+      "packSize": "24 chai"
+    },
+    {
+      "itemCode": "FMCG-DRINK-003",
+      "name": "Nước tăng lực 250ml",
+      "categoryCode": "DRINK",
+      "uomCode": "LOC",
+      "unitPriceVnd": 72000,
+      "taxRatePercent": 10,
+      "brand": "Sting",
+      "packSize": "6 chai"
+    },
+    {
+      "itemCode": "FMCG-SNACK-001",
+      "name": "Bánh quy bơ 85g",
+      "categoryCode": "SNACK",
+      "uomCode": "HOP",
+      "unitPriceVnd": 18500,
+      "taxRatePercent": 8,
+      "brand": "Cosy",
+      "packSize": "12 hộp"
+    },
+    {
+      "itemCode": "FMCG-SNACK-002",
+      "name": "Khoai tây chiên 95g",
+      "categoryCode": "SNACK",
+      "uomCode": "GOI",
+      "unitPriceVnd": 22000,
+      "taxRatePercent": 8,
+      "brand": "Lay's",
+      "packSize": "1 gói"
+    },
+    {
+      "itemCode": "FMCG-SNACK-003",
+      "name": "Socola đen 65g",
+      "categoryCode": "SNACK",
+      "uomCode": "GOI",
+      "unitPriceVnd": 35000,
+      "taxRatePercent": 8,
+      "brand": "KitKat",
+      "packSize": "1 gói"
+    },
+    {
+      "itemCode": "FMCG-DAIRY-001",
+      "name": "Sữa tiệt trùng có đường 1L",
+      "categoryCode": "DAIRY",
+      "uomCode": "HOP",
+      "unitPriceVnd": 385000,
+      "taxRatePercent": 8,
+      "brand": "Vinamilk",
+      "packSize": "12 hộp"
+    },
+    {
+      "itemCode": "FMCG-DAIRY-002",
+      "name": "Sữa chua uống probiotic 80ml",
+      "categoryCode": "DAIRY",
+      "uomCode": "LOC",
+      "unitPriceVnd": 42000,
+      "taxRatePercent": 8,
+      "brand": "Yakult",
+      "packSize": "5 chai"
+    },
+    {
+      "itemCode": "FMCG-CARE-001",
+      "name": "Dầu gội chuyên sâu 650ml",
+      "categoryCode": "CARE",
+      "uomCode": "HOP",
+      "unitPriceVnd": 168000,
+      "taxRatePercent": 10,
+      "brand": "SunSilk",
+      "packSize": "6 chai"
+    },
+    {
+      "itemCode": "FMCG-CARE-002",
+      "name": "Sữa tắm hương thảo 800g",
+      "categoryCode": "CARE",
+      "uomCode": "HOP",
+      "unitPriceVnd": 142000,
+      "taxRatePercent": 10,
+      "brand": "Lifebuoy",
+      "packSize": "6 chai"
+    },
+    {
+      "itemCode": "FMCG-DRINK-004",
+      "name": "Nước suối đóng chai 500ml",
+      "categoryCode": "DRINK",
+      "uomCode": "THUNG",
+      "unitPriceVnd": 198000,
+      "taxRatePercent": 8,
+      "brand": "Lavie",
+      "packSize": "24 chai"
+    },
+    {
+      "itemCode": "FMCG-SNACK-004",
+      "name": "Bánh gạo lứt 150g",
+      "categoryCode": "SNACK",
+      "uomCode": "GOI",
+      "unitPriceVnd": 28000,
+      "taxRatePercent": 8,
+      "brand": "One One",
+      "packSize": "1 gói"
+    }
+  ],
+  "suppliers": [
+    {
+      "legalName": "Công ty TNHH MTV Thực Phẩm và Giải Khát Sài Gòn",
+      "taxId": "0312456789",
+      "legalAddress": "45 Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh"
+    },
+    {
+      "legalName": "Công ty Cổ phần Bánh kẹo Kinh Đô Miền Nam",
+      "taxId": "0309876543",
+      "legalAddress": "12 Khu công nghiệp Sóng Thần, Dĩ An, Bình Dương"
+    },
+    {
+      "legalName": "Công ty TNHH Hàng Tiêu Dùng Nhanh Đông Á",
+      "taxId": "0108765432",
+      "legalAddress": "88 Phố Huế, Hai Bà Trưng, Hà Nội"
+    }
+  ],
+  "kpis": {
+    "monthlyProcurementSpendVnd": 4200000000,
+    "activeSkuCount": 12,
+    "avgGrossMarginPercent": 18,
+    "topCategoryCode": "DRINK"
+  }
+}

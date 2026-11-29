@@ -37,11 +37,12 @@ export class BudgetLedger1731992300000 implements MigrationInterface {
       `CREATE INDEX "IDX_budget_ledger_account_created" ON "budget_ledger_entries" ("budget_account_id", "created_at")`,
     );
     await queryRunner.query(`
-      CREATE FUNCTION prevent_budget_ledger_mutation() RETURNS trigger AS $$
+      CREATE OR REPLACE FUNCTION prevent_budget_ledger_mutation()
+      RETURNS trigger AS $$
       BEGIN
         RAISE EXCEPTION 'budget ledger entries are immutable';
       END;
-      $$ LANGUAGE plpgsql
+      $$ LANGUAGE plpgsql;
     `);
     await queryRunner.query(`
       CREATE TRIGGER "TRG_budget_ledger_immutable"
