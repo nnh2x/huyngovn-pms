@@ -20,6 +20,10 @@ import { FmcgAiService } from '../src/modules/ai/fmcg/fmcg-ai.service';
 import { FmcgDatasetApplierService } from '../src/modules/ai/fmcg/fmcg-dataset-applier.service';
 import { validateFmcgDataset } from '../src/modules/ai/fmcg/fmcg-dataset.validator';
 import {
+  clampFmcgItemCount,
+  expandFmcgDatasetItems,
+} from './fmcg/expand-fmcg-dataset';
+import {
   PMS_FMCG_DEMO_TENANT_ID,
   PMS_FMCG_DEMO_TENANT_SLUG,
   PMS_FMCG_SUPPLIER_TENANT_ID,
@@ -51,8 +55,10 @@ function parseArgs(): {
     dryRun: argv.includes('--dry-run'),
     force: argv.includes('--force'),
     useFixture: argv.includes('--use-fixture'),
-    itemCount: Number(
-      argv.find((a) => a.startsWith('--item-count='))?.split('=')[1] ?? 12,
+    itemCount: clampFmcgItemCount(
+      Number(
+        argv.find((a) => a.startsWith('--item-count='))?.split('=')[1] ?? 12,
+      ),
     ),
     hint: argv.find((a) => a.startsWith('--hint='))?.split('=').slice(1).join('='),
   };
@@ -124,7 +130,7 @@ async function main(): Promise<void> {
   try {
     await ensureTenant(moduleRef);
     const actorUserId = await ensureBuyer(moduleRef);
-    const dataset = args.useFixture
+    let dataset = args.useFixture
       ? validateFmcgDataset(
           JSON.parse(await readFile(CURATED_FIXTURE, 'utf8')) as unknown,
         )
@@ -132,6 +138,10 @@ async function main(): Promise<void> {
           itemCount: args.itemCount,
           hint: args.hint,
         });
+    if (args.useFixture && args.itemCount > dataset.items.length) {
+      dataset = expandFmcgDatasetItems(dataset, args.itemCount);
+      validateFmcgDataset(dataset);
+    }
 
     const artifactsDir = path.join(process.cwd(), 'seed-artifacts');
     await mkdir(artifactsDir, { recursive: true });

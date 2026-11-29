@@ -20,6 +20,10 @@ export const PMS_FMCG_SUPPLIER_TENANT_SLUG = 'pms-fmcg-supplier-v1';
 export const PMS_PARTIAL_FULFILLMENT_SCENARIO = 'partial-fulfillment';
 export const PMS_PARTIAL_FULFILLMENT_SEED_KEY = 'pms-partial-fulfillment-v1';
 
+/** 100 SKUs, PR 100 dòng, ~100 draft PR bổ sung cho volume master/transaction. */
+export const PMS_FMCG_VOLUME_SCENARIO = 'fmcg-volume-v1';
+export const PMS_FMCG_VOLUME_SEED_KEY = 'pms-fmcg-volume-v1';
+
 export const SEED_ALLOWED_NODE_ENVS = [
   'development',
   'test',

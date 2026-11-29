@@ -26,6 +26,10 @@ import {
   PMS_FMCG_SUPPLIER_TENANT_SLUG,
 } from '../src/modules/tenant-seed/tenant-seed.constants';
 import { runFmcgProcurementFulfillment } from './fmcg/fmcg-procurement-fulfillment';
+import {
+  buildPrLinePricing,
+  resolveFmcgVolumeConfig,
+} from './fmcg/fmcg-volume-config';
 
 const BUYER_EMAIL = 'fmcg-buyer@pms.demo';
 const PLATFORM_ADMIN_EMAIL = 'platform-admin-e2e@pms.seed';
@@ -139,6 +143,7 @@ async function main(): Promise<void> {
       process.env.PMS_FMCG_PARTIAL === '1' ||
       process.env.PMS_SEED_SCENARIO === 'partial-fulfillment';
     const flowKey = partialMode ? 'partial' : 'full';
+    const volume = resolveFmcgVolumeConfig();
 
     const profileGet = await request(server)
       .get('/api/v1/company-profile/me')
@@ -275,8 +280,12 @@ async function main(): Promise<void> {
     if (items.body.length < 2) {
       throw new Error('Need ≥2 item masters; run seed:fmcg-ai --execute first');
     }
-    const itemA = items.body[0];
-    const itemB = items.body[1];
+    if (items.body.length < volume.prLineCount) {
+      throw new Error(
+        `Need ≥${volume.prLineCount} item masters (have ${items.body.length}); re-run seed:fmcg-ai --item-count=${volume.itemCount}`,
+      );
+    }
+    const prItems = items.body.slice(0, volume.prLineCount);
 
     const wfList = await request(server)
       .get('/api/v1/approval-workflows')
@@ -378,34 +387,43 @@ async function main(): Promise<void> {
     }
     checks.push('buyer-supplier-link');
 
-    const line1Amount = '2850000.00';
-    const line2Amount = '3120000.00';
+    const prLines = prItems.map(
+      (item: { id: string; name: string }, index: number) => {
+        const pricing = buildPrLinePricing(index);
+        return {
+          lineNumber: index + 1,
+          budgetAccountId: budget.id,
+          itemMasterId: item.id,
+          amount: pricing.amount,
+          quantity: pricing.quantity,
+          unitPrice: pricing.unitPrice,
+          description: item.name,
+        };
+      },
+    );
+    if (volume.prLineCount > 10 || volume.extraDraftPrs > 0) {
+      const prLineTotal = prLines.reduce(
+        (sum: number, line: { amount: string }) => sum + Number(line.amount),
+        0,
+      );
+      const topUp = Math.max(prLineTotal * 2, 5_000_000_000);
+      await request(server)
+        .post(`/api/v1/budget-accounts/${budget.id}/allocate`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          amount: topUp.toFixed(2),
+          reason: 'FMCG volume top-up',
+        })
+        .expect(409);
+    }
+
     const pr = await request(server)
       .post('/api/v1/purchase-requisitions')
       .set('Authorization', `Bearer ${token}`)
       .send({
         fiscalPeriodId: openPeriod.id,
-        title: 'Đặt hàng FMCG tháng — đồ uống & snack',
-        lines: [
-          {
-            lineNumber: 1,
-            budgetAccountId: budget.id,
-            itemMasterId: itemA.id,
-            amount: line1Amount,
-            quantity: '10.0000',
-            unitPrice: '285000.00',
-            description: itemA.name,
-          },
-          {
-            lineNumber: 2,
-            budgetAccountId: budget.id,
-            itemMasterId: itemB.id,
-            amount: line2Amount,
-            quantity: '10.0000',
-            unitPrice: '312000.00',
-            description: itemB.name,
-          },
-        ],
+        title: `Đặt hàng FMCG — ${prLines.length} SKU (${flowKey})`,
+        lines: prLines,
       })
       .expect(201);
     chain.push({
@@ -477,6 +495,33 @@ async function main(): Promise<void> {
     });
     checks.push('sourcing-rfq');
 
+    for (let n = 0; n < volume.extraDraftPrs; n += 1) {
+      const item = prItems[n % prItems.length];
+      const pricing = buildPrLinePricing(n + volume.prLineCount);
+      await request(server)
+        .post('/api/v1/purchase-requisitions')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          fiscalPeriodId: openPeriod.id,
+          title: `PR nháp volume #${n + 1}`,
+          lines: [
+            {
+              lineNumber: 1,
+              budgetAccountId: budget.id,
+              itemMasterId: item.id,
+              amount: pricing.amount,
+              quantity: pricing.quantity,
+              unitPrice: pricing.unitPrice,
+              description: item.name,
+            },
+          ],
+        })
+        .expect(201);
+    }
+    if (volume.extraDraftPrs > 0) {
+      checks.push(`volume-extra-draft-prs:${volume.extraDraftPrs}`);
+    }
+
     const fulfillment = await runFmcgProcurementFulfillment({
       app,
       token,
@@ -493,8 +538,9 @@ async function main(): Promise<void> {
       JSON.stringify(
         {
           ok: true,
-          scenario: partialMode ? 'partial-fulfillment' : 'fmcg-ai-v1',
+          scenario: process.env.PMS_SEED_SCENARIO ?? 'fmcg-ai-v1',
           partialMode,
+          volume,
           checks,
           documentChain: chain,
           purchaseRequisitionId: pr.body.id,

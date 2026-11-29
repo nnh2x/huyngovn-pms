@@ -30,7 +30,7 @@ export class FmcgAiService {
     itemCount: number;
     hint?: string;
   }): Promise<FmcgGeneratedDataset> {
-    const itemCount = Math.min(40, Math.max(6, input.itemCount));
+    const itemCount = Math.min(100, Math.max(6, input.itemCount));
     const userPrompt = [
       `Generate an FMCG master-data dataset for a mid-size Vietnamese distributor.`,
       `Exactly ${itemCount} items.`,
@@ -59,7 +59,7 @@ export class FmcgAiService {
 
       const raw = await this.ai.chat(messages, {
         timeoutMs: 120_000,
-        maxTokens: 8192,
+        maxTokens: itemCount > 40 ? 24_000 : 8192,
         temperature: 0.2,
       });
       try {

@@ -8,17 +8,21 @@ import {
   PMS_FMCG_SCENARIO,
   PMS_PARTIAL_FULFILLMENT_SCENARIO,
   PMS_PARTIAL_FULFILLMENT_SEED_KEY,
+  PMS_FMCG_VOLUME_SCENARIO,
+  PMS_FMCG_VOLUME_SEED_KEY,
 } from '../../src/modules/tenant-seed/tenant-seed.constants';
 
 const FMCG_FAMILY = new Set<string>([
   PMS_FMCG_SCENARIO,
   PMS_PARTIAL_FULFILLMENT_SCENARIO,
+  PMS_FMCG_VOLUME_SCENARIO,
 ]);
 
 const SUPPORTED_SCENARIOS = [
   PMS_DEFAULT_SCENARIO,
   PMS_FMCG_SCENARIO,
   PMS_PARTIAL_FULFILLMENT_SCENARIO,
+  PMS_FMCG_VOLUME_SCENARIO,
 ] as const;
 
 export type SeedTenantCommand = 'dry-run' | 'execute' | 'verify';
@@ -33,6 +37,9 @@ export type SeedTenantArgs = {
   existingTenantOnly: boolean;
   force: boolean;
   artifactsDir: string;
+  fmcgItemCount: number | null;
+  fmcgPrLines: number | null;
+  fmcgExtraDraftPrs: number | null;
 };
 
 export function parseSeedTenantArgs(argv: string[]): SeedTenantArgs {
@@ -45,6 +52,9 @@ export function parseSeedTenantArgs(argv: string[]): SeedTenantArgs {
   let existingTenantOnly = false;
   let force = false;
   let artifactsDir = 'seed-artifacts';
+  let fmcgItemCount: number | null = null;
+  let fmcgPrLines: number | null = null;
+  let fmcgExtraDraftPrs: number | null = null;
 
   for (let i = 2; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -74,6 +84,18 @@ export function parseSeedTenantArgs(argv: string[]): SeedTenantArgs {
       artifactsDir = argv[++i];
     } else if (arg.startsWith('--artifacts-dir=')) {
       artifactsDir = arg.slice('--artifacts-dir='.length);
+    } else if (arg === '--item-count' && argv[i + 1]) {
+      fmcgItemCount = Number(argv[++i]);
+    } else if (arg.startsWith('--item-count=')) {
+      fmcgItemCount = Number(arg.slice('--item-count='.length));
+    } else if (arg === '--pr-lines' && argv[i + 1]) {
+      fmcgPrLines = Number(argv[++i]);
+    } else if (arg.startsWith('--pr-lines=')) {
+      fmcgPrLines = Number(arg.slice('--pr-lines='.length));
+    } else if (arg === '--extra-draft-prs' && argv[i + 1]) {
+      fmcgExtraDraftPrs = Number(argv[++i]);
+    } else if (arg.startsWith('--extra-draft-prs=')) {
+      fmcgExtraDraftPrs = Number(arg.slice('--extra-draft-prs='.length));
     }
   }
 
@@ -105,7 +127,9 @@ export function parseSeedTenantArgs(argv: string[]): SeedTenantArgs {
       resolvedSeedKey =
         scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO
           ? PMS_PARTIAL_FULFILLMENT_SEED_KEY
-          : PMS_FMCG_DEFAULT_SEED_KEY;
+          : scenario === PMS_FMCG_VOLUME_SCENARIO
+            ? PMS_FMCG_VOLUME_SEED_KEY
+            : PMS_FMCG_DEFAULT_SEED_KEY;
     }
   }
 
@@ -119,5 +143,8 @@ export function parseSeedTenantArgs(argv: string[]): SeedTenantArgs {
     existingTenantOnly,
     force,
     artifactsDir,
+    fmcgItemCount,
+    fmcgPrLines,
+    fmcgExtraDraftPrs,
   };
 }

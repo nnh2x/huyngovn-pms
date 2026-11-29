@@ -32,6 +32,7 @@ import {
   PMS_FMCG_SCENARIO,
   PMS_FMCG_SUPPLIER_TENANT_ID,
   PMS_PARTIAL_FULFILLMENT_SCENARIO,
+  PMS_FMCG_VOLUME_SCENARIO,
 } from '../src/modules/tenant-seed/tenant-seed.constants';
 import { evaluateCoverageGate } from './seed-tenant/coverage-gate';
 import { writeDocumentChain } from './seed-tenant/document-chain';
@@ -44,7 +45,8 @@ async function writeDependencyDag(
   const filePath = path.join(artifactsDir, 'dependency-dag.json');
   const isFmcgFamily =
     scenario === PMS_FMCG_SCENARIO ||
-    scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO;
+    scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ||
+    scenario === PMS_FMCG_VOLUME_SCENARIO;
   const nodes = isFmcgFamily
     ? [
         'tenant',
@@ -150,7 +152,8 @@ async function main(): Promise<void> {
       allow_bootstrap: args.allowBootstrap,
       pipeline:
         args.scenario === PMS_FMCG_SCENARIO ||
-        args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO
+        args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ||
+        args.scenario === PMS_FMCG_VOLUME_SCENARIO
           ? [
               'env_guard',
               'schema_inventory',
@@ -221,7 +224,8 @@ async function main(): Promise<void> {
         await purgeTenantScopedData(AppDataSource, args.tenantId);
         if (
           args.scenario === PMS_FMCG_SCENARIO ||
-          args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO
+          args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ||
+          args.scenario === PMS_FMCG_VOLUME_SCENARIO
         ) {
           await purgeTenantScopedData(
             AppDataSource,
@@ -259,27 +263,43 @@ async function main(): Promise<void> {
 
     const isFmcgFamily =
       args.scenario === PMS_FMCG_SCENARIO ||
-      args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO;
+      args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ||
+      args.scenario === PMS_FMCG_VOLUME_SCENARIO;
     if (isFmcgFamily) {
+      const fmcgItemCount =
+        args.fmcgItemCount ??
+        (args.scenario === PMS_FMCG_VOLUME_SCENARIO ? 100 : 12);
       execSync(
-        'node -r reflect-metadata -r ts-node/register scripts/seed-fmcg-ai.ts --execute --use-fixture',
+        `node -r reflect-metadata -r ts-node/register scripts/seed-fmcg-ai.ts --execute --use-fixture --item-count=${fmcgItemCount}`,
         { cwd: process.cwd(), stdio: 'inherit', env: { ...process.env } },
       );
+      const fmcgEnv: Record<string, string> = {
+        ...process.env,
+        PMS_SEED_USE_POSTGRES: '1',
+        NODE_ENV: 'development',
+        PMS_SEED_TENANT_ID: args.tenantId,
+        PMS_SEED_SUPPLIER_TENANT_ID: PMS_FMCG_SUPPLIER_TENANT_ID,
+        PMS_SEED_SCENARIO: args.scenario,
+        PMS_FMCG_PARTIAL:
+          args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ? '1' : '0',
+        PMS_FMCG_ITEM_COUNT: String(fmcgItemCount),
+      };
+      if (args.fmcgPrLines != null) {
+        fmcgEnv.PMS_FMCG_PR_LINE_COUNT = String(args.fmcgPrLines);
+      } else if (args.scenario === PMS_FMCG_VOLUME_SCENARIO) {
+        fmcgEnv.PMS_FMCG_PR_LINE_COUNT = '100';
+      }
+      if (args.fmcgExtraDraftPrs != null) {
+        fmcgEnv.PMS_FMCG_EXTRA_DRAFT_PRS = String(args.fmcgExtraDraftPrs);
+      } else if (args.scenario === PMS_FMCG_VOLUME_SCENARIO) {
+        fmcgEnv.PMS_FMCG_EXTRA_DRAFT_PRS = '99';
+      }
       execSync(
         'node -r reflect-metadata -r ts-node/register scripts/fmcg-e2e.ts',
         {
           cwd: process.cwd(),
           stdio: 'inherit',
-          env: {
-            ...process.env,
-            PMS_SEED_USE_POSTGRES: '1',
-            NODE_ENV: 'development',
-            PMS_SEED_TENANT_ID: args.tenantId,
-            PMS_SEED_SUPPLIER_TENANT_ID: PMS_FMCG_SUPPLIER_TENANT_ID,
-            PMS_SEED_SCENARIO: args.scenario,
-            PMS_FMCG_PARTIAL:
-              args.scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO ? '1' : '0',
-          },
+          env: fmcgEnv,
         },
       );
     } else {

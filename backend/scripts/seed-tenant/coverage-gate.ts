@@ -3,6 +3,7 @@ import {
   PMS_DEFAULT_SCENARIO,
   PMS_FMCG_SCENARIO,
   PMS_PARTIAL_FULFILLMENT_SCENARIO,
+  PMS_FMCG_VOLUME_SCENARIO,
 } from '../../src/modules/tenant-seed/tenant-seed.constants';
 
 export type CoverageGateResult = {
@@ -57,6 +58,50 @@ const SCENARIO_EMPTY_OK: Record<string, Set<string>> = {
     'approval_instance_events',
   ]),
   [PMS_FMCG_SCENARIO]: new Set([
+    'po_amendment_requests',
+    'po_amendment_request_lines',
+    'po_amendment_events',
+    'goods_returns',
+    'goods_return_lines',
+    'goods_return_events',
+    'payment_requests',
+    'pr_budget_reservations',
+    'budget_consumptions',
+    'budget_releases',
+    'budget_adjustment_requests',
+    'budget_adjustment_ledger_entries',
+    'company_bank_accounts',
+    'employee_profiles',
+    'employee_org_memberships',
+    'org_units',
+    'cost_center_org_units',
+    'cost_center_budget_managers',
+    'approval_delegations',
+    'in_app_notifications',
+    'stored_documents',
+    'supplier_document_links',
+    'supplier_bank_accounts',
+    'supplier_contacts',
+    'supplier_quotation_clarifications',
+    'supplier_quotation_attachments',
+    'sourcing_event_attachments',
+    'purchase_requisition_attachments',
+    'uom_conversions',
+    'number_sequences',
+    'outbox_messages',
+    'tenant_memberships',
+    'refresh_sessions',
+    'audit_events',
+    'approval_instance_events',
+    'supplier_quotation_versions',
+    'supplier_quotation_version_lines',
+    'supplier_quotation_evaluation_scores',
+    'purchase_order_generations',
+    'purchase_order_issued_versions',
+    'purchase_order_issued_version_lines',
+    'sourcing_evaluation_criteria',
+  ]),
+  [PMS_FMCG_VOLUME_SCENARIO]: new Set([
     'po_amendment_requests',
     'po_amendment_request_lines',
     'po_amendment_events',
@@ -236,7 +281,9 @@ export function evaluateCoverageGate(
   const hint =
     scenario === PMS_PARTIAL_FULFILLMENT_SCENARIO
       ? new Set([...FMCG_MANIFEST_HINTS, ...PARTIAL_MANIFEST_HINTS])
-      : FMCG_MANIFEST_HINTS;
+      : scenario === PMS_FMCG_VOLUME_SCENARIO
+        ? FMCG_MANIFEST_HINTS
+        : FMCG_MANIFEST_HINTS;
   const manifest = inScopeBusinessTables(inventory).filter(
     (table) => hint.has(table) && !emptyOk.has(table),
   );

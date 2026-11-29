@@ -56,7 +56,21 @@ Cùng một lệnh registry + coverage + `document-chain.json` + đối soát bu
 npm run seed:tenant -- --execute --scenario=fmcg-ai-v1 --allow-bootstrap --force
 ```
 
-Chuỗi nghiệp vụ: fixture master → NCC liên kết → PR approved → RFQ → báo giá → PO issue → giao hàng → GRN → hóa đơn NCC (match). Scenario `partial-fulfillment`: giao/ nhận một phần, goods return, thanh toán một phần.  
+Chuỗi nghiệp vụ: fixture master → NCC liên kết → PR approved → RFQ → báo giá → PO issue → giao hàng → GRN → hóa đơn NCC (match). Scenario `partial-fulfillment`: giao/ nhận một phần, goods return, thanh toán một phần.
+
+### Volume (100 SKU / 100 dòng PR / ~100 PR nháp)
+
+```bash
+# Một lệnh — scenario `fmcg-volume-v1`
+npm run seed:tenant -- --execute --scenario=fmcg-volume-v1 --allow-bootstrap --force
+
+# Tuỳ chỉnh từng phần
+npm run seed:fmcg-ai -- --execute --use-fixture --item-count=100
+PMS_FMCG_PR_LINE_COUNT=100 PMS_FMCG_EXTRA_DRAFT_PRS=99 npm run fmcg:e2e
+
+# Hoặc qua seed:tenant
+npm run seed:tenant -- --execute --scenario=fmcg-ai-v1 --item-count=100 --pr-lines=50 --extra-draft-prs=25 --force
+```  
 Login: `fmcg-buyer@pms.demo` / `SecurePass123!`
 
 **Chưa trong FMCG e2e:** PO phát hành, GRN, hóa đơn (giữ `full-procurement` cho đường dài đó).

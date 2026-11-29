@@ -110,8 +110,8 @@ export function validateFmcgDataset(raw: unknown): FmcgGeneratedDataset {
   if (!Array.isArray(units) || units.length < 2 || units.length > 8) {
     throw new BadRequestException('units length must be 2–8');
   }
-  if (!Array.isArray(items) || items.length < 6 || items.length > 40) {
-    throw new BadRequestException('items length must be 6–40');
+  if (!Array.isArray(items) || items.length < 6 || items.length > 100) {
+    throw new BadRequestException('items length must be 6–100');
   }
   if (
     !Array.isArray(suppliers) ||

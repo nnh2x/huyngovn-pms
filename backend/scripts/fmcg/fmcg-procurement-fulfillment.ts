@@ -52,11 +52,13 @@ export async function runFmcgProcurementFulfillment(
     .get(`/api/v1/sourcing-events/${sourcingEventId}`)
     .set('Authorization', `Bearer ${token}`)
     .expect(200);
-  if (sourcing.body.lines?.length < 2) {
+  const sourcingLines = sourcing.body.lines as Array<{
+    id: string;
+    amount?: string;
+  }>;
+  if (!sourcingLines?.length || sourcingLines.length < 2) {
     throw new Error('sourcing event needs ≥2 lines');
   }
-  const sel1 = sourcing.body.lines[0].id as string;
-  const sel2 = sourcing.body.lines[1].id as string;
 
   const supplierInvites = await request(server)
     .post(`/api/v1/sourcing-events/${sourcingEventId}/supplier-invitations`)
@@ -75,8 +77,14 @@ export async function runFmcgProcurementFulfillment(
     .expect(201);
   input.checks.push('sourcing-invite-accepted');
 
-  const lineTotal1 = '2850000.00';
-  const lineTotal2 = '3120000.00';
+  const quoteLinePayload = sourcingLines.map((line) => {
+    const lineTotal = String(line.amount ?? '2850000.00');
+    return {
+      sourcingEventLineId: line.id,
+      unitPrice: lineTotal,
+      lineTotal,
+    };
+  });
   const quoteRes = await request(server)
     .post('/api/v1/supplier-quotations')
     .set('Authorization', `Bearer ${supplierToken}`)
@@ -85,18 +93,7 @@ export async function runFmcgProcurementFulfillment(
       currency: 'VND',
       validityDate: '2030-12-31',
       leadTimeDays: 7,
-      lines: [
-        {
-          sourcingEventLineId: sel1,
-          unitPrice: lineTotal1,
-          lineTotal: lineTotal1,
-        },
-        {
-          sourcingEventLineId: sel2,
-          unitPrice: lineTotal2,
-          lineTotal: lineTotal2,
-        },
-      ],
+      lines: quoteLinePayload,
     });
   if (quoteRes.status !== 201) {
     throw new Error(
@@ -165,30 +162,21 @@ export async function runFmcgProcurementFulfillment(
       ],
     ),
   );
-  const ql1 = quoteLineByEventLine.get(sel1);
-  const ql2 = quoteLineByEventLine.get(sel2);
-  if (!ql1?.id || !ql2?.id)
-    throw new Error('quotation lines missing for award');
+  const allocations = sourcingLines.map((line) => {
+    const ql = quoteLineByEventLine.get(line.id);
+    if (!ql?.id) throw new Error('quotation lines missing for award');
+    return {
+      sourcingEventLineId: line.id,
+      supplierQuotationId: quote.body.id,
+      supplierQuotationLineId: ql.id,
+      awardedAmount: ql.lineTotal,
+    };
+  });
 
   await request(server)
     .put(`/api/v1/sourcing-events/${sourcingEventId}/award`)
     .set('Authorization', `Bearer ${token}`)
-    .send({
-      allocations: [
-        {
-          sourcingEventLineId: sel1,
-          supplierQuotationId: quote.body.id,
-          supplierQuotationLineId: ql1.id,
-          awardedAmount: ql1.lineTotal,
-        },
-        {
-          sourcingEventLineId: sel2,
-          supplierQuotationId: quote.body.id,
-          supplierQuotationLineId: ql2.id,
-          awardedAmount: ql2.lineTotal,
-        },
-      ],
-    })
+    .send({ allocations })
     .expect(200);
 
   const approvedAward = await request(server)
@@ -294,15 +282,22 @@ export async function runFmcgProcurementFulfillment(
     .get(`/api/v1/purchase-orders/${poId}`)
     .set('Authorization', `Bearer ${token}`)
     .expect(200);
-  const poLineA = poDetail.body.lines[0];
-  const poLineB = poDetail.body.lines[1];
-  if (!poLineA?.id || !poLineB?.id) {
-    throw new Error('PO lines missing for fulfillment');
-  }
+  const poLines = poDetail.body.lines as Array<{
+    id: string;
+    quantity?: string;
+    unitPrice?: string;
+  }>;
+  if (!poLines?.length) throw new Error('PO lines missing for fulfillment');
 
-  const qtyFullA = String(poLineA.quantity ?? '10.0000');
-  const qtyFullB = String(poLineB.quantity ?? '10.0000');
-  const shipQtyB = partial ? (Number(qtyFullB) * 0.6).toFixed(4) : qtyFullB;
+  const lastIdx = poLines.length - 1;
+  const shipmentLines = poLines.map((line, index) => {
+    const qtyFull = String(line.quantity ?? '10.0000');
+    const shipQty =
+      partial && index === lastIdx
+        ? (Number(qtyFull) * 0.6).toFixed(4)
+        : qtyFull;
+    return { line, qtyFull, shipQty };
+  });
 
   const shipRes = await request(server)
     .post(`/api/v1/purchase-orders/${poId}/delivery-shipments`)
@@ -311,10 +306,10 @@ export async function runFmcgProcurementFulfillment(
       idempotencyKey: `${keyPrefix}-ship-v1`,
       carrier: 'Viettel Post FMCG',
       waybillNumber: partial ? 'VP-FMCG-PARTIAL-001' : 'VP-FMCG-2026-001',
-      lines: [
-        { purchaseOrderLineId: poLineA.id, quantity: qtyFullA },
-        { purchaseOrderLineId: poLineB.id, quantity: shipQtyB },
-      ],
+      lines: shipmentLines.map(({ line, shipQty }) => ({
+        purchaseOrderLineId: line.id,
+        quantity: shipQty,
+      })),
     });
   if (shipRes.status !== 201) {
     throw new Error(
@@ -336,16 +331,10 @@ export async function runFmcgProcurementFulfillment(
       idempotencyKey: `${keyPrefix}-grn-create-v1`,
       deliveryLocationId: warehouseId,
       deliveryShipmentId: shipment.body.id,
-      lines: [
-        {
-          purchaseOrderLineId: poLineA.id,
-          quantityAccepted: qtyFullA,
-        },
-        {
-          purchaseOrderLineId: poLineB.id,
-          quantityAccepted: shipQtyB,
-        },
-      ],
+      lines: shipmentLines.map(({ line, shipQty }) => ({
+        purchaseOrderLineId: line.id,
+        quantityAccepted: shipQty,
+      })),
     })
     .expect(201);
 
@@ -367,6 +356,7 @@ export async function runFmcgProcurementFulfillment(
 
   if (partial) {
     const grnLineA = grnPosted.body.lines?.[0];
+    const qtyFullFirst = shipmentLines[0]?.qtyFull ?? '10.0000';
     if (!grnLineA?.id) throw new Error('GRN line missing for partial return');
     const rtnDraft = await request(server)
       .post(`/api/v1/goods-receipts/${grnDraft.body.id}/goods-returns`)
@@ -377,7 +367,7 @@ export async function runFmcgProcurementFulfillment(
         lines: [
           {
             goodsReceiptLineId: grnLineA.id,
-            quantityReturned: (Number(qtyFullA) * 0.1).toFixed(4),
+            quantityReturned: (Number(qtyFullFirst) * 0.1).toFixed(4),
           },
         ],
       })
@@ -405,10 +395,17 @@ export async function runFmcgProcurementFulfillment(
     input.checks.push('partial-return');
   }
 
-  const priceA = String(poLineA.unitPrice);
-  const priceB = String(poLineB.unitPrice);
-  const lineTotalA = (Number(qtyFullA) * Number(priceA)).toFixed(2);
-  const lineTotalB = (Number(shipQtyB) * Number(priceB)).toFixed(2);
+  const invoiceLines = shipmentLines.map(({ line, shipQty }) => {
+    const price = String(line.unitPrice ?? '0.00');
+    const lineTotal = (Number(shipQty) * Number(price)).toFixed(2);
+    return {
+      purchaseOrderLineId: line.id,
+      quantity: shipQty,
+      unitPrice: price,
+      taxAmount: '0.00',
+      lineTotal,
+    };
+  });
 
   const supplierInvoice = await request(server)
     .post(`/api/v1/purchase-orders/${poId}/supplier-invoices`)
@@ -419,22 +416,7 @@ export async function runFmcgProcurementFulfillment(
         ? 'HD-FMCG-PARTIAL-001'
         : 'HD-FMCG-2026-001',
       invoiceDate: '2026-11-15',
-      lines: [
-        {
-          purchaseOrderLineId: poLineA.id,
-          quantity: qtyFullA,
-          unitPrice: priceA,
-          taxAmount: '0.00',
-          lineTotal: lineTotalA,
-        },
-        {
-          purchaseOrderLineId: poLineB.id,
-          quantity: shipQtyB,
-          unitPrice: priceB,
-          taxAmount: '0.00',
-          lineTotal: lineTotalB,
-        },
-      ],
+      lines: invoiceLines,
     })
     .expect(201);
 
