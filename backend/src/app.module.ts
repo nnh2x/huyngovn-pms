@@ -41,6 +41,7 @@ import { HealthModule } from './health/health.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
+import { AiModule } from './modules/ai/ai.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -268,6 +269,7 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     }),
     AuthModule,
     CommonServicesModule,
+    AiModule,
     NotificationsModule,
     TenantsModule,
     CompanyProfileModule,

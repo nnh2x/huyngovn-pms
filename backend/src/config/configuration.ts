@@ -23,9 +23,33 @@ export type AppConfiguration = {
   storage: {
     uploadDir: string;
   };
+  ai: {
+    provider: 'grok' | 'openai';
+    apiKey: string;
+    model: string;
+    baseUrl: string;
+    timeoutMs: number;
+    maxTokens: number;
+    temperature: number;
+  };
 };
 
-const testDefaults = process.env.NODE_ENV === 'test';
+const aiProvider = process.env.AI_PROVIDER ?? 'grok';
+if (aiProvider !== 'grok' && aiProvider !== 'openai') {
+  throw new Error('AI_PROVIDER must be either "grok" or "openai"');
+}
+
+const positiveNumber = (
+  value: string | undefined,
+  fallback: number,
+  name: string,
+) => {
+  const parsed = Number(value ?? fallback);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive number`);
+  }
+  return parsed;
+};
 
 export default (): AppConfiguration => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -54,5 +78,18 @@ export default (): AppConfiguration => ({
   },
   storage: {
     uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
+  },
+  ai: {
+    provider: aiProvider,
+    apiKey: process.env.AI_API_KEY ?? '',
+    model: process.env.AI_MODEL ?? 'grok-3',
+    baseUrl: process.env.AI_BASE_URL ?? 'https://api.x.ai/v1',
+    timeoutMs: positiveNumber(
+      process.env.AI_TIMEOUT_MS,
+      30_000,
+      'AI_TIMEOUT_MS',
+    ),
+    maxTokens: positiveNumber(process.env.AI_MAX_TOKENS, 4096, 'AI_MAX_TOKENS'),
+    temperature: Number(process.env.AI_TEMPERATURE ?? 0.7),
   },
 });
