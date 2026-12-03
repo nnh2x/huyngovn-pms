@@ -45,7 +45,6 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   DATABASE_URL?: string;
-
 }
 
 export function validateEnv(
