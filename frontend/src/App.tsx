@@ -70,6 +70,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/:tenantId/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell health={health} meta={meta} />}>
           <Route index element={<Navigate to="buyer/dashboard" replace />} />

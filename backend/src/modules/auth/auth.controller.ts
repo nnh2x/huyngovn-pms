@@ -7,6 +7,7 @@ import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { TestPasswordResetDto } from './dto/test-password-reset.dto';
 import type { RequestUser } from './jwt.strategy';
 
 @ApiTags('auth')
@@ -37,6 +38,16 @@ export class AuthController {
   @ApiOkResponse({ description: 'Revokes refresh session' })
   async logout(@Body() dto: RefreshDto): Promise<{ ok: true }> {
     await this.auth.logout(dto.refreshToken);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('test/reset-password')
+  @ApiOkResponse({ description: 'Resets a password in test environment only' })
+  async resetPasswordForTest(
+    @Body() dto: TestPasswordResetDto,
+  ): Promise<{ ok: true }> {
+    await this.auth.resetPasswordForTest(dto.email, dto.password);
     return { ok: true };
   }
 

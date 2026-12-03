@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Form, Input, Segmented } from 'antd';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -20,8 +20,10 @@ function tenantFromToken(accessToken: string): string | null {
 export function LoginPage() {
   const { session, setSession } = useAuth();
   const navigate = useNavigate();
+  const { tenantId: pathTenantId } = useParams();
+  const [searchParams] = useSearchParams();
   const [portal, setPortal] = useState<PortalRole>('buyer');
-  const [tenantId, setTenantId] = useState('');
+  const tenantId = pathTenantId ?? searchParams.get('tenantId') ?? searchParams.get('tenant_id') ?? '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,12 +41,12 @@ export function LoginPage() {
     setError(null);
     try {
       const role = portal === 'supplier' ? 'supplier' : 'buyer';
-      if (mode === 'register' && !tenantId.trim()) {
-        throw new Error('Tenant ID required to register');
+      if (mode === 'register' && !tenantId) {
+        throw new Error('Liên kết đăng ký thiếu Tenant ID');
       }
       const body =
         mode === 'register'
-          ? { email, password, role, tenantId: tenantId.trim() }
+          ? { email, password, role, tenantId }
           : { email, password };
       const res = await apiFetch<{
         accessToken: string;
@@ -144,17 +146,6 @@ export function LoginPage() {
             Đăng ký ngay
           </Button>
         </div>
-        <details className="login-tenant">
-          <summary>Đăng ký với Tenant ID</summary>
-          <Input
-            id="tenant"
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            autoComplete="organization"
-            placeholder="Nhập Tenant ID"
-            aria-label="Tenant ID"
-          />
-        </details>
       </Card>
     </div>
   );

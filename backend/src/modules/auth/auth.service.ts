@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -113,6 +114,30 @@ export class AuthService {
     if (!session) return;
     session.revokedAt = new Date();
     await this.sessions.save(session);
+  }
+
+  async resetPasswordForTest(email: string, password: string): Promise<void> {
+    if (this.config.get('nodeEnv', { infer: true }) !== 'test') {
+      throw new ForbiddenException('Test-only password reset is disabled');
+    }
+
+    const user = await this.users.findOne({
+      where: { email: email.toLowerCase() },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const passwordHash = await bcrypt.hash(
+      password,
+      this.config.get('auth.bcryptRounds', { infer: true }),
+    );
+    await this.sessions.manager.transaction(async (manager) => {
+      await manager.update(User, user.id, { passwordHash });
+      await manager.update(
+        RefreshSession,
+        { userId: user.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+    });
   }
 
   buildPayload(user: User): JwtPayload {

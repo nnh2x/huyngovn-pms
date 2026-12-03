@@ -1,5 +1,6 @@
 .login-page {
   --login-ink: #172b3e;
+  font-family: 'Times New Roman', Times, serif;
   min-height: 100vh;
   display: grid;
   align-items: stretch;
@@ -129,10 +130,6 @@
   color: var(--color-ink-muted);
   font-size: 0.88rem;
 }
-
-.login-tenant { border-top: 1px solid #edf0f2; padding-top: 0.8rem; }
-.login-tenant summary { color: var(--color-ink-subtle); cursor: pointer; font-size: 0.82rem; }
-.login-tenant .ant-input { margin-top: 0.75rem; }
 
 @media (min-width: 900px) {
   .login-page { grid-template-columns: minmax(0, 1fr) minmax(28rem, 0.9fr); min-height: 100vh; }

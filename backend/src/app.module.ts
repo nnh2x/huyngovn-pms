@@ -1,4 +1,9 @@
-import { Module } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -129,6 +134,7 @@ import { PoAmendmentRequestLine } from './database/entities/po-amendment-request
 import { PoAmendmentRequest } from './database/entities/po-amendment-request.entity';
 import { SupplierInvoice } from './database/entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
+import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 
 @Module({
   imports: [
@@ -142,6 +148,13 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
       useFactory: (config: ConfigService) => ({
         pinoHttp: {
           level: config.get<string>('logLevel', { infer: true }) ?? 'info',
+          customSuccessMessage: (request, response, responseTime) =>
+            `${request.method} ${request.url} ${response.statusCode} ${responseTime}ms`,
+          customErrorMessage: (request, response, responseTime) =>
+            `${request.method} ${request.url} ${response.statusCode} ${responseTime}ms`,
+          customSuccessObject: (_request, _response, logObject) => ({
+            responseTime: logObject.responseTime,
+          }),
           transport:
             config.get<string>('nodeEnv', { infer: true }) === 'development'
               ? { target: 'pino-pretty', options: { singleLine: true } }
@@ -319,4 +332,10 @@ import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-ord
     { provide: APP_GUARD, useClass: SupplierPortalGuard },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer
+      .apply(requestIdMiddleware)
+      .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
+  }
+}
