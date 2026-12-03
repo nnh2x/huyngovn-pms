@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { parseMoney } from '../../common/money';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
@@ -29,6 +29,7 @@ export class ApprovalInstancesService {
     @InjectRepository(ApprovalInstanceTask)
     private readonly tasks: Repository<ApprovalInstanceTask>,
     private readonly workflows: ApprovalWorkflowsService,
+    @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}

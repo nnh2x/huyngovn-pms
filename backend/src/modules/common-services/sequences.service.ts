@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { NumberSequence } from '../../database/entities/number-sequence.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -8,8 +8,7 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 @Injectable()
 export class SequencesService {
   constructor(
-    @InjectRepository(NumberSequence)
-    private readonly sequences: Repository<NumberSequence>,
+    @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
 
