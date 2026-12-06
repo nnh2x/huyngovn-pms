@@ -105,6 +105,7 @@ export const baseApi = createApi({
     'AuditEvent',
     'ProcurementDashboard',
     'ApprovalInstance',
+    'Tenant',
   ],
   serializeQueryArgs: ({ queryArgs, endpointDefinition, endpointName }) => {
     const tenantId = readTenantId() ?? '';

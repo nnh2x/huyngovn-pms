@@ -179,6 +179,27 @@
   background: color-mix(in srgb, var(--color-on-primary) 28%, transparent);
 }
 
+.app-shell-column.ant-layout {
+  min-width: 0;
+  height: 100vh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-workspace-bg);
+}
+
+.app-shell-scroll {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--color-workspace-bg);
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
 .app-shell-main {
   min-width: 0;
   width: 100%;
@@ -191,13 +212,83 @@
   scrollbar-color: transparent transparent;
 }
 
+.global-header.ant-layout-header {
+  height: 64px;
+  line-height: 64px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.global-header__start {
+  min-width: 0;
+  flex: 1;
+}
+
+.global-header__search {
+  width: min(360px, 32vw);
+}
+
+.global-header__end {
+  margin-inline-start: auto;
+}
+
+.global-header__email {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+.app-brand__mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+  flex: none;
+}
+
+.app-brand--antd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 16px;
+}
+
+.table-toolbar {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 720px) {
+  .global-header__email {
+    display: none;
+  }
+  .global-header__search {
+    width: 140px;
+  }
+}
+
 .app-shell-main * {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
 .app-shell-main:hover,
-.app-shell-main *:hover {
+.app-shell-main *:hover,
+.app-shell-scroll:hover,
+.app-shell-scroll:hover * {
   scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent) transparent;
 }
 

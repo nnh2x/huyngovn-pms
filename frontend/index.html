@@ -8,9 +8,8 @@
     <script>
       try {
         var t = localStorage.getItem('procura-theme');
-        if (t === 'forest' || t === 'ink' || t === 'harbor') {
-          document.documentElement.dataset.theme = t;
-        }
+        if (t === 'dark' || t === 'ink') document.documentElement.dataset.theme = 'dark';
+        else if (t) document.documentElement.dataset.theme = 'light';
         var lang = localStorage.getItem('procura-locale');
         if (lang === 'vi' || lang === 'en') document.documentElement.lang = lang;
       } catch (e) {}
@@ -18,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>

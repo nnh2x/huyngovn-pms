@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
+import { Tenant } from '../../database/entities/tenant.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -25,6 +26,8 @@ export class BuyerSuppliersService {
     private readonly links: Repository<BuyerSupplierRelationship>,
     @InjectRepository(SupplierProfile)
     private readonly supplierProfiles: Repository<SupplierProfile>,
+    @InjectRepository(Tenant)
+    private readonly tenants: Repository<Tenant>,
     private readonly audit: AuditService,
   ) {}
 
@@ -104,7 +107,12 @@ export class BuyerSuppliersService {
         | 'categories'
         | 'createdAt'
         | 'updatedAt'
-      > & { legalName: string; taxId: string }
+      > & {
+        legalName: string;
+        taxId: string;
+        supplierTenantName: string;
+        supplierTenantSlug: string;
+      }
     >
   > {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
@@ -121,8 +129,13 @@ export class BuyerSuppliersService {
       where: { id: In(links.map((link) => link.supplierProfileId)) },
     });
     const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+    const tenantRows = await this.tenants.find({
+      where: { id: In(links.map((link) => link.supplierTenantId)) },
+    });
+    const tenantById = new Map(tenantRows.map((tenant) => [tenant.id, tenant]));
     return links.map((link) => {
       const profile = byId.get(link.supplierProfileId);
+      const tenant = tenantById.get(link.supplierTenantId);
       return {
         id: link.id,
         buyerTenantId: link.buyerTenantId,
@@ -134,6 +147,8 @@ export class BuyerSuppliersService {
         updatedAt: link.updatedAt,
         legalName: profile?.legalName ?? '',
         taxId: profile?.taxId ?? '',
+        supplierTenantName: tenant?.name ?? '',
+        supplierTenantSlug: tenant?.slug ?? '',
       };
     });
   }

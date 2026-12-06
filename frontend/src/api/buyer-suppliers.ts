@@ -8,6 +8,8 @@ export type BuyerSupplierLink = {
   supplierProfileId?: string;
   legalName?: string;
   taxId?: string;
+  supplierTenantName?: string;
+  supplierTenantSlug?: string;
   status: string;
   categories: string[];
   createdAt: string;

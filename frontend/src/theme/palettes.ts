@@ -1,4 +1,4 @@
-export type ThemeId = 'harbor' | 'forest' | 'ink';
+export type ThemeId = 'light' | 'dark';
 
 export type Palette = {
   id: ThemeId;
@@ -8,40 +8,51 @@ export type Palette = {
   sidebarBg: string;
   sidebarNavActive: string;
   sidebarAccent: string;
+  colorText: string;
+  colorTextSecondary: string;
+  colorBgLayout: string;
+  colorBgContainer: string;
+  colorBorder: string;
 };
 
 export const THEME_STORAGE_KEY = 'procura-theme';
 
 export const PALETTES: Record<ThemeId, Palette> = {
-  harbor: {
-    id: 'harbor',
-    label: 'Harbor',
-    colorPrimary: '#0E4D6C',
-    colorPrimaryHover: '#0A3D56',
-    sidebarBg: '#0E1726',
-    sidebarNavActive: '#17304A',
-    sidebarAccent: '#7EB6D6',
+  light: {
+    id: 'light',
+    label: 'Light',
+    colorPrimary: '#2563EB',
+    colorPrimaryHover: '#1D4ED8',
+    sidebarBg: '#101827',
+    sidebarNavActive: '#1E293B',
+    sidebarAccent: '#93C5FD',
+    colorText: '#0F172A',
+    colorTextSecondary: '#64748B',
+    colorBgLayout: '#F5F7FA',
+    colorBgContainer: '#FFFFFF',
+    colorBorder: '#E2E8F0',
   },
-  forest: {
-    id: 'forest',
-    label: 'Forest',
-    colorPrimary: '#1F4B3A',
-    colorPrimaryHover: '#17382C',
-    sidebarBg: '#12211C',
-    sidebarNavActive: '#1E3A30',
-    sidebarAccent: '#8FCBB4',
-  },
-  ink: {
-    id: 'ink',
-    label: 'Ink',
-    colorPrimary: '#1E3A5F',
-    colorPrimaryHover: '#162C49',
-    sidebarBg: '#121826',
-    sidebarNavActive: '#243044',
-    sidebarAccent: '#9BB4D6',
+  dark: {
+    id: 'dark',
+    label: 'Dark',
+    colorPrimary: '#2563EB',
+    colorPrimaryHover: '#3B82F6',
+    sidebarBg: '#101827',
+    sidebarNavActive: '#1E293B',
+    sidebarAccent: '#93C5FD',
+    colorText: '#E2E8F0',
+    colorTextSecondary: '#94A3B8',
+    colorBgLayout: '#0B1220',
+    colorBgContainer: '#111827',
+    colorBorder: '#1E293B',
   },
 };
 
+export function normalizeTheme(value: string | null): ThemeId {
+  if (value === 'dark' || value === 'ink') return 'dark';
+  return 'light';
+}
+
 export function isThemeId(value: string | null): value is ThemeId {
-  return value === 'harbor' || value === 'forest' || value === 'ink';
+  return value === 'light' || value === 'dark';
 }

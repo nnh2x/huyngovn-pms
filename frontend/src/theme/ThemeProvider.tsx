@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { App as AntApp, ConfigProvider } from 'antd';
 import { useI18n } from '../i18n/LocaleProvider';
 import { antdTheme } from './antd-theme';
-import { isThemeId, PALETTES, THEME_STORAGE_KEY, type ThemeId } from './palettes';
+import { normalizeTheme, PALETTES, THEME_STORAGE_KEY, type ThemeId } from './palettes';
 
 type ThemeContextValue = {
   themeId: ThemeId;
@@ -14,11 +14,11 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function readStoredTheme(): ThemeId {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    if (isThemeId(stored)) return stored;
+    return normalizeTheme(stored);
   } catch {
     /* private mode */
   }
-  return 'harbor';
+  return 'light';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

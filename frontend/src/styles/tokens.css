@@ -1,41 +1,47 @@
 :root,
-[data-theme='harbor'] {
-  --color-primary: #0e4d6c;
-  --color-primary-hover: #0a3d56;
-  --sidebar-bg: #0e1726;
-  --sidebar-nav-active: #17304a;
-  --sidebar-accent: #7eb6d6;
-}
-
+[data-theme='light'],
+[data-theme='harbor'],
 [data-theme='forest'] {
-  --color-primary: #1f4b3a;
-  --color-primary-hover: #17382c;
-  --sidebar-bg: #12211c;
-  --sidebar-nav-active: #1e3a30;
-  --sidebar-accent: #8fcbb4;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --sidebar-bg: #101827;
+  --sidebar-nav-active: #1e293b;
+  --sidebar-accent: #93c5fd;
 }
 
+[data-theme='dark'],
 [data-theme='ink'] {
-  --color-primary: #1e3a5f;
-  --color-primary-hover: #162c49;
-  --sidebar-bg: #121826;
-  --sidebar-nav-active: #243044;
-  --sidebar-accent: #9bb4d6;
+  --color-primary: #2563eb;
+  --color-primary-hover: #3b82f6;
+  --sidebar-bg: #101827;
+  --sidebar-nav-active: #1e293b;
+  --sidebar-accent: #93c5fd;
+  --color-ink: #e2e8f0;
+  --color-ink-muted: #94a3b8;
+  --color-ink-subtle: #64748b;
+  --color-canvas: #0b1220;
+  --color-surface: #111827;
+  --color-surface-raised: #111827;
+  --color-border: #1e293b;
+  --color-border-strong: #334155;
+  --color-workspace-bg: #0b1220;
+  --table-header-bg: #0f172a;
+  color-scheme: dark;
 }
 
 :root {
   color-scheme: light;
 
-  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-ui: Inter, 'IBM Plex Sans', system-ui, sans-serif;
 
-  --color-ink: #121826;
-  --color-ink-muted: #5c6b80;
-  --color-ink-subtle: #8a94a6;
-  --color-canvas: #f3f5f8;
-  --color-surface: #f7f8fa;
+  --color-ink: #0f172a;
+  --color-ink-muted: #64748b;
+  --color-ink-subtle: #94a3b8;
+  --color-canvas: #f5f7fa;
+  --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-border: #e3e8ef;
-  --color-border-strong: #c5ced9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-on-primary: #ffffff;
 
   --color-success: #1f6b4d;
@@ -59,8 +65,8 @@
   --shadow-sm: 0 1px 2px rgb(18 24 38 / 5%);
   --shadow-md: 0 8px 24px rgb(18 24 38 / 8%);
 
-  --sidebar-width: 14.875rem;
-  --topbar-height: 3.25rem;
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
   --content-max: 72rem;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
 

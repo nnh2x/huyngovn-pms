@@ -990,6 +990,14 @@ function formatUpdated(iso: string): string {
   }
 }
 
+function tenantLabel(tenant: {
+  name?: string;
+  slug?: string;
+  id?: string;
+}): string {
+  return [tenant.name, tenant.slug, tenant.id].filter(Boolean).join(' · ');
+}
+
 export function MasterDataSuppliersPanel() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
 
@@ -1073,15 +1081,13 @@ export function MasterDataSuppliersPanel() {
     setError(null);
     try {
       if (drawer === 'create') {
-        const supplierTenantId = values.supplierTenantId?.trim();
         const supplierTaxId = values.supplierTaxId?.trim();
-        if (!supplierTenantId && !supplierTaxId) {
+        if (!supplierTaxId) {
           setError(t('suppliers.needId'));
           return;
         }
         await inviteBuyerSupplier({
-          supplierTenantId: supplierTenantId || undefined,
-          supplierTaxId: supplierTaxId || undefined,
+          supplierTaxId,
           categories,
         });
       } else if (editing) {
@@ -1120,13 +1126,15 @@ export function MasterDataSuppliersPanel() {
       render: (_, row) => (
         <div>
           <strong>{row.legalName || row.supplierTenantId}</strong>
-          {row.legalName ? (
-            <div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {row.supplierTenantId}
-              </Typography.Text>
-            </div>
-          ) : null}
+          <div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {tenantLabel({
+                name: row.supplierTenantName,
+                slug: row.supplierTenantSlug,
+                id: row.supplierTenantId,
+              })}
+            </Typography.Text>
+          </div>
         </div>
       ),
     },
@@ -1242,16 +1250,24 @@ export function MasterDataSuppliersPanel() {
         <Form form={form} layout="vertical" requiredMark>
           {drawer === 'create' ? (
             <>
-              <Form.Item name="supplierTenantId" label={t('suppliers.field.tenant')}>
-                <Input />
-              </Form.Item>
               <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
                 <Input />
               </Form.Item>
             </>
           ) : (
             <>
-              <Form.Item name="supplierTenantId" label={t('suppliers.field.tenant')}>
+              <Form.Item
+                name="supplierTenantId"
+                label={t('suppliers.field.tenant')}
+                extra={
+                  editing
+                    ? tenantLabel({
+                        name: editing?.supplierTenantName,
+                        slug: editing?.supplierTenantSlug,
+                      })
+                    : undefined
+                }
+              >
                 <Input disabled />
               </Form.Item>
               <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
