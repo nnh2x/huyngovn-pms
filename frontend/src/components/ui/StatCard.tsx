@@ -10,7 +10,7 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <Card className="ui-stat" bordered={false} size="small">
+    <Card className="ui-stat" variant="borderless" size="small">
       <Statistic title={label} value={value} />
       {hint ? (
         <Typography.Text type="secondary" className="ui-stat__hint">

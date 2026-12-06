@@ -2,10 +2,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
+import { baseApi } from '../api/baseApi';
+import { useAppDispatch } from '../store/hooks';
+import { setSessionContext } from '../store/sessionSlice';
 import type { AuthSession, PortalRole } from '../types/auth';
 
 const SESSION_KEY = 'pms.session';
@@ -31,15 +35,32 @@ function readStoredSession(): AuthSession | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const dispatch = useAppDispatch();
   const [session, setSessionState] = useState<AuthSession | null>(
     readStoredSession,
   );
 
   const setSession = useCallback((next: AuthSession | null) => {
-    setSessionState(next);
     if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     else sessionStorage.removeItem(SESSION_KEY);
-  }, []);
+    dispatch(baseApi.util.resetApiState());
+    dispatch(
+      setSessionContext({
+        tenantId: next?.tenantId ?? null,
+        portal: next?.portal ?? null,
+      }),
+    );
+    setSessionState(next);
+  }, [dispatch]);
+
+  useEffect(() => {
+    dispatch(
+      setSessionContext({
+        tenantId: session?.tenantId ?? null,
+        portal: session?.portal ?? null,
+      }),
+    );
+  }, [dispatch, session?.tenantId, session?.portal]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

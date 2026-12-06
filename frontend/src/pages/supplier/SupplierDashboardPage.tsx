@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Col, Row, Typography } from 'antd';
-import { listMyPurchaseOrders } from '../../api/purchase-orders';
-import { listSupplierInvitationInbox } from '../../api/sourcing-invitations';
-import { listMySupplierQuotations } from '../../api/supplier-quotations';
+import {
+  usePurchaseOrdersApi,
+} from '../../api/purchase-orders';
+import {
+  useSourcingInvitationsApi,
+} from '../../api/sourcing-invitations';
+import {
+  useSupplierQuotationsApi,
+} from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useI18n } from '../../i18n/LocaleProvider';
 
 export function SupplierDashboardPage() {
+  const { listSupplierInvitationInbox } = useSourcingInvitationsApi();
+  const { listMySupplierQuotations } = useSupplierQuotationsApi();
+  const { listMyPurchaseOrders } = usePurchaseOrdersApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [invitations, setInvitations] = useState(0);
@@ -21,9 +31,9 @@ export function SupplierDashboardPage() {
     void (async () => {
       try {
         const [inv, quotes, pos] = await Promise.all([
-          listSupplierInvitationInbox(session.token),
-          listMySupplierQuotations(session.token),
-          listMyPurchaseOrders(session.token),
+          listSupplierInvitationInbox(),
+          listMySupplierQuotations(),
+          listMyPurchaseOrders(),
         ]);
         setInvitations(inv.filter((r) => r.status === 'pending').length);
         setQuotations(quotes.length);

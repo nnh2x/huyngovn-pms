@@ -1,3 +1,10 @@
+import {
+  useBuyerSuppliersApi,
+  type BuyerSupplierLink,
+} from '../../api/buyer-suppliers';
+import {
+  useSourcingInvitationsApi,
+} from '../../api/sourcing-invitations';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -10,13 +17,10 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listBuyerSuppliers } from '../../api/buyer-suppliers';
-import {
-  inviteSuppliersToSourcingEvent,
-  listSourcingEventInvitations,
-} from '../../api/sourcing-invitations';
+
+
 import { Badge } from '../ui/Badge';
-import type { BuyerSupplierLink } from '../../api/buyer-suppliers';
+
 import type { SourcingEventInvitation } from '../../types/sourcing';
 
 type Props = {
@@ -26,6 +30,9 @@ type Props = {
 };
 
 export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
+  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } = useSourcingInvitationsApi();
+  const { listBuyerSuppliers } = useBuyerSuppliersApi();
+
   const [links, setLinks] = useState<BuyerSupplierLink[]>([]);
   const [invites, setInvites] = useState<SourcingEventInvitation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -36,8 +43,8 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     setLoading(true);
     try {
       const [supplierLinks, eventInvites] = await Promise.all([
-        listBuyerSuppliers(token),
-        listSourcingEventInvitations(token, eventId),
+        listBuyerSuppliers(),
+        listSourcingEventInvitations(eventId),
       ]);
       setLinks(supplierLinks.filter((l) => l.status === 'active'));
       setInvites(eventInvites);
@@ -79,7 +86,7 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     }
     setBusy(true);
     try {
-      await inviteSuppliersToSourcingEvent(token, eventId, ids);
+      await inviteSuppliersToSourcingEvent(eventId, ids);
       await load();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Invite failed');
@@ -124,7 +131,7 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const pendingLinks = links.filter((l) => !invitedLinkIds.has(l.id));
 
   return (
-    <Card bordered={false}>
+    <Card variant="borderless">
       <Typography.Title level={5} style={{ marginTop: 0 }}>
         Invitations
       </Typography.Title>

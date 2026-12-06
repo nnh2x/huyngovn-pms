@@ -1,14 +1,17 @@
+import {
+  useFiscalApi,
+} from '../../api/fiscal';
+import {
+  useBudgetReportsApi,
+  type BudgetReportLedgerEntry,
+  type BudgetReportRow,
+} from '../../api/budget-reports';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, DatePicker, Select, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-import { listFiscalYears } from '../../api/fiscal';
-import {
-  getBudgetReportLedger,
-  getBudgetReportSummary,
-  type BudgetReportLedgerEntry,
-  type BudgetReportRow,
-} from '../../api/budget-reports';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -32,6 +35,9 @@ function formatMoney(v: string): string {
 }
 
 export function BuyerBudgetPage() {
+  const { getBudgetReportSummary, getBudgetReportLedger } = useBudgetReportsApi();
+  const { listFiscalYears } = useFiscalApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('summary');
@@ -47,7 +53,7 @@ export function BuyerBudgetPage() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void listFiscalYears(session.token)
+    void listFiscalYears()
       .then((years) => {
         const opts = years.flatMap((y) =>
           y.periods.map((p) => ({
@@ -65,7 +71,7 @@ export function BuyerBudgetPage() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void getBudgetReportSummary(session.token, {
+    void getBudgetReportSummary({
       fiscalPeriodId: periodId || undefined,
     })
       .then(setSummary)
@@ -79,7 +85,7 @@ export function BuyerBudgetPage() {
     setLoading(true);
     try {
       setSummary(
-        await getBudgetReportSummary(session.token, {
+        await getBudgetReportSummary({
           fiscalPeriodId: periodId || undefined,
         }),
       );
@@ -95,7 +101,7 @@ export function BuyerBudgetPage() {
     setLoading(true);
     try {
       setLedger(
-        await getBudgetReportLedger(session.token, {
+        await getBudgetReportLedger({
           budgetAccountId: accountFilter || undefined,
           fiscalPeriodId: periodId || undefined,
           createdFrom: createdFrom || undefined,
@@ -272,7 +278,7 @@ export function BuyerBudgetPage() {
       ) : null}
 
       <Card
-        bordered={false}
+        variant="borderless"
         title={tab === 'summary' ? 'Budget accounts' : 'Ledger'}
       >
         {tab === 'summary' ? (

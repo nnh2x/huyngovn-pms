@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type CompanyProfile = {
   id: string;
@@ -11,40 +13,62 @@ export type CompanyProfile = {
   locale: string;
 };
 
-export function getCompanyProfile(token: string): Promise<CompanyProfile> {
-  return apiFetch('/company-profile/me', { token });
-}
+type CreateCompanyProfileBody = {
+  legalName: string;
+  taxId: string;
+  legalAddressLine1: string;
+  legalCity: string;
+  legalCountry?: string;
+};
 
-export function createCompanyProfile(
-  token: string,
-  body: {
-    legalName: string;
-    taxId: string;
-    legalAddressLine1: string;
-    legalCity: string;
-    legalCountry?: string;
-  },
-): Promise<CompanyProfile> {
-  return apiFetch('/company-profile', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+type UpdateCompanyProfileBody = Partial<
+  Pick<
+    CompanyProfile,
+    'legalName' | 'taxId' | 'legalAddressLine1' | 'legalCity' | 'legalCountry'
+  >
+>;
 
-export function updateCompanyProfile(
-  token: string,
-  id: string,
-  body: Partial<
-    Pick<
+const companyProfileApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getCompanyProfile: build.query<CompanyProfile, void>({
+      query: () => ({ url: '/company-profile/me' }),
+      providesTags: [{ type: 'CompanyProfile', id: 'ME' }],
+    }),
+    createCompanyProfile: build.mutation<CompanyProfile, CreateCompanyProfileBody>({
+      query: (body) => ({ url: '/company-profile', method: 'POST', body }),
+      invalidatesTags: [{ type: 'CompanyProfile', id: 'ME' }],
+    }),
+    updateCompanyProfile: build.mutation<
       CompanyProfile,
-      'legalName' | 'taxId' | 'legalAddressLine1' | 'legalCity' | 'legalCountry'
-    >
-  >,
-): Promise<CompanyProfile> {
-  return apiFetch(`/company-profile/${id}`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  });
+      { id: string; body: UpdateCompanyProfileBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/company-profile/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'CompanyProfile', id: 'ME' }],
+    }),
+  }),
+});
+
+export function useCompanyProfileApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      getCompanyProfile: () =>
+        settle(dispatch(companyProfileApi.endpoints.getCompanyProfile.initiate())),
+      createCompanyProfile: (body: CreateCompanyProfileBody) =>
+        settle(
+          dispatch(companyProfileApi.endpoints.createCompanyProfile.initiate(body)),
+        ),
+      updateCompanyProfile: (id: string, body: UpdateCompanyProfileBody) =>
+        settle(
+          dispatch(
+            companyProfileApi.endpoints.updateCompanyProfile.initiate({ id, body }),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

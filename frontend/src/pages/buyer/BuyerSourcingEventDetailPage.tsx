@@ -14,12 +14,7 @@ import {
 } from 'antd';
 import type { TableColumnsType, TabsProps } from 'antd';
 import {
-  getEvaluationResults,
-  getQuotationComparison,
-  getSourcingAward,
-  getSourcingEvent,
-  listPurchaseOrdersForSourcingEvent,
-  openSourcingQuotations,
+  useSourcingEventsApi,
 } from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
@@ -45,6 +40,8 @@ const TAB_KEYS = [
 type TabKey = (typeof TAB_KEYS)[number];
 
 export function BuyerSourcingEventDetailPage() {
+  const { getSourcingEvent, getQuotationComparison, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -66,19 +63,17 @@ export function BuyerSourcingEventDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const ev = await getSourcingEvent(session.token, id);
+      const ev = await getSourcingEvent(id);
       setEvent(ev);
       const [cmp, rank, aw] = await Promise.all([
-        getQuotationComparison(session.token, id).catch(() => null),
-        getEvaluationResults(session.token, id).catch(() => []),
-        getSourcingAward(session.token, id),
+        getQuotationComparison(id).catch(() => null),
+        getEvaluationResults(id).catch(() => []),
+        getSourcingAward(id),
       ]);
       setComparison(cmp);
       setResults(rank);
       setAward(aw);
-      const pos = await listPurchaseOrdersForSourcingEvent(
-        session.token,
-        id,
+      const pos = await listPurchaseOrdersForSourcingEvent(id,
       ).catch(() => []);
       setEventPos(pos);
     } catch (err) {
@@ -106,7 +101,7 @@ export function BuyerSourcingEventDetailPage() {
     setOpenBusy(true);
     setError(null);
     try {
-      await openSourcingQuotations(session.token, id);
+      await openSourcingQuotations(id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Open quotations failed');
@@ -182,7 +177,7 @@ export function BuyerSourcingEventDetailPage() {
 
   const overviewPanel = (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Card title="Event summary" size="small" bordered={false}>
+      <Card title="Event summary" size="small" variant="borderless">
         <Descriptions column={{ xs: 1, md: 2 }} size="small">
           <Descriptions.Item label="Type">
             {event.eventType.toUpperCase()}
@@ -196,7 +191,7 @@ export function BuyerSourcingEventDetailPage() {
           <Descriptions.Item label="Total">{event.totalAmount}</Descriptions.Item>
         </Descriptions>
       </Card>
-      <Card title="Lines" bordered={false}>
+      <Card title="Lines" variant="borderless">
         <Table
           rowKey="id"
           size="middle"
@@ -207,7 +202,7 @@ export function BuyerSourcingEventDetailPage() {
         />
       </Card>
       {eventPos.length > 0 ? (
-        <Card title="Purchase orders from this event" bordered={false}>
+        <Card title="Purchase orders from this event" variant="borderless">
           <Space direction="vertical">
             {eventPos.map((po) => (
               <Space key={po.id}>
@@ -224,7 +219,7 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const quotesPanel = (
-    <Card bordered={false}>
+    <Card variant="borderless">
       {!comparison?.quotationsOpenedAt ? (
         <Typography.Text type="secondary">
           Quotations not opened yet — comparison available after opening.
@@ -243,7 +238,7 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const evaluationPanel = (
-    <Card bordered={false}>
+    <Card variant="borderless">
       {results.length === 0 ? (
         <Typography.Text type="secondary">No scored quotations yet.</Typography.Text>
       ) : (

@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle, withQuery } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type BudgetAccount = {
   id: string;
@@ -7,31 +9,51 @@ export type BudgetAccount = {
   fiscalPeriodId: string;
 };
 
-export function listBudgetAccounts(
-  token: string,
-  fiscalPeriodId?: string,
-): Promise<BudgetAccount[]> {
-  const qs = fiscalPeriodId
-    ? `?fiscalPeriodId=${encodeURIComponent(fiscalPeriodId)}`
-    : '';
-  return apiFetch(`/budget-accounts${qs}`, { token });
-}
+type CreateBudgetAccountBody = {
+  fiscalPeriodId: string;
+  code: string;
+  name: string;
+  approvalThresholdAmount: string;
+  overspendPolicy: 'block' | 'warn' | 'allow_with_approval';
+  costCenterId?: string;
+  itemCategoryId?: string;
+};
 
-export function createBudgetAccount(
-  token: string,
-  body: {
-    fiscalPeriodId: string;
-    code: string;
-    name: string;
-    approvalThresholdAmount: string;
-    overspendPolicy: 'block' | 'warn' | 'allow_with_approval';
-    costCenterId?: string;
-    itemCategoryId?: string;
-  },
-): Promise<BudgetAccount> {
-  return apiFetch('/budget-accounts', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+const budgetAccountsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listBudgetAccounts: build.query<BudgetAccount[], string | undefined>({
+      query: (fiscalPeriodId) => ({
+        url: withQuery('/budget-accounts', { fiscalPeriodId }),
+      }),
+      providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+    }),
+    createBudgetAccount: build.mutation<BudgetAccount, CreateBudgetAccountBody>({
+      query: (body) => ({ url: '/budget-accounts', method: 'POST', body }),
+      invalidatesTags: [
+        { type: 'BudgetAccount', id: 'LIST' },
+        { type: 'BudgetReport', id: 'SUMMARY' },
+      ],
+    }),
+  }),
+});
+
+export function useBudgetAccountsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listBudgetAccounts: (fiscalPeriodId?: string) =>
+        settle(
+          dispatch(
+            budgetAccountsApi.endpoints.listBudgetAccounts.initiate(
+              fiscalPeriodId,
+            ),
+          ),
+        ),
+      createBudgetAccount: (body: CreateBudgetAccountBody) =>
+        settle(
+          dispatch(budgetAccountsApi.endpoints.createBudgetAccount.initiate(body)),
+        ),
+    }),
+    [dispatch],
+  );
 }

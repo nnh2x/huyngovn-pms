@@ -1,0 +1,46 @@
+import { useMemo } from 'react';
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import { http } from './client';
+import { useAppDispatch } from '../store/hooks';
+
+export type AuthTokenResult = {
+  accessToken: string;
+  tenantId?: string;
+};
+
+export type LoginBody = {
+  email: string;
+  password: string;
+};
+
+export type RegisterBody = {
+  email: string;
+  password: string;
+  role: string;
+  tenantId: string;
+};
+
+export const loginRequest = createAsyncThunk(
+  'auth/login',
+  async (body: LoginBody, { signal }) => {
+    return (await http.post<AuthTokenResult>('/auth/login', body, { signal })).data;
+  },
+);
+
+export const registerRequest = createAsyncThunk(
+  'auth/register',
+  async (body: RegisterBody, { signal }) => {
+    return (await http.post<AuthTokenResult>('/auth/register', body, { signal })).data;
+  },
+);
+
+export function useAuthApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      login: (body: LoginBody) => dispatch(loginRequest(body)).unwrap(),
+      register: (body: RegisterBody) => dispatch(registerRequest(body)).unwrap(),
+    }),
+    [dispatch],
+  );
+}

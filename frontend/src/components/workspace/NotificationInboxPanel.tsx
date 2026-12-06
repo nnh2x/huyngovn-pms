@@ -1,16 +1,17 @@
+import {
+  useNotificationsApi,
+  type InAppNotification,
+} from '../../api/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, List, Space, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
-import {
-  listNotificationInbox,
-  markNotificationRead,
-  processNotificationOutbox,
-  type InAppNotification,
-} from '../../api/notifications';
+
 import './workspace.css';
 
 export function NotificationInboxPanel() {
+  const { listNotificationInbox, markNotificationRead, processNotificationOutbox } = useNotificationsApi();
+
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<InAppNotification[]>([]);
@@ -26,7 +27,7 @@ export function NotificationInboxPanel() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listNotificationInbox(session.token, {
+      const res = await listNotificationInbox({
         page: 1,
         limit: 20,
       });
@@ -40,7 +41,7 @@ export function NotificationInboxPanel() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void listNotificationInbox(session.token, { page: 1, limit: 20 })
+    void listNotificationInbox({ page: 1, limit: 20 })
       .then((res) => setRows(res.data))
       .catch(() => {
         /* badge optional */
@@ -66,7 +67,7 @@ export function NotificationInboxPanel() {
   async function onMarkRead(id: string): Promise<void> {
     if (!session?.token) return;
     try {
-      const updated = await markNotificationRead(session.token, id);
+      const updated = await markNotificationRead(id);
       setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Mark read failed');
@@ -78,7 +79,7 @@ export function NotificationInboxPanel() {
     setSyncing(true);
     setError(null);
     try {
-      await processNotificationOutbox(session.token);
+      await processNotificationOutbox();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Outbox sync failed');

@@ -122,7 +122,7 @@ export function FormWorkspace({
         actions={actions}
       />
       {alert}
-      <Card bordered={false}>{children}</Card>
+      <Card variant="borderless">{children}</Card>
     </div>
   );
 }

@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type FiscalPeriod = {
   id: string;
@@ -15,17 +17,30 @@ export type FiscalYear = {
   periods: FiscalPeriod[];
 };
 
-export function listFiscalYears(token: string): Promise<FiscalYear[]> {
-  return apiFetch('/fiscal/years', { token });
-}
+type CreateFiscalYearBody = { code: string; startsOn: string; endsOn: string };
 
-export function createFiscalYear(
-  token: string,
-  body: { code: string; startsOn: string; endsOn: string },
-): Promise<FiscalYear> {
-  return apiFetch('/fiscal/years', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+const fiscalApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listFiscalYears: build.query<FiscalYear[], void>({
+      query: () => ({ url: '/fiscal/years' }),
+      providesTags: [{ type: 'FiscalYear', id: 'LIST' }],
+    }),
+    createFiscalYear: build.mutation<FiscalYear, CreateFiscalYearBody>({
+      query: (body) => ({ url: '/fiscal/years', method: 'POST', body }),
+      invalidatesTags: [{ type: 'FiscalYear', id: 'LIST' }],
+    }),
+  }),
+});
+
+export function useFiscalApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listFiscalYears: () =>
+        settle(dispatch(fiscalApi.endpoints.listFiscalYears.initiate())),
+      createFiscalYear: (body: CreateFiscalYearBody) =>
+        settle(dispatch(fiscalApi.endpoints.createFiscalYear.initiate(body))),
+    }),
+    [dispatch],
+  );
 }

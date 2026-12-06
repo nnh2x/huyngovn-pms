@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type BuyerSupplierLink = {
   id: string;
@@ -12,45 +14,79 @@ export type BuyerSupplierLink = {
   updatedAt: string;
 };
 
-export function listBuyerSuppliers(token: string): Promise<BuyerSupplierLink[]> {
-  return apiFetch('/buyer-suppliers/me/buyer', { token });
-}
+type InviteBuyerSupplierBody = {
+  supplierTenantId?: string;
+  supplierTaxId?: string;
+  categories?: string[];
+};
 
-export function inviteBuyerSupplier(
-  token: string,
-  body: {
-    supplierTenantId?: string;
-    supplierTaxId?: string;
-    categories?: string[];
-  },
-): Promise<BuyerSupplierLink> {
-  return apiFetch('/buyer-suppliers/invite', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+const buyerSuppliersApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listBuyerSuppliers: build.query<BuyerSupplierLink[], void>({
+      query: () => ({ url: '/buyer-suppliers/me/buyer' }),
+      providesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+    }),
+    inviteBuyerSupplier: build.mutation<BuyerSupplierLink, InviteBuyerSupplierBody>({
+      query: (body) => ({ url: '/buyer-suppliers/invite', method: 'POST', body }),
+      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+    }),
+    updateBuyerSupplierCategories: build.mutation<
+      BuyerSupplierLink,
+      { linkId: string; categories: string[] }
+    >({
+      query: ({ linkId, categories }) => ({
+        url: `/buyer-suppliers/${linkId}/categories`,
+        method: 'PATCH',
+        body: { categories },
+      }),
+      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+    }),
+    updateBuyerSupplierStatus: build.mutation<
+      BuyerSupplierLink,
+      { linkId: string; action: 'suspend' | 'activate' | 'blacklist' }
+    >({
+      query: ({ linkId, action }) => ({
+        url: `/buyer-suppliers/${linkId}/status`,
+        method: 'PATCH',
+        body: { action },
+      }),
+      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+    }),
+  }),
+});
 
-export function updateBuyerSupplierCategories(
-  token: string,
-  linkId: string,
-  categories: string[],
-): Promise<BuyerSupplierLink> {
-  return apiFetch(`/buyer-suppliers/${linkId}/categories`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify({ categories }),
-  });
-}
-
-export function updateBuyerSupplierStatus(
-  token: string,
-  linkId: string,
-  action: 'suspend' | 'activate' | 'blacklist',
-): Promise<BuyerSupplierLink> {
-  return apiFetch(`/buyer-suppliers/${linkId}/status`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify({ action }),
-  });
+export function useBuyerSuppliersApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listBuyerSuppliers: () =>
+        settle(dispatch(buyerSuppliersApi.endpoints.listBuyerSuppliers.initiate())),
+      inviteBuyerSupplier: (body: InviteBuyerSupplierBody) =>
+        settle(
+          dispatch(buyerSuppliersApi.endpoints.inviteBuyerSupplier.initiate(body)),
+        ),
+      updateBuyerSupplierCategories: (linkId: string, categories: string[]) =>
+        settle(
+          dispatch(
+            buyerSuppliersApi.endpoints.updateBuyerSupplierCategories.initiate({
+              linkId,
+              categories,
+            }),
+          ),
+        ),
+      updateBuyerSupplierStatus: (
+        linkId: string,
+        action: 'suspend' | 'activate' | 'blacklist',
+      ) =>
+        settle(
+          dispatch(
+            buyerSuppliersApi.endpoints.updateBuyerSupplierStatus.initiate({
+              linkId,
+              action,
+            }),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

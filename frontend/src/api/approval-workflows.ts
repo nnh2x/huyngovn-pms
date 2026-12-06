@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type ApprovalWorkflowRow = {
   id: string;
@@ -21,74 +23,117 @@ const DOC_TYPES = [
 
 export type ApprovalDocumentType = (typeof DOC_TYPES)[number];
 
-export function listApprovalWorkflows(token: string): Promise<ApprovalWorkflowRow[]> {
-  return apiFetch('/approval-workflows', { token });
-}
-
-export function createApprovalWorkflow(
-  token: string,
-  body: {
-    documentType: ApprovalDocumentType;
-    name: string;
-    steps: { stepIndex: number; approverRole: string }[];
-    orgUnitId?: string;
-    costCenterId?: string;
-    minAmount?: string;
-    maxAmount?: string;
-  },
-): Promise<ApprovalWorkflowRow> {
-  return apiFetch('/approval-workflows', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
-
-export function activateApprovalWorkflow(
-  token: string,
-  id: string,
-): Promise<ApprovalWorkflowRow> {
-  return apiFetch(`/approval-workflows/${id}/activate`, {
-    token,
-    method: 'POST',
-  });
-}
-
 export type ApprovalWorkflowDetail = ApprovalWorkflowRow & {
   steps: { stepIndex: number; approverRole: string }[];
 };
 
-export function getApprovalWorkflow(
-  token: string,
-  id: string,
-): Promise<ApprovalWorkflowDetail> {
-  return apiFetch(`/approval-workflows/${id}`, { token });
-}
+type CreateApprovalWorkflowBody = {
+  documentType: ApprovalDocumentType;
+  name: string;
+  steps: { stepIndex: number; approverRole: string }[];
+  orgUnitId?: string;
+  costCenterId?: string;
+  minAmount?: string;
+  maxAmount?: string;
+};
 
-export function newVersionApprovalWorkflow(
-  token: string,
-  id: string,
-): Promise<ApprovalWorkflowDetail> {
-  return apiFetch(`/approval-workflows/${id}/new-version`, {
-    token,
-    method: 'POST',
-  });
-}
+type MatchApprovalWorkflowBody = {
+  documentType: ApprovalDocumentType;
+  amount: string;
+  orgUnitId?: string;
+  costCenterId?: string;
+};
 
-export function matchApprovalWorkflow(
-  token: string,
-  body: {
-    documentType: ApprovalDocumentType;
-    amount: string;
-    orgUnitId?: string;
-    costCenterId?: string;
-  },
-): Promise<ApprovalWorkflowDetail | null> {
-  return apiFetch('/approval-workflows/match', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+const approvalWorkflowsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listApprovalWorkflows: build.query<ApprovalWorkflowRow[], void>({
+      query: () => ({ url: '/approval-workflows' }),
+      providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+    }),
+    getApprovalWorkflow: build.query<ApprovalWorkflowDetail, string>({
+      query: (id) => ({ url: `/approval-workflows/${id}` }),
+      providesTags: (_result, _error, id) => [{ type: 'ApprovalWorkflow', id }],
+    }),
+    createApprovalWorkflow: build.mutation<
+      ApprovalWorkflowRow,
+      CreateApprovalWorkflowBody
+    >({
+      query: (body) => ({ url: '/approval-workflows', method: 'POST', body }),
+      invalidatesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+    }),
+    activateApprovalWorkflow: build.mutation<ApprovalWorkflowRow, string>({
+      query: (id) => ({
+        url: `/approval-workflows/${id}/activate`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'ApprovalWorkflow', id: 'LIST' },
+        { type: 'ApprovalWorkflow', id },
+      ],
+    }),
+    newVersionApprovalWorkflow: build.mutation<ApprovalWorkflowDetail, string>({
+      query: (id) => ({
+        url: `/approval-workflows/${id}/new-version`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+    }),
+    matchApprovalWorkflow: build.mutation<
+      ApprovalWorkflowDetail | null,
+      MatchApprovalWorkflowBody
+    >({
+      query: (body) => ({
+        url: '/approval-workflows/match',
+        method: 'POST',
+        body,
+      }),
+    }),
+  }),
+});
 
 export { DOC_TYPES as APPROVAL_DOCUMENT_TYPES };
+
+export function useApprovalWorkflowsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listApprovalWorkflows: () =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.listApprovalWorkflows.initiate(),
+          ),
+        ),
+      createApprovalWorkflow: (body: CreateApprovalWorkflowBody) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.createApprovalWorkflow.initiate(body),
+          ),
+        ),
+      activateApprovalWorkflow: (id: string) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.activateApprovalWorkflow.initiate(id),
+          ),
+        ),
+      getApprovalWorkflow: (id: string) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.getApprovalWorkflow.initiate(id),
+          ),
+        ),
+      newVersionApprovalWorkflow: (id: string) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.newVersionApprovalWorkflow.initiate(id),
+          ),
+        ),
+      matchApprovalWorkflow: (body: MatchApprovalWorkflowBody) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.matchApprovalWorkflow.initiate(body),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
+}

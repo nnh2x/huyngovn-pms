@@ -9,7 +9,9 @@ import {
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listSourcingEvents } from '../../api/sourcing-events';
+import {
+  useSourcingEventsApi,
+} from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -30,6 +32,8 @@ function formatDate(iso: string): string {
 }
 
 export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
+  const { listSourcingEvents } = useSourcingEventsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
@@ -53,7 +57,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       let pageNo = 1;
       let total = 0;
       do {
-        const res = await listSourcingEvents(session.token, {
+        const res = await listSourcingEvents({
           page: pageNo,
           limit: 100,
         });
@@ -155,7 +159,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
         }
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear

@@ -1,3 +1,6 @@
+import {
+  useProcurementDashboardApi,
+} from '../../api/procurement-dashboard';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -10,7 +13,7 @@ import {
   Row,
   Typography,
 } from 'antd';
-import { getProcurementDashboard } from '../../api/procurement-dashboard';
+
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -35,6 +38,8 @@ const OVERVIEW_TABS = [
 ] as const;
 
 export function BuyerDashboardPage() {
+  const { getProcurementDashboard } = useProcurementDashboardApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
@@ -46,7 +51,7 @@ export function BuyerDashboardPage() {
     if (!session?.token) return;
     void (async () => {
       try {
-        const data = await getProcurementDashboard(session.token);
+        const data = await getProcurementDashboard();
         setDash(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Dashboard failed');
@@ -131,7 +136,7 @@ export function BuyerDashboardPage() {
 
       {activeTab === 'overview' ? (
         <div className="dash-panels">
-          <Card title={t('dash.pipeline')} bordered={false}>
+          <Card title={t('dash.pipeline')} variant="borderless">
             <div className="dash-metrics">
               {pipeline.map((s) => (
                 <div className="dash-metric" key={s.id}>
@@ -141,7 +146,7 @@ export function BuyerDashboardPage() {
               ))}
             </div>
           </Card>
-          <Card title={t('dash.spend')} bordered={false}>
+          <Card title={t('dash.spend')} variant="borderless">
             {dash && dash.spend.bySupplier.length > 0 ? (
               <List
                 dataSource={dash.spend.bySupplier.slice(0, 5)}
@@ -162,7 +167,7 @@ export function BuyerDashboardPage() {
           </Card>
         </div>
       ) : (
-        <Card bordered={false} style={{ marginTop: 16 }}>
+        <Card variant="borderless" style={{ marginTop: 16 }}>
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={

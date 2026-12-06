@@ -1,3 +1,9 @@
+import {
+  useItemsApi,
+} from '../../api/items';
+import {
+  usePurchaseRequisitionsApi,
+} from '../../api/purchase-requisitions';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -11,11 +17,8 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listItems } from '../../api/items';
-import {
-  getPurchaseRequisition,
-  submitPurchaseRequisition,
-} from '../../api/purchase-requisitions';
+
+
 import type { ItemMaster } from '../../types/item';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -36,6 +39,9 @@ function formatMoney(v: string): string {
 type LineRow = PurchaseRequisitionDetail['lines'][number];
 
 export function BuyerPurchaseRequisitionDetailPage() {
+  const { getPurchaseRequisition, submitPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { listItems } = useItemsApi();
+
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
   const { t } = useI18n();
@@ -47,7 +53,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void listItems(session.token)
+    void listItems()
       .then(setCatalog)
       .catch(() => setCatalog([]));
   }, [session?.token]);
@@ -58,7 +64,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       setLoading(true);
       setError(null);
       try {
-        const row = await getPurchaseRequisition(session.token, id);
+        const row = await getPurchaseRequisition(id);
         setPr(row);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Load failed');
@@ -108,7 +114,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
     setSubmitBusy(true);
     setError(null);
     try {
-      const updated = await submitPurchaseRequisition(session.token, id);
+      const updated = await submitPurchaseRequisition(id);
       setPr(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
@@ -159,7 +165,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       description={pr.title ?? t('pr.detailDesc')}
       actions={<StatusTag status={pr.status} />}
       summary={
-        <Card title={t('pr.summary')} size="small" bordered={false}>
+        <Card title={t('pr.summary')} size="small" variant="borderless">
           <Descriptions column={{ xs: 1, md: 2 }} size="small">
             <Descriptions.Item label="Trạng thái">
               <StatusTag status={pr.status} />
@@ -185,7 +191,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       }
       aside={
         pr.status === 'draft' ? (
-          <Card title={t('pr.submitCard')} size="small" bordered={false}>
+          <Card title={t('pr.submitCard')} size="small" variant="borderless">
             <Typography.Paragraph type="secondary">
               {t('pr.submitBody')}
             </Typography.Paragraph>
@@ -197,7 +203,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       }
     >
       {error ? <Alert type="error" message={error} showIcon /> : null}
-      <Card title={t('pr.lineItems')} bordered={false}>
+      <Card title={t('pr.lineItems')} variant="borderless">
         <Table
           rowKey="id"
           size="middle"

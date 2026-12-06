@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
 import type { Paginated } from '../types/purchase-requisition';
 import type { PurchaseOrderListItem } from '../types/purchase-order';
 import type {
@@ -10,53 +10,10 @@ import type {
   SourcingEventDetail,
   SourcingEventListItem,
 } from '../types/sourcing';
+import { baseApi, settle, withQuery } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
-export function listSourcingEvents(
-  token: string,
-  params: { page?: number; limit?: number } = {},
-): Promise<Paginated<SourcingEventListItem>> {
-  const search = new URLSearchParams();
-  if (params.page) search.set('page', String(params.page));
-  if (params.limit) search.set('limit', String(params.limit));
-  const qs = search.toString();
-  return apiFetch(`/sourcing-events${qs ? `?${qs}` : ''}`, { token });
-}
-
-export function getSourcingEvent(
-  token: string,
-  id: string,
-): Promise<SourcingEventDetail> {
-  return apiFetch(`/sourcing-events/${id}`, { token });
-}
-
-export function getQuotationComparison(
-  token: string,
-  eventId: string,
-): Promise<QuotationComparison> {
-  return apiFetch(`/sourcing-events/${eventId}/quotation-comparison`, { token });
-}
-
-export function getEvaluationResults(
-  token: string,
-  eventId: string,
-): Promise<SourcingEvaluationResult[]> {
-  return apiFetch(`/sourcing-events/${eventId}/evaluation-results`, { token });
-}
-
-export function getSourcingAward(
-  token: string,
-  eventId: string,
-): Promise<SourcingAward> {
-  return apiFetch(`/sourcing-events/${eventId}/award`, { token });
-}
-
-export function listEligiblePrLines(
-  token: string,
-  purchaseRequisitionId: string,
-): Promise<EligiblePrLine[]> {
-  const qs = new URLSearchParams({ purchaseRequisitionId });
-  return apiFetch(`/sourcing-events/eligible-lines?${qs}`, { token });
-}
+type PageParams = { page?: number; limit?: number };
 
 export type CreateSourcingEventBody = {
   eventType: 'rfq' | 'rfp';
@@ -68,72 +25,208 @@ export type CreateSourcingEventBody = {
   lines: { purchaseRequisitionLineId: string; amount: string }[];
 };
 
-export function createSourcingEvent(
-  token: string,
-  body: CreateSourcingEventBody,
-): Promise<SourcingEventDetail> {
-  return apiFetch('/sourcing-events', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
-
-export function upsertSourcingAward(
-  token: string,
-  eventId: string,
-  allocations: SourcingAwardAllocation[],
-): Promise<SourcingAward> {
-  return apiFetch(`/sourcing-events/${eventId}/award`, {
-    token,
-    method: 'PUT',
-    body: JSON.stringify({ allocations }),
-  });
-}
-
-export function approveSourcingAward(
-  token: string,
-  eventId: string,
-  idempotencyKey: string,
-): Promise<SourcingAward> {
-  return apiFetch(`/sourcing-events/${eventId}/award/approve`, {
-    token,
-    method: 'POST',
-    body: JSON.stringify({ idempotencyKey }),
-  });
-}
-
-export function openSourcingQuotations(
-  token: string,
-  eventId: string,
-): Promise<SourcingEventDetail> {
-  return apiFetch(`/sourcing-events/${eventId}/open-quotations`, {
-    token,
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
-}
-
 export type CreatePosFromAwardResult = {
   generationId: string;
   purchaseOrders: PurchaseOrderListItem[];
 };
 
-export function createPurchaseOrdersFromAward(
-  token: string,
-  eventId: string,
-  body: { idempotencyKey: string; paymentTerms?: string },
-): Promise<CreatePosFromAwardResult> {
-  return apiFetch(`/sourcing-events/${eventId}/purchase-orders`, {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+const eventTags = (eventId: string) => [
+  { type: 'SourcingEvent' as const, id: 'LIST' },
+  { type: 'SourcingEvent' as const, id: eventId },
+  { type: 'SourcingEvent' as const, id: `${eventId}:comparison` },
+  { type: 'SourcingEvent' as const, id: `${eventId}:evaluation` },
+  { type: 'SourcingEvent' as const, id: `${eventId}:award` },
+  { type: 'SourcingEvent' as const, id: `${eventId}:orders` },
+  { type: 'ProcurementDashboard' as const, id: 'CURRENT' },
+];
 
-export function listPurchaseOrdersForSourcingEvent(
-  token: string,
-  eventId: string,
-): Promise<PurchaseOrderListItem[]> {
-  return apiFetch(`/sourcing-events/${eventId}/purchase-orders`, { token });
+const sourcingEventsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listSourcingEvents: build.query<Paginated<SourcingEventListItem>, PageParams>({
+      query: (params) => ({ url: withQuery('/sourcing-events', params) }),
+      providesTags: [{ type: 'SourcingEvent', id: 'LIST' }],
+    }),
+    getSourcingEvent: build.query<SourcingEventDetail, string>({
+      query: (id) => ({ url: `/sourcing-events/${id}` }),
+      providesTags: (_result, _error, id) => [{ type: 'SourcingEvent', id }],
+    }),
+    getQuotationComparison: build.query<QuotationComparison, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/quotation-comparison`,
+      }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:comparison` },
+      ],
+    }),
+    getEvaluationResults: build.query<SourcingEvaluationResult[], string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/evaluation-results`,
+      }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:evaluation` },
+      ],
+    }),
+    getSourcingAward: build.query<SourcingAward, string>({
+      query: (eventId) => ({ url: `/sourcing-events/${eventId}/award` }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:award` },
+      ],
+    }),
+    listEligiblePrLines: build.query<EligiblePrLine[], string>({
+      query: (purchaseRequisitionId) => ({
+        url: withQuery('/sourcing-events/eligible-lines', {
+          purchaseRequisitionId,
+        }),
+      }),
+      providesTags: (_result, _error, purchaseRequisitionId) => [
+        { type: 'PurchaseRequisition', id: purchaseRequisitionId },
+      ],
+    }),
+    createSourcingEvent: build.mutation<SourcingEventDetail, CreateSourcingEventBody>({
+      query: (body) => ({ url: '/sourcing-events', method: 'POST', body }),
+      invalidatesTags: [
+        { type: 'SourcingEvent', id: 'LIST' },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+      ],
+    }),
+    upsertSourcingAward: build.mutation<
+      SourcingAward,
+      { eventId: string; allocations: SourcingAwardAllocation[] }
+    >({
+      query: ({ eventId, allocations }) => ({
+        url: `/sourcing-events/${eventId}/award`,
+        method: 'PUT',
+        body: { allocations },
+      }),
+      invalidatesTags: (_result, _error, { eventId }) => eventTags(eventId),
+    }),
+    approveSourcingAward: build.mutation<
+      SourcingAward,
+      { eventId: string; idempotencyKey: string }
+    >({
+      query: ({ eventId, idempotencyKey }) => ({
+        url: `/sourcing-events/${eventId}/award/approve`,
+        method: 'POST',
+        body: { idempotencyKey },
+      }),
+      invalidatesTags: (_result, _error, { eventId }) => eventTags(eventId),
+    }),
+    openSourcingQuotations: build.mutation<SourcingEventDetail, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/open-quotations`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: (_result, _error, eventId) => eventTags(eventId),
+    }),
+    createPurchaseOrdersFromAward: build.mutation<
+      CreatePosFromAwardResult,
+      { eventId: string; body: { idempotencyKey: string; paymentTerms?: string } }
+    >({
+      query: ({ eventId, body }) => ({
+        url: `/sourcing-events/${eventId}/purchase-orders`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { eventId }) => [
+        ...eventTags(eventId),
+        { type: 'PurchaseOrder', id: 'LIST' },
+      ],
+    }),
+    listPurchaseOrdersForSourcingEvent: build.query<PurchaseOrderListItem[], string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/purchase-orders`,
+      }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:orders` },
+      ],
+    }),
+  }),
+});
+
+export function useSourcingEventsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listSourcingEvents: (params: PageParams = {}) =>
+        settle(
+          dispatch(sourcingEventsApi.endpoints.listSourcingEvents.initiate(params)),
+        ),
+      getSourcingEvent: (id: string) =>
+        settle(dispatch(sourcingEventsApi.endpoints.getSourcingEvent.initiate(id))),
+      getQuotationComparison: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getQuotationComparison.initiate(eventId),
+          ),
+        ),
+      getEvaluationResults: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getEvaluationResults.initiate(eventId),
+          ),
+        ),
+      getSourcingAward: (eventId: string) =>
+        settle(
+          dispatch(sourcingEventsApi.endpoints.getSourcingAward.initiate(eventId)),
+        ),
+      listEligiblePrLines: (purchaseRequisitionId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.listEligiblePrLines.initiate(
+              purchaseRequisitionId,
+            ),
+          ),
+        ),
+      createSourcingEvent: (body: CreateSourcingEventBody) =>
+        settle(
+          dispatch(sourcingEventsApi.endpoints.createSourcingEvent.initiate(body)),
+        ),
+      upsertSourcingAward: (eventId: string, allocations: SourcingAwardAllocation[]) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.upsertSourcingAward.initiate({
+              eventId,
+              allocations,
+            }),
+          ),
+        ),
+      approveSourcingAward: (eventId: string, idempotencyKey: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.approveSourcingAward.initiate({
+              eventId,
+              idempotencyKey,
+            }),
+          ),
+        ),
+      openSourcingQuotations: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.openSourcingQuotations.initiate(eventId),
+          ),
+        ),
+      createPurchaseOrdersFromAward: (
+        eventId: string,
+        body: { idempotencyKey: string; paymentTerms?: string },
+      ) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.createPurchaseOrdersFromAward.initiate({
+              eventId,
+              body,
+            }),
+          ),
+        ),
+      listPurchaseOrdersForSourcingEvent: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.listPurchaseOrdersForSourcingEvent.initiate(
+              eventId,
+            ),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listSourcingEvents } from '../../api/sourcing-events';
+import {
+  useSourcingEventsApi,
+} from '../../api/sourcing-events';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -21,6 +23,8 @@ export function BuyerSourcingHubPage({
   description,
   defaultTab,
 }: Props) {
+  const { listSourcingEvents } = useSourcingEventsApi();
+
   const { session } = useAuth();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
   const [page, setPage] = useState(1);
@@ -32,7 +36,7 @@ export function BuyerSourcingHubPage({
     if (!session?.token) return;
     setLoading(true);
     try {
-      const res = await listSourcingEvents(session.token, { limit: 50 });
+      const res = await listSourcingEvents({ limit: 50 });
       setRows(res.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
@@ -79,7 +83,7 @@ export function BuyerSourcingHubPage({
     <div className="ws-list">
       <PageHeader kicker={kicker} title={title} description={description} />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         {error ? (
           <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
         ) : null}

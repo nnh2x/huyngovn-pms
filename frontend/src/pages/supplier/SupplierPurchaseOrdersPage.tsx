@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listMyPurchaseOrders } from '../../api/purchase-orders';
+import {
+  usePurchaseOrdersApi,
+} from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -21,6 +23,8 @@ function formatMoney(v: string, currency: string): string {
 }
 
 export function SupplierPurchaseOrdersPage() {
+  const { listMyPurchaseOrders } = usePurchaseOrdersApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
@@ -32,7 +36,7 @@ export function SupplierPurchaseOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await listMyPurchaseOrders(session.token));
+      setRows(await listMyPurchaseOrders());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
       setRows([]);
@@ -87,7 +91,7 @@ export function SupplierPurchaseOrdersPage() {
         description={t('supplierPo.desc')}
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Button onClick={() => void load()}>Refresh</Button>
         </FilterBar>

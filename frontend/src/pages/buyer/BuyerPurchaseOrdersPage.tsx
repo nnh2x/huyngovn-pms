@@ -1,3 +1,6 @@
+import {
+  usePurchaseOrdersApi,
+} from '../../api/purchase-orders';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -10,7 +13,7 @@ import {
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listPurchaseOrders } from '../../api/purchase-orders';
+
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -35,6 +38,8 @@ function formatMoney(v: string, currency: string): string {
 }
 
 export function BuyerPurchaseOrdersPage() {
+  const { listPurchaseOrders } = usePurchaseOrdersApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
@@ -52,7 +57,7 @@ export function BuyerPurchaseOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listPurchaseOrders(session.token, {
+      const res = await listPurchaseOrders({
         page,
         limit: pageSize,
       });
@@ -146,7 +151,7 @@ export function BuyerPurchaseOrdersPage() {
         style={{ marginBottom: 16 }}
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear

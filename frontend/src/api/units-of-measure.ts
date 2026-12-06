@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type UnitOfMeasure = {
   id: string;
@@ -8,33 +10,6 @@ export type UnitOfMeasure = {
   status: string;
 };
 
-export function listUnitsOfMeasure(token: string): Promise<UnitOfMeasure[]> {
-  return apiFetch('/units-of-measure', { token });
-}
-
-export function createUnitOfMeasure(
-  token: string,
-  body: { code: string; name: string; decimalPrecision?: number },
-): Promise<UnitOfMeasure> {
-  return apiFetch('/units-of-measure', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
-
-export function updateUnitOfMeasure(
-  token: string,
-  id: string,
-  body: { name?: string; status?: 'active' | 'inactive' },
-): Promise<UnitOfMeasure> {
-  return apiFetch(`/units-of-measure/${id}`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  });
-}
-
 export type UomConversion = {
   id: string;
   fromUomId: string;
@@ -42,17 +17,69 @@ export type UomConversion = {
   factor: string;
 };
 
-export function listUomConversions(token: string): Promise<UomConversion[]> {
-  return apiFetch('/units-of-measure/conversions', { token });
-}
+type CreateUomBody = { code: string; name: string; decimalPrecision?: number };
+type UpdateUomBody = { name?: string; status?: 'active' | 'inactive' };
+type CreateConversionBody = { fromUomId: string; toUomId: string; factor: number };
 
-export function createUomConversion(
-  token: string,
-  body: { fromUomId: string; toUomId: string; factor: number },
-): Promise<UomConversion> {
-  return apiFetch('/units-of-measure/conversions', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+const unitsOfMeasureApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listUnitsOfMeasure: build.query<UnitOfMeasure[], void>({
+      query: () => ({ url: '/units-of-measure' }),
+      providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+    }),
+    createUnitOfMeasure: build.mutation<UnitOfMeasure, CreateUomBody>({
+      query: (body) => ({ url: '/units-of-measure', method: 'POST', body }),
+      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+    }),
+    updateUnitOfMeasure: build.mutation<
+      UnitOfMeasure,
+      { id: string; body: UpdateUomBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/units-of-measure/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+    }),
+    listUomConversions: build.query<UomConversion[], void>({
+      query: () => ({ url: '/units-of-measure/conversions' }),
+      providesTags: [{ type: 'UomConversion', id: 'LIST' }],
+    }),
+    createUomConversion: build.mutation<UomConversion, CreateConversionBody>({
+      query: (body) => ({
+        url: '/units-of-measure/conversions',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'UomConversion', id: 'LIST' }],
+    }),
+  }),
+});
+
+export function useUnitsOfMeasureApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listUnitsOfMeasure: () =>
+        settle(dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasure.initiate())),
+      createUnitOfMeasure: (body: CreateUomBody) =>
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.createUnitOfMeasure.initiate(body)),
+        ),
+      updateUnitOfMeasure: (id: string, body: UpdateUomBody) =>
+        settle(
+          dispatch(
+            unitsOfMeasureApi.endpoints.updateUnitOfMeasure.initiate({ id, body }),
+          ),
+        ),
+      listUomConversions: () =>
+        settle(dispatch(unitsOfMeasureApi.endpoints.listUomConversions.initiate())),
+      createUomConversion: (body: CreateConversionBody) =>
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.createUomConversion.initiate(body)),
+        ),
+    }),
+    [dispatch],
+  );
 }

@@ -1,3 +1,9 @@
+import {
+  useDeliveryLocationsApi,
+} from '../../api/delivery-locations';
+import {
+  usePurchaseOrdersApi,
+} from '../../api/purchase-orders';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -10,18 +16,17 @@ import {
   Skeleton,
   Typography,
 } from 'antd';
-import { listActiveDeliveryLocations } from '../../api/delivery-locations';
-import {
-  createPoGoodsReceipt,
-  getPurchaseOrder,
-  listPurchaseOrders,
-} from '../../api/purchase-orders';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import { useI18n } from '../../i18n/LocaleProvider';
 
 export function BuyerCreateGrnPage() {
+  const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
+  const { listPurchaseOrders, getPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -41,8 +46,8 @@ export function BuyerCreateGrnPage() {
     setLoading(true);
     try {
       const [poRes, locs] = await Promise.all([
-        listPurchaseOrders(session.token, { page: 1, limit: 100 }),
-        listActiveDeliveryLocations(session.token),
+        listPurchaseOrders({ page: 1, limit: 100 }),
+        listActiveDeliveryLocations(),
       ]);
       const issued = poRes.data.filter((p) => p.status === 'issued');
       setIssuedPos(issued);
@@ -64,7 +69,7 @@ export function BuyerCreateGrnPage() {
     if (!session?.token || !poId) return;
     void (async () => {
       try {
-        const po = await getPurchaseOrder(session.token, poId);
+        const po = await getPurchaseOrder(poId);
         setPreviewLines(po.lines.length);
       } catch {
         setPreviewLines(0);
@@ -77,8 +82,8 @@ export function BuyerCreateGrnPage() {
     setBusy(true);
     setError(null);
     try {
-      const po = await getPurchaseOrder(session.token, poId);
-      const created = await createPoGoodsReceipt(session.token, poId, {
+      const po = await getPurchaseOrder(poId);
+      const created = await createPoGoodsReceipt(poId, {
         idempotencyKey: crypto.randomUUID(),
         deliveryLocationId: locationId,
         lines: po.lines.map((line) => ({
@@ -127,7 +132,7 @@ export function BuyerCreateGrnPage() {
           }
         />
       ) : (
-        <Card bordered={false}>
+        <Card variant="borderless">
           <Form layout="vertical" onFinish={() => void onSubmit()}>
             <Form.Item label="Purchase order" required>
               <Select

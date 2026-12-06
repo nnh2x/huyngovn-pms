@@ -1,29 +1,35 @@
+import axios, { type AxiosError } from 'axios';
+
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
-export type ApiError = { message?: string; statusCode?: number };
+type ErrorBody = { message?: string | string[]; statusCode?: number };
 
-export async function apiFetch<T>(
-  path: string,
-  options: RequestInit & { token?: string } = {},
-): Promise<T> {
-  const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
-  if (options.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (options.token) {
-    headers.set('Authorization', `Bearer ${options.token}`);
-  }
-  const res = await fetch(`${apiBase}${path}`, { ...options, headers });
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
-  if (!res.ok) {
-    const err = (data ?? {}) as ApiError;
-    throw new Error(err.message ?? `HTTP ${res.status}`);
-  }
-  return data as T;
-}
+export const http = axios.create({
+  baseURL: apiBase,
+  headers: { Accept: 'application/json' },
+});
 
-export function authHeaders(token: string): HeadersInit {
-  return { Authorization: `Bearer ${token}` };
-}
+http.interceptors.request.use((config) => {
+  const raw = sessionStorage.getItem('pms.session');
+  if (!raw) return config;
+  try {
+    const session = JSON.parse(raw) as { token?: string };
+    if (session.token) {
+      config.headers.Authorization = `Bearer ${session.token}`;
+    }
+  } catch {
+    /* ignore malformed session */
+  }
+  return config;
+});
+
+http.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError<ErrorBody>) => {
+    const raw = error.response?.data?.message;
+    const message = Array.isArray(raw)
+      ? raw.join(', ')
+      : raw || error.message || 'Request failed';
+    return Promise.reject(new Error(message));
+  },
+);

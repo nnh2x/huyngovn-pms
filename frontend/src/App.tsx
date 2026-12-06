@@ -43,10 +43,10 @@ import { SupplierQuotationEditorPage } from './pages/supplier/SupplierQuotationE
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
 import { SupplierPurchaseOrdersPage } from './pages/supplier/SupplierPurchaseOrdersPage';
 import { SupplierPurchaseOrderDetailPage } from './pages/supplier/SupplierPurchaseOrderDetailPage';
+import { http } from './api/client';
 import { useI18n } from './i18n/LocaleProvider';
 import { PortalGate } from './routes/PortalGate';
 import { RequireAuth } from './routes/RequireAuth';
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 type ApiMeta = { product: string; name: string; version: string };
 
@@ -58,11 +58,14 @@ function AppRoutes() {
   useEffect(() => {
     void (async () => {
       try {
-        const metaRes = await fetch(`${apiBase}`);
-        const metaJson = (await metaRes.json()) as ApiMeta;
-        setMeta(metaJson);
-        const healthRes = await fetch(`${apiBase}/health`);
-        setHealth(healthRes.ok ? 'ok' : `HTTP ${healthRes.status}`);
+        const metaRes = await http.get<ApiMeta>('/');
+        setMeta(metaRes.data);
+        const healthRes = await http.get('/health', { validateStatus: () => true });
+        setHealth(
+          healthRes.status >= 200 && healthRes.status < 300
+            ? 'ok'
+            : `HTTP ${healthRes.status}`,
+        );
       } catch {
         setHealth('unreachable');
       }

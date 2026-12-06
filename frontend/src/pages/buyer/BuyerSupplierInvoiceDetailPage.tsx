@@ -16,14 +16,10 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import {
-  createInvoicePaymentRequest,
-  listInvoicePaymentRequests,
-  postPaymentRequest,
+  usePaymentRequestsApi,
 } from '../../api/payment-requests';
 import {
-  getSupplierInvoice,
-  listInvoiceMatchRuns,
-  runInvoiceMatch,
+  useSupplierInvoicesApi,
 } from '../../api/supplier-invoices';
 import type { PaymentRequest } from '../../api/payment-requests';
 import { useAuth } from '../../context/AuthContext';
@@ -47,6 +43,9 @@ function formatMoney(v: string, currency: string): string {
 type InvoiceLineRow = SupplierInvoiceDetail['lines'][number];
 
 export function BuyerSupplierInvoiceDetailPage() {
+  const { listInvoicePaymentRequests, createInvoicePaymentRequest, postPaymentRequest } = usePaymentRequestsApi();
+  const { getSupplierInvoice, listInvoiceMatchRuns, runInvoiceMatch } = useSupplierInvoicesApi();
+
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
   const [invoice, setInvoice] = useState<SupplierInvoiceDetail | null>(null);
@@ -65,9 +64,9 @@ export function BuyerSupplierInvoiceDetailPage() {
     setError(null);
     try {
       const [inv, matchRuns, payRows] = await Promise.all([
-        getSupplierInvoice(session.token, id),
-        listInvoiceMatchRuns(session.token, id).catch(() => []),
-        listInvoicePaymentRequests(session.token, id).catch(() => []),
+        getSupplierInvoice(id),
+        listInvoiceMatchRuns(id).catch(() => []),
+        listInvoicePaymentRequests(id).catch(() => []),
       ]);
       setInvoice(inv);
       setRuns(matchRuns);
@@ -90,7 +89,7 @@ export function BuyerSupplierInvoiceDetailPage() {
     setPaymentBusy(true);
     setError(null);
     try {
-      await createInvoicePaymentRequest(session.token, id, {
+      await createInvoicePaymentRequest(id, {
         idempotencyKey: crypto.randomUUID(),
         paymentAmount: paymentAmount.trim(),
         paymentReference: paymentRef.trim() || undefined,
@@ -108,9 +107,7 @@ export function BuyerSupplierInvoiceDetailPage() {
     setPaymentBusy(true);
     setError(null);
     try {
-      await postPaymentRequest(
-        session.token,
-        paymentRequestId,
+      await postPaymentRequest(paymentRequestId,
         crypto.randomUUID(),
       );
       await load();
@@ -130,7 +127,7 @@ export function BuyerSupplierInvoiceDetailPage() {
     setMatchBusy(true);
     setError(null);
     try {
-      await runInvoiceMatch(session.token, id, crypto.randomUUID());
+      await runInvoiceMatch(id, crypto.randomUUID());
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Match failed');
@@ -252,7 +249,7 @@ export function BuyerSupplierInvoiceDetailPage() {
             gap: 16,
           }}
         >
-          <Card title="Invoice header" size="small" bordered={false}>
+          <Card title="Invoice header" size="small" variant="borderless">
             <Descriptions column={{ xs: 1, md: 2 }} size="small">
               <Descriptions.Item label="Status">
                 <StatusTag status={invoice.status} />
@@ -269,7 +266,7 @@ export function BuyerSupplierInvoiceDetailPage() {
           </Card>
         </div>
 
-        <Card title="Invoice lines" bordered={false}>
+        <Card title="Invoice lines" variant="borderless">
           <Table
             rowKey="id"
             size="middle"
@@ -280,7 +277,7 @@ export function BuyerSupplierInvoiceDetailPage() {
           />
         </Card>
 
-        <Card title="Payment requests" bordered={false}>
+        <Card title="Payment requests" variant="borderless">
           <Form layout="vertical" className="form-span">
             <Form.Item label="Amount" required>
               <Input
@@ -319,7 +316,7 @@ export function BuyerSupplierInvoiceDetailPage() {
           )}
         </Card>
 
-        <Card title="Match runs" bordered={false}>
+        <Card title="Match runs" variant="borderless">
           {runs.length === 0 ? (
             <Typography.Text type="secondary">No match runs yet.</Typography.Text>
           ) : (

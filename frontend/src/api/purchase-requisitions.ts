@@ -1,9 +1,11 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
 import type {
   Paginated,
   PurchaseRequisitionDetail,
   PurchaseRequisitionListItem,
 } from '../types/purchase-requisition';
+import { baseApi, settle, withQuery } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type ListPrParams = {
   page?: number;
@@ -15,30 +17,6 @@ export type ListPrParams = {
   createdTo?: string;
   requesterUserId?: string;
 };
-
-export function listPurchaseRequisitions(
-  token: string,
-  params: ListPrParams = {},
-): Promise<Paginated<PurchaseRequisitionListItem>> {
-  const search = new URLSearchParams();
-  if (params.page) search.set('page', String(params.page));
-  if (params.limit) search.set('limit', String(params.limit));
-  if (params.status) search.set('status', params.status);
-  if (params.q) search.set('q', params.q);
-  if (params.orgUnitId) search.set('orgUnitId', params.orgUnitId);
-  if (params.createdFrom) search.set('createdFrom', params.createdFrom);
-  if (params.createdTo) search.set('createdTo', params.createdTo);
-  if (params.requesterUserId) search.set('requesterUserId', params.requesterUserId);
-  const qs = search.toString();
-  return apiFetch(`/purchase-requisitions${qs ? `?${qs}` : ''}`, { token });
-}
-
-export function getPurchaseRequisition(
-  token: string,
-  id: string,
-): Promise<PurchaseRequisitionDetail> {
-  return apiFetch(`/purchase-requisitions/${id}`, { token });
-}
 
 export type CreatePurchaseRequisitionBody = {
   fiscalPeriodId: string;
@@ -53,24 +31,84 @@ export type CreatePurchaseRequisitionBody = {
   }[];
 };
 
-export function createPurchaseRequisition(
-  token: string,
-  body: CreatePurchaseRequisitionBody,
-): Promise<PurchaseRequisitionDetail> {
-  return apiFetch('/purchase-requisitions', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+const purchaseRequisitionsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listPurchaseRequisitions: build.query<
+      Paginated<PurchaseRequisitionListItem>,
+      ListPrParams
+    >({
+      query: (params) => ({
+        url: withQuery('/purchase-requisitions', params),
+      }),
+      providesTags: [{ type: 'PurchaseRequisition', id: 'LIST' }],
+    }),
+    getPurchaseRequisition: build.query<PurchaseRequisitionDetail, string>({
+      query: (id) => ({ url: `/purchase-requisitions/${id}` }),
+      providesTags: (_result, _error, id) => [
+        { type: 'PurchaseRequisition', id },
+      ],
+    }),
+    createPurchaseRequisition: build.mutation<
+      PurchaseRequisitionDetail,
+      CreatePurchaseRequisitionBody
+    >({
+      query: (body) => ({ url: '/purchase-requisitions', method: 'POST', body }),
+      invalidatesTags: [
+        { type: 'PurchaseRequisition', id: 'LIST' },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+      ],
+    }),
+    submitPurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
+      query: (id) => ({
+        url: `/purchase-requisitions/${id}/submit`,
+        method: 'POST',
+        body: { idempotencyKey: crypto.randomUUID() },
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'PurchaseRequisition', id: 'LIST' },
+        { type: 'PurchaseRequisition', id },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+        { type: 'ApprovalInstance', id: 'INBOX' },
+      ],
+    }),
+  }),
+});
 
-export function submitPurchaseRequisition(
-  token: string,
-  id: string,
-): Promise<PurchaseRequisitionDetail> {
-  return apiFetch(`/purchase-requisitions/${id}/submit`, {
-    token,
-    method: 'POST',
-    body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
-  });
+export function usePurchaseRequisitionsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listPurchaseRequisitions: (params: ListPrParams = {}) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.listPurchaseRequisitions.initiate(
+              params,
+            ),
+          ),
+        ),
+      getPurchaseRequisition: (id: string) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.getPurchaseRequisition.initiate(id),
+          ),
+        ),
+      createPurchaseRequisition: (body: CreatePurchaseRequisitionBody) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.createPurchaseRequisition.initiate(
+              body,
+            ),
+          ),
+        ),
+      submitPurchaseRequisition: (id: string) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.submitPurchaseRequisition.initiate(
+              id,
+            ),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

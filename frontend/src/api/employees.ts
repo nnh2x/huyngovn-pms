@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type EmployeeProfileRow = {
   id: string;
@@ -19,33 +21,6 @@ export type TenantDirectoryUser = {
   accountStatus: 'active' | 'inactive';
 };
 
-export function listEmployeeProfiles(token: string): Promise<EmployeeProfileRow[]> {
-  return apiFetch('/employees/profiles', { token });
-}
-
-export function listEmployeeDirectoryUsers(
-  token: string,
-): Promise<TenantDirectoryUser[]> {
-  return apiFetch('/employees/directory-users', { token });
-}
-
-export function upsertEmployeeProfile(
-  token: string,
-  body: {
-    userId: string;
-    employeeCode: string;
-    fullName: string;
-    jobTitle?: string;
-    reportsToUserId?: string;
-  },
-): Promise<unknown> {
-  return apiFetch('/employees/profiles', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
-
 export type ApprovalDelegationRow = {
   id: string;
   delegatorUserId: string;
@@ -57,36 +32,93 @@ export type ApprovalDelegationRow = {
   scope: string;
 };
 
-export function listApprovalDelegations(
-  token: string,
-): Promise<ApprovalDelegationRow[]> {
-  return apiFetch('/employees/delegations', { token });
-}
+type UpsertEmployeeBody = {
+  userId: string;
+  employeeCode: string;
+  fullName: string;
+  jobTitle?: string;
+  reportsToUserId?: string;
+};
 
-export function createApprovalDelegation(
-  token: string,
-  body: {
-    delegatorUserId: string;
-    delegateUserId: string;
-    startsAt: string;
-    endsAt: string;
-    scope?: string;
-  },
-): Promise<unknown> {
-  return apiFetch('/employees/delegations', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+type CreateDelegationBody = {
+  delegatorUserId: string;
+  delegateUserId: string;
+  startsAt: string;
+  endsAt: string;
+  scope?: string;
+};
 
-export function setEmployeeAccountStatus(
-  token: string,
-  userId: string,
-  status: 'active' | 'inactive',
-): Promise<{ id: string; accountStatus: string }> {
-  return apiFetch(`/employees/users/${userId}/account-status/${status}`, {
-    token,
-    method: 'PATCH',
-  });
+const employeesApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listEmployeeProfiles: build.query<EmployeeProfileRow[], void>({
+      query: () => ({ url: '/employees/profiles' }),
+      providesTags: [{ type: 'Employee', id: 'LIST' }],
+    }),
+    listEmployeeDirectoryUsers: build.query<TenantDirectoryUser[], void>({
+      query: () => ({ url: '/employees/directory-users' }),
+      providesTags: [{ type: 'Employee', id: 'DIRECTORY' }],
+    }),
+    upsertEmployeeProfile: build.mutation<unknown, UpsertEmployeeBody>({
+      query: (body) => ({ url: '/employees/profiles', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Employee', id: 'LIST' }],
+    }),
+    listApprovalDelegations: build.query<ApprovalDelegationRow[], void>({
+      query: () => ({ url: '/employees/delegations' }),
+      providesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    createApprovalDelegation: build.mutation<unknown, CreateDelegationBody>({
+      query: (body) => ({ url: '/employees/delegations', method: 'POST', body }),
+      invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    setEmployeeAccountStatus: build.mutation<
+      { id: string; accountStatus: string },
+      { userId: string; status: 'active' | 'inactive' }
+    >({
+      query: ({ userId, status }) => ({
+        url: `/employees/users/${userId}/account-status/${status}`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: [
+        { type: 'Employee', id: 'LIST' },
+        { type: 'Employee', id: 'DIRECTORY' },
+      ],
+    }),
+  }),
+});
+
+export function useEmployeesApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listEmployeeProfiles: () =>
+        settle(dispatch(employeesApi.endpoints.listEmployeeProfiles.initiate())),
+      listEmployeeDirectoryUsers: () =>
+        settle(
+          dispatch(employeesApi.endpoints.listEmployeeDirectoryUsers.initiate()),
+        ),
+      upsertEmployeeProfile: (body: UpsertEmployeeBody) =>
+        settle(dispatch(employeesApi.endpoints.upsertEmployeeProfile.initiate(body))),
+      listApprovalDelegations: () =>
+        settle(
+          dispatch(employeesApi.endpoints.listApprovalDelegations.initiate()),
+        ),
+      createApprovalDelegation: (body: CreateDelegationBody) =>
+        settle(
+          dispatch(employeesApi.endpoints.createApprovalDelegation.initiate(body)),
+        ),
+      setEmployeeAccountStatus: (
+        userId: string,
+        status: 'active' | 'inactive',
+      ) =>
+        settle(
+          dispatch(
+            employeesApi.endpoints.setEmployeeAccountStatus.initiate({
+              userId,
+              status,
+            }),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

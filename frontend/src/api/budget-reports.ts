@@ -1,4 +1,6 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
+import { baseApi, settle, withQuery } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type BudgetReportRow = {
   budgetAccountId: string;
@@ -29,30 +31,50 @@ export type BudgetReportLedgerEntry = {
   createdAt: string;
 };
 
-export function getBudgetReportSummary(
-  token: string,
-  params: { fiscalPeriodId?: string } = {},
-): Promise<BudgetReportRow[]> {
-  const search = new URLSearchParams();
-  if (params.fiscalPeriodId) search.set('fiscalPeriodId', params.fiscalPeriodId);
-  const qs = search.toString();
-  return apiFetch(`/budget-reports/summary${qs ? `?${qs}` : ''}`, { token });
-}
+type SummaryParams = { fiscalPeriodId?: string };
+type LedgerParams = {
+  budgetAccountId?: string;
+  fiscalPeriodId?: string;
+  createdFrom?: string;
+  createdTo?: string;
+};
 
-export function getBudgetReportLedger(
-  token: string,
-  params: {
-    budgetAccountId?: string;
-    fiscalPeriodId?: string;
-    createdFrom?: string;
-    createdTo?: string;
-  } = {},
-): Promise<BudgetReportLedgerEntry[]> {
-  const search = new URLSearchParams();
-  if (params.budgetAccountId) search.set('budgetAccountId', params.budgetAccountId);
-  if (params.fiscalPeriodId) search.set('fiscalPeriodId', params.fiscalPeriodId);
-  if (params.createdFrom) search.set('createdFrom', params.createdFrom);
-  if (params.createdTo) search.set('createdTo', params.createdTo);
-  const qs = search.toString();
-  return apiFetch(`/budget-reports/ledger${qs ? `?${qs}` : ''}`, { token });
+const budgetReportsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getBudgetReportSummary: build.query<BudgetReportRow[], SummaryParams>({
+      query: (params) => ({
+        url: withQuery('/budget-reports/summary', {
+          fiscalPeriodId: params.fiscalPeriodId,
+        }),
+      }),
+      providesTags: [{ type: 'BudgetReport', id: 'SUMMARY' }],
+    }),
+    getBudgetReportLedger: build.query<BudgetReportLedgerEntry[], LedgerParams>({
+      query: (params) => ({
+        url: withQuery('/budget-reports/ledger', params),
+      }),
+      providesTags: [{ type: 'BudgetReport', id: 'LEDGER' }],
+    }),
+  }),
+});
+
+export function useBudgetReportsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      getBudgetReportSummary: (params: SummaryParams = {}) =>
+        settle(
+          dispatch(
+            budgetReportsApi.endpoints.getBudgetReportSummary.initiate(params),
+          ),
+        ),
+      getBudgetReportLedger: (params: LedgerParams = {}) =>
+        settle(
+          dispatch(
+            budgetReportsApi.endpoints.getBudgetReportLedger.initiate(params),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

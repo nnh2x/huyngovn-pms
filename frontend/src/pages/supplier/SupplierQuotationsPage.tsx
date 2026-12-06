@@ -11,8 +11,7 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import {
-  listMySupplierQuotations,
-  submitSupplierQuotation,
+  useSupplierQuotationsApi,
 } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
@@ -32,6 +31,8 @@ function formatMoney(v: string): string {
 }
 
 export function SupplierQuotationsPage() {
+  const { listMySupplierQuotations, submitSupplierQuotation } = useSupplierQuotationsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<SupplierQuotationListItem[]>([]);
@@ -44,7 +45,7 @@ export function SupplierQuotationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await listMySupplierQuotations(session.token);
+      const data = await listMySupplierQuotations();
       setRows(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load quotations');
@@ -63,7 +64,7 @@ export function SupplierQuotationsPage() {
     setBusyId(id);
     setError(null);
     try {
-      await submitSupplierQuotation(session.token, id);
+      await submitSupplierQuotation(id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
@@ -142,7 +143,7 @@ export function SupplierQuotationsPage() {
         }
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Button onClick={() => void load()}>Refresh</Button>
         </FilterBar>

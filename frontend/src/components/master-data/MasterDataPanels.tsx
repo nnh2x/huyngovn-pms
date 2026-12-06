@@ -1,4 +1,39 @@
 import {
+  useBudgetAccountsApi,
+} from '../../api/budget-accounts';
+import {
+  useCompanyProfileApi,
+} from '../../api/company-profile';
+import {
+  useCostCentersApi,
+} from '../../api/cost-centers';
+import {
+  useDeliveryLocationsApi,
+} from '../../api/delivery-locations';
+import {
+  useFiscalApi,
+} from '../../api/fiscal';
+import {
+  useOrganizationApi,
+} from '../../api/organization';
+import {
+  useProcurementConfigApi,
+} from '../../api/procurement-config';
+import {
+  useUnitsOfMeasureApi,
+} from '../../api/units-of-measure';
+import {
+  useEmployeesApi,
+} from '../../api/employees';
+import {
+  useApprovalWorkflowsApi,
+  APPROVAL_DOCUMENT_TYPES,
+} from '../../api/approval-workflows';
+import {
+  useBuyerSuppliersApi,
+  type BuyerSupplierLink,
+} from '../../api/buyer-suppliers';
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -6,61 +41,6 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import {
-  createBudgetAccount,
-  listBudgetAccounts,
-} from '../../api/budget-accounts';
-import {
-  createCompanyProfile,
-  getCompanyProfile,
-  updateCompanyProfile,
-} from '../../api/company-profile';
-import { createCostCenter, listCostCenters } from '../../api/cost-centers';
-import {
-  createDeliveryLocation,
-  listDeliveryLocations,
-} from '../../api/delivery-locations';
-import { createFiscalYear, listFiscalYears } from '../../api/fiscal';
-import { createOrgUnit, listOrgUnits } from '../../api/organization';
-import {
-  getProcurementConfig,
-  patchProcurementConfig,
-} from '../../api/procurement-config';
-import {
-  createUnitOfMeasure,
-  createUomConversion,
-  listUomConversions,
-  listUnitsOfMeasure,
-  updateUnitOfMeasure,
-} from '../../api/units-of-measure';
-import {
-  createApprovalDelegation,
-  listApprovalDelegations,
-} from '../../api/employees';
-import {
-  getApprovalWorkflow,
-  matchApprovalWorkflow,
-  newVersionApprovalWorkflow,
-} from '../../api/approval-workflows';
-import {
-  inviteBuyerSupplier,
-  listBuyerSuppliers,
-  updateBuyerSupplierCategories,
-  updateBuyerSupplierStatus,
-  type BuyerSupplierLink,
-} from '../../api/buyer-suppliers';
-import {
-  APPROVAL_DOCUMENT_TYPES,
-  activateApprovalWorkflow,
-  createApprovalWorkflow,
-  listApprovalWorkflows,
-} from '../../api/approval-workflows';
-import {
-  listEmployeeDirectoryUsers,
-  listEmployeeProfiles,
-  setEmployeeAccountStatus,
-  upsertEmployeeProfile,
-} from '../../api/employees';
 import {
   Alert,
   Button,
@@ -90,6 +70,8 @@ function useToken() {
 }
 
 export function MasterDataUomPanel() {
+  const { listUnitsOfMeasure, createUnitOfMeasure, updateUnitOfMeasure, listUomConversions, createUomConversion } = useUnitsOfMeasureApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listUnitsOfMeasure>>>([]);
@@ -105,8 +87,8 @@ export function MasterDataUomPanel() {
   const load = useCallback(async () => {
     if (!token) return;
     const [units, conv] = await Promise.all([
-      listUnitsOfMeasure(token),
-      listUomConversions(token),
+      listUnitsOfMeasure(),
+      listUomConversions(),
     ]);
     setRows(units);
     setConversions(conv);
@@ -128,7 +110,7 @@ export function MasterDataUomPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createUnitOfMeasure(token, { code: code.trim(), name: name.trim() });
+      await createUnitOfMeasure({ code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
       await load();
@@ -144,7 +126,7 @@ export function MasterDataUomPanel() {
     if (!token || !fromUomId || !toUomId) return;
     setBusy(true);
     try {
-      await createUomConversion(token, {
+      await createUomConversion({
         fromUomId,
         toUomId,
         factor: Number(factor),
@@ -162,7 +144,7 @@ export function MasterDataUomPanel() {
     const next = status === 'active' ? 'inactive' : 'active';
     setBusy(true);
     try {
-      await updateUnitOfMeasure(token, id, { status: next });
+      await updateUnitOfMeasure(id, { status: next });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -214,6 +196,8 @@ export function MasterDataUomPanel() {
 }
 
 export function MasterDataLocationsPanel() {
+  const { listDeliveryLocations, createDeliveryLocation } = useDeliveryLocationsApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listDeliveryLocations>>>([]);
@@ -226,7 +210,7 @@ export function MasterDataLocationsPanel() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    setRows(await listDeliveryLocations(token));
+    setRows(await listDeliveryLocations());
   }, [token]);
 
   useEffect(() => {
@@ -238,7 +222,7 @@ export function MasterDataLocationsPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createDeliveryLocation(token, {
+      await createDeliveryLocation({
         code: code.trim(),
         name: name.trim(),
         addressLine1: address.trim(),
@@ -280,6 +264,8 @@ export function MasterDataLocationsPanel() {
 }
 
 export function MasterDataCostCentersPanel() {
+  const { listCostCenters, createCostCenter } = useCostCentersApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listCostCenters>>>([]);
@@ -290,7 +276,7 @@ export function MasterDataCostCentersPanel() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    setRows(await listCostCenters(token));
+    setRows(await listCostCenters());
   }, [token]);
 
   useEffect(() => {
@@ -302,7 +288,7 @@ export function MasterDataCostCentersPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createCostCenter(token, { code: code.trim(), name: name.trim() });
+      await createCostCenter({ code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
       await load();
@@ -329,6 +315,8 @@ export function MasterDataCostCentersPanel() {
 }
 
 export function MasterDataOrgPanel() {
+  const { listOrgUnits, createOrgUnit } = useOrganizationApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listOrgUnits>>['data']>([]);
@@ -340,7 +328,7 @@ export function MasterDataOrgPanel() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    const res = await listOrgUnits(token, { limit: 100 });
+    const res = await listOrgUnits({ limit: 100 });
     setRows(res.data);
   }, [token]);
 
@@ -353,7 +341,7 @@ export function MasterDataOrgPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createOrgUnit(token, { type, code: code.trim(), name: name.trim() });
+      await createOrgUnit({ type, code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
       await load();
@@ -381,9 +369,14 @@ export function MasterDataOrgPanel() {
 }
 
 export function MasterDataFiscalBudgetPanel() {
+  const { listBudgetAccounts, createBudgetAccount } = useBudgetAccountsApi();
+  const { listFiscalYears, createFiscalYear } = useFiscalApi();
+
   const token = useToken();
   const { t } = useI18n();
-  const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>([]);
+  const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>(
+    [] as Awaited<ReturnType<typeof listFiscalYears>>,
+  );
   const [fyCode, setFyCode] = useState('');
   const [fyStart, setFyStart] = useState('');
   const [fyEnd, setFyEnd] = useState('');
@@ -397,7 +390,7 @@ export function MasterDataFiscalBudgetPanel() {
 
   const reloadYears = useCallback(async () => {
     if (!token) return;
-    const y = await listFiscalYears(token);
+    const y = await listFiscalYears();
     setYears(y);
     const open = y.flatMap((yr) => yr.periods.filter((p) => p.status === 'open'));
     if (open[0]) setPeriodId(open[0].id);
@@ -409,7 +402,7 @@ export function MasterDataFiscalBudgetPanel() {
 
   useEffect(() => {
     if (!token || !periodId) return;
-    void listBudgetAccounts(token, periodId)
+    void listBudgetAccounts(periodId)
       .then(setAccounts)
       .catch((e) => setError(String(e)));
   }, [token, periodId]);
@@ -419,7 +412,7 @@ export function MasterDataFiscalBudgetPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createFiscalYear(token, {
+      await createFiscalYear({
         code: fyCode.trim(),
         startsOn: fyStart,
         endsOn: fyEnd,
@@ -440,7 +433,7 @@ export function MasterDataFiscalBudgetPanel() {
     if (!token || !periodId) return;
     setBusy(true);
     try {
-      await createBudgetAccount(token, {
+      await createBudgetAccount({
         fiscalPeriodId: periodId,
         code: code.trim(),
         name: name.trim(),
@@ -449,7 +442,7 @@ export function MasterDataFiscalBudgetPanel() {
       });
       setCode('');
       setName('');
-      setAccounts(await listBudgetAccounts(token, periodId));
+      setAccounts(await listBudgetAccounts(periodId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -496,6 +489,8 @@ export function MasterDataFiscalBudgetPanel() {
 }
 
 export function MasterDataCompanyPanel() {
+  const { getCompanyProfile, createCompanyProfile, updateCompanyProfile } = useCompanyProfileApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getCompanyProfile>> | null>(null);
@@ -509,7 +504,7 @@ export function MasterDataCompanyPanel() {
 
   useEffect(() => {
     if (!token) return;
-    void getCompanyProfile(token)
+    void getCompanyProfile()
       .then((p) => {
         setProfile(p);
         setMissing(false);
@@ -529,7 +524,7 @@ export function MasterDataCompanyPanel() {
     if (!token || !profile) return;
     setBusy(true);
     try {
-      const updated = await updateCompanyProfile(token, profile.id, {
+      const updated = await updateCompanyProfile(profile.id, {
         legalName: legalName.trim(),
         taxId: taxId.trim(),
         legalAddressLine1: address.trim(),
@@ -548,7 +543,7 @@ export function MasterDataCompanyPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      const created = await createCompanyProfile(token, {
+      const created = await createCompanyProfile({
         legalName: legalName.trim(),
         taxId: taxId.trim(),
         legalAddressLine1: address.trim(),
@@ -595,6 +590,8 @@ export function MasterDataCompanyPanel() {
 }
 
 export function MasterDataProcurementConfigPanel() {
+  const { getProcurementConfig, patchProcurementConfig } = useProcurementConfigApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [cfg, setCfg] = useState<Awaited<ReturnType<typeof getProcurementConfig>> | null>(null);
@@ -605,7 +602,7 @@ export function MasterDataProcurementConfigPanel() {
 
   useEffect(() => {
     if (!token) return;
-    void getProcurementConfig(token)
+    void getProcurementConfig()
       .then((c) => {
         setCfg(c);
         setCurrency(c.defaultCurrency);
@@ -619,7 +616,7 @@ export function MasterDataProcurementConfigPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      const next = await patchProcurementConfig(token, {
+      const next = await patchProcurementConfig({
         defaultCurrency: currency,
         defaultPaymentTermsDays: Number(paymentDays),
       });
@@ -650,6 +647,8 @@ export function MasterDataProcurementConfigPanel() {
 }
 
 export function MasterDataEmployeesPanel() {
+  const { listEmployeeProfiles, listEmployeeDirectoryUsers, upsertEmployeeProfile, listApprovalDelegations, createApprovalDelegation, setEmployeeAccountStatus } = useEmployeesApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
@@ -669,9 +668,9 @@ export function MasterDataEmployeesPanel() {
   const load = useCallback(async () => {
     if (!token) return;
     const [profiles, directory, deleg] = await Promise.all([
-      listEmployeeProfiles(token),
-      listEmployeeDirectoryUsers(token),
-      listApprovalDelegations(token),
+      listEmployeeProfiles(),
+      listEmployeeDirectoryUsers(),
+      listApprovalDelegations(),
     ]);
     setRows(profiles);
     setUsers(directory);
@@ -693,7 +692,7 @@ export function MasterDataEmployeesPanel() {
     if (!token || !userId) return;
     setBusy(true);
     try {
-      await upsertEmployeeProfile(token, {
+      await upsertEmployeeProfile({
         userId,
         employeeCode: employeeCode.trim(),
         fullName: fullName.trim(),
@@ -715,7 +714,7 @@ export function MasterDataEmployeesPanel() {
     const next = current === 'active' ? 'inactive' : 'active';
     setBusy(true);
     try {
-      await setEmployeeAccountStatus(token, uid, next);
+      await setEmployeeAccountStatus(uid, next);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -770,7 +769,7 @@ export function MasterDataEmployeesPanel() {
           if (!token || !delegatorId || !delegateId || !delegationStart || !delegationEnd) return;
           setBusy(true);
           try {
-            await createApprovalDelegation(token, {
+            await createApprovalDelegation({
               delegatorUserId: delegatorId,
               delegateUserId: delegateId,
               startsAt: new Date(delegationStart).toISOString(),
@@ -799,6 +798,8 @@ export function MasterDataEmployeesPanel() {
 }
 
 export function MasterDataApprovalWorkflowsPanel() {
+  const { listApprovalWorkflows, createApprovalWorkflow, activateApprovalWorkflow, getApprovalWorkflow, newVersionApprovalWorkflow, matchApprovalWorkflow } = useApprovalWorkflowsApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listApprovalWorkflows>>>([]);
@@ -817,7 +818,7 @@ export function MasterDataApprovalWorkflowsPanel() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    setRows(await listApprovalWorkflows(token));
+    setRows(await listApprovalWorkflows());
   }, [token]);
 
   useEffect(() => {
@@ -829,7 +830,7 @@ export function MasterDataApprovalWorkflowsPanel() {
       setDetail(null);
       return;
     }
-    void getApprovalWorkflow(token, detailId)
+    void getApprovalWorkflow(detailId)
       .then(setDetail)
       .catch((e) => setError(String(e)));
   }, [token, detailId]);
@@ -839,7 +840,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await createApprovalWorkflow(token, {
+      await createApprovalWorkflow({
         documentType,
         name: name.trim(),
         steps: steps.map((s) => ({
@@ -861,7 +862,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await activateApprovalWorkflow(token, id);
+      await activateApprovalWorkflow(id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Activate failed');
@@ -874,7 +875,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     if (!token) return;
     setBusy(true);
     try {
-      await newVersionApprovalWorkflow(token, id);
+      await newVersionApprovalWorkflow(id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'New version failed');
@@ -951,7 +952,7 @@ export function MasterDataApprovalWorkflowsPanel() {
           if (!token) return;
           setBusy(true);
           try {
-            const hit = await matchApprovalWorkflow(token, {
+            const hit = await matchApprovalWorkflow({
               documentType,
               amount: matchAmount.trim(),
             });
@@ -990,6 +991,8 @@ function formatUpdated(iso: string): string {
 }
 
 export function MasterDataSuppliersPanel() {
+  const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
+
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
@@ -1010,7 +1013,7 @@ export function MasterDataSuppliersPanel() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await listBuyerSuppliers(token));
+      setRows(await listBuyerSuppliers());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
       setRows([]);
@@ -1076,13 +1079,13 @@ export function MasterDataSuppliersPanel() {
           setError(t('suppliers.needId'));
           return;
         }
-        await inviteBuyerSupplier(token, {
+        await inviteBuyerSupplier({
           supplierTenantId: supplierTenantId || undefined,
           supplierTaxId: supplierTaxId || undefined,
           categories,
         });
       } else if (editing) {
-        await updateBuyerSupplierCategories(token, editing.id, categories);
+        await updateBuyerSupplierCategories(editing.id, categories);
       }
       closeDrawer();
       await load();
@@ -1100,7 +1103,7 @@ export function MasterDataSuppliersPanel() {
     setBusy(true);
     setError(null);
     try {
-      await updateBuyerSupplierStatus(token, editing.id, action);
+      await updateBuyerSupplierStatus(editing.id, action);
       closeDrawer();
       await load();
     } catch (err) {
@@ -1180,7 +1183,7 @@ export function MasterDataSuppliersPanel() {
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear
@@ -1285,7 +1288,7 @@ function MasterPanel({
   children: ReactNode;
 }) {
   return (
-    <Card title={title} bordered={false} style={{ marginBottom: 16 }}>
+    <Card title={title} variant="borderless" style={{ marginBottom: 16 }}>
       {error ? (
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}

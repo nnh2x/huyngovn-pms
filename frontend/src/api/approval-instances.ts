@@ -1,0 +1,83 @@
+import { useMemo } from 'react';
+import type { ApprovalEvent, ApprovalInstance, ApprovalTask } from '../types/approval';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
+
+const approvalInstancesApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listApprovalInbox: build.query<ApprovalTask[], void>({
+      query: () => ({ url: '/approval-instances/tasks/inbox' }),
+      providesTags: [{ type: 'ApprovalInstance', id: 'INBOX' }],
+    }),
+    getApprovalInstance: build.query<ApprovalInstance, string>({
+      query: (id) => ({ url: `/approval-instances/${id}` }),
+      providesTags: (_result, _error, id) => [{ type: 'ApprovalInstance', id }],
+    }),
+    listApprovalInstanceEvents: build.query<ApprovalEvent[], string>({
+      query: (id) => ({ url: `/approval-instances/${id}/events` }),
+      providesTags: (_result, _error, id) => [
+        { type: 'ApprovalInstance', id: `${id}:events` },
+      ],
+    }),
+    actOnApprovalTask: build.mutation<
+      ApprovalInstance,
+      {
+        taskId: string;
+        action: 'approve' | 'reject' | 'return';
+        idempotencyKey: string;
+        comment?: string;
+      }
+    >({
+      query: ({ taskId, action, idempotencyKey, comment }) => ({
+        url: `/approval-instances/tasks/${taskId}/${action}`,
+        method: 'POST',
+        body: { idempotencyKey, comment },
+      }),
+      invalidatesTags: [
+        { type: 'ApprovalInstance', id: 'INBOX' },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+        { type: 'PurchaseRequisition', id: 'LIST' },
+        { type: 'PurchaseOrder', id: 'LIST' },
+      ],
+    }),
+  }),
+});
+
+export function useApprovalInstancesApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listApprovalInbox: () =>
+        settle(
+          dispatch(approvalInstancesApi.endpoints.listApprovalInbox.initiate()),
+        ),
+      getApprovalInstance: (id: string) =>
+        settle(
+          dispatch(approvalInstancesApi.endpoints.getApprovalInstance.initiate(id)),
+        ),
+      listApprovalInstanceEvents: (id: string) =>
+        settle(
+          dispatch(
+            approvalInstancesApi.endpoints.listApprovalInstanceEvents.initiate(id),
+          ),
+        ),
+      actOnApprovalTask: (
+        taskId: string,
+        action: 'approve' | 'reject' | 'return',
+        idempotencyKey: string,
+        comment?: string,
+      ) =>
+        settle(
+          dispatch(
+            approvalInstancesApi.endpoints.actOnApprovalTask.initiate({
+              taskId,
+              action,
+              idempotencyKey,
+              comment,
+            }),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
+}

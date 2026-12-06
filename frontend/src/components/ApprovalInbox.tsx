@@ -1,3 +1,4 @@
+import { useApprovalInstancesApi } from '../api/approval-instances';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,7 +17,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { apiFetch } from '../api/client';
+
 import { FilterBar } from './layout/FilterBar';
 import { StatusTag } from './layout/StatusTag';
 import { StatCard } from './ui/StatCard';
@@ -70,6 +71,12 @@ export function ApprovalInbox({
   embedded,
   variant = 'figma',
 }: Props) {
+  const {
+    listApprovalInbox,
+    getApprovalInstance,
+    listApprovalInstanceEvents,
+    actOnApprovalTask,
+  } = useApprovalInstancesApi();
   const { token } = session;
   const [inbox, setInbox] = useState<ApprovalTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,10 +94,7 @@ export function ApprovalInbox({
     setLoading(true);
     setError(null);
     try {
-      const rows = await apiFetch<ApprovalTask[]>(
-        '/approval-instances/tasks/inbox',
-        { token },
-      );
+      const rows = await listApprovalInbox();
       setInbox(rows);
       if (rows.length === 0) {
         setSelectedTaskId(null);
@@ -155,14 +159,8 @@ export function ApprovalInbox({
     setSelectedTaskId(task.id);
     setError(null);
     try {
-      const inst = await apiFetch<ApprovalInstance>(
-        `/approval-instances/${task.instanceId}`,
-        { token },
-      );
-      const timeline = await apiFetch<ApprovalEvent[]>(
-        `/approval-instances/${task.instanceId}/events`,
-        { token },
-      );
+      const inst = await getApprovalInstance(task.instanceId);
+      const timeline = await listApprovalInstanceEvents(task.instanceId);
       setDetail(inst);
       setEvents(timeline);
     } catch (err) {
@@ -182,16 +180,11 @@ export function ApprovalInbox({
     setError(null);
     try {
       const idempotencyKey = `ui-${action}-${selectedTaskId}-${Date.now()}`;
-      await apiFetch<ApprovalInstance>(
-        `/approval-instances/tasks/${selectedTaskId}/${action}`,
-        {
-          method: 'POST',
-          token,
-          body: JSON.stringify({
-            idempotencyKey,
-            comment: comment || undefined,
-          }),
-        },
+      await actOnApprovalTask(
+        selectedTaskId,
+        action,
+        idempotencyKey,
+        comment || undefined,
       );
       setComment('');
       await loadInbox();
@@ -301,7 +294,7 @@ export function ApprovalInbox({
       {error ? <Alert type="error" message={error} showIcon /> : null}
 
       <div className="inbox-split">
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear
@@ -338,7 +331,7 @@ export function ApprovalInbox({
         )}
       </Card>
 
-      <Card title="Approval decision detail" bordered={false}>
+      <Card title="Approval decision detail" variant="borderless">
         {!detail || !selectedTask ? (
           <Typography.Text type="secondary">
             Select a task to review document context.
@@ -355,7 +348,7 @@ export function ApprovalInbox({
             </Space>
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Card size="small" title="Source document" bordered={false}>
+                <Card size="small" title="Source document" variant="borderless">
                   <Typography.Paragraph>
                     {formatDocumentLabel(detail.documentType, detail.documentId)}
                   </Typography.Paragraph>
@@ -372,7 +365,7 @@ export function ApprovalInbox({
                 </Card>
               </Col>
               <Col xs={24} md={12}>
-                <Card size="small" title="Approver eligibility" bordered={false}>
+                <Card size="small" title="Approver eligibility" variant="borderless">
                   <Typography.Text type="secondary">
                     Role {selectedTask.approverRole}
                     {selectedTask.delegatedToRole
@@ -507,7 +500,7 @@ function LegacyInboxLayout({
       {error ? <Alert type="error" message={error} showIcon /> : null}
       <Row gutter={16}>
         <Col xs={24} lg={10}>
-          <Card title="Your queue" bordered={false}>
+          <Card title="Your queue" variant="borderless">
             {loading ? (
               <Typography.Text type="secondary">Loading…</Typography.Text>
             ) : null}
@@ -534,7 +527,7 @@ function LegacyInboxLayout({
           </Card>
         </Col>
         <Col xs={24} lg={14}>
-          <Card title="Detail" bordered={false}>
+          <Card title="Detail" variant="borderless">
             {!detail ? (
               <Typography.Text type="secondary">Select a task.</Typography.Text>
             ) : (

@@ -1,3 +1,6 @@
+import {
+  useSourcingEventsApi,
+} from '../../api/sourcing-events';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -13,10 +16,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  createSourcingEvent,
-  listEligiblePrLines,
-} from '../../api/sourcing-events';
+
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { EligiblePrLine } from '../../types/sourcing';
@@ -29,6 +29,8 @@ export function BuyerCreateRfqPage({
 }: {
   eventType: 'rfq' | 'rfp';
 }) {
+  const { listEligiblePrLines, createSourcingEvent } = useSourcingEventsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -61,7 +63,7 @@ export function BuyerCreateRfqPage({
     setLoadingLines(true);
     setError(null);
     try {
-      const rows = await listEligiblePrLines(session.token, prId.trim());
+      const rows = await listEligiblePrLines(prId.trim());
       setLines(
         rows.map((row) => ({
           ...row,
@@ -98,7 +100,7 @@ export function BuyerCreateRfqPage({
     setSubmitting(true);
     setError(null);
     try {
-      const event = await createSourcingEvent(session.token, {
+      const event = await createSourcingEvent({
         eventType,
         title: title.trim(),
         responseDeadline: new Date(deadline).toISOString(),
@@ -177,7 +179,7 @@ export function BuyerCreateRfqPage({
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void onSubmit()}>
           <Space align="start" wrap style={{ width: '100%' }}>
             <Form.Item label="Purchase requisition ID" required style={{ flex: 1, minWidth: 280 }}>

@@ -1,6 +1,7 @@
+import { useAuthApi } from '../api/auth';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { apiFetch } from '../api/client';
+
 import type { AuthSession } from '../types/approval';
 
 type Props = {
@@ -19,6 +20,7 @@ function tenantFromToken(accessToken: string): string | null {
 }
 
 export function AuthPanel({ onSession }: Props) {
+  const { login, register } = useAuthApi();
   const [tenantId, setTenantId] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('SecurePass123!');
@@ -33,17 +35,10 @@ export function AuthPanel({ onSession }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const body =
+      const res =
         mode === 'register'
-          ? { email, password, role: 'buyer', tenantId }
-          : { email, password };
-      const res = await apiFetch<{
-        accessToken: string;
-        tenantId?: string;
-      }>(`/auth/${mode}`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+          ? await register({ email, password, role: 'buyer', tenantId })
+          : await login({ email, password });
       if (!res.accessToken) throw new Error('Missing access token');
       const tid =
         res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;

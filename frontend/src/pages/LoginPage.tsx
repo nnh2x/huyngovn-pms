@@ -1,9 +1,11 @@
+
+import { useAuthApi } from '../api/auth';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Form, Input, Segmented } from 'antd';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useI18n } from '../i18n/LocaleProvider';
-import { apiFetch } from '../api/client';
+
 import { useAuth } from '../context/AuthContext';
 import type { AuthSession, PortalRole } from '../types/auth';
 import './login.css';
@@ -20,6 +22,7 @@ function tenantFromToken(accessToken: string): string | null {
 }
 
 export function LoginPage() {
+  const { login, register } = useAuthApi();
   const { session, setSession } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -47,17 +50,10 @@ export function LoginPage() {
       if (mode === 'register' && !tenantId) {
         throw new Error('Liên kết đăng ký thiếu Tenant ID');
       }
-      const body =
+      const res =
         mode === 'register'
-          ? { email, password, role, tenantId }
-          : { email, password };
-      const res = await apiFetch<{
-        accessToken: string;
-        tenantId?: string;
-      }>(`/auth/${mode}`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+          ? await register({ email, password, role, tenantId })
+          : await login({ email, password });
       if (!res.accessToken) throw new Error('Missing access token');
       const tid = res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
       if (!tid) throw new Error('Tenant required');
@@ -100,7 +96,7 @@ export function LoginPage() {
           <span>{t('login.note')}</span>
         </div>
       </section>
-      <Card className="login-card" bordered={false}>
+      <Card className="login-card" variant="borderless">
         <div className="login-card-heading">
           <p className="login-card-eyebrow">{t('login.welcome')}</p>
           <h2>{t('login.heading')}</h2>

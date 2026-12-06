@@ -13,8 +13,12 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listAuditEvents } from '../../api/audit';
-import { getProcurementDashboard } from '../../api/procurement-dashboard';
+import {
+  useAuditApi,
+} from '../../api/audit';
+import {
+  useProcurementDashboardApi,
+} from '../../api/procurement-dashboard';
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -70,6 +74,9 @@ function auditToCsv(rows: AuditEvent[]): string {
 }
 
 export function BuyerReportsPage() {
+  const { getProcurementDashboard } = useProcurementDashboardApi();
+  const { listAuditEvents } = useAuditApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
@@ -86,7 +93,7 @@ export function BuyerReportsPage() {
     if (!session?.token) return;
     setAuditLoading(true);
     try {
-      const res = await listAuditEvents(session.token, {
+      const res = await listAuditEvents({
         page: auditPage,
         limit: AUDIT_PAGE_SIZE,
         resourceType: auditResourceType.trim() || undefined,
@@ -106,7 +113,7 @@ export function BuyerReportsPage() {
     setDashLoading(true);
     void (async () => {
       try {
-        setDash(await getProcurementDashboard(session.token));
+        setDash(await getProcurementDashboard());
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load');
       } finally {
@@ -214,7 +221,7 @@ export function BuyerReportsPage() {
           </Row>
           <Card
             title={t('reports.spend')}
-            bordered={false}
+            variant="borderless"
             style={{ marginTop: 16 }}
           >
             <List
@@ -230,7 +237,7 @@ export function BuyerReportsPage() {
         </>
       ) : null}
 
-      <Card title={t('reports.audit')} bordered={false} style={{ marginTop: 16 }}>
+      <Card title={t('reports.audit')} variant="borderless" style={{ marginTop: 16 }}>
         <FilterBar>
           <Input
             allowClear

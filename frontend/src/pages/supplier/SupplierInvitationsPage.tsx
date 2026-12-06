@@ -3,9 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Space, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import {
-  acceptSourcingInvitation,
-  declineSourcingInvitation,
-  listSupplierInvitationInbox,
+  useSourcingInvitationsApi,
 } from '../../api/sourcing-invitations';
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
@@ -25,6 +23,8 @@ function formatDate(iso: string): string {
 }
 
 export function SupplierInvitationsPage() {
+  const { listSupplierInvitationInbox, acceptSourcingInvitation, declineSourcingInvitation } = useSourcingInvitationsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<SourcingInvitationInboxItem[]>([]);
@@ -37,7 +37,7 @@ export function SupplierInvitationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await listSupplierInvitationInbox(session.token);
+      const data = await listSupplierInvitationInbox();
       setRows(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load inbox');
@@ -60,9 +60,9 @@ export function SupplierInvitationsPage() {
     setError(null);
     try {
       if (action === 'accept') {
-        await acceptSourcingInvitation(session.token, id);
+        await acceptSourcingInvitation(id);
       } else {
-        await declineSourcingInvitation(session.token, id);
+        await declineSourcingInvitation(id);
       }
       await load();
     } catch (err) {
@@ -144,7 +144,7 @@ export function SupplierInvitationsPage() {
         description={t('invitations.desc')}
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Button onClick={() => void load()}>Refresh</Button>
         </FilterBar>

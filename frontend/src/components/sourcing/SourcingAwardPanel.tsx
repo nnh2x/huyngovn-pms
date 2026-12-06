@@ -1,3 +1,9 @@
+import {
+  useSourcingEventsApi,
+} from '../../api/sourcing-events';
+import {
+  useSupplierQuotationsApi,
+} from '../../api/supplier-quotations';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -10,12 +16,8 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  approveSourcingAward,
-  createPurchaseOrdersFromAward,
-  upsertSourcingAward,
-} from '../../api/sourcing-events';
-import { getSupplierQuotation } from '../../api/supplier-quotations';
+
+
 import { Badge } from '../ui/Badge';
 import type {
   QuotationComparison,
@@ -34,7 +36,6 @@ type Props = {
 };
 
 export function SourcingAwardPanel({
-  token,
   event,
   comparison,
   award,
@@ -42,6 +43,9 @@ export function SourcingAwardPanel({
   onError,
   onPurchaseOrdersCreated,
 }: Props) {
+  const { upsertSourcingAward, approveSourcingAward, createPurchaseOrdersFromAward } = useSourcingEventsApi();
+  const { getSupplierQuotation } = useSupplierQuotationsApi();
+
   const [selectedQuoteId, setSelectedQuoteId] = useState('');
   const [busy, setBusy] = useState<'save' | 'approve' | 'po' | null>(null);
   const [createdPoIds, setCreatedPoIds] = useState<string[]>([]);
@@ -57,7 +61,7 @@ export function SourcingAwardPanel({
     }
     setBusy('save');
     try {
-      const quote = await getSupplierQuotation(token, selectedQuoteId);
+      const quote = await getSupplierQuotation(selectedQuoteId);
       const amountByEventLine = new Map(
         event.lines.map((l) => [l.id, l.amount]),
       );
@@ -68,7 +72,7 @@ export function SourcingAwardPanel({
         awardedAmount:
           amountByEventLine.get(ql.sourcingEventLineId) ?? ql.lineTotal,
       }));
-      const next = await upsertSourcingAward(token, event.id, allocations);
+      const next = await upsertSourcingAward(event.id, allocations);
       onUpdated(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Save award failed');
@@ -80,7 +84,7 @@ export function SourcingAwardPanel({
   async function createPos(): Promise<void> {
     setBusy('po');
     try {
-      const res = await createPurchaseOrdersFromAward(token, event.id, {
+      const res = await createPurchaseOrdersFromAward(event.id, {
         idempotencyKey: crypto.randomUUID(),
       });
       setCreatedPoIds(res.purchaseOrders.map((p) => p.id));
@@ -95,9 +99,7 @@ export function SourcingAwardPanel({
   async function approve(): Promise<void> {
     setBusy('approve');
     try {
-      const next = await approveSourcingAward(
-        token,
-        event.id,
+      const next = await approveSourcingAward(event.id,
         crypto.randomUUID(),
       );
       onUpdated(next);
@@ -137,7 +139,7 @@ export function SourcingAwardPanel({
     );
 
   return (
-    <Card bordered={false}>
+    <Card variant="borderless">
       {!canEdit ? (
         <Typography.Text type="secondary">
           Open quotations on this event before drafting an award.

@@ -1,5 +1,7 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
 import type { Paginated } from '../types/purchase-requisition';
+import { baseApi, settle, withQuery } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type OrgUnit = {
   id: string;
@@ -10,29 +12,41 @@ export type OrgUnit = {
   status: string;
 };
 
-export function listOrgUnits(
-  token: string,
-  params: { page?: number; limit?: number } = {},
-): Promise<Paginated<OrgUnit>> {
-  const search = new URLSearchParams();
-  if (params.page) search.set('page', String(params.page));
-  if (params.limit) search.set('limit', String(params.limit ?? 100));
-  const qs = search.toString();
-  return apiFetch(`/organization/units${qs ? `?${qs}` : ''}`, { token });
-}
+type OrgListParams = { page?: number; limit?: number };
+type CreateOrgUnitBody = {
+  type: 'branch' | 'department';
+  code: string;
+  name: string;
+  parentId?: string;
+};
 
-export function createOrgUnit(
-  token: string,
-  body: {
-    type: 'branch' | 'department';
-    code: string;
-    name: string;
-    parentId?: string;
-  },
-): Promise<OrgUnit> {
-  return apiFetch('/organization/units', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+const organizationApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listOrgUnits: build.query<Paginated<OrgUnit>, OrgListParams>({
+      query: (params) => ({
+        url: withQuery('/organization/units', {
+          page: params.page,
+          limit: params.limit,
+        }),
+      }),
+      providesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
+    createOrgUnit: build.mutation<OrgUnit, CreateOrgUnitBody>({
+      query: (body) => ({ url: '/organization/units', method: 'POST', body }),
+      invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
+  }),
+});
+
+export function useOrganizationApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listOrgUnits: (params: OrgListParams = {}) =>
+        settle(dispatch(organizationApi.endpoints.listOrgUnits.initiate(params))),
+      createOrgUnit: (body: CreateOrgUnitBody) =>
+        settle(dispatch(organizationApi.endpoints.createOrgUnit.initiate(body))),
+    }),
+    [dispatch],
+  );
 }

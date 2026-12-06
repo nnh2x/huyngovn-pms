@@ -1,42 +1,52 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
 import type { ItemMaster } from '../types/item';
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
-export function listItems(token: string): Promise<ItemMaster[]> {
-  return apiFetch('/items', { token });
-}
+type CreateItemBody = {
+  itemCode: string;
+  name: string;
+  itemType?: 'goods' | 'service';
+  categoryId?: string;
+  defaultUomCode?: string;
+  nonCatalogRequest?: boolean;
+};
 
-export function createItem(
-  token: string,
-  body: {
-    itemCode: string;
-    name: string;
-    itemType?: 'goods' | 'service';
-    categoryId?: string;
-    defaultUomCode?: string;
-    nonCatalogRequest?: boolean;
-  },
-): Promise<ItemMaster> {
-  return apiFetch('/items', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+type UpdateItemBody = {
+  name?: string;
+  itemType?: 'goods' | 'service';
+  categoryId?: string | null;
+  defaultUomCode?: string | null;
+  status?: 'active' | 'inactive';
+};
 
-export function updateItem(
-  token: string,
-  id: string,
-  body: {
-    name?: string;
-    itemType?: 'goods' | 'service';
-    categoryId?: string | null;
-    defaultUomCode?: string | null;
-    status?: 'active' | 'inactive';
-  },
-): Promise<ItemMaster> {
-  return apiFetch(`/items/${id}`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  });
+const itemsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listItems: build.query<ItemMaster[], void>({
+      query: () => ({ url: '/items' }),
+      providesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
+    createItem: build.mutation<ItemMaster, CreateItemBody>({
+      query: (body) => ({ url: '/items', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
+    updateItem: build.mutation<ItemMaster, { id: string; body: UpdateItemBody }>({
+      query: ({ id, body }) => ({ url: `/items/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
+  }),
+});
+
+export function useItemsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listItems: () => settle(dispatch(itemsApi.endpoints.listItems.initiate())),
+      createItem: (body: CreateItemBody) =>
+        settle(dispatch(itemsApi.endpoints.createItem.initiate(body))),
+      updateItem: (id: string, body: UpdateItemBody) =>
+        settle(dispatch(itemsApi.endpoints.updateItem.initiate({ id, body }))),
+    }),
+    [dispatch],
+  );
 }

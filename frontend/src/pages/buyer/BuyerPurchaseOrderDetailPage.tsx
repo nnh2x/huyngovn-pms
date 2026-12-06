@@ -1,3 +1,9 @@
+import {
+  useDeliveryLocationsApi,
+} from '../../api/delivery-locations';
+import {
+  usePurchaseOrdersApi,
+} from '../../api/purchase-orders';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -17,17 +23,8 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listActiveDeliveryLocations } from '../../api/delivery-locations';
-import {
-  cancelPurchaseOrder,
-  createPoGoodsReceipt,
-  getPoChangeHistory,
-  getPurchaseOrder,
-  listPoConfirmationEvents,
-  listPoDeliveryShipments,
-  listPoGoodsReceipts,
-  submitBuyerPoConfirmationRespond,
-} from '../../api/purchase-orders';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -50,6 +47,9 @@ function formatMoney(v: string, currency: string): string {
 }
 
 export function BuyerPurchaseOrderDetailPage() {
+  const { getPurchaseOrder, getPoChangeHistory, listPoDeliveryShipments, listPoGoodsReceipts, listPoConfirmationEvents, submitBuyerPoConfirmationRespond, cancelPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
+  const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
+
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { session } = useAuth();
@@ -76,18 +76,18 @@ export function BuyerPurchaseOrderDetailPage() {
     setError(null);
     try {
       const [order, ch, events, ship, grn] = await Promise.all([
-        getPurchaseOrder(session.token, id),
-        getPoChangeHistory(session.token, id).catch(() => null),
-        listPoConfirmationEvents(session.token, id).catch(() => []),
-        listPoDeliveryShipments(session.token, id).catch(() => []),
-        listPoGoodsReceipts(session.token, id).catch(() => []),
+        getPurchaseOrder(id),
+        getPoChangeHistory(id).catch(() => null),
+        listPoConfirmationEvents(id).catch(() => []),
+        listPoDeliveryShipments(id).catch(() => []),
+        listPoGoodsReceipts(id).catch(() => []),
       ]);
       setPo(order);
       setHistory(ch);
       setConfirmEvents(events);
       setShipments(ship);
       setReceipts(grn);
-      const locs = await listActiveDeliveryLocations(session.token).catch(
+      const locs = await listActiveDeliveryLocations().catch(
         () => [],
       );
       setLocations(locs);
@@ -109,7 +109,7 @@ export function BuyerPurchaseOrderDetailPage() {
     setGrnBusy(true);
     setError(null);
     try {
-      const created = await createPoGoodsReceipt(session.token, id, {
+      const created = await createPoGoodsReceipt(id, {
         idempotencyKey: crypto.randomUUID(),
         deliveryLocationId: locationId,
         lines: po.lines.map((line) => ({
@@ -143,7 +143,7 @@ export function BuyerPurchaseOrderDetailPage() {
     setCancelBusy(true);
     setError(null);
     try {
-      await cancelPurchaseOrder(session.token, id, {
+      await cancelPurchaseOrder(id, {
         idempotencyKey: crypto.randomUUID(),
         reason,
       });
@@ -176,7 +176,7 @@ export function BuyerPurchaseOrderDetailPage() {
     setRespondBusy(true);
     setError(null);
     try {
-      await submitBuyerPoConfirmationRespond(session.token, id, {
+      await submitBuyerPoConfirmationRespond(id, {
         idempotencyKey: crypto.randomUUID(),
         message: msg,
       });
@@ -275,7 +275,7 @@ export function BuyerPurchaseOrderDetailPage() {
             gap: 16,
           }}
         >
-          <Card title="Order header" size="small" bordered={false}>
+          <Card title="Order header" size="small" variant="borderless">
             <Descriptions column={{ xs: 1, md: 2 }} size="small">
               <Descriptions.Item label="Status">
                 <StatusTag status={po.status} />
@@ -294,7 +294,7 @@ export function BuyerPurchaseOrderDetailPage() {
               </Descriptions.Item>
             </Descriptions>
           </Card>
-          <Card title="Change history" size="small" bordered={false}>
+          <Card title="Change history" size="small" variant="borderless">
             {history && history.timeline.length > 0 ? (
               <Timeline
                 items={history.timeline.map((ev, i) => ({
@@ -320,7 +320,7 @@ export function BuyerPurchaseOrderDetailPage() {
         </div>
 
         {needsBuyerResponse ? (
-          <Card title="Supplier date change request" bordered={false}>
+          <Card title="Supplier date change request" variant="borderless">
             {lastDateChange ? (
               <Typography.Paragraph type="secondary">
                 Supplier proposed delivery{' '}
@@ -356,7 +356,7 @@ export function BuyerPurchaseOrderDetailPage() {
           </Card>
         ) : null}
 
-        <Card title="Supplier confirmation" bordered={false}>
+        <Card title="Supplier confirmation" variant="borderless">
           {confirmEvents.length === 0 ? (
             <Typography.Text type="secondary">
               No confirmation events yet.
@@ -388,7 +388,7 @@ export function BuyerPurchaseOrderDetailPage() {
           )}
         </Card>
 
-        <Card title="Line items" bordered={false}>
+        <Card title="Line items" variant="borderless">
           <Table
             rowKey="id"
             size="middle"
@@ -406,7 +406,7 @@ export function BuyerPurchaseOrderDetailPage() {
             gap: 16,
           }}
         >
-          <Card title="Delivery shipments" size="small" bordered={false}>
+          <Card title="Delivery shipments" size="small" variant="borderless">
             {shipments.length === 0 ? (
               <Typography.Text type="secondary">
                 No shipments recorded.
@@ -430,7 +430,7 @@ export function BuyerPurchaseOrderDetailPage() {
               />
             )}
           </Card>
-          <Card title="Goods receipts" size="small" bordered={false}>
+          <Card title="Goods receipts" size="small" variant="borderless">
             {receipts.length === 0 ? (
               <Typography.Text type="secondary">No GRNs posted.</Typography.Text>
             ) : (
@@ -455,7 +455,7 @@ export function BuyerPurchaseOrderDetailPage() {
         </div>
 
         {canCancelWholePo ? (
-          <Card title="Cancel purchase order" bordered={false}>
+          <Card title="Cancel purchase order" variant="borderless">
             <Typography.Paragraph type="secondary">
               Whole-PO cancel is blocked when GRN is posted, invoices submitted,
               or payments posted.
@@ -476,7 +476,7 @@ export function BuyerPurchaseOrderDetailPage() {
         ) : null}
 
         {po.status === 'issued' ? (
-          <Card title="Create draft GRN" bordered={false}>
+          <Card title="Create draft GRN" variant="borderless">
             <Typography.Paragraph type="secondary">
               One accepted qty per PO line — adjust on GRN detail before posting.
             </Typography.Paragraph>

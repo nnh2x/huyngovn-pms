@@ -1,21 +1,10 @@
-import { apiFetch } from './client';
+import { useMemo } from 'react';
 import type {
   SupplierQuotationDetail,
   SupplierQuotationListItem,
 } from '../types/sourcing';
-
-export function listMySupplierQuotations(
-  token: string,
-): Promise<SupplierQuotationListItem[]> {
-  return apiFetch('/supplier-quotations/mine', { token });
-}
-
-export function getSupplierQuotation(
-  token: string,
-  quotationId: string,
-): Promise<SupplierQuotationDetail> {
-  return apiFetch(`/supplier-quotations/${quotationId}`, { token });
-}
+import { baseApi, settle } from './baseApi';
+import { useAppDispatch } from '../store/hooks';
 
 export type QuotationLineInput = {
   sourcingEventLineId: string;
@@ -24,49 +13,111 @@ export type QuotationLineInput = {
   taxAmount?: string;
 };
 
-export function createSupplierQuotation(
-  token: string,
-  body: {
-    sourcingEventSupplierInvitationId: string;
-    currency?: string;
-    validityDate: string;
-    leadTimeDays?: number;
-    lines: QuotationLineInput[];
-  },
-): Promise<SupplierQuotationDetail> {
-  return apiFetch('/supplier-quotations', {
-    token,
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
+type CreateQuotationBody = {
+  sourcingEventSupplierInvitationId: string;
+  currency?: string;
+  validityDate: string;
+  leadTimeDays?: number;
+  lines: QuotationLineInput[];
+};
 
-export function updateSupplierQuotationDraft(
-  token: string,
-  quotationId: string,
-  body: {
-    currency?: string;
-    validityDate?: string;
-    leadTimeDays?: number;
-    lines?: QuotationLineInput[];
-  },
-): Promise<SupplierQuotationDetail> {
-  return apiFetch(`/supplier-quotations/${quotationId}`, {
-    token,
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  });
-}
+type UpdateQuotationBody = {
+  currency?: string;
+  validityDate?: string;
+  leadTimeDays?: number;
+  lines?: QuotationLineInput[];
+};
 
-export function submitSupplierQuotation(
-  token: string,
-  quotationId: string,
-): Promise<unknown> {
-  return apiFetch(`/supplier-quotations/${quotationId}/submit`, {
-    method: 'POST',
-    token,
-    body: JSON.stringify({
-      idempotencyKey: `fe-submit-${quotationId}-${Date.now()}`,
+const supplierQuotationsApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    listMySupplierQuotations: build.query<SupplierQuotationListItem[], void>({
+      query: () => ({ url: '/supplier-quotations/mine' }),
+      providesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
     }),
-  });
+    getSupplierQuotation: build.query<SupplierQuotationDetail, string>({
+      query: (quotationId) => ({ url: `/supplier-quotations/${quotationId}` }),
+      providesTags: (_result, _error, quotationId) => [
+        { type: 'SupplierQuotation', id: quotationId },
+      ],
+    }),
+    createSupplierQuotation: build.mutation<SupplierQuotationDetail, CreateQuotationBody>({
+      query: (body) => ({ url: '/supplier-quotations', method: 'POST', body }),
+      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+    }),
+    updateSupplierQuotationDraft: build.mutation<
+      SupplierQuotationDetail,
+      { quotationId: string; body: UpdateQuotationBody }
+    >({
+      query: ({ quotationId, body }) => ({
+        url: `/supplier-quotations/${quotationId}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { quotationId }) => [
+        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: 'SupplierQuotation', id: quotationId },
+      ],
+    }),
+    submitSupplierQuotation: build.mutation<unknown, string>({
+      query: (quotationId) => ({
+        url: `/supplier-quotations/${quotationId}/submit`,
+        method: 'POST',
+        body: { idempotencyKey: `fe-submit-${quotationId}-${Date.now()}` },
+      }),
+      invalidatesTags: (_result, _error, quotationId) => [
+        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: 'SupplierQuotation', id: quotationId },
+        { type: 'SourcingEvent', id: 'LIST' },
+      ],
+    }),
+  }),
+});
+
+export function useSupplierQuotationsApi() {
+  const dispatch = useAppDispatch();
+  return useMemo(
+    () => ({
+      listMySupplierQuotations: () =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.listMySupplierQuotations.initiate(),
+          ),
+        ),
+      getSupplierQuotation: (quotationId: string) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.getSupplierQuotation.initiate(
+              quotationId,
+            ),
+          ),
+        ),
+      createSupplierQuotation: (body: CreateQuotationBody) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.createSupplierQuotation.initiate(body),
+          ),
+        ),
+      updateSupplierQuotationDraft: (
+        quotationId: string,
+        body: UpdateQuotationBody,
+      ) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.updateSupplierQuotationDraft.initiate({
+              quotationId,
+              body,
+            }),
+          ),
+        ),
+      submitSupplierQuotation: (quotationId: string) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.submitSupplierQuotation.initiate(
+              quotationId,
+            ),
+          ),
+        ),
+    }),
+    [dispatch],
+  );
 }

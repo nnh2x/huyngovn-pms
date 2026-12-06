@@ -1,8 +1,11 @@
+import {
+  useSupplierInvoicesApi,
+} from '../../api/supplier-invoices';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Input, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listSupplierInvoices } from '../../api/supplier-invoices';
+
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -21,6 +24,8 @@ function formatMoney(v: string, currency: string): string {
 }
 
 export function BuyerInvoiceMatchingPage() {
+  const { listSupplierInvoices } = useSupplierInvoicesApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<SupplierInvoiceListItem[]>([]);
@@ -36,7 +41,7 @@ export function BuyerInvoiceMatchingPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listSupplierInvoices(session.token, { page, limit: pageSize });
+      const res = await listSupplierInvoices({ page, limit: pageSize });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -115,7 +120,7 @@ export function BuyerInvoiceMatchingPage() {
         description={t('invoice.desc')}
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear

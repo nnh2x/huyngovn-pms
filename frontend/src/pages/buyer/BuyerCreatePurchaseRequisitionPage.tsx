@@ -1,3 +1,16 @@
+import {
+  useBudgetAccountsApi,
+} from '../../api/budget-accounts';
+import {
+  useItemsApi,
+} from '../../api/items';
+import {
+  useFiscalApi,
+  type FiscalPeriod,
+} from '../../api/fiscal';
+import {
+  usePurchaseRequisitionsApi,
+} from '../../api/purchase-requisitions';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -11,14 +24,11 @@ import {
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listBudgetAccounts } from '../../api/budget-accounts';
-import { listItems } from '../../api/items';
+
+
 import type { ItemMaster } from '../../types/item';
-import { listFiscalYears, type FiscalPeriod } from '../../api/fiscal';
-import {
-  createPurchaseRequisition,
-  submitPurchaseRequisition,
-} from '../../api/purchase-requisitions';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -32,6 +42,11 @@ type LineDraft = {
 };
 
 export function BuyerCreatePurchaseRequisitionPage() {
+  const { createPurchaseRequisition, submitPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { listBudgetAccounts } = useBudgetAccountsApi();
+  const { listFiscalYears } = useFiscalApi();
+  const { listItems } = useItemsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -53,7 +68,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void listItems(session.token)
+    void listItems()
       .then(setCatalogItems)
       .catch(() => setCatalogItems([]));
   }, [session?.token]);
@@ -66,7 +81,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
     if (!session?.token) return;
     void (async () => {
       try {
-        const years = await listFiscalYears(session.token);
+        const years = await listFiscalYears();
         const open = years.flatMap((y) =>
           y.periods.filter((p) => p.status === 'open'),
         );
@@ -82,7 +97,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
     if (!session?.token || !fiscalPeriodId) return;
     void (async () => {
       try {
-        const rows = await listBudgetAccounts(session.token, fiscalPeriodId);
+        const rows = await listBudgetAccounts(fiscalPeriodId);
         setAccounts(
           rows.map((a) => ({
             id: a.id,
@@ -140,7 +155,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
     setBusy(true);
     setError(null);
     try {
-      let pr = await createPurchaseRequisition(session.token, {
+      let pr = await createPurchaseRequisition({
         fiscalPeriodId,
         title: title.trim() || undefined,
         lines: lines.map((l) => ({
@@ -152,7 +167,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         })),
       });
       if (alsoSubmit) {
-        pr = await submitPurchaseRequisition(session.token, pr.id);
+        pr = await submitPurchaseRequisition(pr.id);
       }
       void navigate(`/buyer/purchase-requisitions/${pr.id}`);
     } catch (err) {

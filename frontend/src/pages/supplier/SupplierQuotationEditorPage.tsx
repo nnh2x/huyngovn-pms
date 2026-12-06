@@ -21,12 +21,11 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-import { getInvitationQuoteForm } from '../../api/sourcing-invitations';
 import {
-  createSupplierQuotation,
-  getSupplierQuotation,
-  submitSupplierQuotation,
-  updateSupplierQuotationDraft,
+  useSourcingInvitationsApi,
+} from '../../api/sourcing-invitations';
+import {
+  useSupplierQuotationsApi,
 } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -41,6 +40,9 @@ type LineInput = {
 };
 
 export function SupplierQuotationEditorPage() {
+  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation } = useSupplierQuotationsApi();
+  const { getInvitationQuoteForm } = useSourcingInvitationsApi();
+
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const invitationId = searchParams.get('invitationId');
@@ -69,7 +71,7 @@ export function SupplierQuotationEditorPage() {
         if (!invitationId) {
           throw new Error('Missing invitationId query parameter.');
         }
-        const ctx = await getInvitationQuoteForm(session.token, invitationId);
+        const ctx = await getInvitationQuoteForm(invitationId);
         setFormCtx(ctx);
         setLines(
           ctx.lines.map((l) => ({
@@ -81,7 +83,7 @@ export function SupplierQuotationEditorPage() {
         );
         setQuote(null);
       } else if (id) {
-        const detail = await getSupplierQuotation(session.token, id);
+        const detail = await getSupplierQuotation(id);
         setQuote(detail);
         setCurrency(detail.currency);
         setValidityDate(detail.validityDate.slice(0, 10));
@@ -122,15 +124,13 @@ export function SupplierQuotationEditorPage() {
         })),
       };
       if (isCreate && invitationId) {
-        const created = await createSupplierQuotation(session.token, {
+        const created = await createSupplierQuotation({
           sourcingEventSupplierInvitationId: invitationId,
           ...payload,
         });
         void navigate(`/supplier/quotations/${created.id}`, { replace: true });
       } else if (id) {
-        const updated = await updateSupplierQuotationDraft(
-          session.token,
-          id,
+        const updated = await updateSupplierQuotationDraft(id,
           payload,
         );
         setQuote(updated);
@@ -147,7 +147,7 @@ export function SupplierQuotationEditorPage() {
     setBusy('submit');
     setError(null);
     try {
-      await submitSupplierQuotation(session.token, quote.id);
+      await submitSupplierQuotation(quote.id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
@@ -233,7 +233,7 @@ export function SupplierQuotationEditorPage() {
         </Space>
       ) : null}
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void saveDraft()}>
           <FormFieldsGrid>
             <Form.Item label="Currency">

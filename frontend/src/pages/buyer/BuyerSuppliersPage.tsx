@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
 import {
-  inviteBuyerSupplier,
-  listBuyerSuppliers,
-  updateBuyerSupplierStatus,
+  useBuyerSuppliersApi,
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +10,8 @@ import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 
 export function BuyerSuppliersPage() {
+  const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
+
   const { session } = useAuth();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function BuyerSuppliersPage() {
     if (!session?.token) return;
     setLoading(true);
     try {
-      setRows(await listBuyerSuppliers(session.token));
+      setRows(await listBuyerSuppliers());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
     } finally {
@@ -47,7 +47,7 @@ export function BuyerSuppliersPage() {
     setBusy(true);
     setError(null);
     try {
-      await updateBuyerSupplierStatus(session.token, row.id, action);
+      await updateBuyerSupplierStatus(row.id, action);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -114,7 +114,7 @@ export function BuyerSuppliersPage() {
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <Table
           rowKey="id"
           size="middle"
@@ -126,7 +126,7 @@ export function BuyerSuppliersPage() {
         />
       </Card>
 
-      <Card title="Invite supplier" bordered={false} style={{ marginTop: 16 }}>
+      <Card title="Invite supplier" variant="borderless" style={{ marginTop: 16 }}>
         <Form
           form={form}
           layout="vertical"
@@ -135,7 +135,7 @@ export function BuyerSuppliersPage() {
             setBusy(true);
             setError(null);
             try {
-              await inviteBuyerSupplier(session.token, {
+              await inviteBuyerSupplier({
                 supplierTenantId: values.supplierTenantId?.trim() || undefined,
                 supplierTaxId: values.supplierTaxId?.trim() || undefined,
                 categories: (values.categories ?? '')

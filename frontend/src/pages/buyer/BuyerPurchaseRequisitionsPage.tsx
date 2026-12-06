@@ -1,3 +1,9 @@
+import {
+  useOrganizationApi,
+} from '../../api/organization';
+import {
+  usePurchaseRequisitionsApi,
+} from '../../api/purchase-requisitions';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,8 +20,8 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-import { listOrgUnits } from '../../api/organization';
-import { listPurchaseRequisitions } from '../../api/purchase-requisitions';
+
+
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { FilterBar } from '../../components/layout/FilterBar';
@@ -61,6 +67,9 @@ function formatDate(iso: string): string {
 }
 
 export function BuyerPurchaseRequisitionsPage() {
+  const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
+  const { listOrgUnits } = useOrganizationApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseRequisitionListItem[]>([]);
@@ -83,7 +92,7 @@ export function BuyerPurchaseRequisitionsPage() {
 
   useEffect(() => {
     if (!session?.token) return;
-    void listOrgUnits(session.token, { limit: 200 })
+    void listOrgUnits({ limit: 200 })
       .then((res) =>
         setOrgUnits(
           res.data.map((u) => ({ id: u.id, code: u.code, name: u.name })),
@@ -103,7 +112,7 @@ export function BuyerPurchaseRequisitionsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listPurchaseRequisitions(session.token, {
+      const res = await listPurchaseRequisitions({
         page,
         limit: pageSize,
         q: q.trim() || undefined,
@@ -136,7 +145,7 @@ export function BuyerPurchaseRequisitionsPage() {
     setExporting(true);
     setError(null);
     try {
-      const res = await listPurchaseRequisitions(session.token, {
+      const res = await listPurchaseRequisitions({
         page: 1,
         limit: 500,
         q: q.trim() || undefined,
@@ -274,7 +283,7 @@ export function BuyerPurchaseRequisitionsPage() {
         <SummaryChip key={k.title} label={`${k.title} · ${k.suffix}`} value={k.value} />
       ))}
     >
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear

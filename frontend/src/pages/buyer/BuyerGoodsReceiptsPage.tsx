@@ -1,8 +1,11 @@
+import {
+  useGoodsReceiptsApi,
+} from '../../api/goods-receipts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Input, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { listGoodsReceipts } from '../../api/goods-receipts';
+
 import { useAuth } from '../../context/AuthContext';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -11,6 +14,8 @@ import type { GoodsReceiptListItem } from '../../types/goods-receipt';
 import { useI18n } from '../../i18n/LocaleProvider';
 
 export function BuyerGoodsReceiptsPage() {
+  const { listGoodsReceipts } = useGoodsReceiptsApi();
+
   const { session } = useAuth();
   const { t } = useI18n();
   const [rows, setRows] = useState<GoodsReceiptListItem[]>([]);
@@ -26,7 +31,7 @@ export function BuyerGoodsReceiptsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await listGoodsReceipts(session.token, { page, limit: pageSize });
+      const res = await listGoodsReceipts({ page, limit: pageSize });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -106,7 +111,7 @@ export function BuyerGoodsReceiptsPage() {
         }
       />
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <FilterBar>
           <Input.Search
             allowClear

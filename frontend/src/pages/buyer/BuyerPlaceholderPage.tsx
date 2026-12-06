@@ -17,7 +17,7 @@ export function BuyerPlaceholderPage({
         title={title}
         description={description}
       />
-      <Card bordered={false}>
+      <Card variant="borderless">
         <Empty
           description={
             <>

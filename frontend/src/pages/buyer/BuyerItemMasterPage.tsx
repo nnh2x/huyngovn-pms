@@ -1,3 +1,12 @@
+import {
+  useItemCategoriesApi,
+} from '../../api/item-categories';
+import {
+  useItemsApi,
+} from '../../api/items';
+import {
+  useUnitsOfMeasureApi,
+} from '../../api/units-of-measure';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Alert,
@@ -11,9 +20,9 @@ import {
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { createItemCategory, listItemCategories } from '../../api/item-categories';
-import { createItem, listItems, updateItem } from '../../api/items';
-import { listUnitsOfMeasure } from '../../api/units-of-measure';
+
+
+
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/Badge';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -25,6 +34,10 @@ const TABS = [
 ] as const;
 
 export function BuyerItemMasterPage() {
+  const { listItemCategories, createItemCategory } = useItemCategoriesApi();
+  const { listUnitsOfMeasure } = useUnitsOfMeasureApi();
+  const { listItems, createItem, updateItem } = useItemsApi();
+
   const { session } = useAuth();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('items');
   const [items, setItems] = useState<ItemMaster[]>([]);
@@ -49,9 +62,9 @@ export function BuyerItemMasterPage() {
     setError(null);
     try {
       const [itemRows, catRows, uoms] = await Promise.all([
-        listItems(session.token),
-        listItemCategories(session.token),
-        listUnitsOfMeasure(session.token),
+        listItems(),
+        listItemCategories(),
+        listUnitsOfMeasure(),
       ]);
       setItems(itemRows);
       setCategories(catRows);
@@ -79,7 +92,7 @@ export function BuyerItemMasterPage() {
     setBusy(true);
     setError(null);
     try {
-      await createItem(session.token, {
+      await createItem({
         itemCode: itemCode.trim(),
         name: itemName.trim(),
         itemType,
@@ -102,7 +115,7 @@ export function BuyerItemMasterPage() {
     setBusy(true);
     setError(null);
     try {
-      await createItemCategory(session.token, {
+      await createItemCategory({
         code: catCode.trim(),
         name: catName.trim(),
       });
@@ -126,7 +139,7 @@ export function BuyerItemMasterPage() {
     const next = row.status === 'active' ? 'inactive' : 'active';
     setBusy(true);
     try {
-      await updateItem(session.token, row.id, { status: next });
+      await updateItem(row.id, { status: next });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -204,7 +217,7 @@ export function BuyerItemMasterPage() {
 
       {tab === 'items' ? (
         <>
-          <Card title="Catalog" bordered={false}>
+          <Card title="Catalog" variant="borderless">
             <Table<ItemMaster>
               columns={itemColumns}
               dataSource={items}
@@ -222,7 +235,7 @@ export function BuyerItemMasterPage() {
             />
           </Card>
 
-          <Card title="New item" bordered={false} style={{ marginTop: 16 }}>
+          <Card title="New item" variant="borderless" style={{ marginTop: 16 }}>
             <form onSubmit={(ev) => void onCreateItem(ev)}>
               <Form layout="vertical" component={false}>
                 <Form.Item label="Item code" required>
@@ -274,7 +287,7 @@ export function BuyerItemMasterPage() {
 
       {tab === 'categories' ? (
         <>
-          <Card title="Categories" bordered={false}>
+          <Card title="Categories" variant="borderless">
             <Table<ItemCategory>
               columns={categoryColumns}
               dataSource={categories}
@@ -285,7 +298,7 @@ export function BuyerItemMasterPage() {
             />
           </Card>
 
-          <Card title="New category" bordered={false} style={{ marginTop: 16 }}>
+          <Card title="New category" variant="borderless" style={{ marginTop: 16 }}>
             <form onSubmit={(ev) => void onCreateCategory(ev)}>
               <Form layout="vertical" component={false}>
                 <Form.Item label="Code" required>

@@ -1,16 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Provider } from 'react-redux';
 import './index.css';
 import App from './App.tsx';
 import { LocaleProvider } from './i18n/LocaleProvider';
+import { store } from './store/store';
 import { ThemeProvider } from './theme/ThemeProvider';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LocaleProvider>
-      <ThemeProvider>
-        <App />
-      </ThemeProvider>
-    </LocaleProvider>
+    <Provider store={store}>
+      <LocaleProvider>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </LocaleProvider>
+    </Provider>
   </StrictMode>,
 );

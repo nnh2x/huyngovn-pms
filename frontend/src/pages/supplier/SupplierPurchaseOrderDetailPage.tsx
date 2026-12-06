@@ -19,9 +19,7 @@ import {
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
 import {
-  getPurchaseOrder,
-  listPoConfirmationEvents,
-  submitSupplierPoConfirmation,
+  usePurchaseOrdersApi,
 } from '../../api/purchase-orders';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -66,6 +64,8 @@ const CONFIRM_ACTIONS: {
 ];
 
 export function SupplierPurchaseOrderDetailPage() {
+  const { getPurchaseOrder, listPoConfirmationEvents, submitSupplierPoConfirmation } = usePurchaseOrdersApi();
+
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
   const [po, setPo] = useState<PurchaseOrderDetail | null>(null);
@@ -84,8 +84,8 @@ export function SupplierPurchaseOrderDetailPage() {
     setError(null);
     try {
       const [detail, timeline] = await Promise.all([
-        getPurchaseOrder(session.token, id),
-        listPoConfirmationEvents(session.token, id),
+        getPurchaseOrder(id),
+        listPoConfirmationEvents(id),
       ]);
       setPo(detail);
       setEvents(timeline);
@@ -127,7 +127,7 @@ export function SupplierPurchaseOrderDetailPage() {
     setActionBusy(true);
     setError(null);
     try {
-      await submitSupplierPoConfirmation(session.token, id, {
+      await submitSupplierPoConfirmation(id, {
         action,
         idempotencyKey: crypto.randomUUID(),
         message: message.trim() || undefined,
@@ -193,7 +193,7 @@ export function SupplierPurchaseOrderDetailPage() {
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Card title="Order summary" bordered={false} size="small">
+        <Card title="Order summary" variant="borderless" size="small">
           <Descriptions column={{ xs: 1, sm: 2 }} size="small">
             <Descriptions.Item label="Status">
               <StatusTag status={po.status} />
@@ -213,7 +213,7 @@ export function SupplierPurchaseOrderDetailPage() {
         </Card>
 
         {canConfirm ? (
-          <Card title="Supplier confirmation" bordered={false}>
+          <Card title="Supplier confirmation" variant="borderless">
             <Typography.Paragraph type="secondary">
               Choose how you respond before fulfillment and shipments can
               proceed.
@@ -267,7 +267,7 @@ export function SupplierPurchaseOrderDetailPage() {
             </Form>
           </Card>
         ) : (
-          <Card title="Supplier confirmation" bordered={false}>
+          <Card title="Supplier confirmation" variant="borderless">
             <Typography.Text type="secondary">
               {po.status !== 'issued'
                 ? 'Confirmation is available only after the buyer issues this PO.'
@@ -276,7 +276,7 @@ export function SupplierPurchaseOrderDetailPage() {
           </Card>
         )}
 
-        <Card title="Confirmation history" bordered={false}>
+        <Card title="Confirmation history" variant="borderless">
           {events.length === 0 ? (
             <Typography.Text type="secondary">
               No confirmation events yet.
@@ -308,7 +308,7 @@ export function SupplierPurchaseOrderDetailPage() {
           )}
         </Card>
 
-        <Card title="Line items" bordered={false}>
+        <Card title="Line items" variant="borderless">
           <Table
             rowKey="id"
             size="middle"

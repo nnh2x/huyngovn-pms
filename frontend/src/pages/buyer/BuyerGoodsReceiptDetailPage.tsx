@@ -1,3 +1,6 @@
+import {
+  useGoodsReceiptsApi,
+} from '../../api/goods-receipts';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -11,7 +14,7 @@ import {
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { getGoodsReceipt, postGoodsReceipt } from '../../api/goods-receipts';
+
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -20,6 +23,8 @@ import type { GoodsReceiptDetail } from '../../types/goods-receipt';
 type GrnLineRow = GoodsReceiptDetail['lines'][number];
 
 export function BuyerGoodsReceiptDetailPage() {
+  const { getGoodsReceipt, postGoodsReceipt } = useGoodsReceiptsApi();
+
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
   const [grn, setGrn] = useState<GoodsReceiptDetail | null>(null);
@@ -32,7 +37,7 @@ export function BuyerGoodsReceiptDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      setGrn(await getGoodsReceipt(session.token, id));
+      setGrn(await getGoodsReceipt(id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
     } finally {
@@ -49,7 +54,7 @@ export function BuyerGoodsReceiptDetailPage() {
     setPostBusy(true);
     setError(null);
     try {
-      await postGoodsReceipt(session.token, id, crypto.randomUUID());
+      await postGoodsReceipt(id, crypto.randomUUID());
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Post failed');
@@ -129,7 +134,7 @@ export function BuyerGoodsReceiptDetailPage() {
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Card title="Header" size="small" bordered={false}>
+        <Card title="Header" size="small" variant="borderless">
           <Descriptions column={{ xs: 1, md: 2 }} size="small">
             <Descriptions.Item label="Status">
               <StatusTag status={grn.status} />
@@ -145,7 +150,7 @@ export function BuyerGoodsReceiptDetailPage() {
           </Descriptions>
         </Card>
 
-        <Card title="Receipt lines" bordered={false}>
+        <Card title="Receipt lines" variant="borderless">
           <Table
             rowKey="id"
             size="middle"
