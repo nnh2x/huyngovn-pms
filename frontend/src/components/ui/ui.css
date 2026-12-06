@@ -348,8 +348,8 @@
 .ui-banner-mock {
   padding: 0.55rem 0.85rem;
   border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-  border: 1px dashed var(--color-accent);
+  background: var(--color-info-bg);
+  border: 1px dashed var(--color-primary);
   color: var(--color-ink-muted);
   font-size: 0.85rem;
   margin-bottom: 1rem;

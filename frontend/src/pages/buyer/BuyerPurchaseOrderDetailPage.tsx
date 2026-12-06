@@ -251,7 +251,7 @@ export function BuyerPurchaseOrderDetailPage() {
     .find((e) => e.eventType === 'request_date_change');
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Procurement / Buyer"
         title={po.documentNumber}
@@ -276,7 +276,7 @@ export function BuyerPurchaseOrderDetailPage() {
           }}
         >
           <Card title="Order header" size="small" bordered={false}>
-            <Descriptions column={1} size="small">
+            <Descriptions column={{ xs: 1, md: 2 }} size="small">
               <Descriptions.Item label="Status">
                 <StatusTag status={po.status} />
               </Descriptions.Item>
@@ -504,6 +504,6 @@ export function BuyerPurchaseOrderDetailPage() {
           </Card>
         ) : null}
       </Space>
-    </>
+    </div>
   );
 }

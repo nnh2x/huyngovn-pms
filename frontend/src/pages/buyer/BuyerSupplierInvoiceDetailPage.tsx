@@ -221,7 +221,7 @@ export function BuyerSupplierInvoiceDetailPage() {
   }
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Procurement / Invoice matching"
         title={invoice.supplierInvoiceNumber}
@@ -253,7 +253,7 @@ export function BuyerSupplierInvoiceDetailPage() {
           }}
         >
           <Card title="Invoice header" size="small" bordered={false}>
-            <Descriptions column={1} size="small">
+            <Descriptions column={{ xs: 1, md: 2 }} size="small">
               <Descriptions.Item label="Status">
                 <StatusTag status={invoice.status} />
               </Descriptions.Item>
@@ -281,7 +281,7 @@ export function BuyerSupplierInvoiceDetailPage() {
         </Card>
 
         <Card title="Payment requests" bordered={false}>
-          <Form layout="vertical" style={{ maxWidth: 640 }}>
+          <Form layout="vertical" className="form-span">
             <Form.Item label="Amount" required>
               <Input
                 value={paymentAmount}
@@ -342,6 +342,6 @@ export function BuyerSupplierInvoiceDetailPage() {
           )}
         </Card>
       </Space>
-    </>
+    </div>
   );
 }

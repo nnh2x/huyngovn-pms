@@ -8,7 +8,6 @@ import {
   Divider,
   Form,
   Input,
-  Select,
   Space,
   Table,
   Typography,
@@ -21,16 +20,36 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { EligiblePrLine } from '../../types/sourcing';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
 
-export function BuyerCreateRfqPage() {
+export function BuyerCreateRfqPage({
+  eventType,
+}: {
+  eventType: 'rfq' | 'rfp';
+}) {
   const { session } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [prId, setPrId] = useState('');
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [eventType, setEventType] = useState<'rfq' | 'rfp'>('rfq');
+  const listPath = `/buyer/${eventType}`;
+  const copy =
+    eventType === 'rfq'
+      ? {
+          kicker: t('kicker.rfq'),
+          title: t('rfq.newTitle'),
+          desc: t('rfq.newDesc'),
+          submit: t('rfq.create'),
+        }
+      : {
+          kicker: t('kicker.rfp'),
+          title: t('rfp.newTitle'),
+          desc: t('rfp.newDesc'),
+          submit: t('rfp.create'),
+        };
   const [evaluationCriteria, setEvaluationCriteria] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +110,7 @@ export function BuyerCreateRfqPage() {
           amount: l.amount,
         })),
       });
-      void navigate(`/buyer/sourcing/${event.id}`);
+      void navigate(`${listPath}/${event.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create failed');
     } finally {
@@ -147,16 +166,11 @@ export function BuyerCreateRfqPage() {
   );
 
   return (
-    <>
+    <div className="ws-form">
       <PageHeader
-        kicker="Procurement / Sourcing"
-        title="Create RFQ / RFP"
-        description="Source approved purchase requisition lines into a new event"
-        actions={
-          <Link to="/buyer/sourcing">
-            <Button>Cancel</Button>
-          </Link>
-        }
+        kicker={copy.kicker}
+        title={copy.title}
+        description={copy.desc}
       />
 
       {error ? (
@@ -189,16 +203,6 @@ export function BuyerCreateRfqPage() {
               gap: 16,
             }}
           >
-            <Form.Item label="Event type" required>
-              <Select
-                value={eventType}
-                onChange={(v) => setEventType(v as 'rfq' | 'rfp')}
-                options={[
-                  { value: 'rfq', label: 'RFQ' },
-                  { value: 'rfp', label: 'RFP' },
-                ]}
-              />
-            </Form.Item>
             <Form.Item label="Title" required>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Form.Item>
@@ -235,18 +239,21 @@ export function BuyerCreateRfqPage() {
             </>
           ) : null}
 
-          <Form.Item style={{ marginTop: 16 }}>
+          <div className="ws-form__actions">
+            <Link to={listPath}>
+              <Button>{t('common.cancel')}</Button>
+            </Link>
             <Button
               type="primary"
               htmlType="submit"
               loading={submitting}
               disabled={lines.length === 0}
             >
-              Create event
+              {copy.submit}
             </Button>
-          </Form.Item>
+          </div>
         </Form>
       </Card>
-    </>
+    </div>
   );
 }

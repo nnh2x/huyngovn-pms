@@ -14,6 +14,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { TabStrip } from '../../components/ui/TabStrip';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 const TABS = [
   { id: 'summary', label: 'Summary' },
@@ -32,6 +33,7 @@ function formatMoney(v: string): string {
 
 export function BuyerBudgetPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('summary');
   const [periodId, setPeriodId] = useState('');
   const [periods, setPeriods] = useState<{ id: string; label: string }[]>([]);
@@ -206,11 +208,11 @@ export function BuyerBudgetPage() {
   }
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Finance"
-        title="Budget reports"
-        description="Budget vs actual, availability, and immutable ledger drilldown"
+        kicker={t('kicker.finance')}
+        title={t('budget.title')}
+        description={t('budget.desc')}
       />
       <TabStrip
         tabs={[...TABS]}
@@ -269,7 +271,10 @@ export function BuyerBudgetPage() {
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
 
-      <Card bordered={false}>
+      <Card
+        bordered={false}
+        title={tab === 'summary' ? 'Budget accounts' : 'Ledger'}
+      >
         {tab === 'summary' ? (
           <Table
             rowKey="budgetAccountId"
@@ -292,6 +297,6 @@ export function BuyerBudgetPage() {
           />
         )}
       </Card>
-    </>
+    </div>
   );
 }

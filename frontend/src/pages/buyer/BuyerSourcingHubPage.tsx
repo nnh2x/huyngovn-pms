@@ -66,7 +66,7 @@ export function BuyerSourcingHubPage({
       title: '',
       key: 'actions',
       render: (_, row) => (
-        <Link to={`/buyer/sourcing/${row.id}?tab=${defaultTab}`}>
+        <Link to={`/buyer/${row.eventType}/${row.id}?tab=${defaultTab}`}>
           <Button type="link" size="small">
             Open
           </Button>
@@ -76,7 +76,7 @@ export function BuyerSourcingHubPage({
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader kicker={kicker} title={title} description={description} />
 
       <Card bordered={false}>
@@ -106,6 +106,6 @@ export function BuyerSourcingHubPage({
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

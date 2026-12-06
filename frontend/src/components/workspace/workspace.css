@@ -2,10 +2,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem 2.5rem;
-  margin-bottom: 1.25rem;
-  font-size: 0.75rem;
+  gap: 12px 16px;
+  min-height: var(--topbar-height);
+  margin: 0;
+  padding: 8px 24px;
+  font-size: 13px;
   color: var(--color-ink-subtle);
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .workspace-utility__crumb {
@@ -14,7 +18,15 @@
 }
 
 .workspace-utility__search {
+  flex: 1 1 180px;
+  min-width: 0;
   color: var(--color-text-placeholder);
+}
+
+@media (max-width: 900px) {
+  .workspace-utility__search {
+    display: none;
+  }
 }
 
 .workspace-utility__health {

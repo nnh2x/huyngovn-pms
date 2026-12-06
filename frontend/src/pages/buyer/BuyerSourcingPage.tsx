@@ -6,7 +6,6 @@ import {
   Card,
   Empty,
   Input,
-  Segmented,
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -16,12 +15,9 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SourcingEventListItem } from '../../types/sourcing';
+import { useI18n } from '../../i18n/LocaleProvider';
 
-const TABS = [
-  { value: 'all', label: 'All events' },
-  { value: 'rfq', label: 'RFQ' },
-  { value: 'rfp', label: 'RFP' },
-] as const;
+type SourcingKind = 'rfq' | 'rfp';
 
 function formatDate(iso: string): string {
   try {
@@ -33,49 +29,67 @@ function formatDate(iso: string): string {
   }
 }
 
-export function BuyerSourcingPage() {
+export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] =
-    useState<(typeof TABS)[number]['value']>('all');
   const [search, setSearch] = useState('');
+  const listPath = `/buyer/${eventType}`;
+  const copy =
+    eventType === 'rfq'
+      ? { title: t('rfq.title'), desc: t('rfq.desc'), create: t('rfq.create'), kicker: t('kicker.rfq') }
+      : { title: t('rfp.title'), desc: t('rfp.desc'), create: t('rfp.create'), kicker: t('kicker.rfp') };
 
   const load = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await listSourcingEvents(session.token, { page, limit: pageSize });
-      setRows(res.data);
-      setTotal(res.meta.total);
+      const collected: SourcingEventListItem[] = [];
+      let pageNo = 1;
+      let total = 0;
+      do {
+        const res = await listSourcingEvents(session.token, {
+          page: pageNo,
+          limit: 100,
+        });
+        collected.push(...res.data);
+        total = res.meta.total;
+        pageNo += 1;
+        if (res.data.length === 0) break;
+      } while (collected.length < total && pageNo <= 10);
+      setRows(collected.filter((row) => row.eventType === eventType));
+      setPage(1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events');
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize]);
+  }, [session?.token, eventType]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const filtered = useMemo(() => {
-    return rows.filter((row) => {
-      if (activeTab !== 'all' && row.eventType !== activeTab) return false;
-      const q = search.trim().toLowerCase();
-      if (!q) return true;
-      return (
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (row) =>
         row.documentNumber.toLowerCase().includes(q) ||
-        row.title.toLowerCase().includes(q)
-      );
-    });
-  }, [rows, activeTab, search]);
+        row.title.toLowerCase().includes(q),
+    );
+  }, [rows, search]);
+
+  const pageRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page, pageSize]);
 
   const columns: TableColumnsType<SourcingEventListItem> = [
     {
@@ -83,7 +97,7 @@ export function BuyerSourcingPage() {
       dataIndex: 'documentNumber',
       key: 'code',
       render: (num: string, row) => (
-        <Link to={`/buyer/sourcing/${row.id}`}>
+        <Link to={`${listPath}/${row.id}`}>
           <strong>{num}</strong>
         </Link>
       ),
@@ -92,12 +106,6 @@ export function BuyerSourcingPage() {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
-    },
-    {
-      title: 'Type',
-      dataIndex: 'eventType',
-      key: 'type',
-      render: (t: string) => t.toUpperCase(),
     },
     {
       title: 'Response deadline',
@@ -125,7 +133,7 @@ export function BuyerSourcingPage() {
       title: '',
       key: 'actions',
       render: (_, row) => (
-        <Link to={`/buyer/sourcing/${row.id}`}>
+        <Link to={`${listPath}/${row.id}`}>
           <Button type="link" size="small">
             Open
           </Button>
@@ -135,25 +143,16 @@ export function BuyerSourcingPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Buyer"
-        title="RFQ / RFP"
-        description="Create and manage sourcing events from approved purchase requisitions"
+        kicker={copy.kicker}
+        title={copy.title}
+        description={copy.desc}
         actions={
-          <Link to="/buyer/sourcing/new">
-            <Button type="primary">Create event</Button>
+          <Link to={`${listPath}/new`}>
+            <Button type="primary">{copy.create}</Button>
           </Link>
         }
-      />
-
-      <Segmented
-        value={activeTab}
-        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
-        onChange={(value) =>
-          setActiveTab(value as (typeof TABS)[number]['value'])
-        }
-        style={{ marginBottom: 16 }}
       />
 
       <Card bordered={false}>
@@ -178,16 +177,22 @@ export function BuyerSourcingPage() {
           size="middle"
           loading={loading}
           columns={columns}
-          dataSource={filtered}
-          locale={{ emptyText: <Empty description="No sourcing events" /> }}
+          dataSource={pageRows}
+          locale={{
+            emptyText: (
+              <Empty
+                description={eventType === 'rfq' ? t('rfq.empty') : t('rfp.empty')}
+              />
+            ),
+          }}
           scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,
-            total,
+            total: filtered.length,
             showSizeChanger: true,
             pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} events`,
+            showTotal: (n) => `${n}`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);
@@ -195,6 +200,6 @@ export function BuyerSourcingPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

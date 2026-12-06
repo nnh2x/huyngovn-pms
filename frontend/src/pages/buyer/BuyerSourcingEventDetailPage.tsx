@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -33,6 +33,7 @@ import type {
   SourcingEvaluationResult,
   SourcingEventDetail,
 } from '../../types/sourcing';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 const TAB_KEYS = [
   'overview',
@@ -45,9 +46,12 @@ type TabKey = (typeof TAB_KEYS)[number];
 
 export function BuyerSourcingEventDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = (searchParams.get('tab') as TabKey) || 'overview';
   const { session } = useAuth();
+  const { t } = useI18n();
   const [event, setEvent] = useState<SourcingEventDetail | null>(null);
   const [comparison, setComparison] = useState<QuotationComparison | null>(null);
   const [results, setResults] = useState<SourcingEvaluationResult[]>([]);
@@ -88,6 +92,14 @@ export function BuyerSourcingEventDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!event) return;
+    const expected = `/buyer/${event.eventType}/${event.id}`;
+    if (location.pathname !== expected) {
+      void navigate(`${expected}${location.search}`, { replace: true });
+    }
+  }, [event, location.pathname, location.search, navigate]);
 
   async function openQuotations(): Promise<void> {
     if (!session?.token || !id) return;
@@ -160,8 +172,8 @@ export function BuyerSourcingEventDetailPage() {
         title="Could not load sourcing event"
         subTitle={error ?? 'Not found'}
         extra={
-          <Link to="/buyer/sourcing">
-            <Button type="primary">All events</Button>
+          <Link to="/buyer/rfq">
+            <Button type="primary">{t('sourcing.backRfq')}</Button>
           </Link>
         }
       />
@@ -171,7 +183,7 @@ export function BuyerSourcingEventDetailPage() {
   const overviewPanel = (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card title="Event summary" size="small" bordered={false}>
-        <Descriptions column={1} size="small">
+        <Descriptions column={{ xs: 1, md: 2 }} size="small">
           <Descriptions.Item label="Type">
             {event.eventType.toUpperCase()}
           </Descriptions.Item>
@@ -282,9 +294,9 @@ export function BuyerSourcingEventDetailPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Sourcing"
+        kicker={event.eventType === 'rfp' ? t('kicker.rfp') : t('kicker.rfq')}
         title={event.documentNumber}
         description={event.title}
         actions={
@@ -294,8 +306,10 @@ export function BuyerSourcingEventDetailPage() {
                 Open quotations
               </Button>
             ) : null}
-            <Link to="/buyer/sourcing">
-              <Button>All events</Button>
+            <Link to={`/buyer/${event.eventType}`}>
+              <Button>
+                {event.eventType === 'rfp' ? t('sourcing.backRfp') : t('sourcing.backRfq')}
+              </Button>
             </Link>
           </Space>
         }
@@ -310,6 +324,6 @@ export function BuyerSourcingEventDetailPage() {
         onChange={(next) => setSearchParams({ tab: next })}
         items={tabItems}
       />
-    </>
+    </div>
   );
 }

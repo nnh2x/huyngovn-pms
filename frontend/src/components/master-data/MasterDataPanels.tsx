@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useState,
   type FormEvent,
   type ReactNode,
@@ -43,7 +44,10 @@ import {
 } from '../../api/approval-workflows';
 import {
   inviteBuyerSupplier,
+  listBuyerSuppliers,
+  updateBuyerSupplierCategories,
   updateBuyerSupplierStatus,
+  type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
 import {
   APPROVAL_DOCUMENT_TYPES,
@@ -51,7 +55,6 @@ import {
   createApprovalWorkflow,
   listApprovalWorkflows,
 } from '../../api/approval-workflows';
-import { listBuyerSuppliers } from '../../api/buyer-suppliers';
 import {
   listEmployeeDirectoryUsers,
   listEmployeeProfiles,
@@ -62,6 +65,7 @@ import {
   Alert,
   Button,
   Card,
+  Drawer,
   Empty,
   Flex,
   Form,
@@ -74,6 +78,10 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
+import { FilterBar } from '../layout/FilterBar';
+import { StatusTag } from '../layout/StatusTag';
+import { PageHeader } from '../ui/PageHeader';
 import { Badge } from '../ui/Badge';
 
 function useToken() {
@@ -83,6 +91,7 @@ function useToken() {
 
 export function MasterDataUomPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listUnitsOfMeasure>>>([]);
   const [conversions, setConversions] = useState<Awaited<ReturnType<typeof listUomConversions>>>([]);
   const [code, setCode] = useState('');
@@ -163,7 +172,7 @@ export function MasterDataUomPanel() {
   }
 
   return (
-    <MasterPanel title="Units of measure (PMS-28)" error={error}>
+    <MasterPanel title={t('master.uom')} error={error}>
       <DataTable
         headers={['Code', 'Name', 'Status', '']}
         rows={rows.map((r) => [
@@ -206,6 +215,7 @@ export function MasterDataUomPanel() {
 
 export function MasterDataLocationsPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listDeliveryLocations>>>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -248,7 +258,7 @@ export function MasterDataLocationsPanel() {
   }
 
   return (
-    <MasterPanel title="Delivery locations (PMS-29)" error={error}>
+    <MasterPanel title={t('master.locations')} error={error}>
       <DataTable
         headers={['Code', 'Name', 'City', 'Status']}
         rows={rows.map((r) => [
@@ -271,6 +281,7 @@ export function MasterDataLocationsPanel() {
 
 export function MasterDataCostCentersPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listCostCenters>>>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -303,7 +314,7 @@ export function MasterDataCostCentersPanel() {
   }
 
   return (
-    <MasterPanel title="Cost centers (PMS-32)" error={error}>
+    <MasterPanel title={t('master.costCenters')} error={error}>
       <DataTable
         headers={['Code', 'Name', 'Status']}
         rows={rows.map((r) => [r.code, r.name, <Badge key={r.id} status={r.status} />])}
@@ -319,6 +330,7 @@ export function MasterDataCostCentersPanel() {
 
 export function MasterDataOrgPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listOrgUnits>>['data']>([]);
   const [type, setType] = useState<'department' | 'branch'>('department');
   const [code, setCode] = useState('');
@@ -353,7 +365,7 @@ export function MasterDataOrgPanel() {
   }
 
   return (
-    <MasterPanel title="Organization units (PMS-21)" error={error}>
+    <MasterPanel title={t('master.org')} error={error}>
       <DataTable
         headers={['Type', 'Code', 'Name']}
         rows={rows.map((r) => [r.type, r.code, r.name])}
@@ -370,6 +382,7 @@ export function MasterDataOrgPanel() {
 
 export function MasterDataFiscalBudgetPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>([]);
   const [fyCode, setFyCode] = useState('');
   const [fyStart, setFyStart] = useState('');
@@ -451,7 +464,7 @@ export function MasterDataFiscalBudgetPanel() {
   );
 
   return (
-    <MasterPanel title="Fiscal periods & budget accounts (PMS-31, PMS-33)" error={error}>
+    <MasterPanel title={t('master.fiscal')} error={error}>
       <DataTable
         headers={['Fiscal year', 'Periods']}
         rows={years.map((y) => [
@@ -484,6 +497,7 @@ export function MasterDataFiscalBudgetPanel() {
 
 export function MasterDataCompanyPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getCompanyProfile>> | null>(null);
   const [missing, setMissing] = useState(false);
   const [legalName, setLegalName] = useState('');
@@ -551,9 +565,9 @@ export function MasterDataCompanyPanel() {
   }
 
   return (
-    <MasterPanel title="Company profile (PMS-20)" error={error}>
+    <MasterPanel title={t('master.company')} error={error}>
       {missing && !profile ? (
-        <form onSubmit={(e) => void createProfile(e)} style={{ maxWidth: 480 }}>
+        <form onSubmit={(e) => void createProfile(e)} className="form-span">
           <Form layout="vertical" component={false}>
             <Typography.Text type="secondary">No company profile yet — create one for this tenant.</Typography.Text>
             <Form.Item label="Legal name" required><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
@@ -566,7 +580,7 @@ export function MasterDataCompanyPanel() {
       ) : !profile ? (
         <Typography.Text type="secondary">Loading…</Typography.Text>
       ) : (
-        <form onSubmit={(e) => void save(e)} style={{ maxWidth: 480 }}>
+        <form onSubmit={(e) => void save(e)} className="form-span">
           <Form layout="vertical" component={false}>
             <Form.Item label="Legal name"><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
             <Form.Item label="Tax ID"><Input value={taxId} onChange={(e) => setTaxId(e.target.value)} /></Form.Item>
@@ -582,6 +596,7 @@ export function MasterDataCompanyPanel() {
 
 export function MasterDataProcurementConfigPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [cfg, setCfg] = useState<Awaited<ReturnType<typeof getProcurementConfig>> | null>(null);
   const [currency, setCurrency] = useState('VND');
   const [paymentDays, setPaymentDays] = useState('30');
@@ -617,9 +632,9 @@ export function MasterDataProcurementConfigPanel() {
   }
 
   return (
-    <MasterPanel title="Procurement config (PMS-30)" error={error}>
+    <MasterPanel title={t('master.procurement')} error={error}>
       {cfg ? (
-        <form onSubmit={(e) => void save(e)} style={{ maxWidth: 480 }}>
+        <form onSubmit={(e) => void save(e)} className="form-span">
           <Form layout="vertical" component={false}>
             <Form.Item label="Default currency"><Input maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></Form.Item>
             <Form.Item label="Payment terms (days)"><InputNumber min={0} value={Number(paymentDays)} onChange={(v) => setPaymentDays(v != null ? String(v) : '0')} style={{ width: '100%' }} /></Form.Item>
@@ -636,6 +651,7 @@ export function MasterDataProcurementConfigPanel() {
 
 export function MasterDataEmployeesPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
   const [userId, setUserId] = useState('');
@@ -709,7 +725,7 @@ export function MasterDataEmployeesPanel() {
   }
 
   return (
-    <MasterPanel title="Employees (directory)" error={error}>
+    <MasterPanel title={t('master.employees')} error={error}>
       <DataTable
         headers={['Code', 'Name', 'Email', 'Job title', 'Account', '']}
         rows={rows.map((r) => [
@@ -784,6 +800,7 @@ export function MasterDataEmployeesPanel() {
 
 export function MasterDataApprovalWorkflowsPanel() {
   const token = useToken();
+  const { t } = useI18n();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listApprovalWorkflows>>>([]);
   const [name, setName] = useState('');
   const [documentType, setDocumentType] =
@@ -867,7 +884,7 @@ export function MasterDataApprovalWorkflowsPanel() {
   }
 
   return (
-    <MasterPanel title="Approval workflows" error={error}>
+    <MasterPanel title={t('master.workflows')} error={error}>
       <DataTable
         headers={['Document', 'Name', 'Ver', 'Status', 'Actions']}
         rows={rows.map((r) => [
@@ -955,110 +972,306 @@ export function MasterDataApprovalWorkflowsPanel() {
   );
 }
 
+function parseCategories(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function formatUpdated(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
+      new Date(iso),
+    );
+  } catch {
+    return iso;
+  }
+}
+
 export function MasterDataSuppliersPanel() {
   const token = useToken();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listBuyerSuppliers>>>([]);
-  const [supplierTenantId, setSupplierTenantId] = useState('');
-  const [supplierTaxId, setSupplierTaxId] = useState('');
-  const [categories, setCategories] = useState('');
+  const { t } = useI18n();
+  const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [drawer, setDrawer] = useState<'create' | 'edit' | null>(null);
+  const [editing, setEditing] = useState<BuyerSupplierLink | null>(null);
+  const [form] = Form.useForm<{
+    supplierTenantId?: string;
+    supplierTaxId?: string;
+    categories?: string;
+  }>();
 
   const load = useCallback(async () => {
     if (!token) return;
-    setRows(await listBuyerSuppliers(token));
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(await listBuyerSuppliers(token));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load');
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
   }, [token]);
 
   useEffect(() => {
-    void load().catch((e) => setError(String(e)));
+    void load();
   }, [load]);
 
-  async function invite(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) => {
+      const haystack = [
+        row.legalName,
+        row.taxId,
+        row.supplierTenantId,
+        row.categories.join(' '),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [rows, search]);
+
+  function openCreate(): void {
+    setEditing(null);
+    form.resetFields();
+    setDrawer('create');
+  }
+
+  function openEdit(row: BuyerSupplierLink): void {
+    setEditing(row);
+    form.setFieldsValue({
+      supplierTenantId: row.supplierTenantId,
+      supplierTaxId: row.taxId,
+      categories: row.categories.join(', '),
+    });
+    setDrawer('edit');
+  }
+
+  function closeDrawer(): void {
+    setDrawer(null);
+    setEditing(null);
+    form.resetFields();
+  }
+
+  async function onSave(): Promise<void> {
     if (!token) return;
+    const values = await form.validateFields();
+    const categories = parseCategories(values.categories);
     setBusy(true);
+    setError(null);
     try {
-      await inviteBuyerSupplier(token, {
-        supplierTenantId: supplierTenantId.trim() || undefined,
-        supplierTaxId: supplierTaxId.trim() || undefined,
-        categories: categories
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean),
-      });
-      setSupplierTenantId('');
-      setSupplierTaxId('');
-      setCategories('');
+      if (drawer === 'create') {
+        const supplierTenantId = values.supplierTenantId?.trim();
+        const supplierTaxId = values.supplierTaxId?.trim();
+        if (!supplierTenantId && !supplierTaxId) {
+          setError(t('suppliers.needId'));
+          return;
+        }
+        await inviteBuyerSupplier(token, {
+          supplierTenantId: supplierTenantId || undefined,
+          supplierTaxId: supplierTaxId || undefined,
+          categories,
+        });
+      } else if (editing) {
+        await updateBuyerSupplierCategories(token, editing.id, categories);
+      }
+      closeDrawer();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invite failed');
+      setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setBusy(false);
     }
   }
 
+  async function changeStatus(
+    action: 'activate' | 'suspend',
+  ): Promise<void> {
+    if (!token || !editing) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateBuyerSupplierStatus(token, editing.id, action);
+      closeDrawer();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const columns: TableColumnsType<BuyerSupplierLink> = [
+    {
+      title: t('suppliers.col.name'),
+      key: 'name',
+      render: (_, row) => (
+        <div>
+          <strong>{row.legalName || row.supplierTenantId}</strong>
+          {row.legalName ? (
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {row.supplierTenantId}
+              </Typography.Text>
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      title: t('suppliers.col.tax'),
+      dataIndex: 'taxId',
+      key: 'tax',
+      render: (tax: string | undefined) => tax || '—',
+    },
+    {
+      title: t('suppliers.col.categories'),
+      dataIndex: 'categories',
+      key: 'categories',
+      render: (cats: string[]) => cats.join(', ') || '—',
+    },
+    {
+      title: t('pr.col.status'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: string) => <StatusTag status={status} />,
+    },
+    {
+      title: t('suppliers.col.updated'),
+      dataIndex: 'updatedAt',
+      key: 'updated',
+      render: (iso: string) => formatUpdated(iso),
+    },
+    {
+      title: '',
+      key: 'actions',
+      width: 96,
+      render: (_, row) => (
+        <Button type="link" size="small" onClick={() => openEdit(row)}>
+          {t('suppliers.edit')}
+        </Button>
+      ),
+    },
+  ];
+
   return (
-    <MasterPanel title="Buyer–supplier links (PMS-24)" error={error}>
-      <DataTable
-        headers={['Supplier tenant', 'Status', 'Categories', '']}
-        rows={rows.map((r) => [
-          `${r.supplierTenantId.slice(0, 8)}…`,
-          <Badge key={r.id} status={r.status} />,
-          r.categories.join(', ') || '—',
-          r.status === 'suspended' ? (
-            <Button
-              key={`${r.id}-on`}
-              type="default"
-              disabled={busy}
-              onClick={() =>
-                void (async () => {
-                  if (!token) return;
-                  setBusy(true);
-                  try {
-                    await updateBuyerSupplierStatus(token, r.id, 'activate');
-                    await load();
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Update failed');
-                  } finally {
-                    setBusy(false);
-                  }
-                })()
-              }
-            >
-              Activate
-            </Button>
-          ) : (
-            <Button
-              key={`${r.id}-off`}
-              type="default"
-              disabled={busy}
-              onClick={() =>
-                void (async () => {
-                  if (!token) return;
-                  setBusy(true);
-                  try {
-                    await updateBuyerSupplierStatus(token, r.id, 'suspend');
-                    await load();
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Update failed');
-                  } finally {
-                    setBusy(false);
-                  }
-                })()
-              }
-            >
-              Suspend
-            </Button>
-          ),
-        ])}
+    <div className="ws-list">
+      <PageHeader
+        kicker={t('kicker.suppliers')}
+        title={t('nav.suppliers')}
+        description={t('suppliers.desc')}
+        actions={
+          <Button type="primary" onClick={openCreate}>
+            {t('suppliers.create')}
+          </Button>
+        }
       />
-      <MiniForm onSubmit={invite} busy={busy}>
-        <Input placeholder="Supplier tenant UUID (optional)" value={supplierTenantId} onChange={(e) => setSupplierTenantId(e.target.value)} style={{ minWidth: 180 }} />
-        <Input placeholder="Supplier tax ID (optional)" value={supplierTaxId} onChange={(e) => setSupplierTaxId(e.target.value)} style={{ minWidth: 180 }} />
-        <Input placeholder="Categories (comma-separated)" value={categories} onChange={(e) => setCategories(e.target.value)} style={{ minWidth: 180 }} />
-        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Invite supplier</Button>
-      </MiniForm>
-    </MasterPanel>
+
+      {error && !drawer ? (
+        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+      ) : null}
+
+      <Card bordered={false}>
+        <FilterBar>
+          <Input.Search
+            allowClear
+            placeholder={t('suppliers.search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 240, maxWidth: 360 }}
+          />
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
+        </FilterBar>
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={filtered}
+          locale={{ emptyText: <Empty description={t('suppliers.empty')} /> }}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+          }}
+        />
+      </Card>
+
+      <Drawer
+        title={drawer === 'edit' ? t('suppliers.edit') : t('suppliers.create')}
+        open={drawer !== null}
+        onClose={closeDrawer}
+        width={440}
+        destroyOnClose
+        extra={
+          <Space>
+            <Button onClick={closeDrawer}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={busy} onClick={() => void onSave()}>
+              {drawer === 'edit' ? t('suppliers.save') : t('suppliers.invite')}
+            </Button>
+          </Space>
+        }
+      >
+        {error && drawer ? (
+          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        ) : null}
+        {drawer === 'edit' && editing ? (
+          <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+            <Typography.Text strong>
+              {editing.legalName || editing.supplierTenantId}
+            </Typography.Text>
+            <StatusTag status={editing.status} />
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+              {t('suppliers.editHint')}
+            </Typography.Paragraph>
+          </Space>
+        ) : null}
+        <Form form={form} layout="vertical" requiredMark>
+          {drawer === 'create' ? (
+            <>
+              <Form.Item name="supplierTenantId" label={t('suppliers.field.tenant')}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
+                <Input />
+              </Form.Item>
+            </>
+          ) : (
+            <>
+              <Form.Item name="supplierTenantId" label={t('suppliers.field.tenant')}>
+                <Input disabled />
+              </Form.Item>
+              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
+                <Input disabled />
+              </Form.Item>
+            </>
+          )}
+          <Form.Item name="categories" label={t('suppliers.field.categories')}>
+            <Input placeholder={t('suppliers.categoriesPh')} />
+          </Form.Item>
+        </Form>
+        {drawer === 'edit' && editing?.status === 'active' ? (
+          <Button danger disabled={busy} onClick={() => void changeStatus('suspend')}>
+            {t('suppliers.suspend')}
+          </Button>
+        ) : null}
+        {drawer === 'edit' && editing?.status === 'suspended' ? (
+          <Button disabled={busy} onClick={() => void changeStatus('activate')}>
+            {t('suppliers.activate')}
+          </Button>
+        ) : null}
+      </Drawer>
+    </div>
   );
 }
 

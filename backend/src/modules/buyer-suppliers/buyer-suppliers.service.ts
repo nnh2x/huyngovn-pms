@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -92,15 +92,49 @@ export class BuyerSuppliersService {
     return saved;
   }
 
-  async listForBuyer(user: RequestUser): Promise<BuyerSupplierRelationship[]> {
+  async listForBuyer(user: RequestUser): Promise<
+    Array<
+      Pick<
+        BuyerSupplierRelationship,
+        | 'id'
+        | 'buyerTenantId'
+        | 'supplierTenantId'
+        | 'supplierProfileId'
+        | 'status'
+        | 'categories'
+        | 'createdAt'
+        | 'updatedAt'
+      > & { legalName: string; taxId: string }
+    >
+  > {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
     }
-    return this.links.find({
+    const links = await this.links.find({
       where: { buyerTenantId: user.tenantId },
       order: { createdAt: 'DESC' },
+    });
+    if (links.length === 0) return [];
+    const profiles = await this.supplierProfiles.find({
+      where: { id: In(links.map((link) => link.supplierProfileId)) },
+    });
+    const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+    return links.map((link) => {
+      const profile = byId.get(link.supplierProfileId);
+      return {
+        id: link.id,
+        buyerTenantId: link.buyerTenantId,
+        supplierTenantId: link.supplierTenantId,
+        supplierProfileId: link.supplierProfileId,
+        status: link.status,
+        categories: link.categories,
+        createdAt: link.createdAt,
+        updatedAt: link.updatedAt,
+        legalName: profile?.legalName ?? '',
+        taxId: profile?.taxId ?? '',
+      };
     });
   }
 

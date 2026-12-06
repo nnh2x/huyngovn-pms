@@ -21,6 +21,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import type { AuditEvent } from '../../api/audit';
 import type { ProcurementDashboard } from '../../types/procurement-dashboard';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 const AUDIT_PAGE_SIZE = 25;
 
@@ -70,6 +71,7 @@ function auditToCsv(rows: AuditEvent[]): string {
 
 export function BuyerReportsPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
   const [dashLoading, setDashLoading] = useState(true);
   const [auditRows, setAuditRows] = useState<AuditEvent[]>([]);
@@ -123,7 +125,11 @@ export function BuyerReportsPage() {
         title: 'Time',
         dataIndex: 'createdAt',
         key: 'time',
-        render: (iso: string) => new Date(iso).toLocaleString(),
+        render: (iso: string) =>
+          new Intl.DateTimeFormat('vi-VN', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          }).format(new Date(iso)),
       },
       { title: 'Action', dataIndex: 'action', key: 'action' },
       {
@@ -162,11 +168,11 @@ export function BuyerReportsPage() {
   }
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Insights"
-        title="Reports & KPIs"
-        description="Dashboard KPIs plus audit log export"
+        kicker={t('kicker.insights')}
+        title={t('reports.title')}
+        description={t('reports.desc')}
       />
       {error ? (
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
@@ -207,7 +213,7 @@ export function BuyerReportsPage() {
             </Col>
           </Row>
           <Card
-            title="Spend by supplier"
+            title={t('reports.spend')}
             bordered={false}
             style={{ marginTop: 16 }}
           >
@@ -224,7 +230,7 @@ export function BuyerReportsPage() {
         </>
       ) : null}
 
-      <Card title="Audit log" bordered={false} style={{ marginTop: 16 }}>
+      <Card title={t('reports.audit')} bordered={false} style={{ marginTop: 16 }}>
         <FilterBar>
           <Input
             allowClear
@@ -276,6 +282,6 @@ export function BuyerReportsPage() {
           />
         ) : null}
       </Card>
-    </>
+    </div>
   );
 }

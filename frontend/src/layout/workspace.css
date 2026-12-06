@@ -1,11 +1,23 @@
 .workspace-canvas {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  min-width: 0;
   min-height: 100%;
+}
+
+.page-container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 24px 32px;
+  box-sizing: border-box;
 }
 
 .workspace-canvas__body {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
 }

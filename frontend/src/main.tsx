@@ -1,16 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ConfigProvider, App as AntApp } from 'antd';
 import './index.css';
 import App from './App.tsx';
-import { antdTheme } from './theme/antd-theme';
+import { LocaleProvider } from './i18n/LocaleProvider';
+import { ThemeProvider } from './theme/ThemeProvider';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfigProvider theme={antdTheme}>
-      <AntApp>
+    <LocaleProvider>
+      <ThemeProvider>
         <App />
-      </AntApp>
-    </ConfigProvider>
+      </ThemeProvider>
+    </LocaleProvider>
   </StrictMode>,
 );

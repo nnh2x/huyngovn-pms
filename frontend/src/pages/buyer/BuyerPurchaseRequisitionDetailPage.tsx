@@ -7,7 +7,6 @@ import {
   Descriptions,
   Result,
   Skeleton,
-  Space,
   Table,
   Typography,
 } from 'antd';
@@ -20,8 +19,9 @@ import {
 import type { ItemMaster } from '../../types/item';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { DetailWorkspace } from '../../components/layout/workspaces';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 function formatMoney(v: string): string {
   const n = Number(v);
@@ -38,6 +38,7 @@ type LineRow = PurchaseRequisitionDetail['lines'][number];
 export function BuyerPurchaseRequisitionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
+  const { t } = useI18n();
   const [pr, setPr] = useState<PurchaseRequisitionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,84 +151,62 @@ export function BuyerPurchaseRequisitionDetailPage() {
   }
 
   return (
-    <>
-      <PageHeader
-        kicker="Procurement / Buyer"
-        title={pr.documentNumber}
-        description={
-          pr.title ??
-          'Purchase requisition detail — line-level budget allocation'
-        }
-        actions={
-          <Space wrap>
-            {pr.status === 'draft' ? (
-              <Button
-                type="primary"
-                loading={submitBusy}
-                onClick={() => void submit()}
-              >
-                Submit for approval
-              </Button>
-            ) : null}
-            <Link to="/buyer/purchase-requisitions">
-              <Button>All requests</Button>
-            </Link>
-          </Space>
-        }
-      />
-
-      {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
-      ) : null}
-
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: 16,
-          }}
-        >
-          <Card title="Thông tin" size="small" bordered={false}>
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="Trạng thái">
-                <StatusTag status={pr.status} />
-              </Descriptions.Item>
-              <Descriptions.Item label="Phê duyệt">
-                <StatusTag status={pr.approvalStatus} />
-              </Descriptions.Item>
-              <Descriptions.Item label="Phiên bản">
-                Rev {pr.revisionNumber}
-              </Descriptions.Item>
-              <Descriptions.Item label="Cần hàng">
-                {pr.neededByDate ?? '—'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Ghi chú">
-                {pr.notes ?? '—'}
-              </Descriptions.Item>
-            </Descriptions>
-          </Card>
-          <Card title="Tổng giá trị" size="small" bordered={false}>
-            <Typography.Title level={3} style={{ margin: 0 }}>
+    <DetailWorkspace
+      backTo="/buyer/purchase-requisitions"
+      backLabel={t('pr.all')}
+      kicker={t('kicker.buyer')}
+      title={pr.documentNumber}
+      description={pr.title ?? t('pr.detailDesc')}
+      actions={<StatusTag status={pr.status} />}
+      summary={
+        <Card title={t('pr.summary')} size="small" bordered={false}>
+          <Descriptions column={{ xs: 1, md: 2 }} size="small">
+            <Descriptions.Item label="Trạng thái">
+              <StatusTag status={pr.status} />
+            </Descriptions.Item>
+            <Descriptions.Item label="Phê duyệt">
+              <StatusTag status={pr.approvalStatus} />
+            </Descriptions.Item>
+            <Descriptions.Item label="Phiên bản">
+              Rev {pr.revisionNumber}
+            </Descriptions.Item>
+            <Descriptions.Item label="Cần hàng">
+              {pr.neededByDate ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Tổng giá trị">
               {formatMoney(String(lineTotal))}
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              {pr.lines.length} dòng
-            </Typography.Text>
-          </Card>
-        </div>
-
-        <Card title="Line items" bordered={false}>
-          <Table
-            rowKey="id"
-            size="middle"
-            columns={lineColumns}
-            dataSource={pr.lines}
-            pagination={false}
-            scroll={{ x: 'max-content' }}
-          />
+            </Descriptions.Item>
+            <Descriptions.Item label="Số dòng">{pr.lines.length}</Descriptions.Item>
+            <Descriptions.Item label="Ghi chú" span={2}>
+              {pr.notes ?? '—'}
+            </Descriptions.Item>
+          </Descriptions>
         </Card>
-      </Space>
-    </>
+      }
+      aside={
+        pr.status === 'draft' ? (
+          <Card title={t('pr.submitCard')} size="small" bordered={false}>
+            <Typography.Paragraph type="secondary">
+              {t('pr.submitBody')}
+            </Typography.Paragraph>
+            <Button type="primary" loading={submitBusy} onClick={() => void submit()}>
+              {t('pr.submit')}
+            </Button>
+          </Card>
+        ) : null
+      }
+    >
+      {error ? <Alert type="error" message={error} showIcon /> : null}
+      <Card title={t('pr.lineItems')} bordered={false}>
+        <Table
+          rowKey="id"
+          size="middle"
+          columns={lineColumns}
+          dataSource={pr.lines}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+    </DetailWorkspace>
   );
 }

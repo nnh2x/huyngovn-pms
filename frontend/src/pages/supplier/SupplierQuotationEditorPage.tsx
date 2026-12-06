@@ -198,7 +198,7 @@ export function SupplierQuotationEditorPage() {
     (quote ? `Event ${quote.sourcingEventId.slice(0, 8)}…` : 'Compose quote lines before deadline');
 
   return (
-    <>
+    <div className="ws-form">
       <PageHeader
         kicker="Supplier / Quotations"
         title={title}
@@ -276,7 +276,10 @@ export function SupplierQuotationEditorPage() {
           />
 
           {editable ? (
-            <Form.Item style={{ marginTop: 16, marginBottom: 0 }}>
+            <div className="ws-form__actions">
+              <Link to="/supplier/quotations">
+                <Button>Cancel</Button>
+              </Link>
               <Button
                 type="primary"
                 htmlType="submit"
@@ -285,11 +288,11 @@ export function SupplierQuotationEditorPage() {
               >
                 Save draft
               </Button>
-            </Form.Item>
+            </div>
           ) : null}
         </Form>
       </Card>
-    </>
+    </div>
   );
 }
 

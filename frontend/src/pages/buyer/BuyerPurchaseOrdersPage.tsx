@@ -16,6 +16,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 const TABS = [
   { value: 'all', label: 'All orders' },
@@ -35,6 +36,7 @@ function formatMoney(v: string, currency: string): string {
 
 export function BuyerPurchaseOrdersPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -123,13 +125,13 @@ export function BuyerPurchaseOrdersPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Buyer"
-        title="Purchase order management"
-        description="Issue, track supplier confirmation, delivery, receipts and revisions"
+        kicker={t('kicker.buyer')}
+        title={t('po.title')}
+        description={t('po.desc')}
         actions={
-          <Link to="/buyer/sourcing">
+          <Link to="/buyer/rfq">
             <Button type="primary">From sourcing / award</Button>
           </Link>
         }
@@ -182,6 +184,6 @@ export function BuyerPurchaseOrdersPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

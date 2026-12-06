@@ -104,7 +104,7 @@ export function BuyerSuppliersPage() {
   );
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Procurement / Suppliers"
         title="Buyer–supplier links"
@@ -176,6 +176,6 @@ export function BuyerSuppliersPage() {
           </Form.Item>
         </Form>
       </Card>
-    </>
+    </div>
   );
 }

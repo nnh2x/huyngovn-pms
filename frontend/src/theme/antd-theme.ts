@@ -1,45 +1,64 @@
 import type { ThemeConfig } from 'antd';
+import type { Palette } from './palettes';
 
-/** Maps docs/specs/PMS-102-design-foundation.md §3 */
-export const antdTheme: ThemeConfig = {
-  token: {
-    colorPrimary: '#1d4f6f',
-    colorPrimaryHover: '#163d57',
-    colorError: '#a61b2e',
-    colorWarning: '#9a6700',
-    colorSuccess: '#1f6b4d',
-    colorInfo: '#285ee8',
-    colorText: '#0f1c2e',
-    colorTextSecondary: '#3d4f63',
-    colorTextTertiary: '#6b7c91',
-    colorBgLayout: '#f6f8fb',
-    colorBgContainer: '#ffffff',
-    colorBorder: '#d8d0c4',
-    borderRadius: 10,
-    borderRadiusSM: 6,
-    borderRadiusLG: 16,
-    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-    controlHeight: 36,
-    lineHeight: 1.45,
-  },
-  components: {
-    Layout: {
-      siderBg: '#111e34',
-      triggerBg: '#243c5b',
-      bodyBg: '#f6f8fb',
+/** Neutrals are shared. Preset only changes the accent and sidebar. */
+export function antdTheme(palette: Palette): ThemeConfig {
+  return {
+    token: {
+      colorPrimary: palette.colorPrimary,
+      colorPrimaryHover: palette.colorPrimaryHover,
+      colorError: '#9F1239',
+      colorWarning: '#A16207',
+      colorSuccess: '#1F6B4D',
+      colorInfo: palette.colorPrimary,
+      colorText: '#121826',
+      colorTextSecondary: '#5C6B80',
+      colorTextTertiary: '#8A94A6',
+      colorBgLayout: '#F3F5F8',
+      colorBgContainer: '#ffffff',
+      colorBorder: '#E3E8EF',
+      colorBorderSecondary: '#E3E8EF',
+      borderRadius: 8,
+      borderRadiusSM: 6,
+      borderRadiusLG: 12,
+      fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+      controlHeight: 36,
+      lineHeight: 1.45,
     },
-    Menu: {
-      darkItemBg: '#111e34',
-      darkSubMenuItemBg: '#111e34',
-      darkItemSelectedBg: '#243c5b',
-      darkItemHoverBg: 'rgba(255, 255, 255, 0.06)',
-      itemHeight: 40,
-      iconSize: 16,
+    components: {
+      Layout: {
+        siderBg: palette.sidebarBg,
+        triggerBg: palette.sidebarNavActive,
+        bodyBg: '#F3F5F8',
+      },
+      Menu: {
+        darkItemBg: palette.sidebarBg,
+        darkSubMenuItemBg: palette.sidebarBg,
+        darkItemSelectedBg: palette.sidebarNavActive,
+        darkItemSelectedColor: '#ffffff',
+        darkItemHoverBg: 'rgba(255, 255, 255, 0.06)',
+        darkItemColor: '#C5D0DE',
+        darkGroupTitleColor: '#8EA0B5',
+        itemHeight: 40,
+        iconSize: 16,
+      },
+      Table: {
+        headerBg: '#F7F8FA',
+        headerColor: '#5C6B80',
+        headerSplitColor: '#E3E8EF',
+        rowHoverBg: '#F4F7FA',
+        cellPaddingBlock: 10,
+        cellPaddingInline: 12,
+        borderColor: '#E3E8EF',
+      },
+      Card: {
+        headerBg: 'transparent',
+      },
+      Button: {
+        fontWeight: 600,
+        primaryShadow: 'none',
+        defaultShadow: 'none',
+      },
     },
-    Table: {
-      headerBg: '#f9f6f1',
-      cellPaddingBlock: 10,
-      cellPaddingInline: 12,
-    },
-  },
-};
+  };
+}

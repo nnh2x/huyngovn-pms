@@ -43,6 +43,7 @@ import { SupplierQuotationEditorPage } from './pages/supplier/SupplierQuotationE
 import { SupplierQuotationsPage } from './pages/supplier/SupplierQuotationsPage';
 import { SupplierPurchaseOrdersPage } from './pages/supplier/SupplierPurchaseOrdersPage';
 import { SupplierPurchaseOrderDetailPage } from './pages/supplier/SupplierPurchaseOrderDetailPage';
+import { useI18n } from './i18n/LocaleProvider';
 import { PortalGate } from './routes/PortalGate';
 import { RequireAuth } from './routes/RequireAuth';
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -50,6 +51,7 @@ const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 type ApiMeta = { product: string; name: string; version: string };
 
 function AppRoutes() {
+  const { t } = useI18n();
   const [meta, setMeta] = useState<ApiMeta | null>(null);
   const [health, setHealth] = useState('…');
 
@@ -90,8 +92,14 @@ function AppRoutes() {
                 element={<BuyerPurchaseRequisitionDetailPage />}
               />
               <Route path="approvals" element={<BuyerApprovalsPage />} />
-              <Route path="sourcing" element={<BuyerSourcingPage />} />
-              <Route path="sourcing/new" element={<BuyerCreateRfqPage />} />
+              <Route path="rfq" element={<BuyerSourcingPage eventType="rfq" />} />
+              <Route path="rfq/new" element={<BuyerCreateRfqPage eventType="rfq" />} />
+              <Route path="rfq/:id" element={<BuyerSourcingEventDetailPage />} />
+              <Route path="rfp" element={<BuyerSourcingPage eventType="rfp" />} />
+              <Route path="rfp/new" element={<BuyerCreateRfqPage eventType="rfp" />} />
+              <Route path="rfp/:id" element={<BuyerSourcingEventDetailPage />} />
+              <Route path="sourcing" element={<Navigate to="/buyer/rfq" replace />} />
+              <Route path="sourcing/new" element={<Navigate to="/buyer/rfq/new" replace />} />
               <Route
                 path="sourcing/:id"
                 element={<BuyerSourcingEventDetailPage />}
@@ -100,9 +108,9 @@ function AppRoutes() {
                 path="supplier-quotations"
                 element={
                   <BuyerSourcingHubPage
-                    kicker="Procurement / Sourcing"
-                    title="Supplier quotation comparison"
-                    description="Pick an event to compare submitted quotes"
+                    kicker={t('kicker.sourcing')}
+                    title={t('quotes.title')}
+                    description={t('quotes.desc')}
                     defaultTab="quotes"
                   />
                 }
@@ -111,9 +119,9 @@ function AppRoutes() {
                 path="evaluation"
                 element={
                   <BuyerSourcingHubPage
-                    kicker="Procurement / Sourcing"
-                    title="Evaluation & award"
-                    description="Review scored quotes and award status per event"
+                    kicker={t('kicker.sourcing')}
+                    title={t('eval.title')}
+                    description={t('eval.desc')}
                     defaultTab="evaluation"
                   />
                 }

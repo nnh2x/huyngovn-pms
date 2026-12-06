@@ -3,6 +3,9 @@ import { apiFetch } from './client';
 export type BuyerSupplierLink = {
   id: string;
   supplierTenantId: string;
+  supplierProfileId?: string;
+  legalName?: string;
+  taxId?: string;
   status: string;
   categories: string[];
   createdAt: string;
@@ -25,6 +28,18 @@ export function inviteBuyerSupplier(
     token,
     method: 'POST',
     body: JSON.stringify(body),
+  });
+}
+
+export function updateBuyerSupplierCategories(
+  token: string,
+  linkId: string,
+  categories: string[],
+): Promise<BuyerSupplierLink> {
+  return apiFetch(`/buyer-suppliers/${linkId}/categories`, {
+    token,
+    method: 'PATCH',
+    body: JSON.stringify({ categories }),
   });
 }
 

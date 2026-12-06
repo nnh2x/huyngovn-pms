@@ -4,15 +4,12 @@ import {
   Alert,
   Button,
   Card,
-  Col,
   DatePicker,
   Empty,
   Input,
-  Row,
   Segmented,
   Select,
   Space,
-  Statistic,
   Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -20,9 +17,10 @@ import dayjs from 'dayjs';
 import { listOrgUnits } from '../../api/organization';
 import { listPurchaseRequisitions } from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
 import { downloadTextFile, rowsToCsv } from '../../utils/csv';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
 
@@ -64,6 +62,7 @@ function formatDate(iso: string): string {
 
 export function BuyerPurchaseRequisitionsPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseRequisitionListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -207,7 +206,7 @@ export function BuyerPurchaseRequisitionsPage() {
 
   const columns: TableColumnsType<PurchaseRequisitionListItem> = [
     {
-      title: 'PR number',
+      title: t('pr.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
       render: (num, row) => (
@@ -217,36 +216,26 @@ export function BuyerPurchaseRequisitionsPage() {
       ),
     },
     {
-      title: 'Requester / department',
-      key: 'requester',
-      render: () => '—',
-    },
-    {
-      title: 'Need by',
-      key: 'needBy',
-      render: () => '—',
-    },
-    {
-      title: 'Estimated total',
+      title: t('pr.col.total'),
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       align: 'right',
       render: (v: string) => formatMoney(v),
     },
     {
-      title: 'Budget',
+      title: t('pr.col.budget'),
       dataIndex: 'budgetStatus',
       key: 'budgetStatus',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Status',
+      title: t('pr.col.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Updated',
+      title: t('pr.col.updated'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
       render: (v: string) => formatDate(v),
@@ -254,51 +243,42 @@ export function BuyerPurchaseRequisitionsPage() {
   ];
 
   return (
-    <>
-      <PageHeader
-        kicker="Procurement / Buyer"
-        title="Purchase requisitions"
-        description="Create, track and amend requests with line-level budget allocation"
-        actions={
-          <Link to="/buyer/purchase-requisitions/new">
-            <Button type="primary">Create requisition</Button>
-          </Link>
-        }
-      />
-
-      <Segmented
-        value={activeTab}
-        options={PR_TABS.map((t) => ({ value: t.value, label: t.label }))}
-        onChange={(value) => {
-          setActiveTab(value as (typeof PR_TABS)[number]['value']);
-          setPage(1);
-        }}
-        style={{ marginBottom: 16 }}
-      />
-
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        {summaryKpis.map((k) => (
-          <Col key={k.title} xs={12} sm={12} md={6}>
-            <Card size="small" bordered={false}>
-              <Statistic
-                title={k.title}
-                value={k.value}
-                suffix={
-                  <span style={{ fontSize: 12, fontWeight: 400 }}>
-                    {k.suffix}
-                  </span>
-                }
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
+    <ListWorkspace
+      kicker={t('kicker.buyer')}
+      title={t('pr.title')}
+      description={t('pr.desc')}
+      actions={
+        <Link to="/buyer/purchase-requisitions/new">
+          <Button type="primary">{t('pr.create')}</Button>
+        </Link>
+      }
+      tabs={
+        <Segmented
+          value={activeTab}
+          options={PR_TABS.map((tab) => ({
+            value: tab.value,
+            label:
+              tab.value === 'all'
+                ? t('pr.tab.all')
+                : tab.value === 'drafts'
+                  ? t('pr.tab.drafts')
+                  : t('pr.tab.approval'),
+          }))}
+          onChange={(value) => {
+            setActiveTab(value as (typeof PR_TABS)[number]['value']);
+            setPage(1);
+          }}
+        />
+      }
+      summary={summaryKpis.map((k) => (
+        <SummaryChip key={k.title} label={`${k.title} · ${k.suffix}`} value={k.value} />
+      ))}
+    >
       <Card bordered={false}>
         <FilterBar>
           <Input.Search
             allowClear
-            placeholder="Search by document, owner or reference…"
+            placeholder={t('pr.search')}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -355,9 +335,9 @@ export function BuyerPurchaseRequisitionsPage() {
           />
           <Space wrap>
             <Button loading={exporting} onClick={() => void exportCsv()}>
-              Export CSV
+              {t('common.export')}
             </Button>
-            <Button onClick={() => void load()}>Refresh</Button>
+            <Button onClick={() => void load()}>{t('common.refresh')}</Button>
           </Space>
         </FilterBar>
 
@@ -373,7 +353,7 @@ export function BuyerPurchaseRequisitionsPage() {
           dataSource={rows}
           locale={{
             emptyText: (
-              <Empty description="No PRs match the current filters." />
+              <Empty description={t('pr.empty')} />
             ),
           }}
           scroll={{ x: 'max-content' }}
@@ -391,6 +371,6 @@ export function BuyerPurchaseRequisitionsPage() {
           }}
         />
       </Card>
-    </>
+    </ListWorkspace>
   );
 }

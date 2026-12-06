@@ -8,9 +8,11 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { GoodsReceiptListItem } from '../../types/goods-receipt';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 export function BuyerGoodsReceiptsPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<GoodsReceiptListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -92,11 +94,11 @@ export function BuyerGoodsReceiptsPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Fulfillment"
-        title="Goods receipts"
-        description="GRNs posted against purchase orders — open a row for lines and status"
+        kicker={t('kicker.fulfillment')}
+        title={t('grn.title')}
+        description={t('grn.desc')}
         actions={
           <Link to="/buyer/goods-receipts/new">
             <Button type="primary">Create GRN</Button>
@@ -143,6 +145,6 @@ export function BuyerGoodsReceiptsPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

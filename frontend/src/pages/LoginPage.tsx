@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Form, Input, Segmented } from 'antd';
+import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { useI18n } from '../i18n/LocaleProvider';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AuthSession, PortalRole } from '../types/auth';
@@ -19,6 +21,7 @@ function tenantFromToken(accessToken: string): string | null {
 
 export function LoginPage() {
   const { session, setSession } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { tenantId: pathTenantId } = useParams();
   const [searchParams] = useSearchParams();
@@ -78,40 +81,45 @@ export function LoginPage() {
       <section className="login-hero" aria-labelledby="login-title">
         <a className="login-brand" href="/login" aria-label="PMS home">
           <span className="login-brand-mark" aria-hidden="true">P</span>
-          <span>Procurement Management</span>
+          <span>{t('login.brand')}</span>
         </a>
         <div className="login-hero-copy">
-          <p className="login-kicker">PMS · ENTERPRISE PROCUREMENT</p>
-          <h1 id="login-title">Mua sắm minh bạch.<br />Vận hành hiệu quả.</h1>
-          <p className="login-lede">
-            Một không gian làm việc kết nối đội ngũ mua hàng và nhà cung cấp,
-            từ yêu cầu đến đơn hàng.
-          </p>
+          <p className="login-kicker">{t('login.kicker')}</p>
+          <h1 id="login-title">
+            {t('login.heroTitle').split('\n').map((line, i) => (
+              <span key={line}>
+                {i > 0 ? <br /> : null}
+                {line}
+              </span>
+            ))}
+          </h1>
+          <p className="login-lede">{t('login.lede')}</p>
         </div>
         <div className="login-hero-note">
           <span className="login-note-dot" aria-hidden="true" />
-          <span>Nền tảng quản lý mua sắm doanh nghiệp</span>
+          <span>{t('login.note')}</span>
         </div>
       </section>
       <Card className="login-card" bordered={false}>
         <div className="login-card-heading">
-          <p className="login-card-eyebrow">CHÀO MỪNG TRỞ LẠI</p>
-          <h2>Đăng nhập tài khoản</h2>
-          <p>Chọn không gian làm việc để tiếp tục.</p>
+          <p className="login-card-eyebrow">{t('login.welcome')}</p>
+          <h2>{t('login.heading')}</h2>
+          <p>{t('login.sub')}</p>
         </div>
+        <LanguageSwitch block />
         <Segmented
           block
           value={portal}
           onChange={(v) => setPortal(v as PortalRole)}
           options={[
-            { label: 'Buyer · Mua hàng', value: 'buyer' },
-            { label: 'Supplier · Nhà cung cấp', value: 'supplier' },
+            { label: t('login.buyer'), value: 'buyer' },
+            { label: t('login.supplier'), value: 'supplier' },
           ]}
-          aria-label="Chọn cổng làm việc"
+          aria-label={t('login.portal')}
         />
         <form className="login-form" onSubmit={(e) => void submit(e, 'login')}>
           <Form layout="vertical" component={false}>
-            <Form.Item label="Email" required>
+            <Form.Item label={t('login.email')} required>
               <Input
                 id="email"
                 type="email"
@@ -122,13 +130,13 @@ export function LoginPage() {
                 required
               />
             </Form.Item>
-            <Form.Item label="Password" required>
+            <Form.Item label={t('login.password')} required>
               <Input.Password
                 id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
+                placeholder={t('login.passwordPh')}
                 required
               />
             </Form.Item>
@@ -137,13 +145,13 @@ export function LoginPage() {
             <Alert type="error" message={error} showIcon />
           ) : null}
           <Button className="login-submit" type="primary" htmlType="submit" loading={busy}>
-            Đăng nhập
+            {t('login.submit')}
           </Button>
         </form>
         <div className="login-register">
-          <span>Chưa có tài khoản?</span>
+          <span>{t('login.noAccount')}</span>
           <Button type="link" disabled={busy} onClick={(e) => void submit(e, 'register')}>
-            Đăng ký ngay
+            {t('login.register')}
           </Button>
         </div>
       </Card>

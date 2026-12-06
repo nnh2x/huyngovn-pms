@@ -8,6 +8,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -21,6 +22,7 @@ function formatMoney(v: string, currency: string): string {
 
 export function SupplierPurchaseOrdersPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,11 +80,11 @@ export function SupplierPurchaseOrdersPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Supplier / Fulfillment"
-        title="Purchase orders"
-        description="Issued POs awaiting confirmation, shipment and invoicing"
+        kicker={t('kicker.supplierFulfillment')}
+        title={t('supplierPo.title')}
+        description={t('supplierPo.desc')}
       />
 
       <Card bordered={false}>
@@ -117,6 +119,6 @@ export function SupplierPurchaseOrdersPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

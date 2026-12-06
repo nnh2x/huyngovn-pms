@@ -1,21 +1,28 @@
 import { Tag } from 'antd';
+import { useI18n } from '../../i18n/LocaleProvider';
+import { en, type MessageKey } from '../../i18n/messages';
 
-const COLOR_BY_STATUS: Record<string, string> = {
-  draft: 'default',
-  pending_approval: 'processing',
-  pending: 'processing',
+type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+
+const TONE_BY_STATUS: Record<string, Tone> = {
+  draft: 'neutral',
+  pending_approval: 'warning',
+  pending: 'warning',
   approved: 'success',
-  submitted: 'blue',
+  submitted: 'info',
   accepted: 'success',
   acknowledged: 'success',
-  open: 'cyan',
-  invited: 'processing',
-  closed: 'default',
+  open: 'info',
+  invited: 'info',
+  suspended: 'warning',
+  blacklisted: 'danger',
+  active: 'success',
+  closed: 'neutral',
   withdrawn: 'warning',
-  declined: 'error',
-  rejected: 'error',
-  cancelled: 'error',
-  none: 'default',
+  declined: 'danger',
+  rejected: 'danger',
+  cancelled: 'danger',
+  none: 'neutral',
   partial: 'warning',
   full: 'success',
   returned: 'warning',
@@ -30,6 +37,15 @@ export function StatusTag({
   status: string;
   label?: string;
 }) {
-  const text = label ?? status.replaceAll('_', ' ');
-  return <Tag color={COLOR_BY_STATUS[status] ?? 'default'}>{text}</Tag>;
+  const { t } = useI18n();
+  const key = `status.${status}`;
+  const text =
+    label ??
+    (key in en ? t(key as MessageKey) : status.replaceAll('_', ' '));
+  const tone = TONE_BY_STATUS[status] ?? 'neutral';
+  return (
+    <Tag bordered={false} className={`status-pill status-pill--${tone}`}>
+      {text}
+    </Tag>
+  );
 }

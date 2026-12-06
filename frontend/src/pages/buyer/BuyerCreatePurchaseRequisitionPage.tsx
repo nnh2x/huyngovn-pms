@@ -3,14 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Button,
-  Card,
   Checkbox,
   Form,
   Input,
   Select,
   Space,
   Table,
-  Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { listBudgetAccounts } from '../../api/budget-accounts';
@@ -22,7 +20,8 @@ import {
   submitPurchaseRequisition,
 } from '../../api/purchase-requisitions';
 import { useAuth } from '../../context/AuthContext';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 type LineDraft = {
   lineNumber: number;
@@ -34,6 +33,7 @@ type LineDraft = {
 
 export function BuyerCreatePurchaseRequisitionPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<FiscalPeriod[]>([]);
   const [fiscalPeriodId, setFiscalPeriodId] = useState('');
@@ -248,29 +248,19 @@ export function BuyerCreatePurchaseRequisitionPage() {
   );
 
   return (
-    <>
-      <PageHeader
-        kicker="Procurement / Buyer"
-        title="New purchase requisition"
-        description="Draft with budget-backed lines on an open fiscal period"
-        actions={
-          <Space wrap>
-            <Link to="/buyer/master/items">
-              <Button>Item catalog</Button>
-            </Link>
-            <Link to="/buyer/purchase-requisitions">
-              <Button>Cancel</Button>
-            </Link>
-          </Space>
-        }
-      />
-
-      {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
-      ) : null}
-
-      <Card bordered={false}>
+    <FormWorkspace
+      kicker={t('kicker.buyer')}
+      title={t('pr.newTitle')}
+      description={t('pr.newDesc')}
+      actions={
+        <Link to="/buyer/master/items">
+          <Button>{t('pr.catalog')}</Button>
+        </Link>
+      }
+      alert={error ? <Alert type="error" message={error} showIcon /> : null}
+    >
         <Form layout="vertical" onFinish={() => void onSubmit()}>
+          <FormSection title={t('pr.header')}>
           <div
             style={{
               display: 'grid',
@@ -296,10 +286,9 @@ export function BuyerCreatePurchaseRequisitionPage() {
               />
             </Form.Item>
           </div>
+          </FormSection>
 
-          <Typography.Title level={5} style={{ marginTop: 16 }}>
-            Lines
-          </Typography.Title>
+          <FormSection title={t('pr.lines')}>
           <Table
             rowKey="lineNumber"
             size="middle"
@@ -308,26 +297,33 @@ export function BuyerCreatePurchaseRequisitionPage() {
             dataSource={lines}
             scroll={{ x: 'max-content' }}
           />
+          <Button style={{ marginTop: 12 }} onClick={addLine}>
+            {t('pr.addLine')}
+          </Button>
+          </FormSection>
 
-          <Space style={{ marginTop: 16 }} wrap>
-            <Button onClick={addLine}>Add line</Button>
-            <Checkbox
-              checked={alsoSubmit}
-              onChange={(e) => setAlsoSubmit(e.target.checked)}
-            >
-              Submit for approval after save
-            </Checkbox>
+          <div className="ws-form__actions">
+            <Space wrap>
+              <Link to="/buyer/purchase-requisitions">
+                <Button>{t('common.cancel')}</Button>
+              </Link>
+              <Checkbox
+                checked={alsoSubmit}
+                onChange={(e) => setAlsoSubmit(e.target.checked)}
+              >
+                {t('pr.submitAfter')}
+              </Checkbox>
+            </Space>
             <Button
               type="primary"
               htmlType="submit"
               loading={busy}
               disabled={periods.length === 0}
             >
-              Create requisition
+              {t('pr.create')}
             </Button>
-          </Space>
+          </div>
         </Form>
-      </Card>
-    </>
+    </FormWorkspace>
   );
 }

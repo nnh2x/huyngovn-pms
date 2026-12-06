@@ -1,23 +1,19 @@
-import { Button } from 'antd';
+import { useI18n } from '../../i18n/LocaleProvider';
 import { ApprovalInbox } from '../../components/ApprovalInbox';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 
 export function BuyerApprovalsPage() {
   const { session, setSession } = useAuth();
+  const { t } = useI18n();
   if (!session) return null;
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Approver"
-        title="Approval inbox"
-        description="Decide on requests with contextual history and clear authority"
-        actions={
-          <Button type="primary" disabled>
-            Review selected
-          </Button>
-        }
+        kicker={t('kicker.approver')}
+        title={t('approvals.title')}
+        description={t('approvals.desc')}
       />
       <ApprovalInbox
         session={{
@@ -29,6 +25,6 @@ export function BuyerApprovalsPage() {
         embedded
         variant="figma"
       />
-    </>
+    </div>
   );
 }

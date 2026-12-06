@@ -19,9 +19,11 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 export function BuyerCreateGrnPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [issuedPos, setIssuedPos] = useState<PurchaseOrderListItem[]>([]);
   const [poId, setPoId] = useState('');
@@ -97,11 +99,11 @@ export function BuyerCreateGrnPage() {
   }
 
   return (
-    <>
+    <div className="ws-form">
       <PageHeader
-        kicker="Procurement / Fulfillment"
-        title="Create goods receipt"
-        description="Draft GRN against an issued purchase order"
+        kicker={t('kicker.fulfillment')}
+        title={t('grn.newTitle')}
+        description={t('grn.newDesc')}
         actions={
           <Link to="/buyer/goods-receipts">
             <Button>All GRNs</Button>
@@ -135,7 +137,7 @@ export function BuyerCreateGrnPage() {
                   value: po.id,
                   label: `${po.documentNumber} · ${po.totalAmount} ${po.currency}`,
                 }))}
-                style={{ maxWidth: 480 }}
+                style={{ width: '100%' }}
               />
             </Form.Item>
             <Form.Item label="Delivery location" required>
@@ -146,14 +148,17 @@ export function BuyerCreateGrnPage() {
                   value: loc.id,
                   label: loc.name,
                 }))}
-                style={{ maxWidth: 480 }}
+                style={{ width: '100%' }}
               />
             </Form.Item>
             <Typography.Paragraph type="secondary">
               {previewLines} PO line{previewLines === 1 ? '' : 's'} will receive
               default accepted qty 1.0 — adjust on GRN detail before posting.
             </Typography.Paragraph>
-            <Form.Item>
+            <div className="ws-form__actions">
+              <Link to="/buyer/goods-receipts">
+                <Button>Cancel</Button>
+              </Link>
               <Button
                 type="primary"
                 htmlType="submit"
@@ -162,10 +167,10 @@ export function BuyerCreateGrnPage() {
               >
                 Create draft GRN
               </Button>
-            </Form.Item>
+            </div>
           </Form>
         </Card>
       )}
-    </>
+    </div>
   );
 }

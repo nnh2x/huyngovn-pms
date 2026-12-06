@@ -11,7 +11,7 @@ export function BuyerPlaceholderPage({
   ticket: string;
 }) {
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Procurement / Buyer"
         title={title}
@@ -31,6 +31,6 @@ export function BuyerPlaceholderPage({
           }
         />
       </Card>
-    </>
+    </div>
   );
 }

@@ -105,7 +105,7 @@ export function BuyerGoodsReceiptDetailPage() {
   }
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Procurement / Fulfillment"
         title={grn.documentNumber}
@@ -130,7 +130,7 @@ export function BuyerGoodsReceiptDetailPage() {
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Card title="Header" size="small" bordered={false}>
-          <Descriptions column={1} size="small">
+          <Descriptions column={{ xs: 1, md: 2 }} size="small">
             <Descriptions.Item label="Status">
               <StatusTag status={grn.status} />
             </Descriptions.Item>
@@ -156,6 +156,6 @@ export function BuyerGoodsReceiptDetailPage() {
           />
         </Card>
       </Space>
-    </>
+    </div>
   );
 }

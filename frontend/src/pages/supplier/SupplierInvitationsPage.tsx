@@ -12,6 +12,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SourcingInvitationInboxItem } from '../../types/sourcing';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 function formatDate(iso: string): string {
   try {
@@ -25,6 +26,7 @@ function formatDate(iso: string): string {
 
 export function SupplierInvitationsPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<SourcingInvitationInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,11 +137,11 @@ export function SupplierInvitationsPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Supplier / Sourcing"
-        title="Sourcing invitations"
-        description="Accept invitations to quote on buyer RFQ and RFP events"
+        kicker={t('kicker.supplierSourcing')}
+        title={t('invitations.title')}
+        description={t('invitations.desc')}
       />
 
       <Card bordered={false}>
@@ -174,6 +176,6 @@ export function SupplierInvitationsPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

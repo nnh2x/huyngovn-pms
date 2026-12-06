@@ -5,14 +5,14 @@ import {
   Button,
   Card,
   Col,
+  Empty,
   List,
-  Progress,
   Row,
-  Tag,
   Typography,
 } from 'antd';
 import { getProcurementDashboard } from '../../api/procurement-dashboard';
 import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -36,6 +36,7 @@ const OVERVIEW_TABS = [
 
 export function BuyerDashboardPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] =
@@ -56,26 +57,26 @@ export function BuyerDashboardPage() {
   const kpis = dash
     ? [
         {
-          label: 'Open purchase requests',
+          label: t('dash.kpi.openPr'),
           value: String(dash.purchaseRequisitions.total),
-          hint: 'PR in tenant',
+          hint: t('dash.kpi.openPrHint'),
         },
         {
-          label: 'Pending approvals',
+          label: t('dash.kpi.pending'),
           value: String(
             dash.purchaseRequisitions.countsByStatus.pending_approval ?? 0,
           ),
-          hint: 'PR in approval workflow',
+          hint: t('dash.kpi.pendingHint'),
         },
         {
-          label: 'Active purchase orders',
+          label: t('dash.kpi.po'),
           value: String(dash.purchaseOrders.total),
-          hint: `Issued ${formatMoney(dash.purchaseOrders.issuedTotalAmount)}`,
+          hint: formatMoney(dash.purchaseOrders.issuedTotalAmount),
         },
         {
-          label: 'Open shipments',
+          label: t('dash.kpi.ship'),
           value: String(dash.delivery.openShipments),
-          hint: `${dash.delivery.lateByPlannedShipDate} late`,
+          hint: `${dash.delivery.lateByPlannedShipDate} ${t('dash.kpi.late')}`,
         },
       ]
     : error
@@ -84,36 +85,21 @@ export function BuyerDashboardPage() {
 
   const pipeline = dash
     ? [
-        {
-          id: 'pr',
-          label: 'PR',
-          count: dash.purchaseRequisitions.total,
-          pct: Math.min(100, dash.purchaseRequisitions.total * 10),
-        },
-        {
-          id: 'po',
-          label: 'PO',
-          count: dash.purchaseOrders.total,
-          pct: Math.min(100, dash.purchaseOrders.total * 10),
-        },
-        {
-          id: 'ship',
-          label: 'Shipments',
-          count: dash.delivery.openShipments,
-          pct: Math.min(100, dash.delivery.openShipments * 15),
-        },
+        { id: 'pr', label: 'PR', count: dash.purchaseRequisitions.total },
+        { id: 'po', label: 'PO', count: dash.purchaseOrders.total },
+        { id: 'ship', label: t('dash.shipments'), count: dash.delivery.openShipments },
       ]
     : [];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Buyer"
-        title="Executive overview"
-        description="Work queue, document health, and procurement performance"
+        kicker={t('kicker.buyer')}
+        title={t('dash.title')}
+        description={t('dash.desc')}
         actions={
           <Link to="/buyer/approvals">
-            <Button type="primary">Open work queue</Button>
+            <Button type="primary">{t('dash.openQueue')}</Button>
           </Link>
         }
       />
@@ -121,7 +107,15 @@ export function BuyerDashboardPage() {
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
       <TabStrip
-        tabs={[...OVERVIEW_TABS]}
+        tabs={OVERVIEW_TABS.map((tab) => ({
+          id: tab.id,
+          label:
+            tab.id === 'overview'
+              ? t('dash.tab.overview')
+              : tab.id === 'my-work'
+                ? t('dash.tab.myWork')
+                : t('dash.tab.exceptions'),
+        }))}
         activeId={activeTab}
         onChange={(id) =>
           setActiveTab(id as (typeof OVERVIEW_TABS)[number]['id'])
@@ -136,76 +130,61 @@ export function BuyerDashboardPage() {
       </Row>
 
       {activeTab === 'overview' ? (
-        <Row gutter={16} style={{ marginTop: 16 }}>
-          <Col xs={24} lg={12}>
-            <Card title="Document pipeline" bordered={false}>
+        <div className="dash-panels">
+          <Card title={t('dash.pipeline')} bordered={false}>
+            <div className="dash-metrics">
+              {pipeline.map((s) => (
+                <div className="dash-metric" key={s.id}>
+                  <span>{s.label}</span>
+                  <strong>{s.count}</strong>
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card title={t('dash.spend')} bordered={false}>
+            {dash && dash.spend.bySupplier.length > 0 ? (
               <List
-                dataSource={pipeline}
+                dataSource={dash.spend.bySupplier.slice(0, 5)}
                 renderItem={(s) => (
                   <List.Item>
-                    <div style={{ width: '100%' }}>
-                      <Typography.Text>{s.label}</Typography.Text>
-                      <Progress percent={s.pct} showInfo={false} size="small" />
-                      <Typography.Text strong>{s.count}</Typography.Text>
-                    </div>
+                    <List.Item.Meta
+                      title={`${s.supplierTenantId.slice(0, 8)}…`}
+                      description={`${s.orderCount} PO · ${formatMoney(s.totalAmount)}`}
+                    />
                   </List.Item>
                 )}
               />
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="Spend by supplier" bordered={false}>
-              {dash && dash.spend.bySupplier.length > 0 ? (
-                <List
-                  dataSource={dash.spend.bySupplier.slice(0, 5)}
-                  renderItem={(s) => (
-                    <List.Item>
-                      <List.Item.Meta
-                        title={`${s.supplierTenantId.slice(0, 8)}…`}
-                        description={`${s.orderCount} PO · ${formatMoney(s.totalAmount)}`}
-                      />
-                    </List.Item>
-                  )}
-                />
-              ) : (
-                <Typography.Text type="secondary">
-                  No issued PO spend yet.
-                </Typography.Text>
-              )}
-            </Card>
-          </Col>
-        </Row>
+            ) : (
+              <Typography.Text type="secondary">
+                {t('dash.noSpend')}
+              </Typography.Text>
+            )}
+          </Card>
+        </div>
       ) : (
         <Card bordered={false} style={{ marginTop: 16 }}>
-          <Typography.Text type="secondary">
-            {activeTab === 'my-work'
-              ? 'Tasks assigned to your role will appear here (PMS-89 approvals).'
-              : 'Invoice and match exceptions will surface here.'}
-          </Typography.Text>
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              activeTab === 'my-work'
+                ? t('dash.myWorkEmpty')
+                : t('dash.exceptionEmpty')
+            }
+          >
+            <Link
+              to={
+                activeTab === 'my-work'
+                  ? '/buyer/approvals'
+                  : '/buyer/invoice-matching'
+              }
+            >
+              <Button type="primary">
+                {activeTab === 'my-work' ? t('dash.openApprovals') : t('dash.openMatching')}
+              </Button>
+            </Link>
+          </Empty>
         </Card>
       )}
-
-      <Card
-        title="Insights without invented financial values"
-        bordered={false}
-        style={{ marginTop: 16 }}
-      >
-        <Typography.Paragraph type="secondary">
-          Budget, spend and supplier metrics require authorized PMS APIs.
-        </Typography.Paragraph>
-        <List
-          dataSource={[
-            { tag: 'Approvals', text: 'Check tasks assigned to your role' },
-            { tag: 'Exceptions', text: 'Investigate unmatched invoices' },
-          ]}
-          renderItem={(item) => (
-            <List.Item>
-              <Tag color="blue">{item.tag}</Tag>
-              <Typography.Text>{item.text}</Typography.Text>
-            </List.Item>
-          )}
-        />
-      </Card>
-    </>
+    </div>
   );
 }

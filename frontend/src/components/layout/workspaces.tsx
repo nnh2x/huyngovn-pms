@@ -1,0 +1,143 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Card } from 'antd';
+import { PageHeader } from '../ui/PageHeader';
+
+export function ListWorkspace({
+  kicker,
+  title,
+  description,
+  actions,
+  tabs,
+  summary,
+  alert,
+  children,
+}: {
+  kicker?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  tabs?: ReactNode;
+  summary?: ReactNode;
+  alert?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ws-list">
+      <PageHeader
+        kicker={kicker}
+        title={title}
+        description={description}
+        actions={actions}
+      />
+      {alert}
+      {tabs}
+      {summary ? <div className="ws-summary">{summary}</div> : null}
+      {children}
+    </div>
+  );
+}
+
+export function SummaryChip({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <span className="ws-summary__chip">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </span>
+  );
+}
+
+export function DetailWorkspace({
+  backTo,
+  backLabel = 'Back',
+  kicker,
+  title,
+  description,
+  actions,
+  summary,
+  aside,
+  children,
+}: {
+  backTo?: string;
+  backLabel?: string;
+  kicker?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  summary?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ws-detail">
+      {backTo ? (
+        <Link className="ws-back" to={backTo}>
+          {backLabel}
+        </Link>
+      ) : null}
+      <PageHeader
+        kicker={kicker}
+        title={title}
+        description={description}
+        actions={actions}
+      />
+      <div className={aside ? 'ws-detail__grid has-aside' : 'ws-detail__grid'}>
+        <div className="ws-detail__main">
+          {summary}
+          {children}
+        </div>
+        {aside ? <aside className="ws-detail__aside">{aside}</aside> : null}
+      </div>
+    </div>
+  );
+}
+
+export function FormWorkspace({
+  kicker,
+  title,
+  description,
+  actions,
+  alert,
+  children,
+}: {
+  kicker?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  alert?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ws-form">
+      <PageHeader
+        kicker={kicker}
+        title={title}
+        description={description}
+        actions={actions}
+      />
+      {alert}
+      <Card bordered={false}>{children}</Card>
+    </div>
+  );
+}
+
+export function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="ws-form__section">
+      <h2 className="ws-form__section-title">{title}</h2>
+      {children}
+    </section>
+  );
+}

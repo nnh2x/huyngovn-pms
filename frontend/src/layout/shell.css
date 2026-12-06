@@ -137,25 +137,138 @@
   background: var(--color-canvas);
 }
 
+.app-shell-root.ant-layout {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+}
+
+.app-shell-sider.ant-layout-sider {
+  height: 100vh;
+  max-height: 100vh;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+}
+
+.app-shell-root.is-resizing,
+.app-shell-root.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.app-shell-root.is-resizing .ant-layout-sider {
+  transition: none !important;
+}
+
+.app-shell-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 48px;
+  inset-inline-end: 0;
+  width: 8px;
+  z-index: 5;
+  cursor: col-resize;
+  background: transparent;
+  touch-action: none;
+}
+
+.app-shell-resizer:hover,
+.app-shell-resizer.is-dragging,
+.app-shell-resizer:focus-visible {
+  background: color-mix(in srgb, var(--color-on-primary) 28%, transparent);
+}
+
+.app-shell-main {
+  min-width: 0;
+  width: 100%;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--color-workspace-bg);
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.app-shell-main * {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.app-shell-main:hover,
+.app-shell-main *:hover {
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent) transparent;
+}
+
 .app-content--antd {
   padding: 0;
+  width: 100%;
+  min-width: 0;
   background: var(--color-workspace-bg);
 }
 
 .app-shell-sider .ant-layout-sider-children {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .app-shell-menu {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-inline-end: none !important;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.app-shell-menu:hover {
+  scrollbar-color: color-mix(in srgb, var(--color-on-primary) 45%, transparent) transparent;
+}
+
+.app-shell-main::-webkit-scrollbar,
+.app-shell-menu::-webkit-scrollbar,
+.app-shell-main *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-shell-main::-webkit-scrollbar-thumb,
+.app-shell-menu::-webkit-scrollbar-thumb,
+.app-shell-main *::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.app-shell-main:hover::-webkit-scrollbar-thumb,
+.app-shell-main *:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-ink-muted) 75%, transparent);
+}
+
+.app-shell-menu:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-on-primary) 40%, transparent);
 }
 
 .app-brand--antd {
   padding: 1rem 1rem 0.5rem;
+}
+
+.ant-layout .ant-layout-sider-zero-width-trigger {
+  top: 8px !important;
+  inset-inline-start: 12px;
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+  border-radius: 8px;
+  z-index: 30;
+}
+
+.ant-layout:has(.ant-layout-sider-zero-width) .workspace-utility {
+  padding-left: 60px;
 }
 
 .app-sidebar__footer--antd {

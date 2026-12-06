@@ -1,9 +1,10 @@
+import type { MessageKey } from '../i18n/messages';
 import type { PortalRole } from '../types/auth';
 
 export type NavItem = {
   to: string;
-  label: string;
-  group?: string;
+  labelKey: MessageKey;
+  groupKey?: MessageKey;
   /** Decorative glyph for sidebar (Figma nav icons). */
   icon?: string;
 };
@@ -11,64 +12,35 @@ export type NavItem = {
 export function navForPortal(portal: PortalRole): NavItem[] {
   if (portal === 'supplier') {
     return [
-      { to: '/supplier/dashboard', label: 'Overview', group: 'WORKSPACE', icon: '▣' },
-      { to: '/supplier/invitations', label: 'Sourcing invitations', group: 'WORKSPACE', icon: '◎' },
-      { to: '/supplier/quotations', label: 'Quotations', group: 'WORKSPACE', icon: '⇄' },
-      { to: '/supplier/purchase-orders', label: 'Purchase orders', group: 'WORKSPACE', icon: '▤' },
+      { to: '/supplier/dashboard', labelKey: 'nav.overview', groupKey: 'nav.group.workspace', icon: '▣' },
+      { to: '/supplier/invitations', labelKey: 'nav.invitations', groupKey: 'nav.group.workspace', icon: '◎' },
+      { to: '/supplier/quotations', labelKey: 'nav.quotations', groupKey: 'nav.group.workspace', icon: '⇄' },
+      { to: '/supplier/purchase-orders', labelKey: 'nav.po', groupKey: 'nav.group.workspace', icon: '▤' },
     ];
   }
   return [
-    { to: '/buyer/dashboard', label: 'Overview', group: 'WORKSPACE', icon: '▣' },
-    {
-      to: '/buyer/purchase-requisitions',
-      label: 'Purchase requisitions',
-      group: 'WORKSPACE',
-      icon: '▤',
-    },
-    { to: '/buyer/approvals', label: 'Approvals', group: 'WORKSPACE', icon: '✓' },
-    { to: '/buyer/sourcing', label: 'RFQ / RFP', group: 'WORKSPACE', icon: '⌕' },
-    {
-      to: '/buyer/supplier-quotations',
-      label: 'Supplier quotations',
-      group: 'WORKSPACE',
-      icon: '◎',
-    },
-    {
-      to: '/buyer/evaluation',
-      label: 'Evaluation & award',
-      group: 'WORKSPACE',
-      icon: '★',
-    },
-    {
-      to: '/buyer/purchase-orders',
-      label: 'Purchase orders',
-      group: 'WORKSPACE',
-      icon: '▥',
-    },
-    {
-      to: '/buyer/goods-receipts',
-      label: 'Goods receipts',
-      group: 'WORKSPACE',
-      icon: '▦',
-    },
-    {
-      to: '/buyer/invoice-matching',
-      label: 'Invoice matching',
-      group: 'WORKSPACE',
-      icon: '▧',
-    },
-    {
-      to: '/buyer/master/items',
-      label: 'Master data',
-      group: 'MASTER DATA',
-      icon: '▦',
-    },
-    { to: '/buyer/budget', label: 'Budget control', group: 'WORKSPACE', icon: '◎' },
-    {
-      to: '/buyer/reports',
-      label: 'Reports & audit',
-      group: 'WORKSPACE',
-      icon: '▨',
-    },
+    { to: '/buyer/dashboard', labelKey: 'nav.overview', groupKey: 'nav.group.workspace', icon: '▣' },
+    { to: '/buyer/purchase-requisitions', labelKey: 'nav.pr', groupKey: 'nav.group.workspace', icon: '▤' },
+    { to: '/buyer/approvals', labelKey: 'nav.approvals', groupKey: 'nav.group.workspace', icon: '✓' },
+    { to: '/buyer/rfq', labelKey: 'nav.rfq', groupKey: 'nav.group.workspace', icon: '⌕' },
+    { to: '/buyer/rfp', labelKey: 'nav.rfp', groupKey: 'nav.group.workspace', icon: '✎' },
+    { to: '/buyer/supplier-quotations', labelKey: 'nav.supplierQuotes', groupKey: 'nav.group.workspace', icon: '◎' },
+    { to: '/buyer/evaluation', labelKey: 'nav.evaluation', groupKey: 'nav.group.workspace', icon: '★' },
+    { to: '/buyer/purchase-orders', labelKey: 'nav.po', groupKey: 'nav.group.workspace', icon: '▥' },
+    { to: '/buyer/goods-receipts', labelKey: 'nav.grn', groupKey: 'nav.group.workspace', icon: '▦' },
+    { to: '/buyer/invoice-matching', labelKey: 'nav.invoice', groupKey: 'nav.group.workspace', icon: '▧' },
+    { to: '/buyer/master/items', labelKey: 'nav.items', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/uom', labelKey: 'nav.uom', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/locations', labelKey: 'nav.locations', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/cost-centers', labelKey: 'nav.costCenters', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/organization', labelKey: 'nav.organization', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/fiscal-budget', labelKey: 'nav.fiscal', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/company', labelKey: 'nav.company', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/procurement', labelKey: 'nav.procurement', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/approvals', labelKey: 'nav.workflows', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/budget', labelKey: 'nav.budget', groupKey: 'nav.group.workspace', icon: '◎' },
+    { to: '/buyer/reports', labelKey: 'nav.reports', groupKey: 'nav.group.workspace', icon: '▨' },
   ];
 }

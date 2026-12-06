@@ -19,6 +19,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SupplierQuotationListItem } from '../../types/sourcing';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 function formatMoney(v: string): string {
   const n = Number(v);
@@ -32,6 +33,7 @@ function formatMoney(v: string): string {
 
 export function SupplierQuotationsPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<SupplierQuotationListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,11 +130,11 @@ export function SupplierQuotationsPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Supplier / Sourcing"
-        title="Quotations"
-        description="Draft, submit, and track quotation versions for accepted invitations"
+        kicker={t('kicker.supplierSourcing')}
+        title={t('quotations.title')}
+        description={t('quotations.desc')}
         actions={
           <Link to="/supplier/invitations">
             <Button type="primary">From invitations</Button>
@@ -174,6 +176,6 @@ export function SupplierQuotationsPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

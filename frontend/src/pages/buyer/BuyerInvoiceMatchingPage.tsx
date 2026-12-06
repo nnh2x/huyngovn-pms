@@ -8,6 +8,7 @@ import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { SupplierInvoiceListItem } from '../../types/supplier-invoice';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 function formatMoney(v: string, currency: string): string {
   const n = Number(v);
@@ -21,6 +22,7 @@ function formatMoney(v: string, currency: string): string {
 
 export function BuyerInvoiceMatchingPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<SupplierInvoiceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -106,11 +108,11 @@ export function BuyerInvoiceMatchingPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        kicker="Procurement / Accounts payable"
-        title="Invoice matching"
-        description="3-way match supplier invoices against PO and goods receipts"
+        kicker={t('kicker.invoice')}
+        title={t('invoice.title')}
+        description={t('invoice.desc')}
       />
 
       <Card bordered={false}>
@@ -152,6 +154,6 @@ export function BuyerInvoiceMatchingPage() {
           }}
         />
       </Card>
-    </>
+    </div>
   );
 }

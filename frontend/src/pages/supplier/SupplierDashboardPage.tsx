@@ -7,9 +7,11 @@ import { listMySupplierQuotations } from '../../api/supplier-quotations';
 import { useAuth } from '../../context/AuthContext';
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 export function SupplierDashboardPage() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [invitations, setInvitations] = useState(0);
   const [quotations, setQuotations] = useState(0);
   const [orders, setOrders] = useState(0);
@@ -54,10 +56,11 @@ export function SupplierDashboardPage() {
   ];
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
-        title="Supplier dashboard"
-        description="Live counts from portal APIs"
+        kicker={t('kicker.supplierWork')}
+        title={t('supplierDash.title')}
+        description={t('supplierDash.desc')}
       />
       <Row gutter={[16, 16]}>
         {kpis.map((k) => (
@@ -73,6 +76,6 @@ export function SupplierDashboardPage() {
         {' · '}
         <Link to="/supplier/purchase-orders">Purchase orders</Link>
       </Typography.Paragraph>
-    </>
+    </div>
   );
 }

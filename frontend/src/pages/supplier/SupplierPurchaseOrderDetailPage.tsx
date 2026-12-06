@@ -176,7 +176,7 @@ export function SupplierPurchaseOrderDetailPage() {
   const activeAction = CONFIRM_ACTIONS.find((a) => a.id === action);
 
   return (
-    <>
+    <div className="ws-list">
       <PageHeader
         kicker="Supplier / Fulfillment"
         title={po.documentNumber}
@@ -319,6 +319,6 @@ export function SupplierPurchaseOrderDetailPage() {
           />
         </Card>
       </Space>
-    </>
+    </div>
   );
 }

@@ -300,6 +300,7 @@ export function ApprovalInbox({
 
       {error ? <Alert type="error" message={error} showIcon /> : null}
 
+      <div className="inbox-split">
       <Card bordered={false}>
         <FilterBar>
           <Input.Search
@@ -442,6 +443,7 @@ export function ApprovalInbox({
           </Space>
         )}
       </Card>
+      </div>
     </Space>
   );
 }
