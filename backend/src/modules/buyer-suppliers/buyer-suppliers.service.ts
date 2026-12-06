@@ -8,6 +8,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
+import { BuyerSupplierDirectoryEntry } from '../../database/entities/buyer-supplier-directory-entry.entity';
+import { ItemCategory } from '../../database/entities/item-category.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { Tenant } from '../../database/entities/tenant.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -18,6 +20,7 @@ import {
   canSupplierAccept,
 } from './buyer-supplier-status';
 import type { InviteSupplierDto } from './dto/invite-supplier.dto';
+import type { CreateDirectoryEntryDto } from './dto/create-directory-entry.dto';
 
 @Injectable()
 export class BuyerSuppliersService {
@@ -28,8 +31,106 @@ export class BuyerSuppliersService {
     private readonly supplierProfiles: Repository<SupplierProfile>,
     @InjectRepository(Tenant)
     private readonly tenants: Repository<Tenant>,
+    @InjectRepository(BuyerSupplierDirectoryEntry)
+    private readonly directory: Repository<BuyerSupplierDirectoryEntry>,
+    @InjectRepository(ItemCategory)
+    private readonly categories: Repository<ItemCategory>,
     private readonly audit: AuditService,
   ) {}
+
+  async createDirectoryEntry(
+    dto: CreateDirectoryEntryDto,
+    user: RequestUser,
+  ): Promise<BuyerSupplierDirectoryEntry> {
+    const buyerTenantId = this.requireBuyerTenant(user);
+    const taxId = dto.taxId.trim();
+    const duplicate = await this.directory.findOne({
+      where: { buyerTenantId, taxId },
+    });
+    if (duplicate)
+      throw new ConflictException('Supplier tax ID already exists');
+
+    const categoryIds = await this.requireActiveCategories(
+      dto.categories ?? [],
+      buyerTenantId,
+    );
+    const bankFields = [
+      dto.bankName,
+      dto.bankAccountNumber,
+      dto.bankAccountName,
+    ];
+    if (
+      bankFields.some(Boolean) &&
+      bankFields.some((field) => !field?.trim())
+    ) {
+      throw new BadRequestException('Complete all bank account fields');
+    }
+
+    const entry = this.directory.create({
+      buyerTenantId,
+      legalName: dto.legalName.trim(),
+      taxId,
+      legalAddress: dto.legalAddress.trim(),
+      contactName: dto.contactName.trim(),
+      contactEmail: dto.contactEmail.trim().toLowerCase(),
+      contactPhone: dto.contactPhone.trim(),
+      bankName: dto.bankName?.trim() || null,
+      bankAccountNumber: dto.bankAccountNumber?.trim() || null,
+      bankAccountName: dto.bankAccountName?.trim() || null,
+      categories: categoryIds,
+      status: 'draft',
+    });
+    const saved = await this.directory.save(entry);
+    await this.audit.log({
+      tenantId: buyerTenantId,
+      actorUserId: user.sub,
+      action: 'buyer_supplier.directory_entry_created',
+      resourceType: 'buyer_supplier_directory_entry',
+      resourceId: saved.id,
+    });
+    return saved;
+  }
+
+  async listDirectory(
+    user: RequestUser,
+  ): Promise<BuyerSupplierDirectoryEntry[]> {
+    const buyerTenantId = this.requireBuyerTenant(user);
+    return this.directory.find({
+      where: { buyerTenantId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private requireBuyerTenant(user: RequestUser): string {
+    if (user.role !== 'buyer' && user.role !== 'platform_admin') {
+      throw new ForbiddenException();
+    }
+    if (!user.tenantId) throw new ForbiddenException('Tenant context required');
+    assertTenantAccess(user.tenantId, user);
+    return user.tenantId;
+  }
+
+  private async requireActiveCategories(
+    input: string[],
+    buyerTenantId: string,
+    allowInactive: string[] = [],
+  ): Promise<string[]> {
+    const categoryIds = [...new Set(input)];
+    if (!categoryIds.length) return categoryIds;
+    const rows = await this.categories.find({
+      where: {
+        id: In(categoryIds),
+        tenantId: buyerTenantId,
+      },
+    });
+    if (
+      rows.length !== categoryIds.length ||
+      rows.some((row) => row.status !== 'active' && !allowInactive.includes(row.id))
+    ) {
+      throw new BadRequestException('Invalid or inactive supplier category');
+    }
+    return categoryIds;
+  }
 
   async invite(
     dto: InviteSupplierDto,
@@ -68,9 +169,10 @@ export class BuyerSuppliersService {
       );
     }
 
-    const categories = (dto.categories ?? [])
-      .map((c) => c.trim())
-      .filter(Boolean);
+    const categories = await this.requireActiveCategories(
+      dto.categories ?? [],
+      user.tenantId,
+    );
 
     const link = this.links.create({
       buyerTenantId: user.tenantId,
@@ -234,7 +336,11 @@ export class BuyerSuppliersService {
         'Cannot update categories for blacklisted supplier',
       );
     }
-    link.categories = categories.map((c) => c.trim()).filter(Boolean);
+    link.categories = await this.requireActiveCategories(
+      categories,
+      link.buyerTenantId,
+      link.categories,
+    );
     const saved = await this.links.save(link);
     await this.audit.log({
       tenantId: link.buyerTenantId,

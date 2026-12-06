@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Table } from 'antd';
+import { Alert, Button, Card, Form, Input, Select, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
 import {
   useBuyerSuppliersApi,
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
+import { useItemCategoriesApi } from '../../api/item-categories';
+import type { ItemCategory } from '../../types/item';
 import { useAuth } from '../../context/AuthContext';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { PageHeader } from '../../components/ui/PageHeader';
 
 export function BuyerSuppliersPage() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
+  const { listItemCategories } = useItemCategoriesApi();
 
   const { session } = useAuth();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
+  const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [form] = Form.useForm<{
-    supplierTenantId: string;
     supplierTaxId: string;
-    categories: string;
+    categories: string[];
   }>();
 
   const load = useCallback(async () => {
@@ -38,6 +41,13 @@ export function BuyerSuppliersPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void listItemCategories().then(setCategories).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load categories');
+    });
+  }, [session?.token, listItemCategories]);
 
   const toggleStatus = useCallback(async (
     row: BuyerSupplierLink,
@@ -136,12 +146,8 @@ export function BuyerSuppliersPage() {
             setError(null);
             try {
               await inviteBuyerSupplier({
-                supplierTenantId: values.supplierTenantId?.trim() || undefined,
                 supplierTaxId: values.supplierTaxId?.trim() || undefined,
-                categories: (values.categories ?? '')
-                  .split(',')
-                  .map((c) => c.trim())
-                  .filter(Boolean),
+                categories: values.categories ?? [],
               });
               form.resetFields();
               await load();
@@ -159,14 +165,18 @@ export function BuyerSuppliersPage() {
               gap: 16,
             }}
           >
-            <Form.Item name="supplierTenantId" label="Supplier tenant ID">
-              <Input />
-            </Form.Item>
-            <Form.Item name="supplierTaxId" label="Tax ID (if no tenant ID)">
+            <Form.Item name="supplierTaxId" label="Tax ID" rules={[{ required: true }]}>
               <Input />
             </Form.Item>
             <Form.Item name="categories" label="Categories">
-              <Input placeholder="electronics, logistics" />
+              <Select
+                mode="multiple"
+                optionFilterProp="label"
+                options={categories.filter((category) => category.status === 'active').map((category) => ({
+                  value: category.id,
+                  label: `${category.code} · ${category.name}`,
+                }))}
+              />
             </Form.Item>
           </div>
           <Form.Item style={{ marginBottom: 0 }}>

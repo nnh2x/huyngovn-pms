@@ -12,6 +12,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
+import { CreateDirectoryEntryDto } from './dto/create-directory-entry.dto';
 import { BuyerSuppliersService } from './buyer-suppliers.service';
 import { InviteSupplierDto } from './dto/invite-supplier.dto';
 import { UpdateCategoriesDto } from './dto/update-categories.dto';
@@ -22,6 +23,21 @@ import { UpdateLinkStatusDto } from './dto/update-link-status.dto';
 @Controller('buyer-suppliers')
 export class BuyerSuppliersController {
   constructor(private readonly buyerSuppliers: BuyerSuppliersService) {}
+
+  @Post('directory')
+  @Roles('buyer', 'platform_admin')
+  createDirectoryEntry(
+    @Body() dto: CreateDirectoryEntryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.createDirectoryEntry(dto, user);
+  }
+
+  @Get('directory')
+  @Roles('buyer', 'platform_admin')
+  listDirectory(@CurrentUser() user: RequestUser) {
+    return this.buyerSuppliers.listDirectory(user);
+  }
 
   @Post('invite')
   @Roles('buyer', 'platform_admin')

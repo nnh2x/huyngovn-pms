@@ -34,6 +34,12 @@ import {
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
 import {
+  useBuyerSupplierDirectoryApi,
+  type BuyerSupplierDirectoryEntry,
+} from '../../api/buyer-supplier-directory';
+import { useItemCategoriesApi } from '../../api/item-categories';
+import type { ItemCategory } from '../../types/item';
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -973,13 +979,6 @@ export function MasterDataApprovalWorkflowsPanel() {
   );
 }
 
-function parseCategories(value: string | undefined): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
 function formatUpdated(iso: string): string {
   try {
     return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
@@ -1000,20 +999,32 @@ function tenantLabel(tenant: {
 
 export function MasterDataSuppliersPanel() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
+  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry } = useBuyerSupplierDirectoryApi();
+  const { listItemCategories } = useItemCategoriesApi();
 
   const token = useToken();
   const { t } = useI18n();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
+  const [directoryEntries, setDirectoryEntries] = useState<BuyerSupplierDirectoryEntry[]>([]);
+  const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [drawer, setDrawer] = useState<'create' | 'edit' | null>(null);
+  const [drawer, setDrawer] = useState<'create' | 'invite' | 'edit' | null>(null);
   const [editing, setEditing] = useState<BuyerSupplierLink | null>(null);
   const [form] = Form.useForm<{
     supplierTenantId?: string;
     supplierTaxId?: string;
-    categories?: string;
+    categories?: string[];
+    legalName?: string;
+    legalAddress?: string;
+    contactName?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    bankName?: string;
+    bankAccountNumber?: string;
+    bankAccountName?: string;
   }>();
 
   const load = useCallback(async () => {
@@ -1021,18 +1032,30 @@ export function MasterDataSuppliersPanel() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await listBuyerSuppliers());
+      const [links, directory] = await Promise.all([
+        listBuyerSuppliers(),
+        listBuyerSupplierDirectory(),
+      ]);
+      setRows(links);
+      setDirectoryEntries(directory);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, listBuyerSuppliers, listBuyerSupplierDirectory]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!token) return;
+    void listItemCategories()
+      .then(setCategories)
+      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load categories'));
+  }, [token, listItemCategories]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1057,12 +1080,25 @@ export function MasterDataSuppliersPanel() {
     setDrawer('create');
   }
 
+  function openInvite(): void {
+    setEditing(null);
+    form.resetFields();
+    setDrawer('invite');
+  }
+
   function openEdit(row: BuyerSupplierLink): void {
     setEditing(row);
+    const selectedCategories = categories
+      .filter((category) =>
+        row.categories.includes(category.id) ||
+        row.categories.includes(category.code) ||
+        row.categories.includes(category.name),
+      )
+      .map((category) => category.id);
     form.setFieldsValue({
       supplierTenantId: row.supplierTenantId,
       supplierTaxId: row.taxId,
-      categories: row.categories.join(', '),
+      categories: selectedCategories,
     });
     setDrawer('edit');
   }
@@ -1076,22 +1112,35 @@ export function MasterDataSuppliersPanel() {
   async function onSave(): Promise<void> {
     if (!token) return;
     const values = await form.validateFields();
-    const categories = parseCategories(values.categories);
+    const selectedCategories = values.categories ?? [];
+    const bankValues = [values.bankName, values.bankAccountNumber, values.bankAccountName];
+    if (drawer === 'create' && bankValues.some(Boolean) && bankValues.some((value) => !value?.trim())) {
+      setError(t('suppliers.completeBankDetails'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       if (drawer === 'create') {
-        const supplierTaxId = values.supplierTaxId?.trim();
-        if (!supplierTaxId) {
-          setError(t('suppliers.needId'));
-          return;
-        }
+        await createBuyerSupplierDirectoryEntry({
+          legalName: values.legalName?.trim() ?? '',
+          taxId: values.supplierTaxId?.trim() ?? '',
+          legalAddress: values.legalAddress?.trim() ?? '',
+          contactName: values.contactName?.trim() ?? '',
+          contactEmail: values.contactEmail?.trim() ?? '',
+          contactPhone: values.contactPhone?.trim() ?? '',
+          bankName: values.bankName?.trim() || undefined,
+          bankAccountNumber: values.bankAccountNumber?.trim() || undefined,
+          bankAccountName: values.bankAccountName?.trim() || undefined,
+          categories: selectedCategories,
+        });
+      } else if (drawer === 'invite') {
         await inviteBuyerSupplier({
-          supplierTaxId,
-          categories,
+          supplierTaxId: values.supplierTaxId?.trim(),
+          categories: selectedCategories,
         });
       } else if (editing) {
-        await updateBuyerSupplierCategories(editing.id, categories);
+        await updateBuyerSupplierCategories(editing.id, selectedCategories);
       }
       closeDrawer();
       await load();
@@ -1148,7 +1197,9 @@ export function MasterDataSuppliersPanel() {
       title: t('suppliers.col.categories'),
       dataIndex: 'categories',
       key: 'categories',
-      render: (cats: string[]) => cats.join(', ') || '—',
+      render: (ids: string[]) => ids
+        .map((id) => categories.find((category) => category.id === id)?.name ?? id)
+        .join(', ') || '—',
     },
     {
       title: t('pr.col.status'),
@@ -1174,17 +1225,54 @@ export function MasterDataSuppliersPanel() {
     },
   ];
 
+  const directoryColumns: TableColumnsType<BuyerSupplierDirectoryEntry> = [
+    { title: t('suppliers.col.name'), dataIndex: 'legalName', key: 'legalName' },
+    { title: t('suppliers.col.tax'), dataIndex: 'taxId', key: 'taxId' },
+    { title: t('suppliers.legalAddress'), dataIndex: 'legalAddress', key: 'legalAddress' },
+    {
+      title: t('suppliers.contactName'),
+      key: 'contact',
+      render: (_, row) => `${row.contactName} · ${row.contactEmail} · ${row.contactPhone}`,
+    },
+    {
+      title: t('suppliers.bankDetails'),
+      key: 'bank',
+      render: (_, row) => row.bankName
+        ? `${row.bankName} · ${row.bankAccountNumber} · ${row.bankAccountName}`
+        : '—',
+    },
+    {
+      title: t('suppliers.field.categories'),
+      dataIndex: 'categories',
+      key: 'categories',
+      render: (ids: string[]) => ids
+        .map((id) => categories.find((category) => category.id === id)?.name ?? id)
+        .join(', ') || '—',
+    },
+    { title: t('pr.col.status'), dataIndex: 'status', key: 'status' },
+  ];
+  const categoryOptions = categories
+    .filter((category) =>
+      category.status === 'active' || editing?.categories.includes(category.id),
+    )
+    .map((category) => ({
+      value: category.id,
+      label: `${category.code} · ${category.name}`,
+      disabled: category.status !== 'active',
+    }));
+
   return (
     <div className="ws-list">
       <PageHeader
         kicker={t('kicker.suppliers')}
         title={t('nav.suppliers')}
         description={t('suppliers.desc')}
-        actions={
-          <Button type="primary" onClick={openCreate}>
-            {t('suppliers.create')}
-          </Button>
-        }
+        actions={(
+          <Space>
+            <Button type="primary" onClick={openCreate}>{t('suppliers.create')}</Button>
+            <Button onClick={openInvite}>{t('suppliers.linkExisting')}</Button>
+          </Space>
+        )}
       />
 
       {error && !drawer ? (
@@ -1218,17 +1306,29 @@ export function MasterDataSuppliersPanel() {
         />
       </Card>
 
+      <Card title={t('suppliers.directoryTitle')} variant="borderless" style={{ marginTop: 16 }}>
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={directoryColumns}
+          dataSource={directoryEntries}
+          pagination={{ pageSize: 10 }}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+
       <Drawer
-        title={drawer === 'edit' ? t('suppliers.edit') : t('suppliers.create')}
+        title={drawer === 'edit' ? t('suppliers.edit') : drawer === 'invite' ? t('suppliers.linkExisting') : t('suppliers.create')}
         open={drawer !== null}
         onClose={closeDrawer}
-        width={440}
+        width={560}
         destroyOnClose
         extra={
           <Space>
             <Button onClick={closeDrawer}>{t('common.cancel')}</Button>
             <Button type="primary" loading={busy} onClick={() => void onSave()}>
-              {drawer === 'edit' ? t('suppliers.save') : t('suppliers.invite')}
+              {drawer === 'edit' || drawer === 'create' ? t('suppliers.save') : t('suppliers.invite')}
             </Button>
           </Space>
         }
@@ -1237,26 +1337,65 @@ export function MasterDataSuppliersPanel() {
           <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
         ) : null}
         {drawer === 'edit' && editing ? (
-          <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
-            <Typography.Text strong>
-              {editing.legalName || editing.supplierTenantId}
-            </Typography.Text>
+          <Space style={{ marginBottom: 16, justifyContent: "space-between", display: "flex", flex: 1 }}>
+            <Space direction="vertical" size={4} >
+              <Typography.Text strong >
+                {editing.legalName}
+              </Typography.Text>
+            </Space>
             <StatusTag status={editing.status} />
-            <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-              {t('suppliers.editHint')}
-            </Typography.Paragraph>
           </Space>
         ) : null}
         <Form form={form} layout="vertical" requiredMark>
           {drawer === 'create' ? (
             <>
-              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
-                <Input />
+              <Form.Item name="legalName" label={t('suppliers.legalName')} rules={[{ required: true }]}>
+                <Input maxLength={255} />
+              </Form.Item>
+              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')} rules={[{ required: true }]}>
+                <Input maxLength={64} />
+              </Form.Item>
+              <Form.Item name="legalAddress" label={t('suppliers.legalAddress')} rules={[{ required: true }]}>
+                <Input.TextArea maxLength={512} rows={2} />
+              </Form.Item>
+              <Form.Item name="contactName" label={t('suppliers.contactName')} rules={[{ required: true }]}>
+                <Input maxLength={255} />
+              </Form.Item>
+              <Form.Item name="contactEmail" label={t('suppliers.contactEmail')} rules={[{ required: true, type: 'email' }]}>
+                <Input maxLength={320} />
+              </Form.Item>
+              <Form.Item name="contactPhone" label={t('suppliers.contactPhone')} rules={[{ required: true }]}>
+                <Input maxLength={32} />
+              </Form.Item>
+              <SectionTitle>{t('suppliers.bankDetails')}</SectionTitle>
+              <Form.Item name="bankName" label={t('suppliers.bankName')}>
+                <Input maxLength={128} />
+              </Form.Item>
+              <Form.Item name="bankAccountNumber" label={t('suppliers.bankAccountNumber')}>
+                <Input maxLength={64} />
+              </Form.Item>
+              <Form.Item name="bankAccountName" label={t('suppliers.bankAccountName')}>
+                <Input maxLength={255} />
+              </Form.Item>
+              <Form.Item name="categories" label={t('suppliers.field.categories')} rules={[{ required: false }]}>
+                <Select mode="multiple" optionFilterProp="label" options={categoryOptions} />
+              </Form.Item>
+              {categoryOptions.length === 0 ? (
+                <Typography.Text type="secondary">{t('suppliers.noCategories')}</Typography.Text>
+              ) : null}
+            </>
+          ) : drawer === 'invite' ? (
+            <>
+              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')} rules={[{ required: true }]}>
+                <Input maxLength={64} />
+              </Form.Item>
+              <Form.Item name="categories" label={t('suppliers.field.categories')}>
+                <Select mode="multiple" optionFilterProp="label" options={categoryOptions} />
               </Form.Item>
             </>
           ) : (
             <>
-              <Form.Item
+              {/* <Form.Item
                 name="supplierTenantId"
                 label={t('suppliers.field.tenant')}
                 extra={
@@ -1269,15 +1408,17 @@ export function MasterDataSuppliersPanel() {
                 }
               >
                 <Input disabled />
-              </Form.Item>
+              </Form.Item> */}
               <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')}>
                 <Input disabled />
               </Form.Item>
             </>
           )}
-          <Form.Item name="categories" label={t('suppliers.field.categories')}>
-            <Input placeholder={t('suppliers.categoriesPh')} />
-          </Form.Item>
+          {drawer === 'edit' ? (
+            <Form.Item name="categories" label={t('suppliers.field.categories')}>
+              <Select mode="multiple" optionFilterProp="label" options={categoryOptions} />
+            </Form.Item>
+          ) : null}
         </Form>
         {drawer === 'edit' && editing?.status === 'active' ? (
           <Button danger disabled={busy} onClick={() => void changeStatus('suspend')}>
