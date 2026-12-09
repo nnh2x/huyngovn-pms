@@ -1352,10 +1352,10 @@ export function MasterDataSuppliersPanel() {
               <Form.Item name="legalName" label={t('suppliers.legalName')} rules={[{ required: true }]}>
                 <Input maxLength={255} />
               </Form.Item>
-              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')} rules={[{ required: true }]}>
+              <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')} rules={[{ required: true ,  message:"Vui lòng nhập"  }]}>
                 <Input maxLength={64} />
               </Form.Item>
-              <Form.Item name="legalAddress" label={t('suppliers.legalAddress')} rules={[{ required: true }]}>
+              <Form.Item name="legalAddress" label={t('suppliers.legalAddress')} rules={[{ required: true , message:"Vui lòng nhập " + t('suppliers.legalAddress') }]}>
                 <Input.TextArea maxLength={512} rows={2} />
               </Form.Item>
               <Form.Item name="contactName" label={t('suppliers.contactName')} rules={[{ required: true }]}>
