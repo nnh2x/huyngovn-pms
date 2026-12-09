@@ -94,11 +94,7 @@
 }
 
 .page-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding: 12px 0;
-  background: var(--color-workspace-bg);
+  padding: 4px 0 12px;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -260,9 +256,13 @@
 
 .ws-master {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.ws-master__content {
+  min-width: 0;
 }
 
 .ws-master__nav {
@@ -285,6 +285,17 @@
 
   .ws-master__nav {
     position: static;
+  }
+
+  .ws-master__nav .ant-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .ws-master__nav .ant-menu-item {
+    width: auto !important;
+    margin-inline: 0 !important;
   }
 }
 

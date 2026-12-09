@@ -48,7 +48,7 @@ export function LoginPage() {
     try {
       const role = portal === 'supplier' ? 'supplier' : 'buyer';
       if (mode === 'register' && !tenantId) {
-        throw new Error('Liên kết đăng ký thiếu Tenant ID');
+        throw new Error(t('login.missingTenant'));
       }
       const res =
         mode === 'register'

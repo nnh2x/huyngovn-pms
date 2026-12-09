@@ -1,32 +1,37 @@
-import { useApprovalInstancesApi } from '../api/approval-instances';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Col,
-  Empty,
   Flex,
   Input,
   Row,
   Space,
-  Table,
   Tag,
   Timeline,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-import { FilterBar } from './layout/FilterBar';
-import { StatusTag } from './layout/StatusTag';
-import { StatCard } from './ui/StatCard';
-import { TabStrip } from './ui/TabStrip';
+import { useApprovalInstancesApi } from '../api/approval-instances';
+import { usePurchaseOrdersApi } from '../api/purchase-orders';
+import { usePurchaseRequisitionsApi } from '../api/purchase-requisitions';
+import { useI18n } from '../i18n/LocaleProvider';
 import type {
   ApprovalEvent,
   ApprovalInstance,
   ApprovalTask,
 } from '../types/approval';
+import { formatDate, formatMoney } from '../utils/format';
+import { FilterBar } from './layout/FilterBar';
+import { StatusTag } from './layout/StatusTag';
+import { confirmDialog } from './ui/ConfirmDialog';
+import { EmptyState } from './ui/EmptyState';
+import { EnterpriseTable } from './ui/EnterpriseTable';
+import { ErrorState } from './ui/ErrorState';
+import { StatCard } from './ui/StatCard';
+import { TabStrip } from './ui/TabStrip';
 
 type AuthSession = {
   token: string;
@@ -42,9 +47,9 @@ type Props = {
 };
 
 const INBOX_TABS = [
-  { id: 'pending', label: 'Pending' },
-  { id: 'delegated', label: 'Delegated' },
-  { id: 'history', label: 'History' },
+  { id: 'pending', labelKey: 'approvals.tab.pending' },
+  { id: 'delegated', labelKey: 'approvals.tab.delegated' },
+  { id: 'history', labelKey: 'approvals.tab.history' },
 ] as const;
 
 function documentLink(
@@ -60,16 +65,10 @@ function documentLink(
   return null;
 }
 
-function formatDocumentLabel(type: string, id: string): string {
-  const short = id.slice(0, 8);
-  return `${type.replaceAll('_', ' ')} · ${short}…`;
-}
-
 export function ApprovalInbox({
   session,
   onSignOut,
   embedded,
-  variant = 'figma',
 }: Props) {
   const {
     listApprovalInbox,
@@ -77,12 +76,18 @@ export function ApprovalInbox({
     listApprovalInstanceEvents,
     actOnApprovalTask,
   } = useApprovalInstancesApi();
+  const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { getPurchaseOrder } = usePurchaseOrdersApi();
+  const { message } = AntApp.useApp();
+  const { t, locale } = useI18n();
   const { token } = session;
+
   const [inbox, setInbox] = useState<ApprovalTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ApprovalInstance | null>(null);
+  const [docNumber, setDocNumber] = useState<string | null>(null);
   const [events, setEvents] = useState<ApprovalEvent[]>([]);
   const [comment, setComment] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
@@ -99,6 +104,7 @@ export function ApprovalInbox({
       if (rows.length === 0) {
         setSelectedTaskId(null);
         setDetail(null);
+        setDocNumber(null);
         setEvents([]);
       }
     } catch (err) {
@@ -106,7 +112,7 @@ export function ApprovalInbox({
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, listApprovalInbox]);
 
   useEffect(() => {
     void loadInbox();
@@ -115,54 +121,67 @@ export function ApprovalInbox({
   const filteredInbox = useMemo(() => {
     let rows = inbox;
     if (activeTab === 'delegated') {
-      rows = rows.filter((t) => t.delegatedToRole);
+      rows = rows.filter((item) => item.delegatedToRole);
     } else if (activeTab === 'history') {
       return [];
     }
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(
-      (t) =>
-        t.approverRole.toLowerCase().includes(q) ||
-        t.instanceId.toLowerCase().includes(q) ||
-        t.id.toLowerCase().includes(q),
+      (item) =>
+        item.approverRole.toLowerCase().includes(q) ||
+        item.instanceId.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q),
     );
   }, [inbox, activeTab, search]);
 
   const kpis = useMemo(
     () => [
       {
-        label: 'Assigned to me',
+        label: t('approvals.kpi.assigned'),
         value: String(inbox.length),
-        hint: 'Pending inbox',
+        hint: t('approvals.kpi.assignedHint'),
       },
       {
-        label: 'Due soon',
+        label: t('approvals.kpi.dueSoon'),
         value: '—',
-        hint: 'SLA API pending',
+        hint: t('approvals.kpi.dueSoonHint'),
       },
       {
-        label: 'Delegated',
-        value: String(inbox.filter((t) => t.delegatedToRole).length),
-        hint: 'In current queue',
+        label: t('approvals.kpi.delegated'),
+        value: String(inbox.filter((item) => item.delegatedToRole).length),
+        hint: t('approvals.kpi.delegatedHint'),
       },
       {
-        label: 'Completed decisions',
+        label: t('approvals.kpi.completed'),
         value: '—',
-        hint: 'History tab (future)',
+        hint: t('approvals.kpi.completedHint'),
       },
     ],
-    [inbox],
+    [inbox, t],
   );
 
   async function openTask(task: ApprovalTask): Promise<void> {
     setSelectedTaskId(task.id);
+    setDocNumber(null);
     setError(null);
     try {
-      const inst = await getApprovalInstance(task.instanceId);
-      const timeline = await listApprovalInstanceEvents(task.instanceId);
+      const [inst, timeline] = await Promise.all([
+        getApprovalInstance(task.instanceId),
+        listApprovalInstanceEvents(task.instanceId),
+      ]);
       setDetail(inst);
       setEvents(timeline);
+
+      if (inst.documentType === 'purchase_requisition') {
+        void getPurchaseRequisition(inst.documentId)
+          .then((pr) => setDocNumber(pr.documentNumber))
+          .catch(() => undefined);
+      } else if (inst.documentType === 'purchase_order') {
+        void getPurchaseOrder(inst.documentId)
+          .then((po) => setDocNumber(po.documentNumber))
+          .catch(() => undefined);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load detail');
     }
@@ -173,7 +192,7 @@ export function ApprovalInbox({
   ): Promise<void> {
     if (!selectedTaskId) return;
     if (action !== 'approve' && !comment.trim()) {
-      setError('Comment required for return or reject');
+      setError(t('approvals.commentRequired'));
       return;
     }
     setActionBusy(true);
@@ -187,9 +206,11 @@ export function ApprovalInbox({
         comment || undefined,
       );
       setComment('');
+      message.success(t('approvals.actionSuccess'));
       await loadInbox();
       setSelectedTaskId(null);
       setDetail(null);
+      setDocNumber(null);
       setEvents([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
@@ -198,85 +219,93 @@ export function ApprovalInbox({
     }
   }
 
-  const selectedTask = inbox.find((t) => t.id === selectedTaskId);
+  function handleActionClick(action: 'approve' | 'reject' | 'return'): void {
+    if (action === 'approve') {
+      void runAction('approve');
+      return;
+    }
+    if (!comment.trim()) {
+      setError(t('approvals.commentRequired'));
+      return;
+    }
+    confirmDialog({
+      title:
+        action === 'reject'
+          ? t('approvals.confirmRejectTitle')
+          : t('approvals.confirmReturnTitle'),
+      content:
+        action === 'reject'
+          ? t('approvals.confirmRejectDesc')
+          : t('approvals.confirmReturnDesc'),
+      okText: action === 'reject' ? t('approvals.reject') : t('approvals.return'),
+      cancelText: t('common.cancel'),
+      danger: action === 'reject',
+      onOk: () => runAction(action),
+    });
+  }
+
+  const selectedTask = inbox.find((item) => item.id === selectedTaskId);
   const canAct =
     !!selectedTaskId &&
     !!detail &&
     detail.tasks.some(
-      (t) => t.id === selectedTaskId && t.status === 'pending',
+      (item) => item.id === selectedTaskId && item.status === 'pending',
     );
 
   const docHref =
     detail && documentLink(detail.documentType, detail.documentId);
 
+  const formatDocType = (docType: string) => {
+    if (docType === 'purchase_requisition') return t('docType.purchase_requisition');
+    if (docType === 'purchase_order') return t('docType.purchase_order');
+    return docType.replaceAll('_', ' ');
+  };
+
   const columns: TableColumnsType<ApprovalTask> = [
     {
-      title: 'Approval task',
+      title: t('approvals.col.task'),
       key: 'task',
       render: (_, task) => (
         <Button type="link" onClick={() => void openTask(task)}>
-          Step {task.stepIndex} · {task.approverRole}
+          #{task.stepIndex} · {task.approverRole}
         </Button>
       ),
     },
     {
-      title: 'Source document',
-      key: 'instance',
-      render: (_, task) => (
-        <Typography.Text type="secondary">
-          Instance {task.instanceId.slice(0, 8)}…
-        </Typography.Text>
-      ),
+      title: t('approvals.col.role'),
+      dataIndex: 'approverRole',
+      key: 'role',
     },
-    { title: 'Approver role', dataIndex: 'approverRole', key: 'role' },
-    { title: 'Step', dataIndex: 'stepIndex', key: 'step', width: 72 },
     {
-      title: 'Decision status',
+      title: t('approvals.col.step'),
+      dataIndex: 'stepIndex',
+      key: 'step',
+      width: 72,
+    },
+    {
+      title: t('approvals.col.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
   ];
 
-  if (variant === 'legacy') {
-    return (
-      <LegacyInboxLayout
-        session={session}
-        embedded={embedded}
-        onSignOut={onSignOut}
-        error={error}
-        loading={loading}
-        inbox={inbox}
-        selectedTaskId={selectedTaskId}
-        detail={detail}
-        events={events}
-        comment={comment}
-        actionBusy={actionBusy}
-        onComment={setComment}
-        onRefresh={loadInbox}
-        onOpenTask={openTask}
-        onRunAction={runAction}
-        canAct={canAct}
-      />
-    );
-  }
-
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {!embedded ? (
         <Flex justify="space-between" align="center">
           <Typography.Text type="secondary">
-            Signed in as <strong>{session.email}</strong>
+            <strong>{session.email}</strong>
           </Typography.Text>
           <Space>
-            <Button onClick={() => void loadInbox()}>Refresh</Button>
-            <Button onClick={onSignOut}>Sign out</Button>
+            <Button onClick={() => void loadInbox()}>{t('common.refresh')}</Button>
+            <Button onClick={onSignOut}>{t('shell.signOut')}</Button>
           </Space>
         </Flex>
       ) : null}
 
       <TabStrip
-        tabs={[...INBOX_TABS]}
+        tabs={INBOX_TABS.map((tab) => ({ id: tab.id, label: t(tab.labelKey) }))}
         activeId={activeTab}
         onChange={(id) =>
           setActiveTab(id as (typeof INBOX_TABS)[number]['id'])
@@ -291,307 +320,149 @@ export function ApprovalInbox({
         ))}
       </Row>
 
-      {error ? <Alert type="error" message={error} showIcon /> : null}
+      {error ? (
+        <ErrorState message={error} onRetry={() => void loadInbox()} />
+      ) : null}
 
       <div className="inbox-split">
-      <Card variant="borderless">
-        <FilterBar>
-          <Input.Search
-            allowClear
-            placeholder="Search by document, owner or reference…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            disabled={activeTab === 'history'}
-            style={{ minWidth: 240, maxWidth: 360 }}
-          />
-          <Button onClick={() => void loadInbox()}>Refresh</Button>
-        </FilterBar>
+        <Card variant="borderless">
+          <FilterBar>
+            <Input.Search
+              allowClear
+              placeholder={t('pr.search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              disabled={activeTab === 'history'}
+              style={{ minWidth: 240, maxWidth: 360 }}
+            />
+            <Button onClick={() => void loadInbox()}>{t('common.refresh')}</Button>
+          </FilterBar>
 
-        {activeTab === 'history' ? (
-          <Typography.Text type="secondary">
-            Completed decisions will appear here when audit/history API is
-            wired (out of scope for PMS-89).
-          </Typography.Text>
-        ) : (
-          <Table
-            rowKey="id"
-            size="middle"
-            loading={loading}
-            columns={columns}
-            dataSource={filteredInbox}
-            rowClassName={(row) =>
-              selectedTaskId === row.id ? 'ant-table-row-selected' : ''
-            }
-            locale={{
-              emptyText: <Empty description="No pending approvals in this queue" />,
-            }}
-            scroll={{ x: 'max-content' }}
-            pagination={false}
-          />
-        )}
-      </Card>
+          {activeTab === 'history' ? (
+            <EmptyState title={t('approvals.historyEmpty')} />
+          ) : (
+            <EnterpriseTable<ApprovalTask>
+              rowKey="id"
+              loading={loading}
+              columns={columns}
+              dataSource={filteredInbox}
+              rowClassName={(row) =>
+                selectedTaskId === row.id ? 'ant-table-row-selected' : ''
+              }
+              emptyText={t('approvals.empty')}
+              pagination={false}
+            />
+          )}
+        </Card>
 
-      <Card title="Approval decision detail" variant="borderless">
-        {!detail || !selectedTask ? (
-          <Typography.Text type="secondary">
-            Select a task to review document context.
-          </Typography.Text>
-        ) : (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <Space wrap aria-label="Workflow steps">
-              {detail.tasks.map((t) => (
-                <Tag key={t.id}>
-                  {String(t.stepIndex).padStart(2, '0')} · {t.approverRole}{' '}
-                  <StatusTag status={t.status} />
-                </Tag>
-              ))}
-            </Space>
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Card size="small" title="Source document" variant="borderless">
-                  <Typography.Paragraph>
-                    {formatDocumentLabel(detail.documentType, detail.documentId)}
-                  </Typography.Paragraph>
-                  <Typography.Text type="secondary">
-                    Workflow {detail.workflowName} · amount {detail.amount}
-                  </Typography.Text>
-                  {docHref ? (
-                    <div style={{ marginTop: 8 }}>
-                      <Link to={docHref}>
-                        <Button size="small">Open document</Button>
-                      </Link>
-                    </div>
-                  ) : null}
-                </Card>
-              </Col>
-              <Col xs={24} md={12}>
-                <Card size="small" title="Approver eligibility" variant="borderless">
-                  <Typography.Text type="secondary">
-                    Role {selectedTask.approverRole}
-                    {selectedTask.delegatedToRole
-                      ? ` · delegated to ${selectedTask.delegatedToRole}`
-                      : ''}
-                  </Typography.Text>
-                  <div style={{ marginTop: 8 }}>
-                    <Tag color={canAct ? 'processing' : 'default'}>
-                      {canAct
-                        ? 'Awaiting authorized decision'
-                        : 'View only'}
-                    </Tag>
-                  </div>
-                </Card>
-              </Col>
-            </Row>
-
-            {events.length > 0 ? (
-              <Timeline
-                items={events.map((ev) => ({
-                  key: ev.id,
-                  children: (
-                    <>
-                      <Typography.Text strong>{ev.actionType}</Typography.Text>
-                      {ev.comment ? ` — ${ev.comment}` : ''}
-                      <br />
-                      <Typography.Text type="secondary">
-                        {new Date(ev.createdAt).toLocaleString()}
-                      </Typography.Text>
-                    </>
-                  ),
-                }))}
-              />
-            ) : null}
-
-            <div>
-              <Typography.Text>Decision comment</Typography.Text>
-              <Input.TextArea
-                rows={3}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Required for return / reject"
-                style={{ marginTop: 8 }}
-              />
-            </div>
-
-            {canAct ? (
-              <Space>
-                <Button
-                  type="primary"
-                  loading={actionBusy}
-                  onClick={() => void runAction('approve')}
-                >
-                  Approve
-                </Button>
-                <Button loading={actionBusy} onClick={() => void runAction('return')}>
-                  Return for changes
-                </Button>
-                <Button
-                  danger
-                  loading={actionBusy}
-                  onClick={() => void runAction('reject')}
-                >
-                  Reject
-                </Button>
-              </Space>
-            ) : null}
-          </Space>
-        )}
-      </Card>
-      </div>
-    </Space>
-  );
-}
-
-function LegacyInboxLayout({
-  session,
-  embedded,
-  onSignOut,
-  error,
-  loading,
-  inbox,
-  selectedTaskId,
-  detail,
-  events,
-  comment,
-  actionBusy,
-  onComment,
-  onRefresh,
-  onOpenTask,
-  onRunAction,
-  canAct,
-}: {
-  session: AuthSession;
-  embedded?: boolean;
-  onSignOut: () => void;
-  error: string | null;
-  loading: boolean;
-  inbox: ApprovalTask[];
-  selectedTaskId: string | null;
-  detail: ApprovalInstance | null;
-  events: ApprovalEvent[];
-  comment: string;
-  actionBusy: boolean;
-  onComment: (v: string) => void;
-  onRefresh: () => void;
-  onOpenTask: (t: ApprovalTask) => void;
-  onRunAction: (a: 'approve' | 'reject' | 'return') => void;
-  canAct: boolean;
-}) {
-  return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {!embedded ? (
-        <Flex justify="space-between" align="flex-start">
-          <div>
-            <Typography.Text type="secondary">Approval inbox</Typography.Text>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              Pending tasks
-            </Typography.Title>
-            <Typography.Text>
-              Signed in as <strong>{session.email}</strong>
+        <Card title={t('approvals.detailTitle')} variant="borderless">
+          {!detail || !selectedTask ? (
+            <Typography.Text type="secondary">
+              {t('approvals.selectHint')}
             </Typography.Text>
-          </div>
-          <Space>
-            <Button onClick={() => void onRefresh()}>Refresh</Button>
-            <Button onClick={onSignOut}>Sign out</Button>
-          </Space>
-        </Flex>
-      ) : (
-        <Button onClick={() => void onRefresh()}>Refresh</Button>
-      )}
-      {error ? <Alert type="error" message={error} showIcon /> : null}
-      <Row gutter={16}>
-        <Col xs={24} lg={10}>
-          <Card title="Your queue" variant="borderless">
-            {loading ? (
-              <Typography.Text type="secondary">Loading…</Typography.Text>
-            ) : null}
-            {!loading && inbox.length === 0 ? (
-              <Empty description="No pending approvals" />
-            ) : (
-              <Space direction="vertical" style={{ width: '100%' }}>
-                {inbox.map((task) => (
-                  <Button
-                    key={task.id}
-                    type={selectedTaskId === task.id ? 'primary' : 'default'}
-                    block
-                    style={{ height: 'auto', textAlign: 'left' }}
-                    onClick={() => void onOpenTask(task)}
-                  >
-                    <div>Step {task.stepIndex} · {task.approverRole}</div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      Instance {task.instanceId.slice(0, 8)}…
-                    </Typography.Text>
-                  </Button>
+          ) : (
+            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              <Space wrap aria-label="Workflow steps">
+                {detail.tasks.map((taskItem) => (
+                  <Tag key={taskItem.id}>
+                    {String(taskItem.stepIndex).padStart(2, '0')} · {taskItem.approverRole}{' '}
+                    <StatusTag status={taskItem.status} />
+                  </Tag>
                 ))}
               </Space>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={14}>
-          <Card title="Detail" variant="borderless">
-            {!detail ? (
-              <Typography.Text type="secondary">Select a task.</Typography.Text>
-            ) : (
-              <Space direction="vertical" style={{ width: '100%' }}>
-                <Typography.Text>
-                  <strong>Workflow:</strong> {detail.workflowName}
-                </Typography.Text>
-                <Typography.Text>
-                  <strong>Document:</strong> {detail.documentType} /{' '}
-                  {detail.documentId.slice(0, 8)}…
-                </Typography.Text>
-                <Typography.Text>
-                  <strong>Status:</strong> <StatusTag status={detail.status} />
-                </Typography.Text>
-                {events.length > 0 ? (
-                  <Timeline
-                    items={events.map((ev) => ({
-                      key: ev.id,
-                      children: (
-                        <>
-                          <Typography.Text strong>{ev.actionType}</Typography.Text>
-                          {ev.comment ? ` — ${ev.comment}` : ''}
-                        </>
-                      ),
-                    }))}
-                  />
-                ) : null}
-                {canAct ? (
-                  <>
-                    <Input.TextArea
-                      value={comment}
-                      onChange={(e) => onComment(e.target.value)}
-                      rows={2}
-                      placeholder="Comment"
-                    />
-                    <Space>
-                      <Button
-                        type="primary"
-                        loading={actionBusy}
-                        onClick={() => void onRunAction('approve')}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        loading={actionBusy}
-                        onClick={() => void onRunAction('return')}
-                      >
-                        Return
-                      </Button>
-                      <Button
-                        danger
-                        loading={actionBusy}
-                        onClick={() => void onRunAction('reject')}
-                      >
-                        Reject
-                      </Button>
-                    </Space>
-                  </>
-                ) : null}
-              </Space>
-            )}
-          </Card>
-        </Col>
-      </Row>
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Card size="small" title={t('approvals.sourceDoc')} variant="borderless">
+                    <Typography.Paragraph style={{ marginBottom: 4 }}>
+                      <strong>{docNumber ?? formatDocType(detail.documentType)}</strong>
+                      {docNumber ? ` (${formatDocType(detail.documentType)})` : ''}
+                    </Typography.Paragraph>
+                    <Typography.Text type="secondary">
+                      {detail.workflowName} · {formatMoney(detail.amount, 'VND', locale)}
+                    </Typography.Text>
+                    {docHref ? (
+                      <div style={{ marginTop: 8 }}>
+                        <Link to={docHref}>
+                          <Button size="small">{t('approvals.openDoc')}</Button>
+                        </Link>
+                      </div>
+                    ) : null}
+                  </Card>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Card size="small" title={t('approvals.eligibility')} variant="borderless">
+                    <Typography.Text type="secondary">
+                      {selectedTask.approverRole}
+                      {selectedTask.delegatedToRole
+                        ? ` · ${selectedTask.delegatedToRole}`
+                        : ''}
+                    </Typography.Text>
+                    <div style={{ marginTop: 8 }}>
+                      <Tag color={canAct ? 'processing' : 'default'}>
+                        {canAct ? t('approvals.awaiting') : t('approvals.viewOnly')}
+                      </Tag>
+                    </div>
+                  </Card>
+                </Col>
+              </Row>
+
+              {events.length > 0 ? (
+                <Timeline
+                  items={events.map((ev) => ({
+                    key: ev.id,
+                    children: (
+                      <>
+                        <Typography.Text strong>{ev.actionType}</Typography.Text>
+                        {ev.comment ? ` — ${ev.comment}` : ''}
+                        <br />
+                        <Typography.Text type="secondary">
+                          {formatDate(ev.createdAt, locale, true)}
+                        </Typography.Text>
+                      </>
+                    ),
+                  }))}
+                />
+              ) : null}
+
+              <div>
+                <Typography.Text>{t('approvals.commentLabel')}</Typography.Text>
+                <Input.TextArea
+                  rows={3}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder={t('approvals.commentPh')}
+                  style={{ marginTop: 8 }}
+                />
+              </div>
+
+              {canAct ? (
+                <Space wrap>
+                  <Button
+                    type="primary"
+                    loading={actionBusy}
+                    onClick={() => handleActionClick('approve')}
+                  >
+                    {t('approvals.approve')}
+                  </Button>
+                  <Button
+                    loading={actionBusy}
+                    onClick={() => handleActionClick('return')}
+                  >
+                    {t('approvals.return')}
+                  </Button>
+                  <Button
+                    danger
+                    loading={actionBusy}
+                    onClick={() => handleActionClick('reject')}
+                  >
+                    {t('approvals.reject')}
+                  </Button>
+                </Space>
+              ) : null}
+            </Space>
+          )}
+        </Card>
+      </div>
     </Space>
   );
 }

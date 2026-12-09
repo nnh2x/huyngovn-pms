@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   DatePicker,
@@ -10,36 +10,28 @@ import {
   Input,
   Result,
   Segmented,
-  Skeleton,
   Space,
-  Table,
   Timeline,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
-import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type {
   PoConfirmationEvent,
   PurchaseOrderDetail,
   PurchaseOrderLine,
   SupplierPoConfirmationAction,
 } from '../../types/purchase-order';
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import { formatDate, formatMoney } from '../../utils/format';
 
 const CONFIRM_ACTIONS: {
   id: SupplierPoConfirmationAction;
@@ -68,6 +60,8 @@ export function SupplierPurchaseOrderDetailPage() {
 
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
+  const { t, locale } = useI18n();
+  const { message: antdMessage } = AntApp.useApp();
   const [po, setPo] = useState<PurchaseOrderDetail | null>(null);
   const [events, setEvents] = useState<PoConfirmationEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -112,10 +106,10 @@ export function SupplierPurchaseOrderDetailPage() {
         title: 'Line total',
         key: 'lineTotal',
         align: 'right',
-        render: (_, line) => formatMoney(line.lineTotal, po?.currency ?? 'VND'),
+        render: (_, line) => formatMoney(line.lineTotal, po?.currency ?? 'VND', locale),
       },
     ],
-    [po?.currency],
+    [po?.currency, locale],
   );
 
   async function submitConfirmation(): Promise<void> {
@@ -136,6 +130,7 @@ export function SupplierPurchaseOrderDetailPage() {
       });
       setMessage('');
       setProposedDate('');
+      antdMessage.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Confirmation failed');
@@ -144,14 +139,33 @@ export function SupplierPurchaseOrderDetailPage() {
     }
   }
 
+  function handleConfirmClick(): void {
+    if (action === 'reject') {
+      confirmDialog({
+        title: t('supplier.po.confirmRejectTitle'),
+        content: t('supplier.po.confirmRejectDesc'),
+        okText: t('approvals.reject'),
+        cancelText: t('common.cancel'),
+        danger: true,
+        onOk: () => submitConfirmation(),
+      });
+      return;
+    }
+    void submitConfirmation();
+  }
+
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 8 }} />;
+    return <LoadingSkeleton rows={8} />;
   }
 
   if (error && !po) {
     return (
       <>
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
         <Link to="/supplier/purchase-orders">
           <Button type="link">← Back</Button>
         </Link>
@@ -189,7 +203,11 @@ export function SupplierPurchaseOrderDetailPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -201,13 +219,11 @@ export function SupplierPurchaseOrderDetailPage() {
             <Descriptions.Item label="Confirmation">
               <StatusTag status={po.supplierConfirmationStatus} />
             </Descriptions.Item>
-            <Descriptions.Item label="Total">
-              {formatMoney(po.totalAmount, po.currency)}
+            <Descriptions.Item label={t('common.total')}>
+              {formatMoney(po.totalAmount, po.currency, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Issued">
-              {po.issuedAt
-                ? new Date(po.issuedAt).toLocaleString()
-                : 'Not issued'}
+            <Descriptions.Item label={t('supplier.po.col.issued')}>
+              {formatDate(po.issuedAt, locale, true)}
             </Descriptions.Item>
           </Descriptions>
         </Card>
@@ -258,9 +274,10 @@ export function SupplierPurchaseOrderDetailPage() {
                 />
               </Form.Item>
               <Button
-                type="primary"
+                type={action === 'reject' ? 'default' : 'primary'}
+                danger={action === 'reject'}
                 loading={actionBusy}
-                onClick={() => void submitConfirmation()}
+                onClick={handleConfirmClick}
               >
                 Submit response
               </Button>
@@ -299,7 +316,7 @@ export function SupplierPurchaseOrderDetailPage() {
                       </Typography.Paragraph>
                     ) : null}
                     <Typography.Text type="secondary">
-                      {new Date(ev.createdAt).toLocaleString()}
+                      {formatDate(ev.createdAt, locale, true)}
                     </Typography.Text>
                   </>
                 ),
@@ -309,13 +326,11 @@ export function SupplierPurchaseOrderDetailPage() {
         </Card>
 
         <Card title="Line items" variant="borderless">
-          <Table
+          <EnterpriseTable
             rowKey="id"
-            size="middle"
             pagination={false}
             columns={lineColumns}
             dataSource={po.lines}
-            scroll={{ x: 'max-content' }}
           />
         </Card>
       </Space>

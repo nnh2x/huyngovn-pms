@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button, Flex, Tag } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
+import { useI18n } from '../../i18n/LocaleProvider';
 
 export type FilterChip = {
   key: string;
@@ -21,6 +22,7 @@ export function TableToolbar({
   onReset?: () => void;
   extra?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <Flex className="table-toolbar" vertical gap={8}>
       <Flex wrap="wrap" gap={8} align="center" justify="space-between">
@@ -28,9 +30,13 @@ export function TableToolbar({
           {children}
         </Flex>
         <Flex wrap="wrap" gap={8} align="center">
-          {onReset ? <Button onClick={onReset}>Reset</Button> : null}
+          {onReset ? <Button onClick={onReset}>{t('common.reset')}</Button> : null}
           {onRefresh ? (
-            <Button aria-label="Refresh" icon={<ReloadOutlined />} onClick={onRefresh} />
+            <Button
+              aria-label={t('common.refresh')}
+              icon={<ReloadOutlined />}
+              onClick={onRefresh}
+            />
           ) : null}
           {extra}
         </Flex>

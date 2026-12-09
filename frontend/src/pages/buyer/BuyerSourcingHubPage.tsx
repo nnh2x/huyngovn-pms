@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Table } from 'antd';
+import { Button, Card } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  useSourcingEventsApi,
-} from '../../api/sourcing-events';
-import { useAuth } from '../../context/AuthContext';
+import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { SourcingEventListItem } from '../../types/sourcing';
 
 type Props = {
@@ -26,6 +27,7 @@ export function BuyerSourcingHubPage({
   const { listSourcingEvents } = useSourcingEventsApi();
 
   const { session } = useAuth();
+  const { t } = useI18n();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -35,6 +37,7 @@ export function BuyerSourcingHubPage({
   const load = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await listSourcingEvents({ limit: 50 });
       setRows(res.data);
@@ -43,7 +46,7 @@ export function BuyerSourcingHubPage({
     } finally {
       setLoading(false);
     }
-  }, [session?.token]);
+  }, [session?.token, listSourcingEvents]);
 
   useEffect(() => {
     void load();
@@ -51,17 +54,22 @@ export function BuyerSourcingHubPage({
 
   const columns: TableColumnsType<SourcingEventListItem> = [
     {
-      title: 'Event',
+      title: t('supplier.inv.col.event'),
       dataIndex: 'documentNumber',
       key: 'event',
+      render: (num: string, row) => (
+        <Link to={`/buyer/${row.eventType}/${row.id}?tab=${defaultTab}`}>
+          <strong>{num}</strong>
+        </Link>
+      ),
     },
     {
-      title: 'Title',
+      title: t('rfq.field.title'),
       dataIndex: 'title',
       key: 'title',
     },
     {
-      title: 'Status',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
@@ -72,7 +80,7 @@ export function BuyerSourcingHubPage({
       render: (_, row) => (
         <Link to={`/buyer/${row.eventType}/${row.id}?tab=${defaultTab}`}>
           <Button type="link" size="small">
-            Open
+            {t('common.open')}
           </Button>
         </Link>
       ),
@@ -85,24 +93,23 @@ export function BuyerSourcingHubPage({
 
       <Card variant="borderless">
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<SourcingEventListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={rows}
-          locale={{ emptyText: <Empty description="No sourcing events" /> }}
-          scroll={{ x: 'max-content' }}
+          emptyText={t('common.empty')}
           pagination={{
             current: page,
             pageSize,
             total: rows.length,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} events`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

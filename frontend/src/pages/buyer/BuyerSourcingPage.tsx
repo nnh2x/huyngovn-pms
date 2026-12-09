@@ -1,41 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Input,
-  Table,
-} from 'antd';
+import { Button, Card, Input } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  useSourcingEventsApi,
-} from '../../api/sourcing-events';
-import { useAuth } from '../../context/AuthContext';
+import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { SourcingEventListItem } from '../../types/sourcing';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { SourcingEventListItem } from '../../types/sourcing';
+import { formatDate } from '../../utils/format';
 
 type SourcingKind = 'rfq' | 'rfp';
-
-function formatDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
-      new Date(iso),
-    );
-  } catch {
-    return iso;
-  }
-}
 
 export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   const { listSourcingEvents } = useSourcingEventsApi();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<SourcingEventListItem[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -74,7 +58,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, eventType]);
+  }, [session?.token, eventType, listSourcingEvents]);
 
   useEffect(() => {
     void load();
@@ -97,7 +81,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
 
   const columns: TableColumnsType<SourcingEventListItem> = [
     {
-      title: 'Code',
+      title: t('master.field.code'),
       dataIndex: 'documentNumber',
       key: 'code',
       render: (num: string, row) => (
@@ -107,28 +91,28 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       ),
     },
     {
-      title: 'Title',
+      title: t('rfq.field.title'),
       dataIndex: 'title',
       key: 'title',
     },
     {
-      title: 'Response deadline',
+      title: t('rfq.field.deadline'),
       dataIndex: 'responseDeadline',
       key: 'deadline',
-      render: (iso: string) => formatDate(iso),
+      render: (iso: string) => formatDate(iso, locale),
     },
     {
-      title: 'Quotations',
+      title: t('nav.quotations'),
       key: 'quotations',
       render: (_, row) =>
         row.quotationsOpenedAt ? (
-          <StatusTag status="open" label="Open" />
+          <StatusTag status="open" />
         ) : (
-          <span style={{ color: 'var(--ant-color-text-secondary)' }}>Not opened</span>
+          <span style={{ color: 'var(--ant-color-text-secondary)' }}>—</span>
         ),
     },
     {
-      title: 'Status',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
@@ -139,7 +123,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       render: (_, row) => (
         <Link to={`${listPath}/${row.id}`}>
           <Button type="link" size="small">
-            Open
+            {t('common.open')}
           </Button>
         </Link>
       ),
@@ -163,40 +147,33 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
         <FilterBar>
           <Input.Search
             allowClear
-            placeholder="Search by code or title…"
+            placeholder={t('pr.search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 220, maxWidth: 320 }}
-            aria-label="Search sourcing events"
+            aria-label={t('pr.search')}
           />
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<SourcingEventListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={pageRows}
-          locale={{
-            emptyText: (
-              <Empty
-                description={eventType === 'rfq' ? t('rfq.empty') : t('rfp.empty')}
-              />
-            ),
-          }}
-          scroll={{ x: 'max-content' }}
+          emptyText={eventType === 'rfq' ? t('rfq.empty') : t('rfp.empty')}
           pagination={{
             current: page,
             pageSize,
             total: filtered.length,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (n) => `${n}`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

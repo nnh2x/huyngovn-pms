@@ -1,40 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Space,
-  Table,
-  Typography,
-} from 'antd';
+import { App as AntApp, Button, Card, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  useSupplierQuotationsApi,
-} from '../../api/supplier-quotations';
-import { useAuth } from '../../context/AuthContext';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { SupplierQuotationListItem } from '../../types/sourcing';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import type { SupplierQuotationListItem } from '../../types/sourcing';
+import { formatMoney } from '../../utils/format';
 
 export function SupplierQuotationsPage() {
-  const { listMySupplierQuotations, submitSupplierQuotation } = useSupplierQuotationsApi();
+  const { listMySupplierQuotations, submitSupplierQuotation } =
+    useSupplierQuotationsApi();
+  const { message } = AntApp.useApp();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<SupplierQuotationListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +38,7 @@ export function SupplierQuotationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token]);
+  }, [session?.token, listMySupplierQuotations]);
 
   useEffect(() => {
     void load();
@@ -65,6 +50,7 @@ export function SupplierQuotationsPage() {
     setError(null);
     try {
       await submitSupplierQuotation(id);
+      message.success(t('common.submittedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
@@ -75,34 +61,40 @@ export function SupplierQuotationsPage() {
 
   const columns: TableColumnsType<SupplierQuotationListItem> = [
     {
-      title: 'Quotation',
+      title: t('supplier.quote.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
-      render: (num: string) => <Typography.Text strong>{num}</Typography.Text>,
-    },
-    {
-      title: 'Event',
-      dataIndex: 'sourcingEventId',
-      key: 'event',
-      render: (id: string) => (
-        <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
+      render: (num: string, row) => (
+        <Link to={`/supplier/quotations/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
       ),
     },
     {
-      title: 'Total',
+      title: t('supplier.quote.col.event'),
+      dataIndex: 'sourcingEventId',
+      key: 'event',
+      render: (id: string) => (
+        <Typography.Text type="secondary" copyable={{ text: id }}>
+          #{id.slice(0, 8)}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: t('common.total'),
       dataIndex: 'totalAmount',
       key: 'total',
       align: 'right',
-      render: (v: string) => formatMoney(v),
+      render: (v: string) => formatMoney(v, 'VND', locale),
     },
     {
-      title: 'Revision',
+      title: t('supplier.quote.col.revision'),
       dataIndex: 'revisionNumber',
       key: 'revision',
       render: (n: number) => `v${n}`,
     },
     {
-      title: 'Status',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
@@ -113,7 +105,7 @@ export function SupplierQuotationsPage() {
       render: (_, row) => (
         <Space wrap>
           <Link to={`/supplier/quotations/${row.id}`}>
-            <Button>Open</Button>
+            <Button>{t('common.open')}</Button>
           </Link>
           {row.status === 'draft' ? (
             <Button
@@ -122,7 +114,7 @@ export function SupplierQuotationsPage() {
               loading={busyId === row.id}
               onClick={() => void submit(row.id)}
             >
-              Submit
+              {t('supplier.quote.submit')}
             </Button>
           ) : null}
         </Space>
@@ -138,43 +130,30 @@ export function SupplierQuotationsPage() {
         description={t('quotations.desc')}
         actions={
           <Link to="/supplier/invitations">
-            <Button type="primary">From invitations</Button>
+            <Button type="primary">{t('supplier.quote.fromInvitations')}</Button>
           </Link>
         }
       />
 
       <Card variant="borderless">
         <FilterBar>
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert
-            type="error"
+          <ErrorState
             message={error}
-            showIcon
+            onRetry={() => void load()}
             style={{ marginBottom: 16 }}
           />
         ) : null}
 
-        <Table
+        <EnterpriseTable<SupplierQuotationListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={rows}
-          locale={{
-            emptyText: (
-              <Empty description="No quotations yet. Accept an invitation, then create a quote from the invitations inbox." />
-            ),
-          }}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} quotations`,
-          }}
+          emptyText={t('supplier.quote.empty')}
         />
       </Card>
     </div>

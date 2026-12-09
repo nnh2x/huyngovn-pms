@@ -1,62 +1,47 @@
-import {
-  useProcurementDashboardApi,
-} from '../../api/procurement-dashboard';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Empty,
-  List,
-  Row,
-  Typography,
-} from 'antd';
-
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { Button, Card, Col, Empty, List, Row, Typography } from 'antd';
+import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { TabStrip } from '../../components/ui/TabStrip';
+import { useAuth } from '../../context/AuthContext';
+import { useSupplierLookup } from '../../hooks/useSupplierLookup';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { ProcurementDashboard } from '../../types/procurement-dashboard';
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import { formatMoney } from '../../utils/format';
 
 const OVERVIEW_TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'my-work', label: 'My work' },
-  { id: 'exceptions', label: 'Exception queue' },
+  { id: 'overview', labelKey: 'dash.tab.overview' },
+  { id: 'my-work', labelKey: 'dash.tab.myWork' },
+  { id: 'exceptions', labelKey: 'dash.tab.exceptions' },
 ] as const;
 
 export function BuyerDashboardPage() {
   const { getProcurementDashboard } = useProcurementDashboardApi();
+  const { getSupplierLabel } = useSupplierLookup();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] =
     useState<(typeof OVERVIEW_TABS)[number]['id']>('overview');
 
-  useEffect(() => {
+  const load = async () => {
     if (!session?.token) return;
-    void (async () => {
-      try {
-        const data = await getProcurementDashboard();
-        setDash(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Dashboard failed');
-      }
-    })();
+    setError(null);
+    try {
+      const data = await getProcurementDashboard();
+      setDash(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Dashboard failed');
+    }
+  };
+
+  useEffect(() => {
+    void load();
   }, [session?.token]);
 
   const kpis = dash
@@ -76,7 +61,7 @@ export function BuyerDashboardPage() {
         {
           label: t('dash.kpi.po'),
           value: String(dash.purchaseOrders.total),
-          hint: formatMoney(dash.purchaseOrders.issuedTotalAmount),
+          hint: formatMoney(dash.purchaseOrders.issuedTotalAmount, 'VND', locale),
         },
         {
           label: t('dash.kpi.ship'),
@@ -85,8 +70,8 @@ export function BuyerDashboardPage() {
         },
       ]
     : error
-      ? [{ label: 'Dashboard', value: '—', hint: error }]
-      : [{ label: 'Dashboard', value: '…', hint: 'Loading' }];
+      ? [{ label: t('nav.overview'), value: '—', hint: error }]
+      : [{ label: t('nav.overview'), value: '…', hint: t('common.loading') }];
 
   const pipeline = dash
     ? [
@@ -109,17 +94,16 @@ export function BuyerDashboardPage() {
         }
       />
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
       <TabStrip
         tabs={OVERVIEW_TABS.map((tab) => ({
           id: tab.id,
-          label:
-            tab.id === 'overview'
-              ? t('dash.tab.overview')
-              : tab.id === 'my-work'
-                ? t('dash.tab.myWork')
-                : t('dash.tab.exceptions'),
+          label: t(tab.labelKey),
         }))}
         activeId={activeTab}
         onChange={(id) =>
@@ -153,8 +137,8 @@ export function BuyerDashboardPage() {
                 renderItem={(s) => (
                   <List.Item>
                     <List.Item.Meta
-                      title={`${s.supplierTenantId.slice(0, 8)}…`}
-                      description={`${s.orderCount} PO · ${formatMoney(s.totalAmount)}`}
+                      title={getSupplierLabel(s.supplierTenantId)}
+                      description={`${s.orderCount} PO · ${formatMoney(s.totalAmount, 'VND', locale)}`}
                     />
                   </List.Item>
                 )}

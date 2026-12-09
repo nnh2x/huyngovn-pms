@@ -197,7 +197,7 @@
   overflow-y: auto;
   background: var(--color-workspace-bg);
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent) transparent;
 }
 
 .app-shell-main {
@@ -209,7 +209,7 @@
   overflow-y: auto;
   background: var(--color-workspace-bg);
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent) transparent;
 }
 
 .global-header.ant-layout-header {
@@ -282,7 +282,7 @@
 
 .app-shell-main * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 35%, transparent) transparent;
 }
 
 .app-shell-main:hover,

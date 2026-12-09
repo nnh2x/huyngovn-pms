@@ -1,32 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Space, Table, Typography } from 'antd';
+import { App as AntApp, Button, Card, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  useSourcingInvitationsApi,
-} from '../../api/sourcing-invitations';
-import { useAuth } from '../../context/AuthContext';
+import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { SourcingInvitationInboxItem } from '../../types/sourcing';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-
-function formatDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
-      new Date(iso),
-    );
-  } catch {
-    return iso;
-  }
-}
+import type { SourcingInvitationInboxItem } from '../../types/sourcing';
+import { formatDate } from '../../utils/format';
 
 export function SupplierInvitationsPage() {
-  const { listSupplierInvitationInbox, acceptSourcingInvitation, declineSourcingInvitation } = useSourcingInvitationsApi();
+  const {
+    listSupplierInvitationInbox,
+    acceptSourcingInvitation,
+    declineSourcingInvitation,
+  } = useSourcingInvitationsApi();
+  const { message } = AntApp.useApp();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<SourcingInvitationInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +42,7 @@ export function SupplierInvitationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, session?.tenantId]);
+  }, [session?.token, session?.tenantId, listSupplierInvitationInbox]);
 
   useEffect(() => {
     void load();
@@ -64,6 +61,7 @@ export function SupplierInvitationsPage() {
       } else {
         await declineSourcingInvitation(id);
       }
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
@@ -74,34 +72,28 @@ export function SupplierInvitationsPage() {
 
   const columns: TableColumnsType<SourcingInvitationInboxItem> = [
     {
-      title: 'Event',
+      title: t('supplier.inv.col.event'),
       key: 'event',
       render: (_, row) => (
-        <>
-          <Typography.Text strong>
-            {row.sourcingEventId.slice(0, 8)}…
-          </Typography.Text>
-          <br />
-          <Typography.Text type="secondary">
-            Invitation {row.id.slice(0, 8)}…
-          </Typography.Text>
-        </>
+        <Typography.Text strong copyable={{ text: row.sourcingEventId }}>
+          #{row.sourcingEventId.slice(0, 8)}
+        </Typography.Text>
       ),
     },
     {
-      title: 'Invited',
+      title: t('supplier.inv.col.invited'),
       dataIndex: 'createdAt',
       key: 'invited',
-      render: (iso: string) => formatDate(iso),
+      render: (iso: string) => formatDate(iso, locale),
     },
     {
-      title: 'Status',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       render: (_, row) => {
         if (row.status === 'pending') {
@@ -113,13 +105,23 @@ export function SupplierInvitationsPage() {
                 loading={busyId === row.id}
                 onClick={() => void respond(row.id, 'accept')}
               >
-                Accept
+                {t('supplier.inv.accept')}
               </Button>
               <Button
+                danger
                 disabled={busyId === row.id}
-                onClick={() => void respond(row.id, 'decline')}
+                onClick={() =>
+                  confirmDialog({
+                    title: t('supplier.inv.confirmDeclineTitle'),
+                    content: t('supplier.inv.confirmDeclineDesc'),
+                    okText: t('supplier.inv.decline'),
+                    cancelText: t('common.cancel'),
+                    danger: true,
+                    onOk: () => respond(row.id, 'decline'),
+                  })
+                }
               >
-                Decline
+                {t('supplier.inv.decline')}
               </Button>
             </Space>
           );
@@ -127,7 +129,7 @@ export function SupplierInvitationsPage() {
         if (row.status === 'accepted') {
           return (
             <Link to={`/supplier/quotations/new?invitationId=${row.id}`}>
-              <Button type="primary">Create quotation</Button>
+              <Button type="primary">{t('supplier.inv.createQuote')}</Button>
             </Link>
           );
         }
@@ -146,34 +148,23 @@ export function SupplierInvitationsPage() {
 
       <Card variant="borderless">
         <FilterBar>
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert
-            type="error"
+          <ErrorState
             message={error}
-            showIcon
+            onRetry={() => void load()}
             style={{ marginBottom: 16 }}
           />
         ) : null}
 
-        <Table
+        <EnterpriseTable<SourcingInvitationInboxItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={rows}
-          locale={{
-            emptyText: <Empty description="No invitations in your inbox." />,
-          }}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} invitations`,
-          }}
+          emptyText={t('supplier.inv.empty')}
         />
       </Card>
     </div>

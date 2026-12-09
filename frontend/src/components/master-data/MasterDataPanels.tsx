@@ -48,27 +48,29 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Drawer,
-  Empty,
   Flex,
   Form,
   Input,
   InputNumber,
   Select,
   Space,
-  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import { formatDate } from '../../utils/format';
 import { FilterBar } from '../layout/FilterBar';
 import { StatusTag } from '../layout/StatusTag';
-import { PageHeader } from '../ui/PageHeader';
 import { Badge } from '../ui/Badge';
+import { confirmDialog } from '../ui/ConfirmDialog';
+import { EnterpriseTable } from '../ui/EnterpriseTable';
+import { ErrorState } from '../ui/ErrorState';
+import { PageHeader } from '../ui/PageHeader';
 
 function useToken() {
   const { session } = useAuth();
@@ -80,6 +82,7 @@ export function MasterDataUomPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listUnitsOfMeasure>>>([]);
   const [conversions, setConversions] = useState<Awaited<ReturnType<typeof listUomConversions>>>([]);
   const [code, setCode] = useState('');
@@ -119,6 +122,7 @@ export function MasterDataUomPanel() {
       await createUnitOfMeasure({ code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -137,6 +141,7 @@ export function MasterDataUomPanel() {
         toUomId,
         factor: Number(factor),
       });
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Conversion failed');
@@ -151,6 +156,7 @@ export function MasterDataUomPanel() {
     setBusy(true);
     try {
       await updateUnitOfMeasure(id, { status: next });
+      message.success(t('common.updatedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -178,8 +184,12 @@ export function MasterDataUomPanel() {
         ])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add UOM</Button>
       </MiniForm>
       <SectionTitle>Conversions</SectionTitle>
@@ -192,9 +202,15 @@ export function MasterDataUomPanel() {
         ])}
       />
       <MiniForm onSubmit={submitConversion} busy={busy}>
-        <Select value={fromUomId} onChange={setFromUomId} style={{ minWidth: 100 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
-        <Select value={toUomId} onChange={setToUomId} style={{ minWidth: 100 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
-        <InputNumber min={0} placeholder="Factor" value={Number(factor) || 0} onChange={(v) => setFactor(v != null ? String(v) : '1')} style={{ minWidth: 100 }} />
+        <Form.Item label={t('master.field.fromUom')} style={{ marginBottom: 0 }}>
+          <Select value={fromUomId} onChange={setFromUomId} style={{ minWidth: 110 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+        </Form.Item>
+        <Form.Item label={t('master.field.toUom')} style={{ marginBottom: 0 }}>
+          <Select value={toUomId} onChange={setToUomId} style={{ minWidth: 110 }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+        </Form.Item>
+        <Form.Item label={t('master.field.factor')} style={{ marginBottom: 0 }}>
+          <InputNumber min={0} value={Number(factor) || 0} onChange={(v) => setFactor(v != null ? String(v) : '1')} style={{ minWidth: 110 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add conversion</Button>
       </MiniForm>
     </MasterPanel>
@@ -206,6 +222,7 @@ export function MasterDataLocationsPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listDeliveryLocations>>>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -239,6 +256,7 @@ export function MasterDataLocationsPanel() {
       setName('');
       setAddress('');
       setCity('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -259,10 +277,18 @@ export function MasterDataLocationsPanel() {
         ])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Address" value={address} onChange={(e) => setAddress(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} required style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 140 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.address')} required style={{ marginBottom: 0 }}>
+          <Input value={address} onChange={(e) => setAddress(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.city')} required style={{ marginBottom: 0 }}>
+          <Input value={city} onChange={(e) => setCity(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add location</Button>
       </MiniForm>
     </MasterPanel>
@@ -274,6 +300,7 @@ export function MasterDataCostCentersPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listCostCenters>>>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -297,6 +324,7 @@ export function MasterDataCostCentersPanel() {
       await createCostCenter({ code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -312,8 +340,12 @@ export function MasterDataCostCentersPanel() {
         rows={rows.map((r) => [r.code, r.name, <Badge key={r.id} status={r.status} />])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add cost center</Button>
       </MiniForm>
     </MasterPanel>
@@ -325,6 +357,7 @@ export function MasterDataOrgPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listOrgUnits>>['data']>([]);
   const [type, setType] = useState<'department' | 'branch'>('department');
   const [code, setCode] = useState('');
@@ -350,6 +383,7 @@ export function MasterDataOrgPanel() {
       await createOrgUnit({ type, code: code.trim(), name: name.trim() });
       setCode('');
       setName('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -365,9 +399,15 @@ export function MasterDataOrgPanel() {
         rows={rows.map((r) => [r.type, r.code, r.name])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <Select value={type} onChange={(v) => setType(v as typeof type)} style={{ minWidth: 140 }} options={[{ value: 'department', label: 'Department' }, { value: 'branch', label: 'Branch' }]} />
-        <Input placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Form.Item label="Type" style={{ marginBottom: 0 }}>
+          <Select value={type} onChange={(v) => setType(v as typeof type)} style={{ minWidth: 140 }} options={[{ value: 'department', label: 'Department' }, { value: 'branch', label: 'Branch' }]} />
+        </Form.Item>
+        <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add unit</Button>
       </MiniForm>
     </MasterPanel>
@@ -380,6 +420,7 @@ export function MasterDataFiscalBudgetPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>(
     [] as Awaited<ReturnType<typeof listFiscalYears>>,
   );
@@ -426,6 +467,7 @@ export function MasterDataFiscalBudgetPanel() {
       setFyCode('');
       setFyStart('');
       setFyEnd('');
+      message.success(t('common.createdSuccess'));
       await reloadYears();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fiscal year failed');
@@ -448,6 +490,7 @@ export function MasterDataFiscalBudgetPanel() {
       });
       setCode('');
       setName('');
+      message.success(t('common.createdSuccess'));
       setAccounts(await listBudgetAccounts(periodId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -472,9 +515,15 @@ export function MasterDataFiscalBudgetPanel() {
         ])}
       />
       <MiniForm onSubmit={submitYear} busy={busy}>
-        <Input placeholder="Year code (FY2026)" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input type="date" value={fyStart} onChange={(e) => setFyStart(e.target.value)} required />
-        <Input type="date" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} required />
+        <Form.Item label={t('master.field.yearCode')} required style={{ marginBottom: 0 }}>
+          <Input placeholder="FY2026" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label="Start" required style={{ marginBottom: 0 }}>
+          <Input type="date" value={fyStart} onChange={(e) => setFyStart(e.target.value)} required />
+        </Form.Item>
+        <Form.Item label="End" required style={{ marginBottom: 0 }}>
+          <Input type="date" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} required />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Create fiscal year</Button>
       </MiniForm>
       <Form.Item label="Open period" style={{ marginTop: 16, maxWidth: 320 }}>
@@ -485,9 +534,15 @@ export function MasterDataFiscalBudgetPanel() {
         rows={accounts.map((a) => [a.code, a.name])}
       />
       <MiniForm onSubmit={submit} busy={busy}>
-        <Input placeholder="Budget code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
-        <Input placeholder="Threshold" value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.budgetCode')} required style={{ marginBottom: 0 }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.threshold')} style={{ marginBottom: 0 }}>
+          <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ minWidth: 120 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy || !periodId} loading={busy}>Add budget account</Button>
       </MiniForm>
     </MasterPanel>
@@ -499,6 +554,7 @@ export function MasterDataCompanyPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getCompanyProfile>> | null>(null);
   const [missing, setMissing] = useState(false);
   const [legalName, setLegalName] = useState('');
@@ -537,6 +593,7 @@ export function MasterDataCompanyPanel() {
         legalCity: city.trim(),
       });
       setProfile(updated);
+      message.success(t('common.saved'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -558,6 +615,7 @@ export function MasterDataCompanyPanel() {
       });
       setProfile(created);
       setMissing(false);
+      message.success(t('common.createdSuccess'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create failed');
     } finally {
@@ -600,6 +658,7 @@ export function MasterDataProcurementConfigPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [cfg, setCfg] = useState<Awaited<ReturnType<typeof getProcurementConfig>> | null>(null);
   const [currency, setCurrency] = useState('VND');
   const [paymentDays, setPaymentDays] = useState('30');
@@ -627,6 +686,7 @@ export function MasterDataProcurementConfigPanel() {
         defaultPaymentTermsDays: Number(paymentDays),
       });
       setCfg(next);
+      message.success(t('common.saved'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -657,6 +717,7 @@ export function MasterDataEmployeesPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
   const [userId, setUserId] = useState('');
@@ -707,6 +768,7 @@ export function MasterDataEmployeesPanel() {
       setEmployeeCode('');
       setFullName('');
       setJobTitle('');
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -721,6 +783,7 @@ export function MasterDataEmployeesPanel() {
     setBusy(true);
     try {
       await setEmployeeAccountStatus(uid, next);
+      message.success(t('common.updatedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -742,8 +805,22 @@ export function MasterDataEmployeesPanel() {
           <Button
             key={`${r.id}-btn`}
             type="default"
+            danger={r.accountStatus === 'active'}
             disabled={busy}
-            onClick={() => void toggleStatus(r.userId, r.accountStatus)}
+            onClick={() => {
+              if (r.accountStatus === 'active') {
+                confirmDialog({
+                  title: 'Deactivate employee account?',
+                  content: `${r.fullName} (${r.email})`,
+                  okText: 'Deactivate',
+                  cancelText: t('common.cancel'),
+                  danger: true,
+                  onOk: () => toggleStatus(r.userId, r.accountStatus),
+                });
+              } else {
+                void toggleStatus(r.userId, r.accountStatus);
+              }
+            }}
           >
             {r.accountStatus === 'active' ? 'Deactivate' : 'Activate'}
           </Button>,
@@ -753,9 +830,15 @@ export function MasterDataEmployeesPanel() {
         <Form.Item label="User" style={{ marginBottom: 0 }}>
           <Select value={userId} onChange={setUserId} style={{ minWidth: 220 }} options={users.map((u) => ({ value: u.id, label: `${u.email} (${u.role})` }))} />
         </Form.Item>
-        <Input placeholder="Employee code" value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} required style={{ minWidth: 140 }} />
-        <Input placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={{ minWidth: 140 }} />
-        <Input placeholder="Job title (optional)" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} style={{ minWidth: 140 }} />
+        <Form.Item label={t('master.field.employeeCode')} required style={{ marginBottom: 0 }}>
+          <Input value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} required style={{ minWidth: 140 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.fullName')} required style={{ marginBottom: 0 }}>
+          <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
+        <Form.Item label={t('master.field.jobTitle')} style={{ marginBottom: 0 }}>
+          <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} style={{ minWidth: 140 }} />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Save profile</Button>
       </MiniForm>
       <SectionTitle>Approval delegations</SectionTitle>
@@ -784,6 +867,7 @@ export function MasterDataEmployeesPanel() {
             });
             setDelegationStart('');
             setDelegationEnd('');
+            message.success(t('common.createdSuccess'));
             await load();
           } catch (err) {
             setError(err instanceof Error ? err.message : 'Delegation failed');
@@ -793,10 +877,18 @@ export function MasterDataEmployeesPanel() {
         }}
         busy={busy}
       >
-        <Select value={delegatorId} onChange={setDelegatorId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: `Delegator: ${u.email}` }))} />
-        <Select value={delegateId} onChange={setDelegateId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: `Delegate: ${u.email}` }))} />
-        <Input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
-        <Input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
+        <Form.Item label="Delegator" style={{ marginBottom: 0 }}>
+          <Select value={delegatorId} onChange={setDelegatorId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: u.email }))} />
+        </Form.Item>
+        <Form.Item label="Delegate" style={{ marginBottom: 0 }}>
+          <Select value={delegateId} onChange={setDelegateId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: u.email }))} />
+        </Form.Item>
+        <Form.Item label="Start" required style={{ marginBottom: 0 }}>
+          <Input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
+        </Form.Item>
+        <Form.Item label="End" required style={{ marginBottom: 0 }}>
+          <Input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
+        </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add delegation</Button>
       </MiniForm>
     </MasterPanel>
@@ -808,6 +900,7 @@ export function MasterDataApprovalWorkflowsPanel() {
 
   const token = useToken();
   const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listApprovalWorkflows>>>([]);
   const [name, setName] = useState('');
   const [documentType, setDocumentType] =
@@ -856,6 +949,7 @@ export function MasterDataApprovalWorkflowsPanel() {
       });
       setName('');
       setSteps([{ stepIndex: 1, approverRole: 'buyer' }]);
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -869,6 +963,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     setBusy(true);
     try {
       await activateApprovalWorkflow(id);
+      message.success(t('common.updatedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Activate failed');
@@ -882,6 +977,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     setBusy(true);
     try {
       await newVersionApprovalWorkflow(id);
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'New version failed');
@@ -934,11 +1030,17 @@ export function MasterDataApprovalWorkflowsPanel() {
             options={APPROVAL_DOCUMENT_TYPES.map((d) => ({ value: d, label: d.replace(/_/g, ' ') }))}
           />
         </Form.Item>
-        <Input placeholder="Workflow name" value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.workflowName')} required style={{ marginBottom: 0 }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
+        </Form.Item>
         {steps.map((step, idx) => (
-          <Flex key={idx} gap="small" wrap="wrap" style={{ width: "100%" }}>
-            <InputNumber min={1} value={step.stepIndex} onChange={(v) => { const next = [...steps]; next[idx] = { ...next[idx], stepIndex: v ?? 1 }; setSteps(next); }} />
-            <Input placeholder="Approver role" value={step.approverRole} onChange={(e) => { const next = [...steps]; next[idx] = { ...next[idx], approverRole: e.target.value }; setSteps(next); }} required style={{ minWidth: 140 }} />
+          <Flex key={idx} gap="small" wrap="wrap" align="flex-end" style={{ width: '100%' }}>
+            <Form.Item label={t('approvals.col.step')} style={{ marginBottom: 0 }}>
+              <InputNumber min={1} value={step.stepIndex} onChange={(v) => { const next = [...steps]; next[idx] = { ...next[idx], stepIndex: v ?? 1 }; setSteps(next); }} />
+            </Form.Item>
+            <Form.Item label={t('master.field.approverRole')} required style={{ marginBottom: 0 }}>
+              <Input value={step.approverRole} onChange={(e) => { const next = [...steps]; next[idx] = { ...next[idx], approverRole: e.target.value }; setSteps(next); }} required style={{ minWidth: 140 }} />
+            </Form.Item>
           </Flex>
         ))}
         <Button
@@ -971,30 +1073,14 @@ export function MasterDataApprovalWorkflowsPanel() {
         }}
         busy={busy}
       >
-        <Input value={matchAmount} onChange={(e) => setMatchAmount(e.target.value)} placeholder="Amount" style={{ minWidth: 120 }} />
+        <Form.Item label={t('master.field.amount')} style={{ marginBottom: 0 }}>
+          <Input value={matchAmount} onChange={(e) => setMatchAmount(e.target.value)} style={{ minWidth: 140 }} />
+        </Form.Item>
         <Button type="default" htmlType="submit" disabled={busy}>Run match</Button>
         {matchResult ? <Typography.Text type="secondary">Result: {matchResult}</Typography.Text> : null}
       </MiniForm>
     </MasterPanel>
   );
-}
-
-function formatUpdated(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
-      new Date(iso),
-    );
-  } catch {
-    return iso;
-  }
-}
-
-function tenantLabel(tenant: {
-  name?: string;
-  slug?: string;
-  id?: string;
-}): string {
-  return [tenant.name, tenant.slug, tenant.id].filter(Boolean).join(' · ');
 }
 
 export function MasterDataSuppliersPanel() {
@@ -1003,7 +1089,8 @@ export function MasterDataSuppliersPanel() {
   const { listItemCategories } = useItemCategoriesApi();
 
   const token = useToken();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { message } = AntApp.useApp();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
   const [directoryEntries, setDirectoryEntries] = useState<BuyerSupplierDirectoryEntry[]>([]);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
@@ -1143,6 +1230,7 @@ export function MasterDataSuppliersPanel() {
         await updateBuyerSupplierCategories(editing.id, selectedCategories);
       }
       closeDrawer();
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
@@ -1160,6 +1248,7 @@ export function MasterDataSuppliersPanel() {
     try {
       await updateBuyerSupplierStatus(editing.id, action);
       closeDrawer();
+      message.success(t('common.updatedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -1174,14 +1263,10 @@ export function MasterDataSuppliersPanel() {
       key: 'name',
       render: (_, row) => (
         <div>
-          <strong>{row.legalName || row.supplierTenantId}</strong>
+          <strong>{row.legalName || row.supplierTenantName || `#${row.supplierTenantId.slice(0, 8)}`}</strong>
           <div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {tenantLabel({
-                name: row.supplierTenantName,
-                slug: row.supplierTenantSlug,
-                id: row.supplierTenantId,
-              })}
+              {[row.supplierTenantName, row.supplierTenantSlug].filter(Boolean).join(' · ') || row.taxId || ''}
             </Typography.Text>
           </div>
         </div>
@@ -1211,7 +1296,7 @@ export function MasterDataSuppliersPanel() {
       title: t('suppliers.col.updated'),
       dataIndex: 'updatedAt',
       key: 'updated',
-      render: (iso: string) => formatUpdated(iso),
+      render: (iso: string) => formatDate(iso, locale),
     },
     {
       title: '',
@@ -1276,7 +1361,7 @@ export function MasterDataSuppliersPanel() {
       />
 
       {error && !drawer ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState message={error} onRetry={() => void load()} style={{ marginBottom: 16 }} />
       ) : null}
 
       <Card variant="borderless">
@@ -1290,31 +1375,22 @@ export function MasterDataSuppliersPanel() {
           />
           <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
-        <Table
+        <EnterpriseTable<BuyerSupplierLink>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={filtered}
-          locale={{ emptyText: <Empty description={t('suppliers.empty')} /> }}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-          }}
+          emptyText={t('suppliers.empty')}
         />
       </Card>
 
       <Card title={t('suppliers.directoryTitle')} variant="borderless" style={{ marginTop: 16 }}>
-        <Table
+        <EnterpriseTable<BuyerSupplierDirectoryEntry>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={directoryColumns}
           dataSource={directoryEntries}
           pagination={{ pageSize: 10 }}
-          scroll={{ x: 'max-content' }}
         />
       </Card>
 
@@ -1334,7 +1410,7 @@ export function MasterDataSuppliersPanel() {
         }
       >
         {error && drawer ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState message={error} style={{ marginBottom: 16 }} />
         ) : null}
         {drawer === 'edit' && editing ? (
           <Space style={{ marginBottom: 16, justifyContent: "space-between", display: "flex", flex: 1 }}>
@@ -1421,7 +1497,20 @@ export function MasterDataSuppliersPanel() {
           ) : null}
         </Form>
         {drawer === 'edit' && editing?.status === 'active' ? (
-          <Button danger disabled={busy} onClick={() => void changeStatus('suspend')}>
+          <Button
+            danger
+            disabled={busy}
+            onClick={() =>
+              confirmDialog({
+                title: t('suppliers.confirmSuspendTitle'),
+                content: t('suppliers.confirmSuspendDesc'),
+                okText: t('suppliers.suspend'),
+                cancelText: t('common.cancel'),
+                danger: true,
+                onOk: () => changeStatus('suspend'),
+              })
+            }
+          >
             {t('suppliers.suspend')}
           </Button>
         ) : null}
@@ -1447,7 +1536,7 @@ function MasterPanel({
   return (
     <Card title={title} variant="borderless" style={{ marginBottom: 16 }}>
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState message={error} style={{ marginBottom: 16 }} />
       ) : null}
       {children}
     </Card>
@@ -1463,6 +1552,7 @@ function DataTable({
   headers: string[];
   rows: (string | ReactNode)[][];
 }) {
+  const { t } = useI18n();
   const columns: TableColumnsType<DataTableRow> = headers.map((h, j) => ({
     title: h || ' ',
     key: h || `col-${j}`,
@@ -1477,12 +1567,12 @@ function DataTable({
     return row;
   });
   return (
-    <Table<DataTableRow>
+    <EnterpriseTable<DataTableRow>
       columns={columns}
       dataSource={dataSource}
-      pagination={false}
+      pagination={dataSource.length > 20 ? { pageSize: 20 } : false}
       size="small"
-      locale={{ emptyText: <Empty description="No rows yet." /> }}
+      emptyText={t('master.empty')}
     />
   );
 }
@@ -1497,9 +1587,11 @@ function MiniForm({
 }) {
   return (
     <form style={{ marginTop: 16 }} onSubmit={(e) => void onSubmit(e)}>
-      <Flex wrap gap="small" align="flex-end">
-        {children}
-      </Flex>
+      <Form layout="vertical" component={false}>
+        <Flex wrap gap="middle" align="flex-end">
+          {children}
+        </Flex>
+      </Form>
     </form>
   );
 }

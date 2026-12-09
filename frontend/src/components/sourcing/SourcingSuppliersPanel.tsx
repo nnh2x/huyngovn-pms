@@ -1,27 +1,25 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  App as AntApp,
+  Button,
+  Card,
+  Checkbox,
+  Flex,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   useBuyerSuppliersApi,
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
-import {
-  useSourcingInvitationsApi,
-} from '../../api/sourcing-invitations';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Button,
-  Card,
-  Checkbox,
-  Empty,
-  Flex,
-  Spin,
-  Table,
-  Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-
-
-import { Badge } from '../ui/Badge';
-
+import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { SourcingEventInvitation } from '../../types/sourcing';
+import { formatDate, formatSupplierName } from '../../utils/format';
+import { Badge } from '../ui/Badge';
+import { EmptyState } from '../ui/EmptyState';
+import { EnterpriseTable } from '../ui/EnterpriseTable';
+import { LoadingSkeleton } from '../ui/LoadingSkeleton';
 
 type Props = {
   token: string;
@@ -30,8 +28,11 @@ type Props = {
 };
 
 export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
-  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } = useSourcingInvitationsApi();
+  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } =
+    useSourcingInvitationsApi();
   const { listBuyerSuppliers } = useBuyerSuppliersApi();
+  const { message } = AntApp.useApp();
+  const { t, locale } = useI18n();
 
   const [links, setLinks] = useState<BuyerSupplierLink[]>([]);
   const [invites, setInvites] = useState<SourcingEventInvitation[]>([]);
@@ -63,11 +64,17 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [token, eventId, onError]);
+  }, [token, eventId, onError, listBuyerSuppliers, listSourcingEventInvitations]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const linkByTenant = useMemo(() => {
+    const map = new Map<string, BuyerSupplierLink>();
+    for (const l of links) map.set(l.supplierTenantId, l);
+    return map;
+  }, [links]);
 
   function toggle(id: string): void {
     setSelected((prev) => {
@@ -87,6 +94,7 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     setBusy(true);
     try {
       await inviteSuppliersToSourcingEvent(eventId, ids);
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Invite failed');
@@ -98,15 +106,14 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const inviteColumns: TableColumnsType<SourcingEventInvitation> = useMemo(
     () => [
       {
-        title: 'Supplier',
+        title: t('po.col.supplier'),
         dataIndex: 'supplierTenantId',
         key: 'supplier',
-        render: (id: string) => (
-          <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
-        ),
+        render: (id: string) =>
+          formatSupplierName(linkByTenant.get(id), id),
       },
       {
-        title: 'Status',
+        title: t('common.status'),
         key: 'status',
         render: (_, row) => <Badge status={row.status} />,
       },
@@ -115,14 +122,14 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
         dataIndex: 'respondedAt',
         key: 'respondedAt',
         render: (respondedAt: string | null) =>
-          respondedAt ? new Date(respondedAt).toLocaleString() : '—',
+          formatDate(respondedAt, locale, true),
       },
     ],
-    [],
+    [linkByTenant, t, locale],
   );
 
   if (loading) {
-    return <Spin tip="Loading suppliers…" style={{ display: 'block', margin: '1rem 0' }} />;
+    return <LoadingSkeleton rows={5} />;
   }
 
   const invitedLinkIds = new Set(
@@ -136,9 +143,9 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
         Invitations
       </Typography.Title>
       {invites.length === 0 ? (
-        <Empty description="No suppliers invited yet." />
+        <EmptyState title="No suppliers invited yet." />
       ) : (
-        <Table<SourcingEventInvitation>
+        <EnterpriseTable<SourcingEventInvitation>
           columns={inviteColumns}
           dataSource={invites}
           rowKey="id"
@@ -163,8 +170,10 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
                 checked={selected.has(link.id)}
                 onChange={() => toggle(link.id)}
               >
-                {link.supplierTenantId.slice(0, 8)}…
-                <Typography.Text type="secondary"> · link {link.id.slice(0, 8)}…</Typography.Text>
+                {formatSupplierName(link, link.supplierTenantId)}
+                {link.taxId ? (
+                  <Typography.Text type="secondary"> · {link.taxId}</Typography.Text>
+                ) : null}
               </Checkbox>
             ))}
           </Flex>

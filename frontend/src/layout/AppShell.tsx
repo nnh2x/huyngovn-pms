@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
@@ -68,6 +68,10 @@ export function AppShell({
 
   const paths = useMemo(() => items.map((item) => item.to), [items]);
   const selectedKey = resolveSelectedKey(location.pathname, paths);
+
+  useEffect(() => {
+    if (narrow) setCollapsed(true);
+  }, [location.pathname, narrow]);
 
   const menuItems = useMemo((): MenuProps['items'] => {
     const result: MenuProps['items'] = [];

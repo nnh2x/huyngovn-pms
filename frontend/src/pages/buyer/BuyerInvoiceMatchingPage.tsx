@@ -1,33 +1,25 @@
-import {
-  useSupplierInvoicesApi,
-} from '../../api/supplier-invoices';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Input, Table } from 'antd';
+import { Button, Card, Input } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-import { useAuth } from '../../context/AuthContext';
+import { useSupplierInvoicesApi } from '../../api/supplier-invoices';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { SupplierInvoiceListItem } from '../../types/supplier-invoice';
+import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrderLookup } from '../../hooks/usePurchaseOrderLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import type { SupplierInvoiceListItem } from '../../types/supplier-invoice';
+import { formatDate, formatMoney } from '../../utils/format';
 
 export function BuyerInvoiceMatchingPage() {
   const { listSupplierInvoices } = useSupplierInvoicesApi();
+  const { getPoNumber } = usePurchaseOrderLookup();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<SupplierInvoiceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -50,7 +42,7 @@ export function BuyerInvoiceMatchingPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize]);
+  }, [session?.token, page, pageSize, listSupplierInvoices]);
 
   useEffect(() => {
     void load();
@@ -60,44 +52,51 @@ export function BuyerInvoiceMatchingPage() {
     return rows.filter((row) => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
+      const poNumber = getPoNumber(row.purchaseOrderId).toLowerCase();
       return (
         row.supplierInvoiceNumber.toLowerCase().includes(q) ||
-        row.purchaseOrderId.toLowerCase().includes(q)
+        row.purchaseOrderId.toLowerCase().includes(q) ||
+        poNumber.includes(q)
       );
     });
-  }, [rows, search]);
+  }, [rows, search, getPoNumber]);
 
   const columns: TableColumnsType<SupplierInvoiceListItem> = [
     {
-      title: 'Invoice',
+      title: t('invoice.col.number'),
       dataIndex: 'supplierInvoiceNumber',
       key: 'invoice',
-      render: (num: string) => <strong>{num}</strong>,
-    },
-    {
-      title: 'PO',
-      dataIndex: 'purchaseOrderId',
-      key: 'po',
-      render: (id: string) => (
-        <Link to={`/buyer/purchase-orders/${id}`}>{id.slice(0, 8)}…</Link>
+      render: (num: string, row) => (
+        <Link to={`/buyer/invoice-matching/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
       ),
     },
     {
-      title: 'Status',
+      title: t('invoice.col.po'),
+      dataIndex: 'purchaseOrderId',
+      key: 'po',
+      render: (id: string) => (
+        <Link to={`/buyer/purchase-orders/${id}`}>{getPoNumber(id)}</Link>
+      ),
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Total',
+      title: t('common.total'),
       key: 'total',
       align: 'right',
-      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+      render: (_, row) => formatMoney(row.totalAmount, row.currency, locale),
     },
     {
-      title: 'Date',
+      title: t('invoice.col.date'),
       dataIndex: 'invoiceDate',
       key: 'invoiceDate',
+      render: (iso: string) => formatDate(iso, locale),
     },
     {
       title: '',
@@ -105,7 +104,7 @@ export function BuyerInvoiceMatchingPage() {
       render: (_, row) => (
         <Link to={`/buyer/invoice-matching/${row.id}`}>
           <Button type="link" size="small">
-            Open
+            {t('common.open')}
           </Button>
         </Link>
       ),
@@ -124,34 +123,33 @@ export function BuyerInvoiceMatchingPage() {
         <FilterBar>
           <Input.Search
             allowClear
-            placeholder="Search invoice # or PO id…"
+            placeholder={t('invoice.searchPh')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 220, maxWidth: 320 }}
-            aria-label="Search invoices"
+            aria-label={t('invoice.searchPh')}
           />
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<SupplierInvoiceListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={filtered}
-          locale={{ emptyText: <Empty description="No supplier invoices yet." /> }}
-          scroll={{ x: 'max-content' }}
+          emptyText={t('invoice.empty')}
           pagination={{
             current: page,
             pageSize,
             total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} invoices`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

@@ -1,44 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Descriptions,
   Form,
   Input,
   Result,
-  Skeleton,
   Space,
-  Table,
   Timeline,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  usePaymentRequestsApi,
-} from '../../api/payment-requests';
-import {
-  useSupplierInvoicesApi,
-} from '../../api/supplier-invoices';
-import type { PaymentRequest } from '../../api/payment-requests';
-import { useAuth } from '../../context/AuthContext';
+import { usePaymentRequestsApi, type PaymentRequest } from '../../api/payment-requests';
+import { useSupplierInvoicesApi } from '../../api/supplier-invoices';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrderLookup } from '../../hooks/usePurchaseOrderLookup';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type {
   InvoiceMatchRun,
   SupplierInvoiceDetail,
 } from '../../types/supplier-invoice';
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import { formatDate, formatMoney } from '../../utils/format';
 
 type InvoiceLineRow = SupplierInvoiceDetail['lines'][number];
 
@@ -48,6 +37,9 @@ export function BuyerSupplierInvoiceDetailPage() {
 
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
+  const { t, locale } = useI18n();
+  const { message } = AntApp.useApp();
+  const { getPoNumber } = usePurchaseOrderLookup();
   const [invoice, setInvoice] = useState<SupplierInvoiceDetail | null>(null);
   const [runs, setRuns] = useState<InvoiceMatchRun[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +86,7 @@ export function BuyerSupplierInvoiceDetailPage() {
         paymentAmount: paymentAmount.trim(),
         paymentReference: paymentRef.trim() || undefined,
       });
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Payment request failed');
@@ -110,6 +103,7 @@ export function BuyerSupplierInvoiceDetailPage() {
       await postPaymentRequest(paymentRequestId,
         crypto.randomUUID(),
       );
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Post payment failed');
@@ -128,6 +122,7 @@ export function BuyerSupplierInvoiceDetailPage() {
     setError(null);
     try {
       await runInvoiceMatch(id, crypto.randomUUID());
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Match failed');
@@ -143,10 +138,10 @@ export function BuyerSupplierInvoiceDetailPage() {
         title: 'Line total',
         dataIndex: 'lineTotal',
         align: 'right',
-        render: (v) => formatMoney(v, invoice?.currency ?? 'VND'),
+        render: (v) => formatMoney(v, invoice?.currency ?? 'VND', locale),
       },
     ],
-    [invoice?.currency],
+    [invoice?.currency, locale],
   );
 
   const paymentColumns: TableColumnsType<PaymentRequest> = useMemo(
@@ -154,7 +149,7 @@ export function BuyerSupplierInvoiceDetailPage() {
       {
         title: 'Amount',
         dataIndex: 'paymentAmount',
-        render: (v) => formatMoney(v, invoice?.currency ?? 'VND'),
+        render: (v) => formatMoney(v, invoice?.currency ?? 'VND', locale),
       },
       {
         title: 'Reference',
@@ -181,11 +176,11 @@ export function BuyerSupplierInvoiceDetailPage() {
           ) : null,
       },
     ],
-    [invoice?.currency, paymentBusy],
+    [invoice?.currency, paymentBusy, locale],
   );
 
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 10 }} />;
+    return <LoadingSkeleton rows={10} />;
   }
 
   if (error && !invoice) {
@@ -238,7 +233,11 @@ export function BuyerSupplierInvoiceDetailPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -255,11 +254,11 @@ export function BuyerSupplierInvoiceDetailPage() {
                 <StatusTag status={invoice.status} />
               </Descriptions.Item>
               <Descriptions.Item label="Total">
-                {formatMoney(invoice.totalAmount, invoice.currency)}
+                {formatMoney(invoice.totalAmount, invoice.currency, locale)}
               </Descriptions.Item>
               <Descriptions.Item label="Purchase order">
                 <Link to={`/buyer/purchase-orders/${invoice.purchaseOrderId}`}>
-                  Open PO
+                  {getPoNumber(invoice.purchaseOrderId)}
                 </Link>
               </Descriptions.Item>
             </Descriptions>
@@ -267,13 +266,11 @@ export function BuyerSupplierInvoiceDetailPage() {
         </div>
 
         <Card title="Invoice lines" variant="borderless">
-          <Table
+          <EnterpriseTable
             rowKey="id"
-            size="middle"
             pagination={false}
             columns={lineColumns}
             dataSource={invoice.lines}
-            scroll={{ x: 'max-content' }}
           />
         </Card>
 
@@ -305,13 +302,11 @@ export function BuyerSupplierInvoiceDetailPage() {
           {payments.length === 0 ? (
             <Typography.Text type="secondary">No payment requests yet.</Typography.Text>
           ) : (
-            <Table
+            <EnterpriseTable
               rowKey="id"
-              size="middle"
               pagination={false}
               columns={paymentColumns}
               dataSource={payments}
-              scroll={{ x: 'max-content' }}
             />
           )}
         </Card>
@@ -330,7 +325,7 @@ export function BuyerSupplierInvoiceDetailPage() {
                       {run.lines.length} line{run.lines.length === 1 ? '' : 's'}
                     </span>
                     <Typography.Text type="secondary">
-                      {new Date(run.createdAt).toLocaleString()}
+                      {formatDate(run.createdAt, locale, true)}
                     </Typography.Text>
                   </Space>
                 ),

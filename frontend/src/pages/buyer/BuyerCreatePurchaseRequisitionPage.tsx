@@ -1,37 +1,25 @@
-import {
-  useBudgetAccountsApi,
-} from '../../api/budget-accounts';
-import {
-  useItemsApi,
-} from '../../api/items';
-import {
-  useFiscalApi,
-  type FiscalPeriod,
-} from '../../api/fiscal';
-import {
-  usePurchaseRequisitionsApi,
-} from '../../api/purchase-requisitions';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Checkbox,
   Form,
   Input,
   Select,
   Space,
-  Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-
-import type { ItemMaster } from '../../types/item';
-
-
-import { useAuth } from '../../context/AuthContext';
+import { useBudgetAccountsApi } from '../../api/budget-accounts';
+import { useFiscalApi, type FiscalPeriod } from '../../api/fiscal';
+import { useItemsApi } from '../../api/items';
+import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { ItemMaster } from '../../types/item';
 
 type LineDraft = {
   lineNumber: number;
@@ -42,19 +30,20 @@ type LineDraft = {
 };
 
 export function BuyerCreatePurchaseRequisitionPage() {
-  const { createPurchaseRequisition, submitPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { createPurchaseRequisition, submitPurchaseRequisition } =
+    usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listFiscalYears } = useFiscalApi();
   const { listItems } = useItemsApi();
+  const { message } = AntApp.useApp();
 
   const { session } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<FiscalPeriod[]>([]);
   const [fiscalPeriodId, setFiscalPeriodId] = useState('');
-  const [accounts, setAccounts] = useState<{ id: string; label: string }[]>(
-    [],
-  );
+  const [accounts, setAccounts] = useState<{ id: string; label: string }[]>([]);
+  const [catalogItems, setCatalogItems] = useState<ItemMaster[]>([]);
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([
     {
@@ -65,17 +54,16 @@ export function BuyerCreatePurchaseRequisitionPage() {
       description: 'Line 1',
     },
   ]);
+  const [alsoSubmit, setAlsoSubmit] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!session?.token) return;
     void listItems()
       .then(setCatalogItems)
       .catch(() => setCatalogItems([]));
-  }, [session?.token]);
-  const [catalogItems, setCatalogItems] = useState<ItemMaster[]>([]);
-  const [alsoSubmit, setAlsoSubmit] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  }, [session?.token, listItems]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -91,7 +79,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         setError(err instanceof Error ? err.message : 'Failed to load fiscal');
       }
     })();
-  }, [session?.token]);
+  }, [session?.token, listFiscalYears]);
 
   useEffect(() => {
     if (!session?.token || !fiscalPeriodId) return;
@@ -116,7 +104,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         setError(err instanceof Error ? err.message : 'Failed to load budgets');
       }
     })();
-  }, [session?.token, fiscalPeriodId]);
+  }, [session?.token, fiscalPeriodId, listBudgetAccounts]);
 
   function addLine(): void {
     setLines((prev) => [
@@ -129,6 +117,14 @@ export function BuyerCreatePurchaseRequisitionPage() {
         description: `Line ${prev.length + 1}`,
       },
     ]);
+  }
+
+  function removeLine(index: number): void {
+    setLines((prev) =>
+      prev
+        .filter((_, i) => i !== index)
+        .map((line, i) => ({ ...line, lineNumber: i + 1 })),
+    );
   }
 
   function onItemPick(index: number, itemId: string): void {
@@ -168,6 +164,9 @@ export function BuyerCreatePurchaseRequisitionPage() {
       });
       if (alsoSubmit) {
         pr = await submitPurchaseRequisition(pr.id);
+        message.success(t('common.submittedSuccess'));
+      } else {
+        message.success(t('common.createdSuccess'));
       }
       void navigate(`/buyer/purchase-requisitions/${pr.id}`);
     } catch (err) {
@@ -186,17 +185,18 @@ export function BuyerCreatePurchaseRequisitionPage() {
     () => [
       { title: '#', dataIndex: 'lineNumber', width: 56 },
       {
-        title: 'Catalog item',
+        title: t('pr.col.item'),
         key: 'item',
         width: 220,
         render: (_, line, index) => (
           <Select
+            aria-label={`${t('pr.col.item')} #${line.lineNumber}`}
             value={line.itemMasterId || undefined}
             onChange={(v) => onItemPick(index, v ?? '')}
             allowClear
-            placeholder="Free text"
+            placeholder={t('pr.field.optional')}
             options={[
-              { value: '', label: '— Free text —' },
+              { value: '', label: '—' },
               ...activeCatalog.map((i) => ({
                 value: i.id,
                 label: `${i.itemCode} — ${i.name}`,
@@ -207,11 +207,12 @@ export function BuyerCreatePurchaseRequisitionPage() {
         ),
       },
       {
-        title: 'Budget account',
+        title: t('pr.col.budget'),
         key: 'budget',
         width: 220,
         render: (_, line, index) => (
           <Select
+            aria-label={`${t('pr.col.budget')} #${line.lineNumber}`}
             value={line.budgetAccountId || undefined}
             onChange={(v) =>
               setLines((prev) =>
@@ -226,11 +227,12 @@ export function BuyerCreatePurchaseRequisitionPage() {
         ),
       },
       {
-        title: 'Amount',
+        title: t('pr.col.amount'),
         key: 'amount',
-        width: 120,
+        width: 140,
         render: (_, line, index) => (
           <Input
+            aria-label={`${t('pr.col.amount')} #${line.lineNumber}`}
             value={line.amount}
             onChange={(e) =>
               setLines((prev) =>
@@ -247,6 +249,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         key: 'description',
         render: (_, line, index) => (
           <Input
+            aria-label={`Description #${line.lineNumber}`}
             value={line.description}
             onChange={(e) =>
               setLines((prev) =>
@@ -258,8 +261,24 @@ export function BuyerCreatePurchaseRequisitionPage() {
           />
         ),
       },
+      {
+        title: '',
+        key: 'actions',
+        width: 80,
+        render: (_, __, index) =>
+          lines.length > 1 ? (
+            <Button
+              type="text"
+              danger
+              size="small"
+              onClick={() => removeLine(index)}
+            >
+              {t('pr.removeLine')}
+            </Button>
+          ) : null,
+      },
     ],
-    [accounts, activeCatalog],
+    [accounts, activeCatalog, lines.length, t],
   );
 
   return (
@@ -272,10 +291,10 @@ export function BuyerCreatePurchaseRequisitionPage() {
           <Button>{t('pr.catalog')}</Button>
         </Link>
       }
-      alert={error ? <Alert type="error" message={error} showIcon /> : null}
+      alert={error ? <ErrorState message={error} /> : null}
     >
-        <Form layout="vertical" onFinish={() => void onSubmit()}>
-          <FormSection title={t('pr.header')}>
+      <Form layout="vertical" onFinish={() => void onSubmit()}>
+        <FormSection title={t('pr.header')}>
           <div
             style={{
               display: 'grid',
@@ -283,7 +302,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
               gap: 16,
             }}
           >
-            <Form.Item label="Fiscal period" required>
+            <Form.Item label={t('pr.field.fiscalPeriod')} required>
               <Select
                 value={fiscalPeriodId || undefined}
                 onChange={setFiscalPeriodId}
@@ -293,52 +312,50 @@ export function BuyerCreatePurchaseRequisitionPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Title">
+            <Form.Item label={t('pr.field.title')}>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Optional"
+                placeholder={t('pr.field.optional')}
               />
             </Form.Item>
           </div>
-          </FormSection>
+        </FormSection>
 
-          <FormSection title={t('pr.lines')}>
-          <Table
+        <FormSection title={t('pr.lines')}>
+          <EnterpriseTable<LineDraft>
             rowKey="lineNumber"
-            size="middle"
             pagination={false}
             columns={lineColumns}
             dataSource={lines}
-            scroll={{ x: 'max-content' }}
           />
           <Button style={{ marginTop: 12 }} onClick={addLine}>
             {t('pr.addLine')}
           </Button>
-          </FormSection>
+        </FormSection>
 
-          <div className="ws-form__actions">
-            <Space wrap>
-              <Link to="/buyer/purchase-requisitions">
-                <Button>{t('common.cancel')}</Button>
-              </Link>
-              <Checkbox
-                checked={alsoSubmit}
-                onChange={(e) => setAlsoSubmit(e.target.checked)}
-              >
-                {t('pr.submitAfter')}
-              </Checkbox>
-            </Space>
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={busy}
-              disabled={periods.length === 0}
+        <div className="ws-form__actions">
+          <Space wrap>
+            <Link to="/buyer/purchase-requisitions">
+              <Button>{t('common.cancel')}</Button>
+            </Link>
+            <Checkbox
+              checked={alsoSubmit}
+              onChange={(e) => setAlsoSubmit(e.target.checked)}
             >
-              {t('pr.create')}
-            </Button>
-          </div>
-        </Form>
+              {t('pr.submitAfter')}
+            </Checkbox>
+          </Space>
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={busy}
+            disabled={periods.length === 0}
+          >
+            {t('pr.create')}
+          </Button>
+        </div>
+      </Form>
     </FormWorkspace>
   );
 }

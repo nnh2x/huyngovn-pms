@@ -1,77 +1,33 @@
-import {
-  useOrganizationApi,
-} from '../../api/organization';
-import {
-  usePurchaseRequisitionsApi,
-} from '../../api/purchase-requisitions';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  DatePicker,
-  Empty,
-  Input,
-  Segmented,
-  Select,
-  Space,
-  Table,
-} from 'antd';
+import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-
-
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { useOrganizationApi } from '../../api/organization';
+import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
-import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
-
-const STATUS_OPTIONS = [
-  { value: '', label: 'Status: All' },
-  { value: 'draft', label: 'Status: draft' },
-  { value: 'pending_approval', label: 'Status: pending approval' },
-  { value: 'approved', label: 'Status: approved' },
-  { value: 'closed', label: 'Status: closed' },
-  { value: 'cancelled', label: 'Status: cancelled' },
-];
+import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+import { formatDate, formatMoney } from '../../utils/format';
 
 const PR_TABS = [
-  { value: 'all', label: 'All requests' },
-  { value: 'drafts', label: 'My drafts' },
-  { value: 'approval', label: 'Awaiting approval' },
+  { value: 'all', labelKey: 'pr.tab.all' },
+  { value: 'drafts', labelKey: 'pr.tab.drafts' },
+  { value: 'approval', labelKey: 'pr.tab.approval' },
 ] as const;
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
-
-function formatDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 export function BuyerPurchaseRequisitionsPage() {
   const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
   const { listOrgUnits } = useOrganizationApi();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<PurchaseRequisitionListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -90,6 +46,18 @@ export function BuyerPurchaseRequisitionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const statusOptions = useMemo(
+    () => [
+      { value: '', label: t('pr.filter.all') },
+      { value: 'draft', label: t('status.draft') },
+      { value: 'pending_approval', label: t('status.pending_approval') },
+      { value: 'approved', label: t('status.approved') },
+      { value: 'closed', label: t('status.closed') },
+      { value: 'cancelled', label: t('status.cancelled') },
+    ],
+    [t],
+  );
+
   useEffect(() => {
     if (!session?.token) return;
     void listOrgUnits({ limit: 200 })
@@ -99,7 +67,7 @@ export function BuyerPurchaseRequisitionsPage() {
         ),
       )
       .catch(() => undefined);
-  }, [session?.token]);
+  }, [session?.token, listOrgUnits]);
 
   useEffect(() => {
     if (activeTab === 'drafts') setStatus('draft');
@@ -138,6 +106,7 @@ export function BuyerPurchaseRequisitionsPage() {
     orgUnitId,
     createdFrom,
     createdTo,
+    listPurchaseRequisitions,
   ]);
 
   async function exportCsv(): Promise<void> {
@@ -190,27 +159,27 @@ export function BuyerPurchaseRequisitionsPage() {
   const summaryKpis = useMemo(
     () => [
       {
-        title: 'Drafts',
+        title: t('pr.kpi.drafts'),
         value: rows.filter((r) => r.status === 'draft').length,
-        suffix: 'on page',
+        suffix: t('pr.kpi.onPage'),
       },
       {
-        title: 'Awaiting approval',
+        title: t('pr.kpi.awaiting'),
         value: rows.filter((r) => r.status === 'pending_approval').length,
-        suffix: 'on page',
+        suffix: t('pr.kpi.onPage'),
       },
       {
-        title: 'Approved',
+        title: t('pr.kpi.approved'),
         value: rows.filter((r) => r.status === 'approved').length,
-        suffix: 'on page',
+        suffix: t('pr.kpi.onPage'),
       },
       {
-        title: 'In list',
+        title: t('pr.kpi.inList'),
         value: total,
-        suffix: 'matching filter',
+        suffix: t('pr.kpi.matching'),
       },
     ],
-    [rows, total],
+    [rows, total, t],
   );
 
   const columns: TableColumnsType<PurchaseRequisitionListItem> = [
@@ -229,7 +198,7 @@ export function BuyerPurchaseRequisitionsPage() {
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       align: 'right',
-      render: (v: string) => formatMoney(v),
+      render: (v: string) => formatMoney(v, 'VND', locale),
     },
     {
       title: t('pr.col.budget'),
@@ -247,7 +216,7 @@ export function BuyerPurchaseRequisitionsPage() {
       title: t('pr.col.updated'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
-      render: (v: string) => formatDate(v),
+      render: (v: string) => formatDate(v, locale, true),
     },
   ];
 
@@ -266,12 +235,7 @@ export function BuyerPurchaseRequisitionsPage() {
           value={activeTab}
           options={PR_TABS.map((tab) => ({
             value: tab.value,
-            label:
-              tab.value === 'all'
-                ? t('pr.tab.all')
-                : tab.value === 'drafts'
-                  ? t('pr.tab.drafts')
-                  : t('pr.tab.approval'),
+            label: t(tab.labelKey),
           }))}
           onChange={(value) => {
             setActiveTab(value as (typeof PR_TABS)[number]['value']);
@@ -298,17 +262,17 @@ export function BuyerPurchaseRequisitionsPage() {
           />
           <Select
             value={status}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(value) => {
               setStatus(value);
               setActiveTab('all');
               setPage(1);
             }}
             style={{ minWidth: 180 }}
-            aria-label="Status filter"
+            aria-label={t('pr.col.status')}
           />
           <DatePicker
-            placeholder="Created from"
+            placeholder={t('pr.filter.from')}
             value={createdFrom ? dayjs(createdFrom) : null}
             onChange={(d) => {
               setCreatedFrom(d ? d.format('YYYY-MM-DD') : '');
@@ -317,7 +281,7 @@ export function BuyerPurchaseRequisitionsPage() {
             style={{ width: 140 }}
           />
           <DatePicker
-            placeholder="Created to"
+            placeholder={t('pr.filter.to')}
             value={createdTo ? dayjs(createdTo) : null}
             onChange={(d) => {
               setCreatedTo(d ? d.format('YYYY-MM-DD') : '');
@@ -328,14 +292,14 @@ export function BuyerPurchaseRequisitionsPage() {
           <Select
             value={orgUnitId}
             onChange={(value) => {
-              setOrgUnitId(value);
+              setOrgUnitId(value ?? '');
               setPage(1);
             }}
             style={{ minWidth: 200 }}
-            placeholder="Org: All"
+            placeholder={t('pr.filter.orgAll')}
             allowClear
             options={[
-              { value: '', label: 'Org: All' },
+              { value: '', label: t('pr.filter.orgAll') },
               ...orgUnits.map((u) => ({
                 value: u.id,
                 label: `${u.code} — ${u.name}`,
@@ -351,28 +315,23 @@ export function BuyerPurchaseRequisitionsPage() {
         </FilterBar>
 
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<PurchaseRequisitionListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={rows}
-          locale={{
-            emptyText: (
-              <Empty description={t('pr.empty')} />
-            ),
-          }}
-          scroll={{ x: 'max-content' }}
+          emptyText={t('pr.empty')}
           pagination={{
             current: page,
             pageSize,
             total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} records`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

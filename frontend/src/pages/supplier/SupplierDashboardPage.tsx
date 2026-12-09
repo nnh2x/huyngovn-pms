@@ -1,18 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Col, Row, Typography } from 'antd';
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
-import {
-  useSourcingInvitationsApi,
-} from '../../api/sourcing-invitations';
-import {
-  useSupplierQuotationsApi,
-} from '../../api/supplier-quotations';
-import { useAuth } from '../../context/AuthContext';
-import { StatCard } from '../../components/ui/StatCard';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
+import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/ui/StatCard';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 
 export function SupplierDashboardPage() {
@@ -42,26 +36,31 @@ export function SupplierDashboardPage() {
         /* keep zeros */
       }
     })();
-  }, [session?.token]);
+  }, [
+    session?.token,
+    listSupplierInvitationInbox,
+    listMySupplierQuotations,
+    listMyPurchaseOrders,
+  ]);
 
   const kpis = [
     {
       id: 'inv',
-      label: 'Pending invitations',
+      label: t('supplier.kpi.pendingInv'),
       value: String(invitations),
-      hint: 'Sourcing inbox',
+      hint: t('supplier.kpi.pendingInvHint'),
     },
     {
       id: 'quotes',
-      label: 'Quotations',
+      label: t('supplier.kpi.quotes'),
       value: String(quotations),
-      hint: 'All revisions',
+      hint: t('supplier.kpi.quotesHint'),
     },
     {
       id: 'po',
-      label: 'Issued POs',
+      label: t('supplier.kpi.pos'),
       value: String(orders),
-      hint: 'Fulfillment',
+      hint: t('supplier.kpi.posHint'),
     },
   ];
 
@@ -80,11 +79,11 @@ export function SupplierDashboardPage() {
         ))}
       </Row>
       <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
-        <Link to="/supplier/invitations">Invitations</Link>
+        <Link to="/supplier/invitations">{t('nav.invitations')}</Link>
         {' · '}
-        <Link to="/supplier/quotations">Quotations</Link>
+        <Link to="/supplier/quotations">{t('nav.quotations')}</Link>
         {' · '}
-        <Link to="/supplier/purchase-orders">Purchase orders</Link>
+        <Link to="/supplier/purchase-orders">{t('nav.po')}</Link>
       </Typography.Paragraph>
     </div>
   );

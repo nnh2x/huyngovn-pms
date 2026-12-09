@@ -7,30 +7,29 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   DatePicker,
   Form,
   Input,
   InputNumber,
-  Skeleton,
   Space,
-  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
-import {
-  useSourcingInvitationsApi,
-} from '../../api/sourcing-invitations';
-import {
-  useSupplierQuotationsApi,
-} from '../../api/supplier-quotations';
-import { useAuth } from '../../context/AuthContext';
+import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { QuoteFormContext, SupplierQuotationDetail } from '../../types/sourcing';
+import { formatMoney } from '../../utils/format';
 
 type LineInput = {
   sourcingEventLineId: string;
@@ -48,6 +47,8 @@ export function SupplierQuotationEditorPage() {
   const invitationId = searchParams.get('invitationId');
   const isCreate = id === 'new';
   const { session } = useAuth();
+  const { t, locale } = useI18n();
+  const { message } = AntApp.useApp();
   const navigate = useNavigate();
 
   const [quote, setQuote] = useState<SupplierQuotationDetail | null>(null);
@@ -128,12 +129,14 @@ export function SupplierQuotationEditorPage() {
           sourcingEventSupplierInvitationId: invitationId,
           ...payload,
         });
+        message.success(t('common.createdSuccess'));
         void navigate(`/supplier/quotations/${created.id}`, { replace: true });
       } else if (id) {
         const updated = await updateSupplierQuotationDraft(id,
           payload,
         );
         setQuote(updated);
+        message.success(t('common.saved'));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
@@ -148,6 +151,7 @@ export function SupplierQuotationEditorPage() {
     setError(null);
     try {
       await submitSupplierQuotation(quote.id);
+      message.success(t('common.submittedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
@@ -163,6 +167,8 @@ export function SupplierQuotationEditorPage() {
         title: 'Event line budget',
         dataIndex: 'amount',
         key: 'amount',
+        align: 'right',
+        render: (v: string) => formatMoney(v, currency, locale),
       },
       {
         title: 'Unit price',
@@ -185,17 +191,17 @@ export function SupplierQuotationEditorPage() {
         ),
       },
     ],
-    [editable],
+    [editable, currency, locale],
   );
 
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 10 }} />;
+    return <LoadingSkeleton rows={10} />;
   }
 
   const title = quote?.documentNumber ?? formCtx?.documentNumber ?? 'New quotation';
   const description =
     formCtx?.title ??
-    (quote ? `Event ${quote.sourcingEventId.slice(0, 8)}…` : 'Compose quote lines before deadline');
+    (quote ? `Event #${quote.sourcingEventId.slice(0, 8)}` : 'Compose quote lines before deadline');
 
   return (
     <div className="ws-form">
@@ -223,13 +229,19 @@ export function SupplierQuotationEditorPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       {quote ? (
         <Space style={{ marginBottom: 16 }}>
           <StatusTag status={quote.status} />
-          <Typography.Text>Total: {quote.totalAmount}</Typography.Text>
+          <Typography.Text>
+            {t('common.total')}: {formatMoney(quote.totalAmount, quote.currency, locale)}
+          </Typography.Text>
         </Space>
       ) : null}
 
@@ -265,14 +277,12 @@ export function SupplierQuotationEditorPage() {
             </Form.Item>
           </FormFieldsGrid>
 
-          <Table
+          <EnterpriseTable
             rowKey="sourcingEventLineId"
-            size="middle"
             pagination={false}
             columns={lineColumns}
             dataSource={lines}
             style={{ marginTop: 16 }}
-            scroll={{ x: 'max-content' }}
           />
 
           {editable ? (

@@ -19,7 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { NotificationInboxPanel } from '../components/workspace/NotificationInboxPanel';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useShellStatus } from './ShellStatusContext';
-import { navForPortal } from './nav-config';
+import { searchableNavForPortal } from './nav-config';
 import { UserDropdown } from './UserDropdown';
 
 const { Header } = Layout;
@@ -38,11 +38,11 @@ export function GlobalHeader({
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const portal = session?.portal ?? 'buyer';
-  const items = navForPortal(portal);
+  const searchableItems = searchableNavForPortal(portal);
 
   const crumbs = useMemo(() => {
-    const home = items[0];
-    const match = [...items]
+    const home = searchableItems[0];
+    const match = [...searchableItems]
       .sort((a, b) => b.to.length - a.to.length)
       .find(
         (item) =>
@@ -51,6 +51,9 @@ export function GlobalHeader({
       );
     const trail: { title: ReactNode }[] = [];
     if (home) trail.push({ title: <Link to={home.to}>{t(home.labelKey)}</Link> });
+    if (match && match.to.startsWith('/buyer/master/')) {
+      trail.push({ title: <Link to="/buyer/master">{t('nav.group.master')}</Link> });
+    }
     if (match && match.to !== home?.to) {
       trail.push({ title: <Link to={match.to}>{t(match.labelKey)}</Link> });
     }
@@ -58,14 +61,14 @@ export function GlobalHeader({
       trail.push({ title: t('shell.detail') });
     }
     return trail;
-  }, [items, location.pathname, t]);
+  }, [searchableItems, location.pathname, t]);
 
   const options = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items
+    return searchableItems
       .filter((item) => !q || t(item.labelKey).toLowerCase().includes(q))
       .map((item) => ({ value: item.to, label: t(item.labelKey) }));
-  }, [items, query, t]);
+  }, [searchableItems, query, t]);
 
   return (
     <Header className="global-header">

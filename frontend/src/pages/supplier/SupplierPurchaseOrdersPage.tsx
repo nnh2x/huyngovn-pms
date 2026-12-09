@@ -1,32 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Table } from 'antd';
+import { Button, Card } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
-import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { formatDate, formatMoney } from '../../utils/format';
 
 export function SupplierPurchaseOrdersPage() {
   const { listMyPurchaseOrders } = usePurchaseOrdersApi();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +34,7 @@ export function SupplierPurchaseOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, session?.tenantId]);
+  }, [session?.token, session?.tenantId, listMyPurchaseOrders]);
 
   useEffect(() => {
     void load();
@@ -51,7 +42,7 @@ export function SupplierPurchaseOrdersPage() {
 
   const columns: TableColumnsType<PurchaseOrderListItem> = [
     {
-      title: 'PO number',
+      title: t('po.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
       render: (num, row) => (
@@ -61,25 +52,22 @@ export function SupplierPurchaseOrdersPage() {
       ),
     },
     {
-      title: 'Total',
+      title: t('common.total'),
       key: 'total',
       align: 'right',
-      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+      render: (_, row) => formatMoney(row.totalAmount, row.currency, locale),
     },
     {
-      title: 'Your ACK',
+      title: t('supplier.po.col.ack'),
       dataIndex: 'supplierConfirmationStatus',
       key: 'ack',
-      render: (s: string) => (
-        <StatusTag status={s} label={s.replaceAll('_', ' ')} />
-      ),
+      render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Issued',
+      title: t('supplier.po.col.issued'),
       dataIndex: 'issuedAt',
       key: 'issued',
-      render: (iso: string | null) =>
-        iso ? new Date(iso).toLocaleDateString() : '—',
+      render: (iso: string | null) => formatDate(iso, locale),
     },
   ];
 
@@ -93,34 +81,23 @@ export function SupplierPurchaseOrdersPage() {
 
       <Card variant="borderless">
         <FilterBar>
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert
-            type="error"
+          <ErrorState
             message={error}
-            showIcon
+            onRetry={() => void load()}
             style={{ marginBottom: 16 }}
           />
         ) : null}
 
-        <Table
+        <EnterpriseTable<PurchaseOrderListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={rows}
-          locale={{
-            emptyText: <Empty description="No issued purchase orders." />,
-          }}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} orders`,
-          }}
+          emptyText={t('supplier.po.empty')}
         />
       </Card>
     </div>

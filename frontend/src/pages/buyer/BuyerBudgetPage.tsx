@@ -1,45 +1,35 @@
-import {
-  useFiscalApi,
-} from '../../api/fiscal';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, Card, DatePicker, Select, Typography } from 'antd';
+import type { TableColumnsType } from 'antd';
+import dayjs from 'dayjs';
 import {
   useBudgetReportsApi,
   type BudgetReportLedgerEntry,
   type BudgetReportRow,
 } from '../../api/budget-reports';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, DatePicker, Select, Table } from 'antd';
-import type { TableColumnsType } from 'antd';
-import dayjs from 'dayjs';
-
-
-import { useAuth } from '../../context/AuthContext';
+import { useFiscalApi } from '../../api/fiscal';
 import { FilterBar } from '../../components/layout/FilterBar';
-import { TabStrip } from '../../components/ui/TabStrip';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+import { TabStrip } from '../../components/ui/TabStrip';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+import { formatDate, formatMoney } from '../../utils/format';
 
 const TABS = [
-  { id: 'summary', label: 'Summary' },
-  { id: 'ledger', label: 'Ledger drilldown' },
+  { id: 'summary', labelKey: 'budget.tab.summary' },
+  { id: 'ledger', labelKey: 'budget.tab.ledger' },
 ] as const;
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
 
 export function BuyerBudgetPage() {
   const { getBudgetReportSummary, getBudgetReportLedger } = useBudgetReportsApi();
   const { listFiscalYears } = useFiscalApi();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('summary');
   const [periodId, setPeriodId] = useState('');
   const [periods, setPeriods] = useState<{ id: string; label: string }[]>([]);
@@ -67,22 +57,12 @@ export function BuyerBudgetPage() {
         else if (opts[0]) setPeriodId(opts[0].id);
       })
       .catch((e) => setError(String(e)));
-  }, [session?.token]);
-
-  useEffect(() => {
-    if (!session?.token) return;
-    void getBudgetReportSummary({
-      fiscalPeriodId: periodId || undefined,
-    })
-      .then(setSummary)
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : 'Summary failed'),
-      );
-  }, [session?.token, periodId]);
+  }, [session?.token, listFiscalYears]);
 
   const loadSummary = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
+    setError(null);
     try {
       setSummary(
         await getBudgetReportSummary({
@@ -94,11 +74,12 @@ export function BuyerBudgetPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, periodId]);
+  }, [session?.token, periodId, getBudgetReportSummary]);
 
   const loadLedger = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
+    setError(null);
     try {
       setLedger(
         await getBudgetReportLedger({
@@ -113,7 +94,14 @@ export function BuyerBudgetPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, periodId, accountFilter, createdFrom, createdTo]);
+  }, [
+    session?.token,
+    periodId,
+    accountFilter,
+    createdFrom,
+    createdTo,
+    getBudgetReportLedger,
+  ]);
 
   useEffect(() => {
     if (tab === 'summary') void loadSummary();
@@ -135,58 +123,88 @@ export function BuyerBudgetPage() {
         title: 'Allocated',
         key: 'allocated',
         align: 'right',
-        render: (_, row) => formatMoney(row.availability.allocatedAmount),
+        render: (_, row) => formatMoney(row.availability.allocatedAmount, 'VND', locale),
       },
       {
         title: 'Reserved',
         key: 'reserved',
         align: 'right',
-        render: (_, row) => formatMoney(row.availability.reservedAmount),
+        render: (_, row) => formatMoney(row.availability.reservedAmount, 'VND', locale),
       },
       {
         title: 'Committed',
         key: 'committed',
         align: 'right',
-        render: (_, row) => formatMoney(row.availability.committedAmount),
+        render: (_, row) => formatMoney(row.availability.committedAmount, 'VND', locale),
       },
       {
         title: 'Actual (consumed)',
         key: 'actual',
         align: 'right',
-        render: (_, row) => formatMoney(row.actualAmount),
+        render: (_, row) => formatMoney(row.actualAmount, 'VND', locale),
       },
       {
         title: 'Available',
         key: 'available',
         align: 'right',
-        render: (_, row) => formatMoney(row.availability.availableAmount),
+        render: (_, row) => formatMoney(row.availability.availableAmount, 'VND', locale),
       },
     ],
-    [],
+    [locale],
   );
 
   const ledgerColumns: TableColumnsType<BudgetReportLedgerEntry> = useMemo(
     () => [
       {
-        title: 'When',
+        title: t('reports.audit.col.time'),
         dataIndex: 'createdAt',
         key: 'when',
-        render: (iso: string) => new Date(iso).toLocaleString(),
+        render: (iso: string) => formatDate(iso, locale, true),
       },
       { title: 'Type', dataIndex: 'eventType', key: 'type' },
       {
         title: 'Source',
         key: 'source',
-        render: (_, row) => (
-          <>
-            {row.sourceType} / {row.sourceId.slice(0, 8)}…
-          </>
-        ),
+        render: (_, row) => {
+          const href =
+            row.sourceType === 'purchase_requisition'
+              ? `/buyer/purchase-requisitions/${row.sourceId}`
+              : row.sourceType === 'purchase_order'
+                ? `/buyer/purchase-orders/${row.sourceId}`
+                : null;
+          const label =
+            row.sourceType === 'purchase_requisition'
+              ? t('docType.purchase_requisition')
+              : row.sourceType === 'purchase_order'
+                ? t('docType.purchase_order')
+                : row.sourceType;
+          return href ? (
+            <Link to={href}>
+              {label} · #{row.sourceId.slice(0, 8)}
+            </Link>
+          ) : (
+            <Typography.Text copyable={{ text: row.sourceId }}>
+              {label} · #{row.sourceId.slice(0, 8)}
+            </Typography.Text>
+          );
+        },
       },
-      { title: 'Allocated Δ', dataIndex: 'allocatedDelta', key: 'allocated' },
-      { title: 'Consumed Δ', dataIndex: 'consumedDelta', key: 'consumed' },
+      {
+        title: 'Allocated Δ',
+        dataIndex: 'allocatedDelta',
+        key: 'allocated',
+        align: 'right',
+        render: (v: string) => formatMoney(v, 'VND', locale),
+      },
+      {
+        title: 'Consumed Δ',
+        dataIndex: 'consumedDelta',
+        key: 'consumed',
+        align: 'right',
+        render: (v: string) => formatMoney(v, 'VND', locale),
+      },
     ],
-    [],
+    [locale, t],
   );
 
   function exportSummaryCsv(): void {
@@ -221,7 +239,7 @@ export function BuyerBudgetPage() {
         description={t('budget.desc')}
       />
       <TabStrip
-        tabs={[...TABS]}
+        tabs={TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
         activeId={tab}
         onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
       />
@@ -229,26 +247,26 @@ export function BuyerBudgetPage() {
       <FilterBar>
         <Select
           value={periodId || undefined}
-          placeholder="All periods"
+          placeholder={t('budget.allPeriods')}
           allowClear
           options={[
-            { value: '', label: 'All periods' },
+            { value: '', label: t('budget.allPeriods') },
             ...periods.map((p) => ({ value: p.id, label: p.label })),
           ]}
           onChange={(v) => setPeriodId(v ?? '')}
           style={{ minWidth: 220 }}
-          aria-label="Fiscal period"
+          aria-label={t('pr.field.fiscalPeriod')}
         />
         {tab === 'summary' ? (
-          <Button onClick={() => exportSummaryCsv()}>Export CSV</Button>
+          <Button onClick={() => exportSummaryCsv()}>{t('common.export')}</Button>
         ) : (
           <>
             <Select
               value={accountFilter || undefined}
-              placeholder="All accounts"
+              placeholder={t('budget.allAccounts')}
               allowClear
               options={[
-                { value: '', label: 'All accounts' },
+                { value: '', label: t('budget.allAccounts') },
                 ...summary.map((r) => ({
                   value: r.budgetAccountId,
                   label: r.code,
@@ -258,14 +276,14 @@ export function BuyerBudgetPage() {
               style={{ minWidth: 160 }}
             />
             <DatePicker
-              placeholder="Created from"
+              placeholder={t('pr.filter.from')}
               value={createdFrom ? dayjs(createdFrom) : null}
               onChange={(d) =>
                 setCreatedFrom(d ? d.format('YYYY-MM-DD') : '')
               }
             />
             <DatePicker
-              placeholder="Created to"
+              placeholder={t('pr.filter.to')}
               value={createdTo ? dayjs(createdTo) : null}
               onChange={(d) => setCreatedTo(d ? d.format('YYYY-MM-DD') : '')}
             />
@@ -274,32 +292,32 @@ export function BuyerBudgetPage() {
       </FilterBar>
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => (tab === 'summary' ? void loadSummary() : void loadLedger())}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       <Card
         variant="borderless"
-        title={tab === 'summary' ? 'Budget accounts' : 'Ledger'}
+        title={tab === 'summary' ? t('budget.tab.summary') : t('budget.tab.ledger')}
       >
         {tab === 'summary' ? (
-          <Table
+          <EnterpriseTable<BudgetReportRow>
             rowKey="budgetAccountId"
-            size="middle"
             loading={loading}
             columns={summaryColumns}
             dataSource={summary}
             pagination={false}
-            scroll={{ x: 'max-content' }}
           />
         ) : (
-          <Table
+          <EnterpriseTable<BudgetReportLedgerEntry>
             rowKey="id"
-            size="middle"
             loading={loading}
             columns={ledgerColumns}
             dataSource={ledger}
             pagination={false}
-            scroll={{ x: 'max-content' }}
           />
         )}
       </Card>

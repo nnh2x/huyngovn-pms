@@ -1,34 +1,31 @@
-import {
-  useDeliveryLocationsApi,
-} from '../../api/delivery-locations';
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Form,
   Result,
   Select,
-  Skeleton,
   Typography,
 } from 'antd';
-
-
-import { useAuth } from '../../context/AuthContext';
+import { useDeliveryLocationsApi } from '../../api/delivery-locations';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { formatMoney } from '../../utils/format';
 
 export function BuyerCreateGrnPage() {
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
   const { listPurchaseOrders, getPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const [issuedPos, setIssuedPos] = useState<PurchaseOrderListItem[]>([]);
   const [poId, setPoId] = useState('');
@@ -92,6 +89,7 @@ export function BuyerCreateGrnPage() {
           quantityRejected: '0.0000',
         })),
       });
+      message.success(t('common.createdSuccess'));
       void navigate(`/buyer/goods-receipts/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create GRN failed');
@@ -100,7 +98,7 @@ export function BuyerCreateGrnPage() {
   }
 
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 6 }} />;
+    return <LoadingSkeleton rows={6} />;
   }
 
   return (
@@ -117,7 +115,11 @@ export function BuyerCreateGrnPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       {issuedPos.length === 0 ? (
@@ -140,7 +142,7 @@ export function BuyerCreateGrnPage() {
                 onChange={setPoId}
                 options={issuedPos.map((po) => ({
                   value: po.id,
-                  label: `${po.documentNumber} · ${po.totalAmount} ${po.currency}`,
+                  label: `${po.documentNumber} · ${formatMoney(po.totalAmount, po.currency, locale)}`,
                 }))}
                 style={{ width: '100%' }}
               />

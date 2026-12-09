@@ -10,7 +10,7 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <Empty description={title}>
+    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={title}>
       {actionLabel && onAction ? (
         <Button type="primary" onClick={onAction}>
           {actionLabel}

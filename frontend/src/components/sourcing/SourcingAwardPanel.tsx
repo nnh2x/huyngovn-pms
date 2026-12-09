@@ -1,29 +1,26 @@
-import {
-  useSourcingEventsApi,
-} from '../../api/sourcing-events';
-import {
-  useSupplierQuotationsApi,
-} from '../../api/supplier-quotations';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  App as AntApp,
   Button,
   Card,
   Flex,
   Form,
   Select,
-  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-
-import { Badge } from '../ui/Badge';
+import { useSourcingEventsApi } from '../../api/sourcing-events';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type {
   QuotationComparison,
   SourcingAward,
   SourcingEventDetail,
 } from '../../types/sourcing';
+import { formatMoney } from '../../utils/format';
+import { Badge } from '../ui/Badge';
+import { EnterpriseTable } from '../ui/EnterpriseTable';
 
 type Props = {
   token: string;
@@ -43,16 +40,29 @@ export function SourcingAwardPanel({
   onError,
   onPurchaseOrdersCreated,
 }: Props) {
-  const { upsertSourcingAward, approveSourcingAward, createPurchaseOrdersFromAward } = useSourcingEventsApi();
+  const { upsertSourcingAward, approveSourcingAward, createPurchaseOrdersFromAward } =
+    useSourcingEventsApi();
   const { getSupplierQuotation } = useSupplierQuotationsApi();
+  const { message } = AntApp.useApp();
+  const { t, locale } = useI18n();
 
   const [selectedQuoteId, setSelectedQuoteId] = useState('');
   const [busy, setBusy] = useState<'save' | 'approve' | 'po' | null>(null);
-  const [createdPoIds, setCreatedPoIds] = useState<string[]>([]);
+  const [createdPos, setCreatedPos] = useState<{ id: string; documentNumber: string }[]>([]);
 
   const quotes = comparison?.quotations ?? [];
   const canEdit = Boolean(comparison?.quotationsOpenedAt);
   const locked = award?.status === 'approved';
+
+  const lineById = useMemo(
+    () => new Map(event.lines.map((l) => [l.id, l])),
+    [event.lines],
+  );
+
+  const quoteById = useMemo(
+    () => new Map(quotes.map((q) => [q.quotationId, q])),
+    [quotes],
+  );
 
   async function awardAllFromQuote(): Promise<void> {
     if (!selectedQuoteId) {
@@ -62,17 +72,15 @@ export function SourcingAwardPanel({
     setBusy('save');
     try {
       const quote = await getSupplierQuotation(selectedQuoteId);
-      const amountByEventLine = new Map(
-        event.lines.map((l) => [l.id, l.amount]),
-      );
       const allocations = quote.lines.map((ql) => ({
         sourcingEventLineId: ql.sourcingEventLineId,
         supplierQuotationId: quote.id,
         supplierQuotationLineId: ql.id,
         awardedAmount:
-          amountByEventLine.get(ql.sourcingEventLineId) ?? ql.lineTotal,
+          lineById.get(ql.sourcingEventLineId)?.amount ?? ql.lineTotal,
       }));
       const next = await upsertSourcingAward(event.id, allocations);
+      message.success(t('common.saved'));
       onUpdated(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Save award failed');
@@ -87,7 +95,13 @@ export function SourcingAwardPanel({
       const res = await createPurchaseOrdersFromAward(event.id, {
         idempotencyKey: crypto.randomUUID(),
       });
-      setCreatedPoIds(res.purchaseOrders.map((p) => p.id));
+      setCreatedPos(
+        res.purchaseOrders.map((p) => ({
+          id: p.id,
+          documentNumber: p.documentNumber,
+        })),
+      );
+      message.success(t('common.createdSuccess'));
       onPurchaseOrdersCreated?.();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Create PO failed');
@@ -99,9 +113,8 @@ export function SourcingAwardPanel({
   async function approve(): Promise<void> {
     setBusy('approve');
     try {
-      const next = await approveSourcingAward(event.id,
-        crypto.randomUUID(),
-      );
+      const next = await approveSourcingAward(event.id, crypto.randomUUID());
+      message.success(t('common.saved'));
       onUpdated(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Approve failed');
@@ -117,25 +130,29 @@ export function SourcingAwardPanel({
           title: 'Event line',
           dataIndex: 'sourcingEventLineId',
           key: 'eventLine',
-          render: (id: string) => (
-            <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
-          ),
+          render: (id: string) => {
+            const line = lineById.get(id);
+            return line
+              ? `#${line.lineNumber} — ${line.description}`
+              : `#${id.slice(0, 8)}`;
+          },
         },
         {
-          title: 'Quote line',
-          dataIndex: 'supplierQuotationLineId',
-          key: 'quoteLine',
-          render: (id: string) => (
-            <Typography.Text type="secondary">{id.slice(0, 8)}…</Typography.Text>
-          ),
+          title: 'Quotation',
+          dataIndex: 'supplierQuotationId',
+          key: 'quote',
+          render: (id: string) =>
+            quoteById.get(id)?.documentNumber ?? `#${id.slice(0, 8)}`,
         },
         {
           title: 'Awarded',
           dataIndex: 'awardedAmount',
           key: 'awarded',
+          align: 'right',
+          render: (v: string) => formatMoney(v, 'VND', locale),
         },
       ],
-      [],
+      [lineById, quoteById, locale],
     );
 
   return (
@@ -150,7 +167,7 @@ export function SourcingAwardPanel({
         <Typography.Paragraph>
           <Badge status={award.status} />{' '}
           {award.totalAwardedAmount
-            ? `Total awarded: ${award.totalAwardedAmount}`
+            ? `Total awarded: ${formatMoney(award.totalAwardedAmount, 'VND', locale)}`
             : null}
         </Typography.Paragraph>
       ) : (
@@ -158,7 +175,7 @@ export function SourcingAwardPanel({
       )}
 
       {award && award.allocations.length > 0 ? (
-        <Table
+        <EnterpriseTable
           columns={allocationColumns}
           dataSource={award.allocations.map((row, i) => ({
             ...row,
@@ -179,7 +196,7 @@ export function SourcingAwardPanel({
               placeholder="— Select quote —"
               options={quotes.map((q) => ({
                 value: q.quotationId,
-                label: `${q.documentNumber} (${q.totalAmount} ${q.currency})`,
+                label: `${q.documentNumber} (${formatMoney(q.totalAmount, q.currency, locale)})`,
               }))}
             />
           </Form.Item>
@@ -218,11 +235,11 @@ export function SourcingAwardPanel({
         </Button>
       ) : null}
 
-      {createdPoIds.length > 0 ? (
+      {createdPos.length > 0 ? (
         <Flex vertical gap="small" style={{ marginTop: 12 }}>
-          {createdPoIds.map((poId) => (
-            <Link key={poId} to={`/buyer/purchase-orders/${poId}`}>
-              Open PO {poId.slice(0, 8)}…
+          {createdPos.map((po) => (
+            <Link key={po.id} to={`/buyer/purchase-orders/${po.id}`}>
+              {po.documentNumber}
             </Link>
           ))}
         </Flex>

@@ -28,7 +28,9 @@ import type {
   SourcingEvaluationResult,
   SourcingEventDetail,
 } from '../../types/sourcing';
+import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
+import { formatDate, formatMoney } from '../../utils/format';
 
 const TAB_KEYS = [
   'overview',
@@ -48,7 +50,8 @@ export function BuyerSourcingEventDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = (searchParams.get('tab') as TabKey) || 'overview';
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { getSupplierLabel } = useSupplierLookup();
   const [event, setEvent] = useState<SourcingEventDetail | null>(null);
   const [comparison, setComparison] = useState<QuotationComparison | null>(null);
   const [results, setResults] = useState<SourcingEvaluationResult[]>([]);
@@ -134,12 +137,10 @@ export function BuyerSourcingEventDetailPage() {
       {
         title: 'Supplier',
         dataIndex: 'supplierTenantId',
-        render: (v: string) => (
-          <Typography.Text type="secondary">{v.slice(0, 8)}…</Typography.Text>
-        ),
+        render: (v: string) => getSupplierLabel(v),
       },
     ],
-    [],
+    [getSupplierLabel],
   );
 
   const evalColumns: TableColumnsType<SourcingEvaluationResult> = useMemo(
@@ -186,9 +187,11 @@ export function BuyerSourcingEventDetailPage() {
             <StatusTag status={event.status} />
           </Descriptions.Item>
           <Descriptions.Item label="Response deadline">
-            {new Date(event.responseDeadline).toLocaleString()}
+            {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>
-          <Descriptions.Item label="Total">{event.totalAmount}</Descriptions.Item>
+          <Descriptions.Item label="Total">
+            {formatMoney(event.totalAmount, 'VND', locale)}
+          </Descriptions.Item>
         </Descriptions>
       </Card>
       <Card title="Lines" variant="borderless">

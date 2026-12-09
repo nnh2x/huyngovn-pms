@@ -1,23 +1,25 @@
-import {
-  useGoodsReceiptsApi,
-} from '../../api/goods-receipts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Input, Table } from 'antd';
+import { Button, Card, Input } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-import { useAuth } from '../../context/AuthContext';
+import { useGoodsReceiptsApi } from '../../api/goods-receipts';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { GoodsReceiptListItem } from '../../types/goods-receipt';
+import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrderLookup } from '../../hooks/usePurchaseOrderLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { GoodsReceiptListItem } from '../../types/goods-receipt';
+import { formatDate } from '../../utils/format';
 
 export function BuyerGoodsReceiptsPage() {
   const { listGoodsReceipts } = useGoodsReceiptsApi();
+  const { getPoNumber } = usePurchaseOrderLookup();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<GoodsReceiptListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -40,7 +42,7 @@ export function BuyerGoodsReceiptsPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize]);
+  }, [session?.token, page, pageSize, listGoodsReceipts]);
 
   useEffect(() => {
     void load();
@@ -50,40 +52,45 @@ export function BuyerGoodsReceiptsPage() {
     return rows.filter((row) => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
+      const poNumber = getPoNumber(row.purchaseOrderId).toLowerCase();
       return (
         row.documentNumber.toLowerCase().includes(q) ||
-        row.purchaseOrderId.toLowerCase().includes(q)
+        row.purchaseOrderId.toLowerCase().includes(q) ||
+        poNumber.includes(q)
       );
     });
-  }, [rows, search]);
+  }, [rows, search, getPoNumber]);
 
   const columns: TableColumnsType<GoodsReceiptListItem> = [
     {
-      title: 'GRN',
+      title: t('grn.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
-      render: (num: string) => <strong>{num}</strong>,
-    },
-    {
-      title: 'PO',
-      dataIndex: 'purchaseOrderId',
-      key: 'po',
-      render: (id: string) => (
-        <Link to={`/buyer/purchase-orders/${id}`}>{id.slice(0, 8)}…</Link>
+      render: (num: string, row) => (
+        <Link to={`/buyer/goods-receipts/${row.id}`}>
+          <strong>{num}</strong>
+        </Link>
       ),
     },
     {
-      title: 'Status',
+      title: t('grn.col.po'),
+      dataIndex: 'purchaseOrderId',
+      key: 'po',
+      render: (id: string) => (
+        <Link to={`/buyer/purchase-orders/${id}`}>{getPoNumber(id)}</Link>
+      ),
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Posted',
+      title: t('grn.col.posted'),
       dataIndex: 'postedAt',
       key: 'postedAt',
-      render: (postedAt: string | null) =>
-        postedAt ? new Date(postedAt).toLocaleString() : '—',
+      render: (postedAt: string | null) => formatDate(postedAt, locale, true),
     },
     {
       title: '',
@@ -91,7 +98,7 @@ export function BuyerGoodsReceiptsPage() {
       render: (_, row) => (
         <Link to={`/buyer/goods-receipts/${row.id}`}>
           <Button type="link" size="small">
-            View
+            {t('common.view')}
           </Button>
         </Link>
       ),
@@ -106,7 +113,7 @@ export function BuyerGoodsReceiptsPage() {
         description={t('grn.desc')}
         actions={
           <Link to="/buyer/goods-receipts/new">
-            <Button type="primary">Create GRN</Button>
+            <Button type="primary">{t('grn.create')}</Button>
           </Link>
         }
       />
@@ -115,34 +122,33 @@ export function BuyerGoodsReceiptsPage() {
         <FilterBar>
           <Input.Search
             allowClear
-            placeholder="Search GRN or PO id…"
+            placeholder={t('grn.searchPh')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 220, maxWidth: 320 }}
-            aria-label="Search goods receipts"
+            aria-label={t('grn.searchPh')}
           />
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<GoodsReceiptListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={filtered}
-          locale={{ emptyText: <Empty description="No goods receipts in this tenant yet." /> }}
-          scroll={{ x: 'max-content' }}
+          emptyText={t('grn.empty')}
           pagination={{
             current: page,
             pageSize,
             total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} receipts`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

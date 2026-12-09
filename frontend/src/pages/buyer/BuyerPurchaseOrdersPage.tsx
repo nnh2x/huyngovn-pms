@@ -1,47 +1,31 @@
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Input,
-  Segmented,
-  Table,
-} from 'antd';
+import { Button, Card, Input, Segmented } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-import { useAuth } from '../../context/AuthContext';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { useAuth } from '../../context/AuthContext';
+import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { formatMoney } from '../../utils/format';
 
 const TABS = [
-  { value: 'all', label: 'All orders' },
-  { value: 'issued', label: 'Issued' },
-  { value: 'draft', label: 'Draft & approval' },
+  { value: 'all', labelKey: 'po.tab.all' },
+  { value: 'issued', labelKey: 'po.tab.issued' },
+  { value: 'draft', labelKey: 'po.tab.draft' },
 ] as const;
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
 
 export function BuyerPurchaseOrdersPage() {
   const { listPurchaseOrders } = usePurchaseOrdersApi();
+  const { getSupplierLabel } = useSupplierLookup();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -69,7 +53,7 @@ export function BuyerPurchaseOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize]);
+  }, [session?.token, page, pageSize, listPurchaseOrders]);
 
   useEffect(() => {
     void load();
@@ -86,13 +70,17 @@ export function BuyerPurchaseOrdersPage() {
       }
       const q = search.trim().toLowerCase();
       if (!q) return true;
-      return row.documentNumber.toLowerCase().includes(q);
+      const supplierName = getSupplierLabel(row.supplierTenantId).toLowerCase();
+      return (
+        row.documentNumber.toLowerCase().includes(q) ||
+        supplierName.includes(q)
+      );
     });
-  }, [rows, activeTab, search]);
+  }, [rows, activeTab, search, getSupplierLabel]);
 
   const columns: TableColumnsType<PurchaseOrderListItem> = [
     {
-      title: 'PO number',
+      title: t('po.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
       render: (num, row) => (
@@ -102,30 +90,28 @@ export function BuyerPurchaseOrdersPage() {
       ),
     },
     {
-      title: 'Supplier',
+      title: t('po.col.supplier'),
       dataIndex: 'supplierTenantId',
       key: 'supplier',
-      render: (id: string) => `${id.slice(0, 8)}…`,
+      render: (id: string) => getSupplierLabel(id),
     },
     {
-      title: 'Total',
+      title: t('po.col.total'),
       key: 'total',
       align: 'right',
-      render: (_, row) => formatMoney(row.totalAmount, row.currency),
+      render: (_, row) => formatMoney(row.totalAmount, row.currency, locale),
     },
     {
-      title: 'PO status',
+      title: t('po.col.status'),
       dataIndex: 'status',
       key: 'status',
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: 'Supplier ACK',
+      title: t('po.col.ack'),
       dataIndex: 'supplierConfirmationStatus',
       key: 'ack',
-      render: (s: string) => (
-        <StatusTag status={s} label={s.replaceAll('_', ' ')} />
-      ),
+      render: (s: string) => <StatusTag status={s} />,
     },
   ];
 
@@ -137,14 +123,14 @@ export function BuyerPurchaseOrdersPage() {
         description={t('po.desc')}
         actions={
           <Link to="/buyer/rfq">
-            <Button type="primary">From sourcing / award</Button>
+            <Button type="primary">{t('po.fromSourcing')}</Button>
           </Link>
         }
       />
 
       <Segmented
         value={activeTab}
-        options={TABS.map((t) => ({ value: t.value, label: t.label }))}
+        options={TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
         onChange={(value) =>
           setActiveTab(value as (typeof TABS)[number]['value'])
         }
@@ -155,33 +141,32 @@ export function BuyerPurchaseOrdersPage() {
         <FilterBar>
           <Input.Search
             allowClear
-            placeholder="Search PO number…"
+            placeholder={t('po.searchPh')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 220, maxWidth: 320 }}
           />
-          <Button onClick={() => void load()}>Refresh</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
 
         {error ? (
-          <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+          <ErrorState
+            message={error}
+            onRetry={() => void load()}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
 
-        <Table
+        <EnterpriseTable<PurchaseOrderListItem>
           rowKey="id"
-          size="middle"
           loading={loading}
           columns={columns}
           dataSource={filtered}
-          locale={{ emptyText: <Empty description="No purchase orders" /> }}
-          scroll={{ x: 'max-content' }}
+          emptyText={t('po.empty')}
           pagination={{
             current: page,
             pageSize,
             total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (t) => `${t} orders`,
             onChange: (p, size) => {
               setPage(p);
               setPageSize(size);

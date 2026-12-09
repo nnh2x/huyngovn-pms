@@ -1,50 +1,39 @@
-import {
-  useItemsApi,
-} from '../../api/items';
-import {
-  usePurchaseRequisitionsApi,
-} from '../../api/purchase-requisitions';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Descriptions,
   Result,
-  Skeleton,
-  Table,
+  Space,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-
-import type { ItemMaster } from '../../types/item';
-import { useAuth } from '../../context/AuthContext';
+import { useItemsApi } from '../../api/items';
+import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { DetailWorkspace } from '../../components/layout/workspaces';
-import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import type { ItemMaster } from '../../types/item';
+import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
+import { formatDate, formatMoney } from '../../utils/format';
 
 type LineRow = PurchaseRequisitionDetail['lines'][number];
 
 export function BuyerPurchaseRequisitionDetailPage() {
-  const { getPurchaseRequisition, submitPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { getPurchaseRequisition, submitPurchaseRequisition } =
+    usePurchaseRequisitionsApi();
   const { listItems } = useItemsApi();
+  const { message } = AntApp.useApp();
 
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [pr, setPr] = useState<PurchaseRequisitionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,23 +45,25 @@ export function BuyerPurchaseRequisitionDetailPage() {
     void listItems()
       .then(setCatalog)
       .catch(() => setCatalog([]));
-  }, [session?.token]);
+  }, [session?.token, listItems]);
+
+  const load = useCallback(async () => {
+    if (!session?.token || !id) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const row = await getPurchaseRequisition(id);
+      setPr(row);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Load failed');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.token, id, getPurchaseRequisition]);
 
   useEffect(() => {
-    if (!session?.token || !id) return;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const row = await getPurchaseRequisition(id);
-        setPr(row);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Load failed');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [session?.token, id]);
+    void load();
+  }, [load]);
 
   const lineTotal = useMemo(() => {
     if (!pr) return 0;
@@ -83,30 +74,30 @@ export function BuyerPurchaseRequisitionDetailPage() {
     () => [
       { title: '#', dataIndex: 'lineNumber', width: 56 },
       {
-        title: 'Item',
+        title: t('pr.col.item'),
         key: 'item',
         render: (_, line) => {
           const item = catalog.find((i) => i.id === line.itemMasterId);
           if (item) return `${item.itemCode} — ${item.name}`;
-          if (line.itemMasterId) return `${line.itemMasterId.slice(0, 8)}…`;
+          if (line.itemMasterId) return `#${line.itemMasterId.slice(0, 8)}`;
           return '—';
         },
       },
-      { title: 'Số lượng', dataIndex: 'quantity', render: (v) => v ?? '—' },
+      { title: t('pr.col.qty'), dataIndex: 'quantity', render: (v) => v ?? '—' },
       {
-        title: 'Đơn giá',
+        title: t('pr.col.unitPrice'),
         dataIndex: 'unitPrice',
         align: 'right',
-        render: (v) => (v ? formatMoney(String(v)) : '—'),
+        render: (v) => (v ? formatMoney(String(v), 'VND', locale) : '—'),
       },
       {
-        title: 'Thành tiền',
+        title: t('pr.col.amount'),
         dataIndex: 'amount',
         align: 'right',
-        render: (v) => formatMoney(String(v)),
+        render: (v) => formatMoney(String(v), 'VND', locale),
       },
     ],
-    [catalog],
+    [catalog, t, locale],
   );
 
   async function submit(): Promise<void> {
@@ -116,6 +107,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
     try {
       const updated = await submitPurchaseRequisition(id);
       setPr(updated);
+      message.success(t('common.submittedSuccess'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
     } finally {
@@ -124,7 +116,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
   }
 
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 8 }} />;
+    return <LoadingSkeleton rows={8} />;
   }
 
   if (error && !pr) {
@@ -135,7 +127,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
         subTitle={error}
         extra={
           <Link to="/buyer/purchase-requisitions">
-            <Button type="primary">Back to list</Button>
+            <Button type="primary">{t('pr.all')}</Button>
           </Link>
         }
       />
@@ -146,10 +138,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
     return (
       <Result
         status="404"
-        title="Not found"
+        title={t('common.notFound')}
         extra={
           <Link to="/buyer/purchase-requisitions">
-            <Button type="primary">Back to list</Button>
+            <Button type="primary">{t('pr.all')}</Button>
           </Link>
         }
       />
@@ -163,27 +155,38 @@ export function BuyerPurchaseRequisitionDetailPage() {
       kicker={t('kicker.buyer')}
       title={pr.documentNumber}
       description={pr.title ?? t('pr.detailDesc')}
-      actions={<StatusTag status={pr.status} />}
+      actions={
+        <Space wrap>
+          <StatusTag status={pr.status} />
+          {pr.status === 'approved' ? (
+            <Link to={`/buyer/rfq/new?prId=${pr.id}`}>
+              <Button type="primary">{t('rfq.create')}</Button>
+            </Link>
+          ) : null}
+        </Space>
+      }
       summary={
         <Card title={t('pr.summary')} size="small" variant="borderless">
           <Descriptions column={{ xs: 1, md: 2 }} size="small">
-            <Descriptions.Item label="Trạng thái">
+            <Descriptions.Item label={t('pr.detail.status')}>
               <StatusTag status={pr.status} />
             </Descriptions.Item>
-            <Descriptions.Item label="Phê duyệt">
+            <Descriptions.Item label={t('pr.detail.approval')}>
               <StatusTag status={pr.approvalStatus} />
             </Descriptions.Item>
-            <Descriptions.Item label="Phiên bản">
+            <Descriptions.Item label={t('pr.detail.revision')}>
               Rev {pr.revisionNumber}
             </Descriptions.Item>
-            <Descriptions.Item label="Cần hàng">
-              {pr.neededByDate ?? '—'}
+            <Descriptions.Item label={t('pr.detail.neededBy')}>
+              {formatDate(pr.neededByDate, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Tổng giá trị">
-              {formatMoney(String(lineTotal))}
+            <Descriptions.Item label={t('pr.detail.total')}>
+              {formatMoney(String(lineTotal), 'VND', locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Số dòng">{pr.lines.length}</Descriptions.Item>
-            <Descriptions.Item label="Ghi chú" span={2}>
+            <Descriptions.Item label={t('pr.detail.lineCount')}>
+              {pr.lines.length}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pr.detail.notes')} span={2}>
               {pr.notes ?? '—'}
             </Descriptions.Item>
           </Descriptions>
@@ -202,15 +205,13 @@ export function BuyerPurchaseRequisitionDetailPage() {
         ) : null
       }
     >
-      {error ? <Alert type="error" message={error} showIcon /> : null}
+      {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       <Card title={t('pr.lineItems')} variant="borderless">
-        <Table
+        <EnterpriseTable<LineRow>
           rowKey="id"
-          size="middle"
           columns={lineColumns}
           dataSource={pr.lines}
           pagination={false}
-          scroll={{ x: 'max-content' }}
         />
       </Card>
     </DetailWorkspace>

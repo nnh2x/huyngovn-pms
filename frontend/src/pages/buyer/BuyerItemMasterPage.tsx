@@ -1,31 +1,23 @@
-import {
-  useItemCategoriesApi,
-} from '../../api/item-categories';
-import {
-  useItemsApi,
-} from '../../api/items';
-import {
-  useUnitsOfMeasureApi,
-} from '../../api/units-of-measure';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
-  Empty,
   Form,
   Input,
   Select,
-  Spin,
-  Table,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-
-
-import { useAuth } from '../../context/AuthContext';
+import { useItemCategoriesApi } from '../../api/item-categories';
+import { useItemsApi } from '../../api/items';
+import { useUnitsOfMeasureApi } from '../../api/units-of-measure';
 import { Badge } from '../../components/ui/Badge';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { TabStrip } from '../../components/ui/TabStrip';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
 
 const TABS = [
@@ -39,6 +31,8 @@ export function BuyerItemMasterPage() {
   const { listItems, createItem, updateItem } = useItemsApi();
 
   const { session } = useAuth();
+  const { t } = useI18n();
+  const { message } = AntApp.useApp();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('items');
   const [items, setItems] = useState<ItemMaster[]>([]);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
@@ -101,6 +95,7 @@ export function BuyerItemMasterPage() {
       });
       setItemCode('');
       setItemName('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create item failed');
@@ -121,6 +116,7 @@ export function BuyerItemMasterPage() {
       });
       setCatCode('');
       setCatName('');
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create category failed');
@@ -140,6 +136,7 @@ export function BuyerItemMasterPage() {
     setBusy(true);
     try {
       await updateItem(row.id, { status: next });
+      message.success(t('common.updatedSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -212,26 +209,28 @@ export function BuyerItemMasterPage() {
         activeId={tab}
         onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
       />
-      {error ? <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} /> : null}
-      {loading ? <Spin style={{ display: 'block', margin: '1rem 0' }} /> : null}
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+      {loading && items.length === 0 && categories.length === 0 ? (
+        <LoadingSkeleton rows={5} />
+      ) : null}
 
       {tab === 'items' ? (
         <>
           <Card title="Catalog" variant="borderless">
-            <Table<ItemMaster>
+            <EnterpriseTable<ItemMaster>
               columns={itemColumns}
               dataSource={items}
               rowKey="id"
               pagination={false}
               size="small"
               loading={loading}
-              locale={{
-                emptyText: loading ? (
-                  <Empty description="Loading…" />
-                ) : (
-                  <Empty description="No items yet — create one below." />
-                ),
-              }}
+              emptyText={t('common.empty')}
             />
           </Card>
 
@@ -288,13 +287,14 @@ export function BuyerItemMasterPage() {
       {tab === 'categories' ? (
         <>
           <Card title="Categories" variant="borderless">
-            <Table<ItemCategory>
+            <EnterpriseTable<ItemCategory>
               columns={categoryColumns}
               dataSource={categories}
               rowKey="id"
               pagination={false}
               size="small"
               loading={loading}
+              emptyText={t('common.empty')}
             />
           </Card>
 

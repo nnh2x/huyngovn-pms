@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Button,
   Card,
   Col,
@@ -8,36 +7,24 @@ import {
   List,
   Pagination,
   Row,
-  Skeleton,
-  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import {
-  useAuditApi,
-} from '../../api/audit';
-import {
-  useProcurementDashboardApi,
-} from '../../api/procurement-dashboard';
-import { useAuth } from '../../context/AuthContext';
+import { useAuditApi, type AuditEvent } from '../../api/audit';
+import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
 import { FilterBar } from '../../components/layout/FilterBar';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
-import type { AuditEvent } from '../../api/audit';
-import type { ProcurementDashboard } from '../../types/procurement-dashboard';
+import { useAuth } from '../../context/AuthContext';
+import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { ProcurementDashboard } from '../../types/procurement-dashboard';
+import { formatDate, formatMoney } from '../../utils/format';
 
 const AUDIT_PAGE_SIZE = 25;
-
-function formatMoney(v: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
 
 function auditToCsv(rows: AuditEvent[]): string {
   const header = [
@@ -76,9 +63,10 @@ function auditToCsv(rows: AuditEvent[]): string {
 export function BuyerReportsPage() {
   const { getProcurementDashboard } = useProcurementDashboardApi();
   const { listAuditEvents } = useAuditApi();
+  const { getSupplierLabel } = useSupplierLookup();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
   const [dashLoading, setDashLoading] = useState(true);
   const [auditRows, setAuditRows] = useState<AuditEvent[]>([]);
@@ -106,21 +94,23 @@ export function BuyerReportsPage() {
     } finally {
       setAuditLoading(false);
     }
-  }, [session?.token, auditPage, auditResourceType, auditAction]);
+  }, [session?.token, auditPage, auditResourceType, auditAction, listAuditEvents]);
 
-  useEffect(() => {
+  const loadDashboard = useCallback(async () => {
     if (!session?.token) return;
     setDashLoading(true);
-    void (async () => {
-      try {
-        setDash(await getProcurementDashboard());
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load');
-      } finally {
-        setDashLoading(false);
-      }
-    })();
-  }, [session?.token]);
+    try {
+      setDash(await getProcurementDashboard());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load');
+    } finally {
+      setDashLoading(false);
+    }
+  }, [session?.token, getProcurementDashboard]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
 
   useEffect(() => {
     void loadAudit();
@@ -129,37 +119,39 @@ export function BuyerReportsPage() {
   const auditColumns: TableColumnsType<AuditEvent> = useMemo(
     () => [
       {
-        title: 'Time',
+        title: t('reports.audit.col.time'),
         dataIndex: 'createdAt',
         key: 'time',
-        render: (iso: string) =>
-          new Intl.DateTimeFormat('vi-VN', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }).format(new Date(iso)),
+        render: (iso: string) => formatDate(iso, locale, true),
       },
-      { title: 'Action', dataIndex: 'action', key: 'action' },
+      { title: t('reports.audit.col.action'), dataIndex: 'action', key: 'action' },
       {
-        title: 'Resource',
+        title: t('reports.audit.col.resource'),
         key: 'resource',
         render: (_, row) => (
-          <Typography.Text type="secondary">
+          <Typography.Text
+            type="secondary"
+            copyable={row.resourceId ? { text: row.resourceId } : false}
+          >
             {row.resourceType}
-            {row.resourceId ? ` · ${row.resourceId.slice(0, 8)}…` : ''}
+            {row.resourceId ? ` · #${row.resourceId.slice(0, 8)}` : ''}
           </Typography.Text>
         ),
       },
       {
-        title: 'Actor',
+        title: t('reports.audit.col.actor'),
         key: 'actor',
-        render: (_, row) => (
-          <Typography.Text type="secondary">
-            {row.actorUserId?.slice(0, 8) ?? '—'}…
-          </Typography.Text>
-        ),
+        render: (_, row) =>
+          row.actorUserId ? (
+            <Typography.Text type="secondary" copyable={{ text: row.actorUserId }}>
+              #{row.actorUserId.slice(0, 8)}
+            </Typography.Text>
+          ) : (
+            <Typography.Text type="secondary">—</Typography.Text>
+          ),
       },
     ],
-    [],
+    [t, locale],
   );
 
   function downloadCsv(): void {
@@ -182,40 +174,49 @@ export function BuyerReportsPage() {
         description={t('reports.desc')}
       />
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            void loadDashboard();
+            void loadAudit();
+          }}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       {dashLoading ? (
-        <Skeleton active paragraph={{ rows: 2 }} style={{ marginBottom: 16 }} />
+        <LoadingSkeleton rows={3} />
       ) : dash ? (
         <>
           <Row gutter={[16, 16]}>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label="Purchase requisitions"
+                label={t('reports.kpi.totalPr')}
                 value={String(dash.purchaseRequisitions.total)}
-                hint="All statuses"
+                hint={t('dash.kpi.openPrHint')}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label="Purchase orders"
-                value={String(dash.purchaseOrders.total)}
-                hint="All statuses"
+                label={t('reports.kpi.pendingPr')}
+                value={String(
+                  dash.purchaseRequisitions.countsByStatus.pending_approval ?? 0,
+                )}
+                hint={t('dash.kpi.pendingHint')}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label="Issued PO value"
-                value={formatMoney(dash.purchaseOrders.issuedTotalAmount)}
-                hint="Issued only"
+                label={t('reports.kpi.issuedPo')}
+                value={formatMoney(dash.purchaseOrders.issuedTotalAmount, 'VND', locale)}
+                hint={`${dash.purchaseOrders.total} PO`}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label="Open shipments"
+                label={t('reports.kpi.openShip')}
                 value={String(dash.delivery.openShipments)}
-                hint="Fulfillment"
+                hint={`${dash.delivery.lateByPlannedShipDate} ${t('dash.kpi.late')}`}
               />
             </Col>
           </Row>
@@ -226,10 +227,11 @@ export function BuyerReportsPage() {
           >
             <List
               dataSource={dash.spend.bySupplier}
+              locale={{ emptyText: t('dash.noSpend') }}
               renderItem={(row) => (
                 <List.Item>
-                  {row.supplierTenantId.slice(0, 8)}… —{' '}
-                  {formatMoney(row.totalAmount)} ({row.orderCount} POs)
+                  {getSupplierLabel(row.supplierTenantId)} —{' '}
+                  {formatMoney(row.totalAmount, 'VND', locale)} ({row.orderCount} PO)
                 </List.Item>
               )}
             />
@@ -241,7 +243,7 @@ export function BuyerReportsPage() {
         <FilterBar>
           <Input
             allowClear
-            placeholder="Resource type"
+            placeholder={t('reports.audit.resourcePh')}
             value={auditResourceType}
             onChange={(e) => {
               setAuditPage(1);
@@ -251,7 +253,7 @@ export function BuyerReportsPage() {
           />
           <Input
             allowClear
-            placeholder="Action contains"
+            placeholder={t('reports.audit.actionPh')}
             value={auditAction}
             onChange={(e) => {
               setAuditPage(1);
@@ -263,18 +265,16 @@ export function BuyerReportsPage() {
             disabled={auditRows.length === 0}
             onClick={downloadCsv}
           >
-            Export page to CSV
+            {t('common.export')}
           </Button>
         </FilterBar>
 
-        <Table
+        <EnterpriseTable<AuditEvent>
           rowKey="id"
-          size="middle"
           loading={auditLoading}
           columns={auditColumns}
           dataSource={auditRows}
           pagination={false}
-          scroll={{ x: 'max-content' }}
         />
 
         {auditTotal > AUDIT_PAGE_SIZE ? (
@@ -285,7 +285,7 @@ export function BuyerReportsPage() {
             total={auditTotal}
             showSizeChanger={false}
             onChange={(p) => setAuditPage(p)}
-            showTotal={(total) => `Page ${auditPage} · ${total} events`}
+            showTotal={(totalCount) => `${totalCount} ${t('common.records')}`}
           />
         ) : null}
       </Card>

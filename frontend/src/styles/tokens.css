@@ -26,6 +26,15 @@
   --color-border-strong: #334155;
   --color-workspace-bg: #0b1220;
   --table-header-bg: #0f172a;
+  --color-success: #34d399;
+  --color-success-bg: rgb(16 185 129 / 16%);
+  --color-warning: #fbbf24;
+  --color-warning-bg: rgb(245 158 11 / 16%);
+  --color-danger: #f87171;
+  --color-danger-bg: rgb(239 68 68 / 16%);
+  --color-info-bg: rgb(59 130 246 / 18%);
+  --color-neutral-bg: rgb(148 163 184 / 16%);
+  --color-chip-brand-text: #93c5fd;
   color-scheme: dark;
 }
 

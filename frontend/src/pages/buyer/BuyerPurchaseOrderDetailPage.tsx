@@ -1,13 +1,7 @@
-import {
-  useDeliveryLocationsApi,
-} from '../../api/delivery-locations';
-import {
-  usePurchaseOrdersApi,
-} from '../../api/purchase-orders';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Descriptions,
@@ -16,18 +10,20 @@ import {
   Modal,
   Result,
   Select,
-  Skeleton,
   Space,
-  Table,
   Timeline,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-
-import { useAuth } from '../../context/AuthContext';
+import { useDeliveryLocationsApi } from '../../api/delivery-locations';
+import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/LocaleProvider';
 import type {
   DeliveryShipment,
   GoodsReceipt,
@@ -35,16 +31,7 @@ import type {
   PoConfirmationEvent,
   PurchaseOrderDetail,
 } from '../../types/purchase-order';
-
-function formatMoney(v: string, currency: string): string {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return v;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: currency || 'VND',
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+import { formatDate, formatMoney } from '../../utils/format';
 
 export function BuyerPurchaseOrderDetailPage() {
   const { getPurchaseOrder, getPoChangeHistory, listPoDeliveryShipments, listPoGoodsReceipts, listPoConfirmationEvents, submitBuyerPoConfirmationRespond, cancelPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
@@ -53,6 +40,8 @@ export function BuyerPurchaseOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { session } = useAuth();
+  const { t, locale } = useI18n();
+  const { message } = AntApp.useApp();
   const [po, setPo] = useState<PurchaseOrderDetail | null>(null);
   const [history, setHistory] = useState<PoChangeHistory | null>(null);
   const [confirmEvents, setConfirmEvents] = useState<PoConfirmationEvent[]>([]);
@@ -148,6 +137,7 @@ export function BuyerPurchaseOrderDetailPage() {
         reason,
       });
       setCancelReason('');
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cancel failed');
@@ -181,6 +171,7 @@ export function BuyerPurchaseOrderDetailPage() {
         message: msg,
       });
       setRespondMessage('');
+      message.success(t('common.saved'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Response failed');
@@ -197,25 +188,25 @@ export function BuyerPurchaseOrderDetailPage() {
           title: 'Unit price',
           dataIndex: 'unitPrice',
           align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
         },
         {
           title: 'Tax',
           dataIndex: 'taxAmount',
           align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
         },
         {
           title: 'Line total',
           dataIndex: 'lineTotal',
           align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND'),
+          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
         },
       ],
-      [po?.currency],
+      [po?.currency, locale],
     );
 
-  if (loading) return <Skeleton active paragraph={{ rows: 10 }} />;
+  if (loading) return <LoadingSkeleton rows={10} />;
 
   if (error && !po) {
     return (
@@ -264,7 +255,11 @@ export function BuyerPurchaseOrderDetailPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState
+          message={error}
+          onRetry={() => void load()}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -287,7 +282,7 @@ export function BuyerPurchaseOrderDetailPage() {
                 <StatusTag status={po.supplierConfirmationStatus} />
               </Descriptions.Item>
               <Descriptions.Item label="Total">
-                {formatMoney(po.totalAmount, po.currency)}
+                {formatMoney(po.totalAmount, po.currency, locale)}
               </Descriptions.Item>
               <Descriptions.Item label="Payment terms">
                 {po.paymentTerms ?? '—'}
@@ -305,7 +300,7 @@ export function BuyerPurchaseOrderDetailPage() {
                       {ev.summary}
                       <br />
                       <Typography.Text type="secondary">
-                        {new Date(ev.occurredAt).toLocaleString()}
+                        {formatDate(ev.occurredAt, locale, true)}
                       </Typography.Text>
                     </>
                   ),
@@ -389,13 +384,11 @@ export function BuyerPurchaseOrderDetailPage() {
         </Card>
 
         <Card title="Line items" variant="borderless">
-          <Table
+          <EnterpriseTable
             rowKey="id"
-            size="middle"
             pagination={false}
             columns={lineColumns}
             dataSource={po.lines}
-            scroll={{ x: 'max-content' }}
           />
         </Card>
 

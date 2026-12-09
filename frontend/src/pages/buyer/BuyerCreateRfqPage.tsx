@@ -1,26 +1,28 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  useSourcingEventsApi,
-} from '../../api/sourcing-events';
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  Alert,
+  App as AntApp,
   Button,
   Card,
   Checkbox,
   Divider,
   Form,
   Input,
+  Select,
   Space,
-  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-
-import { useAuth } from '../../context/AuthContext';
+import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
+import { useSourcingEventsApi } from '../../api/sourcing-events';
+import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
-import type { EligiblePrLine } from '../../types/sourcing';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
+import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
+import type { EligiblePrLine } from '../../types/sourcing';
+import { formatDate, formatMoney } from '../../utils/format';
 
 type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
 
@@ -30,11 +32,16 @@ export function BuyerCreateRfqPage({
   eventType: 'rfq' | 'rfp';
 }) {
   const { listEligiblePrLines, createSourcingEvent } = useSourcingEventsApi();
+  const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
+  const { message } = AntApp.useApp();
 
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const [prId, setPrId] = useState('');
+  const [searchParams] = useSearchParams();
+  const [approvedPrs, setApprovedPrs] = useState<PurchaseRequisitionListItem[]>([]);
+  const [loadingPrs, setLoadingPrs] = useState(false);
+  const [prId, setPrId] = useState(() => searchParams.get('prId') ?? '');
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const listPath = `/buyer/${eventType}`;
@@ -58,29 +65,48 @@ export function BuyerCreateRfqPage({
   const [loadingLines, setLoadingLines] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  async function loadLines(): Promise<void> {
-    if (!session?.token || !prId.trim()) return;
-    setLoadingLines(true);
-    setError(null);
-    try {
-      const rows = await listEligiblePrLines(prId.trim());
-      setLines(
-        rows.map((row) => ({
-          ...row,
-          selected: true,
-          amount: row.remainingAmount,
-        })),
-      );
-      if (rows.length === 0) {
-        setError('No eligible lines on this approved PR (or already fully sourced).');
+  const loadLines = useCallback(
+    async (targetPrId: string): Promise<void> => {
+      if (!session?.token || !targetPrId.trim()) return;
+      setLoadingLines(true);
+      setError(null);
+      try {
+        const rows = await listEligiblePrLines(targetPrId.trim());
+        setLines(
+          rows.map((row) => ({
+            ...row,
+            selected: true,
+            amount: row.remainingAmount,
+          })),
+        );
+        if (rows.length === 0) {
+          setError('No eligible lines on this approved PR (or already fully sourced).');
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load lines');
+        setLines([]);
+      } finally {
+        setLoadingLines(false);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load lines');
-      setLines([]);
-    } finally {
-      setLoadingLines(false);
+    },
+    [session?.token, listEligiblePrLines],
+  );
+
+  useEffect(() => {
+    if (!session?.token) return;
+    setLoadingPrs(true);
+    void listPurchaseRequisitions({ status: 'approved', limit: 100 })
+      .then((res) => setApprovedPrs(res.data))
+      .catch(() => undefined)
+      .finally(() => setLoadingPrs(false));
+  }, [session?.token, listPurchaseRequisitions]);
+
+  useEffect(() => {
+    const initialPrId = searchParams.get('prId');
+    if (initialPrId && session?.token) {
+      void loadLines(initialPrId);
     }
-  }
+  }, [searchParams, session?.token, loadLines]);
 
   async function onSubmit(): Promise<void> {
     if (!session?.token) return;
@@ -112,6 +138,7 @@ export function BuyerCreateRfqPage({
           amount: l.amount,
         })),
       });
+      message.success(t('common.createdSuccess'));
       void navigate(`${listPath}/${event.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create failed');
@@ -128,6 +155,7 @@ export function BuyerCreateRfqPage({
         width: 48,
         render: (_, line) => (
           <Checkbox
+            aria-label={`Select line ${line.lineNumber}`}
             checked={line.selected}
             onChange={(e) =>
               setLines((prev) =>
@@ -142,13 +170,24 @@ export function BuyerCreateRfqPage({
         ),
       },
       { title: '#', dataIndex: 'lineNumber', width: 56 },
-      { title: 'Line amount', dataIndex: 'lineAmount' },
-      { title: 'Remaining', dataIndex: 'remainingAmount' },
       {
-        title: 'Source amount',
+        title: t('rfq.col.lineAmount'),
+        dataIndex: 'lineAmount',
+        align: 'right',
+        render: (v: string) => formatMoney(v, 'VND', locale),
+      },
+      {
+        title: t('rfq.col.remaining'),
+        dataIndex: 'remainingAmount',
+        align: 'right',
+        render: (v: string) => formatMoney(v, 'VND', locale),
+      },
+      {
+        title: t('rfq.col.sourceAmount'),
         key: 'amount',
         render: (_, line) => (
           <Input
+            aria-label={`${t('rfq.col.sourceAmount')} #${line.lineNumber}`}
             value={line.amount}
             onChange={(e) =>
               setLines((prev) =>
@@ -159,12 +198,12 @@ export function BuyerCreateRfqPage({
                 ),
               )
             }
-            style={{ width: 128 }}
+            style={{ width: 140 }}
           />
         ),
       },
     ],
-    [],
+    [t, locale],
   );
 
   return (
@@ -176,24 +215,46 @@ export function BuyerCreateRfqPage({
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
+        <ErrorState message={error} style={{ marginBottom: 16 }} />
       ) : null}
 
       <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void onSubmit()}>
-          <Space align="start" wrap style={{ width: '100%' }}>
-            <Form.Item label="Purchase requisition ID" required style={{ flex: 1, minWidth: 280 }}>
-              <Input
-                value={prId}
-                onChange={(e) => setPrId(e.target.value)}
-                placeholder="UUID from PR detail"
+          <Space align="end" wrap style={{ width: '100%' }}>
+            <Form.Item
+              label={t('rfq.selectPrLabel')}
+              required
+              style={{ flex: 1, minWidth: 300, marginBottom: 0 }}
+            >
+              <Select
+                showSearch
+                allowClear
+                loading={loadingPrs}
+                value={prId || undefined}
+                placeholder={t('rfq.selectPrPh')}
+                optionFilterProp="label"
+                onChange={(value) => {
+                  const next = value ?? '';
+                  setPrId(next);
+                  if (next) {
+                    void loadLines(next);
+                  } else {
+                    setLines([]);
+                  }
+                }}
+                options={approvedPrs.map((pr) => ({
+                  value: pr.id,
+                  label: `${pr.documentNumber} · ${formatMoney(pr.totalAmount, 'VND', locale)} · ${formatDate(pr.updatedAt, locale)}`,
+                }))}
               />
             </Form.Item>
-            <Form.Item label=" " colon={false}>
-              <Button loading={loadingLines} onClick={() => void loadLines()}>
-                Load eligible lines
-              </Button>
-            </Form.Item>
+            <Button
+              loading={loadingLines}
+              disabled={!prId}
+              onClick={() => void loadLines(prId)}
+            >
+              {t('rfq.loadLines')}
+            </Button>
           </Space>
 
           <Divider />
@@ -205,10 +266,10 @@ export function BuyerCreateRfqPage({
               gap: 16,
             }}
           >
-            <Form.Item label="Title" required>
+            <Form.Item label={t('rfq.field.title')} required>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Form.Item>
-            <Form.Item label="Response deadline" required>
+            <Form.Item label={t('rfq.field.deadline')} required>
               <Input
                 type="datetime-local"
                 value={deadline}
@@ -218,7 +279,7 @@ export function BuyerCreateRfqPage({
           </div>
 
           {eventType === 'rfp' ? (
-            <Form.Item label="Evaluation criteria" required>
+            <Form.Item label={t('rfq.field.criteria')} required>
               <Input.TextArea
                 value={evaluationCriteria}
                 onChange={(e) => setEvaluationCriteria(e.target.value)}
@@ -229,14 +290,13 @@ export function BuyerCreateRfqPage({
 
           {lines.length > 0 ? (
             <>
-              <Typography.Title level={5}>Eligible lines</Typography.Title>
-              <Table
+              <Typography.Title level={5}>{t('pr.lines')}</Typography.Title>
+              <EnterpriseTable<LineDraft>
                 rowKey="purchaseRequisitionLineId"
-                size="middle"
                 pagination={false}
+                loading={loadingLines}
                 columns={lineColumns}
                 dataSource={lines}
-                scroll={{ x: 'max-content' }}
               />
             </>
           ) : null}

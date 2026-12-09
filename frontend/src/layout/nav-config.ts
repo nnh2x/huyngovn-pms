@@ -9,6 +9,20 @@ export type NavItem = {
   icon?: string;
 };
 
+export const MASTER_NAV_ITEMS: NavItem[] = [
+  { to: '/buyer/master/items', labelKey: 'nav.items', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/uom', labelKey: 'nav.uom', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/locations', labelKey: 'nav.locations', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/cost-centers', labelKey: 'nav.costCenters', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/organization', labelKey: 'nav.organization', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/fiscal-budget', labelKey: 'nav.fiscal', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/company', labelKey: 'nav.company', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/procurement', labelKey: 'nav.procurement', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/approvals', labelKey: 'nav.workflows', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
+];
+
 export function navForPortal(portal: PortalRole): NavItem[] {
   if (portal === 'supplier') {
     return [
@@ -31,16 +45,14 @@ export function navForPortal(portal: PortalRole): NavItem[] {
     { to: '/buyer/invoice-matching', labelKey: 'nav.invoice', groupKey: 'nav.group.procure', icon: '▧' },
     { to: '/buyer/budget', labelKey: 'nav.budget', groupKey: 'nav.group.finance', icon: '◎' },
     { to: '/buyer/reports', labelKey: 'nav.reports', groupKey: 'nav.group.finance', icon: '▨' },
-    { to: '/buyer/master/items', labelKey: 'nav.items', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/uom', labelKey: 'nav.uom', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/locations', labelKey: 'nav.locations', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/cost-centers', labelKey: 'nav.costCenters', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/organization', labelKey: 'nav.organization', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/fiscal-budget', labelKey: 'nav.fiscal', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/company', labelKey: 'nav.company', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/procurement', labelKey: 'nav.procurement', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/approvals', labelKey: 'nav.workflows', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
-    { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master', labelKey: 'nav.group.master', groupKey: 'nav.group.master', icon: '▦' },
+  ];
+}
+
+export function searchableNavForPortal(portal: PortalRole): NavItem[] {
+  if (portal === 'supplier') return navForPortal('supplier');
+  return [
+    ...navForPortal('buyer').filter((item) => item.to !== '/buyer/master'),
+    ...MASTER_NAV_ITEMS,
   ];
 }
