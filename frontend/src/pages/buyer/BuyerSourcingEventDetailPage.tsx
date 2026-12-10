@@ -6,9 +6,7 @@ import {
   Button,
   Card,
   Descriptions,
-  Modal,
   Result,
-  Segmented,
   Select,
   Tag,
   Space,
@@ -17,16 +15,8 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType, TabsProps } from 'antd';
-import { NegotiationTrendChart } from '../../components/sourcing/comparison/NegotiationTrendChart';
-import { SupplierCostBreakdownChart } from '../../components/sourcing/comparison/SupplierCostBreakdownChart';
-import { NegotiationSummaryCards } from '../../components/sourcing/comparison/NegotiationSummaryCards';
-import { SupplierComparisonTable } from '../../components/sourcing/comparison/SupplierComparisonTable';
+import { QuotationComparisonWorkspace } from '../../components/sourcing/comparison/QuotationComparisonWorkspace';
 import { SupplierNegotiationDrawer } from '../../components/sourcing/comparison/SupplierNegotiationDrawer';
-import {
-  buildCompareRows,
-  maxRound,
-  type PriceMetric,
-} from '../../utils/negotiationTrend';
 import {
   useSourcingEventsApi,
 } from '../../api/sourcing-events';
@@ -38,7 +28,7 @@ import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { FullscreenOutlined, SendOutlined } from '@ant-design/icons';
+import { SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -96,12 +86,8 @@ export function BuyerSourcingEventDetailPage() {
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
   const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
-  const [trendFullscreen, setTrendFullscreen] = useState(false);
-  const [trendMetric, setTrendMetric] = useState<PriceMetric>('split');
-  const [trendSuppliers, setTrendSuppliers] = useState<string[] | undefined>(undefined);
-  const [trendRound, setTrendRound] = useState<number | 'all'>('all');
   const [drawerQuoteId, setDrawerQuoteId] = useState<string | null>(null);
-  const [trendScale, setTrendScale] = useState<'linear' | 'log'>('linear');
+  const [drawerFocusRound, setDrawerFocusRound] = useState<number | null>(null);
   const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
   const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
   /** Linked PR details + lookup tables used to enrich the Overview tab
@@ -713,8 +699,6 @@ export function BuyerSourcingEventDetailPage() {
 
   const trendQty =
     trendData?.quantity != null ? Number(trendData.quantity) : null;
-  const compareRows = buildCompareRows(trendData, trendSuppliers, trendRound);
-  const trendMaxRound = maxRound(trendData?.series ?? []);
   const selectedTrendItemLabel = (() => {
     const lineId = trendData?.sourcingEventLineId;
     const idx = event.lines.findIndex((l) => l.id === lineId);
@@ -734,11 +718,25 @@ export function BuyerSourcingEventDetailPage() {
           : q.status,
     ]),
   );
-  const resetTrendFilters = () => {
-    setTrendSuppliers(undefined);
-    setTrendRound('all');
-    setTrendMetric('split');
-    setTrendScale('linear');
+  const trendItemSelect = (
+    <Select
+      value={trendData?.sourcingEventLineId ?? undefined}
+      onChange={(v) => setTrendLineId(v)}
+      options={event.lines.map((l, idx) => ({
+        value: l.id,
+        label: `#${idx + 1} ${
+          (l.purchaseRequisitionLineId
+            ? prLineById.get(l.purchaseRequisitionLineId)
+            : undefined)?.description ?? ''
+        }`,
+      }))}
+      style={{ minWidth: 280 }}
+    />
+  );
+
+  const openSupplierDrawer = (quotationId: string, focusRound?: number | null) => {
+    setDrawerQuoteId(quotationId);
+    setDrawerFocusRound(focusRound ?? null);
   };
 
   const quotesPanel = (
@@ -748,166 +746,28 @@ export function BuyerSourcingEventDetailPage() {
           {t('sourcingDetail.quotesNotOpened')}
         </Typography.Text>
       ) : (
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Space wrap>
-            <Select
-              value={trendData?.sourcingEventLineId ?? undefined}
-              onChange={(v) => setTrendLineId(v)}
-              options={event.lines.map((l, idx) => ({
-                value: l.id,
-                label: `#${idx + 1} ${
-                  (l.purchaseRequisitionLineId
-                    ? prLineById.get(l.purchaseRequisitionLineId)
-                    : undefined)?.description ?? ''
-                }`,
-              }))}
-              style={{ minWidth: 280 }}
-            />
-            <Select
-              mode="multiple"
-              allowClear
-              placeholder={t('sourcingDetail.col.supplier')}
-              value={trendSuppliers}
-              onChange={(v) =>
-                setTrendSuppliers(v?.length ? (v as string[]) : undefined)
-              }
-              options={(trendData?.series ?? []).map((srs) => ({
-                value: srs.quotationId,
-                label: `${srs.documentNumber} · ${getSupplierLabel(srs.supplierTenantId)}`,
-              }))}
-              style={{ minWidth: 260 }}
-            />
-            <Select
-              value={trendRound}
-              onChange={(v) => setTrendRound(v as number | 'all')}
-              options={[
-                { label: t('sourcingDetail.trend.roundAll'), value: 'all' },
-                ...Array.from({ length: trendMaxRound }, (_, i) => ({
-                  label: `${t('sourcingDetail.trend.roundAxis')} ${i + 1}`,
-                  value: i + 1,
-                })),
-              ]}
-              style={{ width: 160 }}
-            />
-            <Segmented
-              size="small"
-              value={trendMetric}
-              onChange={(v) => setTrendMetric(v as PriceMetric)}
-              options={[
-                {
-                  label: t('sourcingDetail.trend.modeSplit'),
-                  value: 'split',
-                },
-                { label: t('sourcingDetail.trend.modeUnit'), value: 'unit' },
-                {
-                  label: t('sourcingDetail.trend.metricAmount'),
-                  value: 'amount',
-                },
-                {
-                  label: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
-                  value: 'shipping',
-                },
-                { label: t('sourcingDetail.trend.modeTotal'), value: 'total' },
-                {
-                  label: t('sourcingDetail.trend.metricEffective'),
-                  value: 'effective',
-                },
-              ]}
-            />
-            <Segmented
-              size="small"
-              value={trendScale}
-              onChange={(v) => setTrendScale(v as 'linear' | 'log')}
-              options={[
-                { label: t('sourcingDetail.trend.scaleLinear'), value: 'linear' },
-                { label: t('sourcingDetail.trend.scaleLog'), value: 'log' },
-              ]}
-            />
-            <Button
-              icon={<FullscreenOutlined />}
-              onClick={() => setTrendFullscreen(true)}
-            >
-              {t('sourcingDetail.trend.fullscreen')}
-            </Button>
-            <Button onClick={resetTrendFilters}>
-              {t('sourcingDetail.trend.reset')}
-            </Button>
-          </Space>
-          <NegotiationSummaryCards
-            rows={compareRows}
-            qty={trendQty}
-            itemLabel={selectedTrendItemLabel}
-            getSupplierLabel={getSupplierLabel}
-          />
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-            <div style={{ flex: '2 1 900px', minWidth: 0 }}>
-              <NegotiationTrendChart
-                trend={trendData}
-                metric={trendMetric}
-                scale={trendScale}
-                supplierIds={trendSuppliers}
-                round={trendRound}
-                height={trendMetric === 'split' ? 560 : 460}
-                getSupplierLabel={getSupplierLabel}
-                onSeriesClick={setDrawerQuoteId}
-              />
-            </div>
-            <div style={{ flex: '1 1 340px', minWidth: 340 }}>
-              <SupplierCostBreakdownChart
-                trend={trendData}
-                supplierIds={trendSuppliers}
-                round={trendRound}
-                getSupplierLabel={getSupplierLabel}
-              />
-            </div>
-          </div>
-          <SupplierComparisonTable
-            rows={compareRows}
-            statusByQuote={statusByQuote}
-            getSupplierLabel={getSupplierLabel}
-            onOpen={setDrawerQuoteId}
-          />
-        </Space>
-      )}
-    <Modal
-      open={trendFullscreen}
-      onCancel={() => setTrendFullscreen(false)}
-      footer={null}
-      width="100vw"
-      style={{ top: 0, paddingBottom: 0, maxWidth: '100vw' }}
-      styles={{
-        body: { height: 'calc(100vh - 110px)', overflowY: 'auto' },
-      }}
-      title={t('sourcingDetail.trend.title')}
-      destroyOnHidden
-    >
-      {trendData ? (
-        <NegotiationTrendChart
+        <QuotationComparisonWorkspace
           trend={trendData}
-          metric={trendMetric}
-          scale={trendScale}
-          supplierIds={trendSuppliers}
-          round={trendRound}
-          height={Math.max(440, window.innerHeight - 170)}
+          qty={trendQty}
+          itemLabel={selectedTrendItemLabel}
+          statusByQuote={statusByQuote}
           getSupplierLabel={getSupplierLabel}
-          onSeriesClick={(qid) => {
-            setTrendFullscreen(false);
-            setDrawerQuoteId(qid);
-          }}
+          onOpenSupplier={openSupplierDrawer}
+          itemSelect={trendItemSelect}
         />
-      ) : null}
-    </Modal>
-    <SupplierNegotiationDrawer
-      open={drawerQuoteId != null}
-      onClose={() => setDrawerQuoteId(null)}
-      quoteDetail={
-        supplierQuotes.find((q) => q.id === drawerQuoteId) ?? null
-      }
-      series={trendData?.series.find((s) => s.quotationId === drawerQuoteId)}
-      lineId={trendData?.sourcingEventLineId ?? null}
-      qty={trendQty}
-      itemLabel={selectedTrendItemLabel}
-    />
+      )}
+      <SupplierNegotiationDrawer
+        open={drawerQuoteId != null}
+        onClose={() => setDrawerQuoteId(null)}
+        quoteDetail={
+          supplierQuotes.find((q) => q.id === drawerQuoteId) ?? null
+        }
+        series={trendData?.series.find((s) => s.quotationId === drawerQuoteId)}
+        lineId={trendData?.sourcingEventLineId ?? null}
+        qty={trendQty}
+        itemLabel={selectedTrendItemLabel}
+        focusRound={drawerFocusRound}
+      />
     </>
   );
 
@@ -964,7 +824,8 @@ export function BuyerSourcingEventDetailPage() {
     key: string;
     quote: SupplierQuotationDetail;
     h: QuotationNegotiationHistoryEntry;
-    round: number;
+    /** Backend-assigned round (null when the API provides none). */
+    round: number | null;
   };
 
   const historyBeforeOf = (row: NegotiationHistoryRow) =>
@@ -988,7 +849,7 @@ export function BuyerSourcingEventDetailPage() {
       key: 'round',
       width: 80,
       align: 'center',
-      render: (_, row) => row.round,
+      render: (_, row) => row.round ?? '—',
     },
     {
       title: t('sourcingDetail.negotiationHistory.col.time'),
@@ -1146,7 +1007,7 @@ export function BuyerSourcingEventDetailPage() {
             (a, b) =>
               new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
           )
-          .map((h, i) => ({ key: h.id, quote: q, h, round: i + 1 })),
+          .map((h) => ({ key: h.id, quote: q, h, round: h.roundNumber ?? null })),
       );
     })
     .sort(

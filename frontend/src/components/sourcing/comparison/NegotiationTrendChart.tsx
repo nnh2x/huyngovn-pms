@@ -5,36 +5,63 @@ import { useI18n } from '../../../i18n/LocaleProvider';
 import type {
   PriceTrend,
   PriceTrendPoint,
-  PriceTrendSeries,
 } from '../../../types/sourcing';
-import { formatDate, formatMoney } from '../../../utils/format';
+import { formatMoney } from '../../../utils/format';
 import {
-  annotateRounds,
+  buildSupplierModels,
   pointMetricValue,
-  pointsInRound,
+  supplierColor,
+  unionRounds,
   type PriceMetric,
 } from '../../../utils/negotiationTrend';
 
-const SERIES_COLORS = ['#1677ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
+const BUYER_OFFER_COLOR = '#fa8c16';
 
 type Props = {
   trend: PriceTrend | null;
   metric: PriceMetric;
   scale: 'linear' | 'log';
   supplierIds?: string[];
-  round: number | 'all';
   height?: number | string;
   compact?: boolean;
   getSupplierLabel: (supplierTenantId?: string | null) => string;
   onSeriesClick?: (quotationId: string) => void;
 };
 
+type ChartPoint = {
+  value: number | null;
+  kind: PriceTrendPoint['kind'];
+  round: number;
+  at: string;
+  note: string | null;
+  unitPrice: string;
+  shippingCost: string | null;
+  totalCost: string | null;
+  documentNumber: string;
+  supplierLabel: string;
+};
+
+const esc = (s: string) =>
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+/**
+ * Round-based price chart. The X axis is the backend-assigned
+ * negotiation round (0 = initial quote, 1..n = rounds), shared by
+ * every displayed supplier — never a global event index. Each
+ * supplier keeps its own actual-price line per panel; the buyer's
+ * offer is a separate dashed orange line. Missing rounds render as
+ * gaps (connectNulls off) instead of connecting across suppliers.
+ * Supplier identity is carried by tooltip/chips, not a long legend.
+ */
 export function NegotiationTrendChart({
   trend,
   metric,
   scale,
   supplierIds,
-  round,
   height = 380,
   compact = false,
   getSupplierLabel,
@@ -42,12 +69,32 @@ export function NegotiationTrendChart({
 }: Props) {
   const { t, locale } = useI18n();
 
+  const models = useMemo(() => {
+    const all = buildSupplierModels(trend?.series ?? []);
+    return supplierIds?.length
+      ? all.filter((m) => supplierIds.includes(m.quotationId))
+      : all;
+  }, [trend, supplierIds]);
+
+  const rounds = useMemo(() => unionRounds(models), [models]);
+
+  const seriesNameToQuotation = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of models) {
+      const label = `${m.series.documentNumber} · ${getSupplierLabel(m.series.supplierTenantId)}`;
+      map.set(label, m.quotationId);
+      map.set(`${label} · ${t('sourcingDetail.trend.target')}`, m.quotationId);
+    }
+    return map;
+  }, [models, getSupplierLabel, t]);
+
   const option = useMemo<EChartsOption>(() => {
-    const seriesList = (trend?.series ?? []).filter(
-      (s) => !supplierIds?.length || supplierIds.includes(s.quotationId),
-    );
     const qty = trend?.quantity != null ? Number(trend.quantity) : null;
-    const currency = seriesList[0]?.currency ?? 'VND';
+    const currency = models[0]?.series.currency ?? 'VND';
+    const isSplit = metric === 'split';
+    const panelMetrics: PriceMetric[] = isSplit
+      ? ['unit', 'shipping']
+      : [metric];
 
     const kindLabel = (kind: PriceTrendPoint['kind']) =>
       kind === 'quoted'
@@ -58,80 +105,55 @@ export function NegotiationTrendChart({
             ? t('sourcingDetail.trend.accepted')
             : t('sourcingDetail.trend.counter');
 
-    const annotatedBySeries = seriesList.map((s) => ({
-      series: s,
-      points: pointsInRound(annotateRounds(s.points), round),
-    }));
-    const allAts = [
-      ...new Set(annotatedBySeries.flatMap((x) => x.points.map((p) => p.at))),
-    ].sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-    const categories = allAts.map((_, i) => String(i + 1));
+    const roundLabel = (r: number) =>
+      r === 0 ? t('sourcingDetail.trend.roundInitial') : String(r);
 
-    const dataFor = (series: PriceTrendSeries, actual: boolean, panelMetric: PriceMetric) => {
-      const annotated = pointsInRound(annotateRounds(series.points), round);
-      let prevMetric: number | null = null;
-      let initialTotal: number | null = null;
-      const firstQuoted = annotated.find((p) => p.kind === 'quoted');
-      if (firstQuoted?.totalCost != null) {
-        initialTotal = Number(firstQuoted.totalCost);
-      }
-      return allAts.map((at) => {
-        const pt = annotated.find(
-          (p) =>
-            p.at === at && (actual ? p.kind !== 'target' : p.kind === 'target'),
-        );
-        if (!pt) return null;
-        const value = pointMetricValue(pt, qty, panelMetric);
-        const item = {
-          value,
-          symbol:
-            pt.kind === 'counter'
-              ? 'diamond'
-              : pt.kind === 'accepted'
-                ? 'pin'
-                : 'circle',
-          kind: pt.kind,
-          at: pt.at,
-          unitPrice: pt.unitPrice,
-          totalCost: pt.totalCost ?? null,
-          shippingCost: pt.shippingCost ?? null,
-          itemAmount:
-            pt.unitPrice != null && qty != null
-              ? Number(pt.unitPrice) * qty
-              : null,
-          effectiveUnit:
-            pt.totalCost != null && qty
-              ? Number(pt.totalCost) / qty
-              : null,
-          prevValue: prevMetric,
-          initialTotal,
-          documentNumber: series.documentNumber,
-          supplierLabel: getSupplierLabel(series.supplierTenantId),
-        };
-        if (actual) prevMetric = value;
-        return item;
-      });
-    };
+    const toChartPoint = (
+      point: PriceTrendPoint,
+      panelMetric: PriceMetric,
+      documentNumber: string,
+      supplierLabel: string,
+    ): ChartPoint => ({
+      value: pointMetricValue(point, qty, panelMetric),
+      kind: point.kind,
+      round: point.roundNumber ?? -1,
+      at: point.at,
+      note: point.note ?? null,
+      unitPrice: point.unitPrice,
+      shippingCost: point.shippingCost ?? null,
+      totalCost: point.totalCost ?? null,
+      documentNumber,
+      supplierLabel,
+    });
 
     const echartsSeries: EChartsOption['series'] = [];
-    const legendNames: string[] = [];
-    const isSplit = metric === 'split';
-    const panelMetrics: PriceMetric[] = isSplit ? ['unit', 'shipping'] : [metric];
-    annotatedBySeries.forEach(({ series }, si) => {
-      const color = SERIES_COLORS[si % SERIES_COLORS.length];
-      const name = `${series.documentNumber} · ${getSupplierLabel(series.supplierTenantId)}`;
-      legendNames.push(name);
+    models.forEach((model, si) => {
+      const color = supplierColor(si);
+      const label = getSupplierLabel(model.series.supplierTenantId);
+      const name = `${model.series.documentNumber} · ${label}`;
       panelMetrics.forEach((panelMetric, pi) => {
+        const actualData: (ChartPoint | null)[] = rounds.map((r) => {
+          const point = model.byRound.get(r)?.supplierPrice;
+          return point
+            ? toChartPoint(point, panelMetric, model.series.documentNumber, label)
+            : null;
+        });
+        const buyerData: (ChartPoint | null)[] = rounds.map((r) => {
+          const point = model.byRound.get(r)?.buyerOffer;
+          return point
+            ? toChartPoint(point, panelMetric, model.series.documentNumber, label)
+            : null;
+        });
         echartsSeries.push({
           name,
           type: 'line',
           xAxisIndex: pi,
           yAxisIndex: pi,
-          data: dataFor(series, true, panelMetric),
+          data: actualData,
           symbol: 'circle',
           symbolSize: 9,
           showSymbol: true,
-          connectNulls: true,
+          connectNulls: false,
           lineStyle: { width: 2, color },
           itemStyle: { color },
           emphasis: { focus: 'series' },
@@ -141,20 +163,58 @@ export function NegotiationTrendChart({
           type: 'line',
           xAxisIndex: pi,
           yAxisIndex: pi,
-          data: dataFor(series, false, panelMetric),
+          data: buyerData,
           symbol: 'circle',
-          symbolSize: 9,
+          symbolSize: 8,
           showSymbol: true,
-          connectNulls: true,
-          lineStyle: { color: '#fa8c16', type: 'dashed', width: 1.5 },
+          connectNulls: false,
+          lineStyle: { color: BUYER_OFFER_COLOR, type: 'dashed', width: 1.5 },
           itemStyle: {
             color: 'transparent',
-            borderColor: '#fa8c16',
+            borderColor: BUYER_OFFER_COLOR,
             borderWidth: 2,
           },
           emphasis: { focus: 'series' },
         });
       });
+    });
+
+    // Per-point markers so accepted vs counter vs quoted stay
+    // distinguishable even within the same supplier-colored line.
+    echartsSeries.forEach((s) => {
+      const data = s.data as (ChartPoint | null)[];
+      const isBuyer = String(s.name ?? '').includes(
+        t('sourcingDetail.trend.target'),
+      );
+      if (isBuyer) return;
+      s.data = data.map((d) => {
+        if (!d || d.kind === 'quoted') return d;
+        return d.kind === 'accepted'
+          ? {
+              ...d,
+              symbol: 'circle',
+              symbolSize: 13,
+              itemStyle: {
+                color: (
+                  s as { itemStyle?: { color?: string } }
+                ).itemStyle?.color,
+                borderColor: '#fff',
+                borderWidth: 2.5,
+              },
+            }
+          : {
+              ...d,
+              symbol: 'diamond',
+              symbolSize: 11,
+            };
+      });
+    });
+
+    const moneyFmt = new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      maximumFractionDigits: 1,
     });
 
     return {
@@ -163,48 +223,40 @@ export function NegotiationTrendChart({
         ? [
             {
               text: t('sourcingDetail.supplierQuotes.groupItemPrice'),
-              left: 110,
-              top: 24,
+              left: 8,
+              top: 2,
               textStyle: { fontSize: 12, fontWeight: 600 },
             },
             {
               text: t('sourcingDetail.supplierQuotes.groupShippingCost'),
-              left: 110,
-              top: '49.5%',
+              left: 8,
+              top: '49%',
               textStyle: { fontSize: 12, fontWeight: 600 },
             },
           ]
         : undefined,
-      legend: compact
-        ? undefined
-        : {
-            data: legendNames,
-            top: 0,
-            left: 0,
-            textStyle: { fontSize: 12 },
-          },
       grid: isSplit
         ? [
             {
               left: 8,
               right: 16,
-              top: compact ? 36 : 64,
-              height: '34%',
+              top: compact ? 26 : 32,
+              height: '40%',
               containLabel: true,
             },
             {
               left: 8,
               right: 16,
               top: '54%',
-              bottom: compact ? 8 : 64,
+              bottom: compact ? 8 : 44,
               containLabel: true,
             },
           ]
         : {
             left: 8,
             right: 16,
-            top: compact ? 12 : 36,
-            bottom: compact ? 8 : 52,
+            top: compact ? 12 : 24,
+            bottom: compact ? 8 : 36,
             containLabel: true,
           },
       tooltip: {
@@ -214,175 +266,99 @@ export function NegotiationTrendChart({
           const list = params as Array<{
             seriesName: string;
             color: string;
-            data: {
-              at?: string;
-              kind?: string;
-              unitPrice?: string;
-              totalCost?: string | null;
-              shippingCost?: string | null;
-              itemAmount?: number | null;
-              effectiveUnit?: number | null;
-              prevValue?: number | null;
-              initialTotal?: number | null;
-              documentNumber?: string;
-              supplierLabel?: string;
-              value?: number | null;
-            };
+            axisValue?: string;
+            data: ChartPoint | null;
           }>;
-          if (!list.length) return '';
-          const at = list[0]?.data?.at ? formatDate(list[0].data.at, locale, true) : '';
-          const rows = list
-            .filter((p) => p.data && p.data.value != null)
+          const withData = list.filter((p) => p.data && p.data.value != null);
+          const first = withData[0]?.data;
+          if (!first) return '';
+          const round = first.round;
+          const header = `${t('sourcingDetail.trend.roundAxis')} ${
+            round === 0 ? t('sourcingDetail.trend.roundInitial') : round
+          }`;
+          const money = (v: number | string | null | undefined) =>
+            v == null ? '—' : formatMoney(v, currency, locale);
+          const shown = withData.slice(0, 10);
+          const rows = shown
             .map((p) => {
-              const d = p.data;
-              const money = (v: number | string | null | undefined) =>
-                v == null ? '—' : formatMoney(v, currency, locale);
-              const kindText = d.kind
-                ? kindLabel(d.kind as PriceTrendPoint['kind'])
-                : '';
-              const diff =
-                d.prevValue != null && d.value != null
-                  ? d.value - d.prevValue
-                  : null;
-              const savingPct =
-                d.initialTotal && d.totalCost != null
-                  ? ((d.initialTotal - Number(d.totalCost)) /
-                      d.initialTotal) *
-                    100
-                  : null;
+              const d = p.data as ChartPoint;
               return `<div style="margin:2px 0">
                 <span style="color:${p.color}">●</span>
-                <b>${d.documentNumber ?? p.seriesName}</b> · ${d.supplierLabel ?? ''} (${kindText})<br/>
-                ${t('sourcingDetail.trend.modeUnit')}: ${money(d.unitPrice)} ·
-                ${t('sourcingDetail.trend.modeTotal')}: ${money(d.totalCost)} ·
-                ${t('sourcingDetail.supplierQuotes.deliveryFeePrice')}: ${money(d.shippingCost)}
+                <b>${esc(d.documentNumber)}</b> · ${esc(d.supplierLabel)} (${esc(kindLabel(d.kind))})<br/>
+                ${esc(t('sourcingDetail.trend.modeUnit'))}: ${money(d.unitPrice)} ·
+                ${esc(t('sourcingDetail.trend.modeTotal'))}: ${money(d.totalCost)} ·
+                ${esc(t('sourcingDetail.supplierQuotes.deliveryFeePrice'))}: ${money(d.shippingCost)}
                 ${
-                  diff != null
-                    ? `<br/>Δ ${diff > 0 ? '+' : ''}${money(diff)}${savingPct != null ? ` · ${t('sourcingDetail.negotiationCountered') === kindText ? '' : ''}${savingPct.toFixed(1)}%` : ''}`
+                  d.note
+                    ? `<br/><i>${esc(d.note)}</i>`
                     : ''
                 }
               </div>`;
             })
             .join('');
-          return `<div style="font-size:12px"><b>${at}</b>${rows}</div>`;
+          const more =
+            withData.length > shown.length
+              ? `<div>+${withData.length - shown.length}…</div>`
+              : '';
+          return `<div style="font-size:12px"><b>${esc(header)}</b>${rows}${more}</div>`;
         },
       },
-      xAxis: isSplit
-        ? [
-            {
-              type: 'category',
-              gridIndex: 0,
-              data: categories,
-              boundaryGap: false,
-              axisTick: { show: false },
-              axisLabel: { show: false },
-            },
-            {
-              type: 'category',
-              gridIndex: 1,
-              data: categories,
-              boundaryGap: false,
-              name: t('sourcingDetail.trend.roundAxis'),
-              nameLocation: 'middle',
-              nameGap: 28,
-              axisTick: { show: false },
-              axisLabel: { fontSize: 12 },
-            },
-          ]
-        : {
-            type: 'category',
-            data: categories,
-            boundaryGap: false,
-            name: t('sourcingDetail.trend.roundAxis'),
-            nameLocation: 'middle',
-            nameGap: 28,
-            axisTick: { show: false },
-            axisLabel: { fontSize: 12 },
-          },
-      yAxis: isSplit
-        ? [
-            {
-              type: 'value',
-              gridIndex: 0,
-              scale: scale === 'log' ? 'log' : 'linear',
-              axisLabel: {
-                fontSize: 12,
-                formatter: (v: number) =>
-                  new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-                    style: 'currency',
-                    currency,
-                    notation: 'compact',
-                    maximumFractionDigits: 1,
-                  }).format(v),
+      xAxis: [
+        ...(isSplit
+          ? [
+              {
+                type: 'category' as const,
+                gridIndex: 0,
+                data: rounds.map(roundLabel),
+                boundaryGap: false,
+                axisTick: { show: false },
+                axisLabel: { show: false },
               },
-              splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
-            },
-            {
-              type: 'value',
-              gridIndex: 1,
-              scale: scale === 'log' ? 'log' : 'linear',
-              axisLabel: {
-                fontSize: 12,
-                formatter: (v: number) =>
-                  new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-                    style: 'currency',
-                    currency,
-                    notation: 'compact',
-                    maximumFractionDigits: 1,
-                  }).format(v),
-              },
-              splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
-            },
-          ]
-        : {
-        type: 'value',
-        scale: scale === 'log' ? 'log' : 'linear',
+            ]
+          : []),
+        {
+          type: 'category' as const,
+          gridIndex: isSplit ? 1 : 0,
+          data: rounds.map(roundLabel),
+          boundaryGap: false,
+          name: t('sourcingDetail.trend.roundAxis'),
+          nameLocation: 'middle',
+          nameGap: 26,
+          axisTick: { show: false },
+          axisLabel: { fontSize: 12 },
+        },
+      ],
+      yAxis: (isSplit ? [0, 1] : [0]).map((gridIndex) => ({
+        type: 'value' as const,
+        gridIndex,
+        scale: scale === 'log' ? ('log' as const) : ('linear' as const),
         axisLabel: {
           fontSize: 12,
-          formatter: (v: number) =>
-            new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-              style: 'currency',
-              currency,
-              notation: 'compact',
-              maximumFractionDigits: 1,
-            }).format(v),
+          formatter: (v: number) => moneyFmt.format(v),
         },
         splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
-      },
-      dataZoom: compact
-        ? undefined
-        : [
-            {
-              type: 'inside',
-              start: 0,
-              end: 100,
-              xAxisIndex: isSplit ? [0, 1] : 0,
-            },
-            {
-              type: 'slider',
-              start: 0,
-              end: 100,
-              height: 22,
-              bottom: 4,
-              xAxisIndex: isSplit ? [0, 1] : 0,
-            },
-          ],
+      })),
+      dataZoom:
+        compact || rounds.length <= 20
+          ? undefined
+          : [
+              {
+                type: 'inside' as const,
+                start: 0,
+                end: 100,
+                xAxisIndex: isSplit ? ([0, 1] as number[]) : 0,
+              },
+            ],
       series: echartsSeries,
     } as unknown as EChartsOption;
-  }, [trend, metric, scale, supplierIds, round, compact, getSupplierLabel, locale, t]);
+  }, [models, rounds, trend, metric, scale, compact, locale, t, getSupplierLabel]);
 
-  if (!trend?.series.length) return null;
-
-  const nameByQuotation = new Map(
-    trend.series.map((s) => [
-      `${s.documentNumber} · ${getSupplierLabel(s.supplierTenantId)}`,
-      s.quotationId,
-    ]),
-  );
+  if (!rounds.length) return null;
 
   return (
     <ReactECharts
-      key={`${metric}-${scale}-${round}-${supplierIds?.join(',') ?? 'all'}`}
+      key={`${metric}-${scale}-${supplierIds?.join(',') ?? 'all'}`
+      }
       notMerge
       option={option}
       style={{ height, width: '100%' }}
@@ -392,7 +368,7 @@ export function NegotiationTrendChart({
           ? {
               click: (params: { seriesName?: string }) => {
                 const qid = params.seriesName
-                  ? nameByQuotation.get(params.seriesName)
+                  ? seriesNameToQuotation.get(params.seriesName)
                   : undefined;
                 if (qid) onSeriesClick(qid);
               },

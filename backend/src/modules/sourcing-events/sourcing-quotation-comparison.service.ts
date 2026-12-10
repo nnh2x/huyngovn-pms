@@ -23,8 +23,11 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import {
   allSameCurrency,
   lowestLineTotalQuotationId,
+  negotiationRoundsInOrder,
   rankByTotalAmountAsc,
+  roundForSubmission,
   type ComparisonLineCell,
+  type TrendNegotiationRef,
 } from './quotation-comparison';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
 
@@ -224,28 +227,101 @@ export class SourcingQuotationComparisonService {
       list.push(fee);
       respFeesByResponse.set(fee.responseId, list);
     }
-    const sumFees = (fees: { amount: string | null }[]): number =>
-      fees.reduce(
-        (sum, f) => sum + (f.amount != null ? Number(f.amount) : 0),
-        0,
+    // Shipping scope for every trend point: this event line's
+    // delivery fees across ALL delivery points of the line, each
+    // point counted once. A point's fee for a delivery location is
+    // reconstructed per location: the supplier's fee after the
+    // latest response affecting that location at that time (accepted
+    // target or counter), else the fee snapshot captured when the
+    // negotiation was created, else (before any negotiation touched
+    // the location) that first snapshot / the current fee. Target
+    // and response points override the negotiated locations with
+    // their target/counter amounts. This keeps one consistent scope
+    // for quoted, target, accepted and counter points alike.
+    const negFeeAt = (negotiationId: string, locationId: string) =>
+      (negFeesByNegotiation.get(negotiationId) ?? []).find(
+        (f) => f.deliveryLocationId === locationId,
       );
-    const feesAtVersion = (quoteId: string, submittedAt: Date): number => {
-      const nextNeg = negotiations.find(
+    const responseFeeForLocation = (
+      negotiationId: string,
+      locationId: string,
+    ): number | null => {
+      const resp = responseByNegotiation.get(negotiationId);
+      if (!resp) return null;
+      if (resp.acceptedTarget) {
+        const target = negFeeAt(negotiationId, locationId)?.targetFeeAmount;
+        return target != null ? Number(target) : null;
+      }
+      const respFee = (respFeesByResponse.get(resp.id) ?? []).find(
+        (f) => f.deliveryLocationId === locationId,
+      );
+      const value =
+        respFee?.counterFeeAmount ??
+        respFee?.targetFeeAmount ??
+        negFeeAt(negotiationId, locationId)?.currentFeeAmount ??
+        null;
+      return value != null ? Number(value) : null;
+    };
+    const feeForLocationAt = (
+      quoteId: string,
+      locationId: string,
+      at: Date,
+    ): number => {
+      const latestRow = (currentFeesByQuote.get(quoteId) ?? []).find(
+        (f) => f.deliveryLocationId === locationId,
+      );
+      const latestNum =
+        latestRow?.feeAmount != null ? Number(latestRow.feeAmount) : 0;
+      const affecting = negotiations.filter(
         (n) =>
           n.supplierQuotationId === quoteId &&
-          new Date(n.createdAt).getTime() >= new Date(submittedAt).getTime(),
+          negFeeAt(n.id, locationId) != null,
       );
-      if (nextNeg) {
-        const rows = negFeesByNegotiation.get(nextNeg.id) ?? [];
-        if (rows.length) {
-          return sumFees(rows.map((f) => ({ amount: f.currentFeeAmount })));
+      const atTime = new Date(at).getTime();
+      for (let i = affecting.length - 1; i >= 0; i -= 1) {
+        const resp = responseByNegotiation.get(affecting[i].id);
+        if (resp && new Date(resp.createdAt).getTime() <= atTime) {
+          return (
+            responseFeeForLocation(affecting[i].id, locationId) ?? latestNum
+          );
         }
       }
-      return sumFees(
-        (currentFeesByQuote.get(quoteId) ?? []).map((f) => ({
-          amount: f.feeAmount,
-        })),
-      );
+      for (let i = affecting.length - 1; i >= 0; i -= 1) {
+        if (new Date(affecting[i].createdAt).getTime() <= atTime) {
+          const current = negFeeAt(
+            affecting[i].id,
+            locationId,
+          )?.currentFeeAmount;
+          return current != null ? Number(current) : latestNum;
+        }
+      }
+      const firstCurrent =
+        affecting[0] != null
+          ? negFeeAt(affecting[0].id, locationId)?.currentFeeAmount
+          : null;
+      return firstCurrent != null ? Number(firstCurrent) : latestNum;
+    };
+    const shippingAt = (
+      quoteId: string,
+      at: Date,
+      overrides?: Map<string, number>,
+    ): number => {
+      const locations = new Set<string>();
+      for (const f of currentFeesByQuote.get(quoteId) ?? []) {
+        locations.add(f.deliveryLocationId);
+      }
+      for (const neg of negotiations) {
+        if (neg.supplierQuotationId !== quoteId) continue;
+        for (const f of negFeesByNegotiation.get(neg.id) ?? []) {
+          locations.add(f.deliveryLocationId);
+        }
+      }
+      for (const loc of overrides?.keys() ?? []) locations.add(loc);
+      let sum = 0;
+      for (const loc of locations) {
+        sum += overrides?.get(loc) ?? feeForLocationAt(quoteId, loc, at);
+      }
+      return sum;
     };
     const totalFor = (
       unitPrice: string,
@@ -258,19 +334,45 @@ export class SourcingQuotationComparisonService {
       const points: {
         at: Date;
         kind: 'quoted' | 'target' | 'accepted' | 'counter';
+        roundNumber: number | null;
+        negotiationId: string | null;
+        responseId: string | null;
+        note: string | null;
         unitPrice: string;
         shippingCost: string;
         totalCost: string;
         versionNumber?: number;
       }[] = [];
+      const quoteNegotiations = negotiations.filter(
+        (n) => n.supplierQuotationId === quote.id,
+      );
+      const roundByNegotiation = negotiationRoundsInOrder(quoteNegotiations);
+      const negRefs: TrendNegotiationRef[] = quoteNegotiations.map((n) => ({
+        id: n.id,
+        createdAt: n.createdAt,
+        responseCreatedAt: responseByNegotiation.get(n.id)?.createdAt ?? null,
+      }));
+      let submissionIndex = 0;
       for (const version of versions) {
         if (version.supplierQuotationId !== quote.id) continue;
         const vl = versionLineByVersion.get(version.id);
         if (!vl) continue;
-        const versionFees = feesAtVersion(quote.id, version.submittedAt);
+        const versionFees = shippingAt(quote.id, version.submittedAt);
+        const assigned = roundForSubmission(
+          negRefs,
+          version.submittedAt,
+          submissionIndex === 0,
+        );
+        submissionIndex += 1;
         points.push({
           at: version.submittedAt,
           kind: 'quoted',
+          roundNumber: assigned.roundNumber,
+          negotiationId: assigned.negotiationId,
+          responseId: assigned.negotiationId
+            ? (responseByNegotiation.get(assigned.negotiationId)?.id ?? null)
+            : null,
+          note: null,
           unitPrice: asMoney(vl.unitPrice),
           shippingCost: asMoney(versionFees),
           totalCost: totalFor(vl.unitPrice, lineQuantity, versionFees),
@@ -280,14 +382,24 @@ export class SourcingQuotationComparisonService {
       for (const neg of negotiations) {
         if (neg.supplierQuotationId !== quote.id) continue;
         if (neg.targetUnitPrice != null) {
-          const targetFees = sumFees(
-            (negFeesByNegotiation.get(neg.id) ?? []).map((f) => ({
-              amount: f.targetFeeAmount,
-            })),
+          const targetOverrides = new Map<string, number>(
+            (negFeesByNegotiation.get(neg.id) ?? []).map((f) => [
+              f.deliveryLocationId,
+              Number(f.targetFeeAmount),
+            ]),
+          );
+          const targetFees = shippingAt(
+            quote.id,
+            neg.createdAt,
+            targetOverrides,
           );
           points.push({
             at: neg.createdAt,
             kind: 'target',
+            roundNumber: roundByNegotiation.get(neg.id) ?? null,
+            negotiationId: neg.id,
+            responseId: null,
+            note: neg.note ?? null,
             unitPrice: asMoney(neg.targetUnitPrice),
             shippingCost: asMoney(targetFees),
             totalCost: totalFor(neg.targetUnitPrice, lineQuantity, targetFees),
@@ -311,30 +423,43 @@ export class SourcingQuotationComparisonService {
               resp.counterUnitPrice != null ||
               respFees.some((f) => f.counterFeeAmount != null))
           ) {
-            const negFees = negFeesByNegotiation.get(neg.id) ?? [];
-            const feeTotal = resp.acceptedTarget
-              ? sumFees(negFees.map((f) => ({ amount: f.targetFeeAmount })))
-              : respFees.length
-                ? sumFees(
-                    respFees.map((f) => ({
-                      amount:
-                        f.counterFeeAmount ??
-                        f.targetFeeAmount ??
-                        negFees.find(
-                          (nf) =>
-                            nf.deliveryLocationId === f.deliveryLocationId,
-                        )?.currentFeeAmount ??
-                        null,
-                    })),
-                  )
-                : sumFees(
-                    (currentFeesByQuote.get(quote.id) ?? []).map((f) => ({
-                      amount: f.feeAmount,
-                    })),
-                  );
+            const responseOverrides = new Map<string, number>();
+            for (const f of negFeesByNegotiation.get(neg.id) ?? []) {
+              if (resp.acceptedTarget) {
+                responseOverrides.set(
+                  f.deliveryLocationId,
+                  Number(f.targetFeeAmount),
+                );
+              }
+            }
+            if (!resp.acceptedTarget) {
+              for (const f of respFees) {
+                const value =
+                  f.counterFeeAmount ??
+                  f.targetFeeAmount ??
+                  negFeesByNegotiation
+                    .get(neg.id)
+                    ?.find(
+                      (nf) => nf.deliveryLocationId === f.deliveryLocationId,
+                    )?.currentFeeAmount ??
+                  null;
+                if (value != null) {
+                  responseOverrides.set(f.deliveryLocationId, Number(value));
+                }
+              }
+            }
+            const feeTotal = shippingAt(
+              quote.id,
+              resp.createdAt,
+              responseOverrides,
+            );
             points.push({
               at: resp.createdAt,
               kind: resp.acceptedTarget ? 'accepted' : 'counter',
+              roundNumber: roundByNegotiation.get(neg.id) ?? null,
+              negotiationId: neg.id,
+              responseId: resp.id,
+              note: resp.note ?? null,
               unitPrice,
               shippingCost: asMoney(feeTotal),
               totalCost: totalFor(unitPrice, lineQuantity, feeTotal),
@@ -360,6 +485,12 @@ export class SourcingQuotationComparisonService {
       sourcingEventId: event.id,
       sourcingEventLineId: selected.id,
       quantity: lineQuantity,
+      // Scope of every point: Total Cost = unit price x demanded
+      // quantity of THIS event line + this line's delivery fees
+      // (all delivery points of the line, counted once). Fees of
+      // other event lines are never mixed into this line's total.
+      totalIncludesShipping:
+        currentFees.length > 0 || negotiationFeeRows.length > 0,
       quotationsOpenedAt: event.quotationsOpenedAt,
       series: series.filter((s) => s.points.length > 0),
     };

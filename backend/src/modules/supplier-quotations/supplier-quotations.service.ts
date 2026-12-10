@@ -564,30 +564,40 @@ export class SupplierQuotationsService
     for (const latest of latestNegotiationByLine.values()) {
       latest.supplierResponse = responseByNegotiation.get(latest.id) ?? null;
     }
-    const negotiationHistory = [...negotiationRows].reverse().map((neg) => ({
-      id: neg.id,
-      sourcingEventLineId: neg.sourcingEventLineId,
-      targetUnitPrice:
-        neg.targetUnitPrice != null ? asMoney(neg.targetUnitPrice) : null,
-      currentUnitPrice:
-        neg.currentUnitPrice != null ? asMoney(neg.currentUnitPrice) : null,
-      note: neg.note,
-      createdByUserId: neg.createdByUserId,
-      createdAt: neg.createdAt,
-      deliveryFeeTargets: (negFeesByNegotiation.get(neg.id) ?? []).map(
-        (fee) => ({
-          deliveryLocationId: fee.deliveryLocationId,
-          code: fee.deliveryLocationCode,
-          name: fee.deliveryLocationName,
-          address: fee.deliveryAddress ?? '',
-          quantity: String(fee.quantity),
-          currentFeeAmount:
-            fee.currentFeeAmount != null ? asMoney(fee.currentFeeAmount) : null,
-          targetFeeAmount: asMoney(fee.targetFeeAmount),
-        }),
-      ),
-      supplierResponse: responseByNegotiation.get(neg.id) ?? null,
-    }));
+    const historyAsc = [...negotiationRows].reverse();
+    const roundCounterByLine = new Map<string, number>();
+    const negotiationHistory = historyAsc.map((neg) => {
+      const roundNumber =
+        (roundCounterByLine.get(neg.sourcingEventLineId) ?? 0) + 1;
+      roundCounterByLine.set(neg.sourcingEventLineId, roundNumber);
+      return {
+        id: neg.id,
+        roundNumber,
+        sourcingEventLineId: neg.sourcingEventLineId,
+        targetUnitPrice:
+          neg.targetUnitPrice != null ? asMoney(neg.targetUnitPrice) : null,
+        currentUnitPrice:
+          neg.currentUnitPrice != null ? asMoney(neg.currentUnitPrice) : null,
+        note: neg.note,
+        createdByUserId: neg.createdByUserId,
+        createdAt: neg.createdAt,
+        deliveryFeeTargets: (negFeesByNegotiation.get(neg.id) ?? []).map(
+          (fee) => ({
+            deliveryLocationId: fee.deliveryLocationId,
+            code: fee.deliveryLocationCode,
+            name: fee.deliveryLocationName,
+            address: fee.deliveryAddress ?? '',
+            quantity: String(fee.quantity),
+            currentFeeAmount:
+              fee.currentFeeAmount != null
+                ? asMoney(fee.currentFeeAmount)
+                : null,
+            targetFeeAmount: asMoney(fee.targetFeeAmount),
+          }),
+        ),
+        supplierResponse: responseByNegotiation.get(neg.id) ?? null,
+      };
+    });
     const latestNegotiationAt = negotiationRows[0]?.createdAt ?? null;
     return {
       ...quote,

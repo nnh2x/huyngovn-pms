@@ -23,6 +23,8 @@ type Props = {
   lineId?: string | null;
   qty: number | null;
   itemLabel: string;
+  /** Backend round to highlight in the history (e.g. heatmap cell). */
+  focusRound?: number | null;
 };
 
 export function SupplierNegotiationDrawer({
@@ -33,15 +35,19 @@ export function SupplierNegotiationDrawer({
   lineId,
   qty,
   itemLabel,
+  focusRound,
 }: Props) {
   const { t, locale } = useI18n();
   const { getSupplierLabel } = useSupplierLookup();
 
   const history = useMemo(
     () =>
-      (quoteDetail?.negotiationHistory ?? []).filter(
-        (h) => !lineId || h.sourcingEventLineId === lineId,
-      ),
+      (quoteDetail?.negotiationHistory ?? [])
+        .filter((h) => !lineId || h.sourcingEventLineId === lineId)
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        ),
     [quoteDetail, lineId],
   );
 
@@ -144,7 +150,6 @@ export function SupplierNegotiationDrawer({
                   trend={singleSeriesTrend}
                   metric="unit"
                   scale="linear"
-                  round="all"
                   height={190}
                   compact
                   getSupplierLabel={getSupplierLabel}
@@ -158,7 +163,6 @@ export function SupplierNegotiationDrawer({
                   trend={singleSeriesTrend}
                   metric="shipping"
                   scale="linear"
-                  round="all"
                   height={190}
                   compact
                   getSupplierLabel={getSupplierLabel}
@@ -174,10 +178,28 @@ export function SupplierNegotiationDrawer({
             <Timeline
               style={{ marginTop: 12 }}
               items={history.map((h) => {
+                const isFocused =
+                  focusRound != null && h.roundNumber === focusRound;
                 return {
                   key: h.id,
                   children: (
-                    <div>
+                    <div
+                      style={
+                        isFocused
+                          ? {
+                              background:
+                                'var(--color-primary-bg, rgba(22, 119, 255, 0.08))',
+                              borderRadius: 6,
+                              padding: '6px 8px',
+                            }
+                          : undefined
+                      }
+                    >
+                      <Typography.Text strong style={{ fontSize: 12 }}>
+                        {h.roundNumber != null
+                          ? `${t('sourcingDetail.trend.roundAxis')} ${h.roundNumber} · `
+                          : ''}
+                      </Typography.Text>
                       <Typography.Text type="secondary">
                         {formatDate(h.createdAt, locale, true)}
                       </Typography.Text>

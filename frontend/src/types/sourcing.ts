@@ -122,6 +122,8 @@ export type NegotiationResponseInfo = {
  * portals, oldest first. */
 export type QuotationNegotiationHistoryEntry = {
   id: string;
+  /** Backend-assigned round within this quotation + event line (1..n). */
+  roundNumber?: number | null;
   sourcingEventLineId: string;
   targetUnitPrice: string | null;
   currentUnitPrice?: string | null;
@@ -259,6 +261,14 @@ export type QuotationComparison = {
 export type PriceTrendPoint = {
   at: string;
   kind: 'quoted' | 'target' | 'accepted' | 'counter';
+  /** Explicit negotiation round assigned by the backend
+   * (0 = initial quote, 1..n = negotiation rounds of this
+   * quotation + event line). Null/absent = the backend did not
+   * assign this point to a round; clients must not invent one. */
+  roundNumber?: number | null;
+  negotiationId?: string | null;
+  responseId?: string | null;
+  note?: string | null;
   unitPrice: string;
   shippingCost?: string;
   totalCost?: string;
@@ -279,6 +289,9 @@ export type PriceTrend = {
   sourcingEventId: string;
   sourcingEventLineId: string | null;
   quantity?: string | null;
+  /** True when each point's totalCost includes this event line's
+   * delivery fees (unit × demanded qty + line shipping, counted once). */
+  totalIncludesShipping?: boolean;
   quotationsOpenedAt: string | null;
   series: PriceTrendSeries[];
 };

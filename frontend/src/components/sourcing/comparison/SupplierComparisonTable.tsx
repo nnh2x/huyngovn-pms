@@ -13,7 +13,7 @@ type Props = {
   onOpen: (quotationId: string) => void;
 };
 
-const GREEN = '#389e0d';
+const GREEN = '#237804';
 const RED = '#cf1322';
 
 export function SupplierComparisonTable({
@@ -250,7 +250,12 @@ export function SupplierComparisonTable({
       sticky
       rowKey={(row) => row.series.quotationId}
       size="small"
-      pagination={false}
+      pagination={{
+        pageSize: 10,
+        showSizeChanger: true,
+        pageSizeOptions: ['10', '20', '50'],
+        simple: false,
+      }}
       columns={columns}
       dataSource={sorted}
       scroll={{ x: 'max-content' }}
