@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -14,11 +15,31 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+export class DeliveryAllocationInputDto {
+  @ApiProperty()
+  @IsUUID()
+  deliveryLocationId!: string;
+
+  @ApiProperty({ example: '10' })
+  @IsString()
+  @Matches(/^\d+$/)
+  quantity!: string;
+}
+
 export class PurchaseRequisitionLineInputDto {
   @ApiProperty({ example: 1 })
   @IsInt()
   @Min(1)
   lineNumber!: number;
+
+  @ApiPropertyOptional({
+    enum: ['goods', 'service', 'delivery'],
+    description:
+      'Line type. delivery = delivery charge line (quantity must be 1, excluded from sourcing/RFQ).',
+  })
+  @IsOptional()
+  @IsIn(['goods', 'service', 'delivery'])
+  lineType?: 'goods' | 'service' | 'delivery';
 
   @ApiProperty()
   @IsUUID()
@@ -34,6 +55,14 @@ export class PurchaseRequisitionLineInputDto {
   @IsString()
   @MaxLength(255)
   description?: string;
+
+  @ApiPropertyOptional({ type: [DeliveryAllocationInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => DeliveryAllocationInputDto)
+  deliveryAllocations?: DeliveryAllocationInputDto[];
 
   @ApiPropertyOptional()
   @IsOptional()

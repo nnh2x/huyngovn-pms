@@ -43,6 +43,7 @@ import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.en
 import { PrBudgetReservation } from './entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionAttachment } from './entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from './entities/purchase-requisition-line-delivery-allocation.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PoBudgetCommitment } from './entities/po-budget-commitment.entity';
 import { BudgetConsumption } from './entities/budget-consumption.entity';
@@ -99,14 +100,14 @@ export const AppDataSource = new DataSource({
   ...(databaseUrl
     ? { type: 'postgres' as const, url: databaseUrl, ssl }
     : {
-      type: 'postgres' as const,
-      host: process.env.DB_HOST ?? 'localhost',
-      port: Number(process.env.DB_PORT ?? 5432),
-      username: process.env.DB_USERNAME ?? 'postgres',
-      password: process.env.DB_PASSWORD ?? 'postgres',
-      database: process.env.DB_NAME ?? 'pms',
-      ssl,
-    }),
+        type: 'postgres' as const,
+        host: process.env.DB_HOST ?? 'localhost',
+        port: Number(process.env.DB_PORT ?? 5432),
+        username: process.env.DB_USERNAME ?? 'postgres',
+        password: process.env.DB_PASSWORD ?? 'postgres',
+        database: process.env.DB_NAME ?? 'pms',
+        ssl,
+      }),
   entities: [
     AppBootstrap,
     User,
@@ -152,6 +153,7 @@ export const AppDataSource = new DataSource({
     PurchaseRequisition,
     PurchaseRequisitionAttachment,
     PurchaseRequisitionLine,
+    PurchaseRequisitionLineDeliveryAllocation,
     PrBudgetReservation,
     PoBudgetCommitment,
     BudgetConsumption,

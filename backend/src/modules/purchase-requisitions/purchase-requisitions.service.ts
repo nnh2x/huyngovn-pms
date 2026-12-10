@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import {
   addMoney,
   asMoney,
@@ -40,6 +40,8 @@ import { ItemMaster } from '../../database/entities/item-master.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { User } from '../../database/entities/user.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { EmployeeOrgMembership } from '../../database/entities/employee-org-membership.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
@@ -138,6 +140,28 @@ export class PurchaseRequisitionsService {
       : {};
   }
 
+  /**
+   * Who may see every PR in the tenant: platform admins, plus employees
+   * whose profile job title marks them as CEO / Tổng giám đốc.
+   * Everyone else only sees PRs they requested (createdByUserId).
+   */
+  private async isPrivilegedPrViewer(user: RequestUser): Promise<boolean> {
+    if (user.role === 'platform_admin') return true;
+    if (!user.tenantId) return false;
+    const profile = await this.dataSource
+      .getRepository(EmployeeProfile)
+      .findOne({
+        where: { userId: user.sub, tenantId: user.tenantId },
+        select: ['jobTitle'],
+      });
+    const title = (profile?.jobTitle ?? '').toLowerCase();
+    return (
+      title.includes('ceo') ||
+      title.includes('tổng giám đốc') ||
+      title.includes('tong giam doc')
+    );
+  }
+
   private requireTenant(user: RequestUser): string {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
@@ -147,7 +171,7 @@ export class PurchaseRequisitionsService {
   async create(dto: CreatePurchaseRequisitionDto, user: RequestUser) {
     const tenantId = this.requireTenant(user);
     await this.assertFiscalPeriodOpen(dto.fiscalPeriodId, tenantId);
-    this.validateLineInputs(dto.lines);
+    await this.validateLineInputs(dto.lines, tenantId);
 
     // Requester defaults to the signed-in user; when explicitly given,
     // they must be a tenant user and — if they have a department
@@ -185,6 +209,15 @@ export class PurchaseRequisitionsService {
           'Delivery location not found or inactive',
         );
       }
+    }
+
+    if (
+      dto.requisitionType !== 'goods' &&
+      dto.lines.some((l) => l.deliveryAllocations?.length)
+    ) {
+      throw new BadRequestException(
+        'Delivery allocations apply only to goods requisitions',
+      );
     }
 
     const quotationCurrencies = [
@@ -241,9 +274,6 @@ export class PurchaseRequisitionsService {
         quotationCurrencies,
         quotationExchangeRates,
         baseCurrency: 'VND',
-        exchangeRate: '1',
-        exchangeRateDate: null,
-        exchangeRateSource: null,
         fiscalPeriodId: dto.fiscalPeriodId,
         submitIdempotencyKey: null,
         lineVersion: 1,
@@ -280,12 +310,33 @@ export class PurchaseRequisitionsService {
     query: ListPurchaseRequisitionsQueryDto,
     user: RequestUser,
   ): Promise<PaginatedResult<PurchaseRequisitionListItem>> {
-    const tenantId = this.requireTenant(user);
+    // Platform admins have no tenant in their token: they may either
+    // narrow the list to one tenant (?tenantId=...) or list across all
+    // tenants. Everyone else is locked to their token tenant.
+    let tenantId: string | null;
+    if (user.role === 'platform_admin') {
+      tenantId = query.tenantId ?? user.tenantId ?? null;
+      if (tenantId) assertTenantAccess(tenantId, user);
+    } else {
+      tenantId = this.requireTenant(user);
+      if (query.tenantId && query.tenantId !== tenantId) {
+        throw new ForbiddenException('Cross-tenant access denied');
+      }
+    }
     const { skip, take, page, limit } = paginationSkipTake(query);
 
-    const qb = this.prs
-      .createQueryBuilder('pr')
-      .where('pr.tenantId = :tenantId', { tenantId });
+    const qb = this.prs.createQueryBuilder('pr');
+    if (tenantId) {
+      qb.where('pr.tenantId = :tenantId', { tenantId });
+    }
+
+    // Visibility: regular buyers only see PRs they requested;
+    // platform admins and CEO-titled employees see the whole tenant.
+    if (!(await this.isPrivilegedPrViewer(user))) {
+      qb.andWhere('pr.createdByUserId = :currentUserId', {
+        currentUserId: user.sub,
+      });
+    }
 
     if (query.status) {
       qb.andWhere('pr.status = :status', { status: query.status });
@@ -367,8 +418,7 @@ export class PurchaseRequisitionsService {
       .innerJoin(
         ItemMaster,
         'item',
-        'item.id = line.itemMasterId AND item.tenantId = :tenantId',
-        { tenantId },
+        'item.id = line.itemMasterId AND item.tenantId = line.tenantId',
       )
       .select('line.purchaseRequisitionId', 'prId')
       .addSelect('line.itemMasterId', 'itemMasterId')
@@ -443,20 +493,36 @@ export class PurchaseRequisitionsService {
   }
 
   async get(id: string, user: RequestUser) {
-    const tenantId = this.requireTenant(user);
-    let pr = await this.prs.findOne({ where: { id, tenantId } });
+    // Platform admins carry no tenant in their token, so resolve the PR
+    // by id alone; tenant buyers stay scoped to their token tenant.
+    const tenantId =
+      user.role === 'platform_admin' && !user.tenantId
+        ? null
+        : this.requireTenant(user);
+    let pr = tenantId
+      ? await this.prs.findOne({ where: { id, tenantId } })
+      : await this.prs.findOne({ where: { id } });
     if (!pr) throw new NotFoundException('Purchase requisition not found');
     pr = await this.syncApprovalIfNeeded(pr, user);
-    const lines = await this.lines.find({
+    const lineRows = await this.lines.find({
       where: { purchaseRequisitionId: pr.id },
+      relations: { deliveryAllocations: true },
       order: { lineNumber: 'ASC' },
     });
+    const lines = lineRows.map((line) => ({
+      ...line,
+      deliveryAllocations:
+        line.deliveryAllocations?.map((a) => ({
+          deliveryLocationId: a.deliveryLocationId,
+          quantity: String(a.quantity),
+        })) ?? null,
+    }));
     const reservations = await this.reservations.find({
       where: { purchaseRequisitionId: pr.id, status: 'active' },
       order: { createdAt: 'ASC' },
     });
     const attachmentRows = await this.attachments.find({
-      where: { purchaseRequisitionId: pr.id, tenantId },
+      where: { purchaseRequisitionId: pr.id, tenantId: pr.tenantId },
       order: { createdAt: 'ASC' },
     });
     return { ...pr, lines, reservations, attachments: attachmentRows };
@@ -599,7 +665,7 @@ export class PurchaseRequisitionsService {
     user: RequestUser,
   ) {
     const tenantId = this.requireTenant(user);
-    this.validateLineInputs(dto.lines);
+    await this.validateLineInputs(dto.lines, tenantId);
 
     await this.dataSource.transaction(async (manager) => {
       const prRepo = manager.getRepository(PurchaseRequisition);
@@ -616,6 +682,14 @@ export class PurchaseRequisitionsService {
       }
       if (Number(pr.lineVersion) !== Number(dto.lineVersion)) {
         throw new ConflictException('Stale line version');
+      }
+      if (
+        pr.requisitionType !== 'goods' &&
+        dto.lines.some((l) => l.deliveryAllocations?.length)
+      ) {
+        throw new BadRequestException(
+          'Delivery allocations apply only to goods requisitions',
+        );
       }
 
       await manager
@@ -684,7 +758,10 @@ export class PurchaseRequisitionsService {
       if (pr.status !== 'draft') {
         throw new BadRequestException('Only draft PRs can be submitted');
       }
-      if (pr.expiresAt && pr.expiresAt < new Date().toISOString().slice(0, 10)) {
+      if (
+        pr.expiresAt &&
+        pr.expiresAt < new Date().toISOString().slice(0, 10)
+      ) {
         throw new BadRequestException('Purchase requisition has expired');
       }
 
@@ -701,9 +778,23 @@ export class PurchaseRequisitionsService {
       const { baseCurrency, rate, rateDate, rateSource } =
         await this.resolvePrRate(pr.currency, tenantId);
       pr.baseCurrency = baseCurrency;
-      pr.exchangeRate = rate;
-      pr.exchangeRateDate = rateDate;
-      pr.exchangeRateSource = rateSource;
+      // Single budget exchange-rate fields were removed: the resolved
+      // primary rate now lives in the quotation snapshot list (first
+      // entry = primary currency), refreshed at submit time.
+      const snapshot = pr.quotationExchangeRates ?? [];
+      const primaryIndex = snapshot.findIndex(
+        (e) => e.currency === pr.currency,
+      );
+      const primaryEntry = {
+        currency: pr.currency,
+        baseCurrency,
+        rate,
+        rateDate,
+        source: rateSource,
+      };
+      if (primaryIndex >= 0) snapshot[primaryIndex] = primaryEntry;
+      else snapshot.unshift(primaryEntry);
+      pr.quotationExchangeRates = snapshot;
       const deltas = this.reserveDeltasFromLines(lineRows, rate);
       await this.applyReserveDeltas(
         manager,
@@ -713,7 +804,13 @@ export class PurchaseRequisitionsService {
         `pr:${pr.id}:submit:${dto.idempotencyKey ?? pr.lineVersion}`,
         pr.id,
       );
-      await this.createActiveReservations(manager, pr, lineRows, tenantId, rate);
+      await this.createActiveReservations(
+        manager,
+        pr,
+        lineRows,
+        tenantId,
+        rate,
+      );
 
       pr.status = 'pending_approval';
       pr.submitIdempotencyKey = dto.idempotencyKey ?? null;
@@ -886,7 +983,10 @@ export class PurchaseRequisitionsService {
     const byAccount = new Map<string, string>();
     for (const line of lineRows) {
       const prev = byAccount.get(line.budgetAccountId) ?? '0.00';
-      byAccount.set(line.budgetAccountId, addMoney(prev, this.convertToBase(line.amount, rate)));
+      byAccount.set(
+        line.budgetAccountId,
+        addMoney(prev, this.convertToBase(line.amount, rate)),
+      );
     }
     return [...byAccount.entries()].map(([budgetAccountId, delta]) => ({
       budgetAccountId,
@@ -1045,12 +1145,16 @@ export class PurchaseRequisitionsService {
     inputs: LineInput[],
   ): Promise<void> {
     const lineRepo = manager.getRepository(PurchaseRequisitionLine);
+    const allocationRepo = manager.getRepository(
+      PurchaseRequisitionLineDeliveryAllocation,
+    );
     for (const input of inputs) {
-      await lineRepo.save(
+      const savedLine = await lineRepo.save(
         lineRepo.create({
           tenantId,
           purchaseRequisitionId: pr.id,
           lineNumber: input.lineNumber,
+          lineType: input.lineType ?? 'goods',
           budgetAccountId: input.budgetAccountId,
           itemMasterId: input.itemMasterId ?? null,
           quantity: input.quantity ?? null,
@@ -1062,16 +1166,82 @@ export class PurchaseRequisitionsService {
           description: input.description?.trim() ?? null,
         }),
       );
+      if (input.deliveryAllocations?.length) {
+        await allocationRepo.save(
+          input.deliveryAllocations.map((a) =>
+            allocationRepo.create({
+              tenantId,
+              purchaseRequisitionLineId: savedLine.id,
+              deliveryLocationId: a.deliveryLocationId,
+              quantity: a.quantity,
+            }),
+          ),
+        );
+      }
     }
   }
 
-  private validateLineInputs(lines: LineInput[]): void {
+  private async validateLineInputs(
+    lines: LineInput[],
+    tenantId?: string,
+  ): Promise<void> {
+    if (lines.filter((l) => l.lineType === 'delivery').length > 1) {
+      throw new BadRequestException(
+        'Only one delivery charge line is allowed per purchase requisition',
+      );
+    }
     const seen = new Set<number>();
     for (const line of lines) {
       if (seen.has(line.lineNumber)) {
         throw new BadRequestException('Duplicate line number');
       }
       seen.add(line.lineNumber);
+      if (line.lineType === 'delivery') {
+        const qty = Number(line.quantity ?? '1');
+        if (!Number.isFinite(qty) || qty !== 1) {
+          throw new BadRequestException(
+            'Delivery charge line quantity must be 1',
+          );
+        }
+        if (line.deliveryAllocations?.length) {
+          throw new BadRequestException(
+            'Delivery charge line cannot have delivery allocations',
+          );
+        }
+      }
+      if (line.deliveryAllocations?.length) {
+        const locationIds = line.deliveryAllocations.map(
+          (a) => a.deliveryLocationId,
+        );
+        if (new Set(locationIds).size !== locationIds.length) {
+          throw new BadRequestException(
+            'A delivery location can appear only once per line',
+          );
+        }
+        const allocatedTotal = line.deliveryAllocations.reduce(
+          (sum, a) => sum + Number(a.quantity),
+          0,
+        );
+        const lineQty = Number(line.quantity ?? '1');
+        if (!Number.isFinite(allocatedTotal) || allocatedTotal !== lineQty) {
+          throw new BadRequestException(
+            'Delivery allocation quantities must equal the line quantity',
+          );
+        }
+        if (tenantId) {
+          const locations = await this.dataSource
+            .getRepository(DeliveryLocation)
+            .find({
+              where: { id: In(locationIds), tenantId, status: 'active' },
+              select: ['id'],
+            });
+          if (locations.length !== locationIds.length) {
+            throw new BadRequestException(
+              'Delivery location not found or inactive',
+            );
+          }
+        }
+      }
       const amount = resolveLineAmount(line);
       if (!isPositiveMoney(amount)) {
         throw new BadRequestException('Line amount must be positive');
@@ -1092,7 +1262,12 @@ export class PurchaseRequisitionsService {
     user: RequestUser,
     submitKey: string,
   ): Promise<void> {
-    const total = sumLineAmounts(lineRows.map((line) => this.convertToBase(line.amount, pr.exchangeRate)));
+    const primaryRate =
+      pr.quotationExchangeRates?.find((e) => e.currency === pr.currency)
+        ?.rate ?? '1';
+    const total = sumLineAmounts(
+      lineRows.map((line) => this.convertToBase(line.amount, primaryRate)),
+    );
     const ctx = await this.resolveApprovalContext(pr, lineRows, pr.tenantId);
     const payload: CreateApprovalInstanceDto = {
       documentType: 'purchase_requisition',
@@ -1112,19 +1287,46 @@ export class PurchaseRequisitionsService {
   }
 
   private async resolvePrRate(currencyCode: string, tenantId: string) {
-    const config = await this.procurementConfigs.findOne({ where: { tenantId } });
-    const baseCurrency = config?.settings?.defaultCurrency?.toUpperCase() ?? 'VND';
-    if (currencyCode === baseCurrency) return { baseCurrency, rate: '1', rateDate: new Date().toISOString().slice(0, 10), rateSource: 'same_currency' };
+    const config = await this.procurementConfigs.findOne({
+      where: { tenantId },
+    });
+    const baseCurrency =
+      config?.settings?.defaultCurrency?.toUpperCase() ?? 'VND';
+    if (currencyCode === baseCurrency)
+      return {
+        baseCurrency,
+        rate: '1',
+        rateDate: new Date().toISOString().slice(0, 10),
+        rateSource: 'same_currency',
+      };
     const [source, base] = await Promise.all([
-      this.currencies.findOne({ where: { tenantId, code: currencyCode, status: 'active' } }),
-      this.currencies.findOne({ where: { tenantId, code: baseCurrency, status: 'active' } }),
+      this.currencies.findOne({
+        where: { tenantId, code: currencyCode, status: 'active' },
+      }),
+      this.currencies.findOne({
+        where: { tenantId, code: baseCurrency, status: 'active' },
+      }),
     ]);
-    if (!source || !base) throw new BadRequestException('Select an active tenant currency');
-    const row = await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: source.id, toCurrencyId: base.id } })
-      ?? await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: base.id, toCurrencyId: source.id } });
-    if (!row) throw new BadRequestException(`No exchange rate available for ${currencyCode} to ${baseCurrency}`);
+    if (!source || !base)
+      throw new BadRequestException('Select an active tenant currency');
+    const row =
+      (await this.currencyRates.findOne({
+        where: { tenantId, fromCurrencyId: source.id, toCurrencyId: base.id },
+      })) ??
+      (await this.currencyRates.findOne({
+        where: { tenantId, fromCurrencyId: base.id, toCurrencyId: source.id },
+      }));
+    if (!row)
+      throw new BadRequestException(
+        `No exchange rate available for ${currencyCode} to ${baseCurrency}`,
+      );
     const direct = row.fromCurrencyId === source.id;
-    return { baseCurrency, rate: direct ? row.rate : (1 / Number(row.rate)).toFixed(10), rateDate: row.rateDate, rateSource: row.source };
+    return {
+      baseCurrency,
+      rate: direct ? row.rate : (1 / Number(row.rate)).toFixed(10),
+      rateDate: row.rateDate,
+      rateSource: row.source,
+    };
   }
 
   private async resolveApprovalContext(

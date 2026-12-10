@@ -3,10 +3,12 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
+import { PurchaseRequisitionLineDeliveryAllocation } from './purchase-requisition-line-delivery-allocation.entity';
 
 @Entity({ name: 'purchase_requisition_lines' })
 @Index(['purchaseRequisitionId', 'lineNumber'], { unique: true })
@@ -37,6 +39,23 @@ export class PurchaseRequisitionLine {
     type: 'int',
   })
   lineNumber!: number;
+
+  @Column({
+    comment:
+      'Loại dòng yêu cầu: hàng hóa (goods), dịch vụ (service) hoặc phí giao hàng (delivery) — dòng delivery tách bạch chi phí giao hàng khỏi chi phí hàng hóa/dịch vụ khi truy vết và không đưa vào chào giá.',
+    name: 'line_type',
+    type: 'varchar',
+    length: 16,
+    default: 'goods',
+  })
+  lineType!: 'goods' | 'service' | 'delivery';
+
+  @OneToMany(
+    () => PurchaseRequisitionLineDeliveryAllocation,
+    (allocation) => allocation.line,
+    { cascade: ['insert', 'remove'] },
+  )
+  deliveryAllocations!: PurchaseRequisitionLineDeliveryAllocation[];
 
   @Column({
     comment: 'Định danh tài khoản ngân sách của dòng yêu cầu mua hàng.',

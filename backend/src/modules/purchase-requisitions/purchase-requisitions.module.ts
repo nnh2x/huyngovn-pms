@@ -9,6 +9,7 @@ import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
@@ -25,6 +26,7 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
     TypeOrmModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,
+      PurchaseRequisitionLineDeliveryAllocation,
       PurchaseRequisitionAttachment,
       PrBudgetReservation,
       BudgetAccount,

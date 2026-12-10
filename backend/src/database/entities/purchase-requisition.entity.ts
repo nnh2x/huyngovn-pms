@@ -111,35 +111,6 @@ export class PurchaseRequisition {
   baseCurrency!: string;
 
   @Column({
-    comment:
-      'Tỷ giá quy đổi từ tiền tệ giao dịch sang tiền tệ cơ sở áp dụng cho yêu cầu này (1 khi trùng tiền tệ).',
-    name: 'exchange_rate',
-    type: 'decimal',
-    precision: 20,
-    scale: 10,
-    default: '1',
-  })
-  exchangeRate!: string;
-
-  @Column({
-    comment: 'Ngày hiệu lực của tỷ giá quy đổi đã áp dụng cho yêu cầu.',
-    name: 'exchange_rate_date',
-    type: 'date',
-    nullable: true,
-  })
-  exchangeRateDate!: string | null;
-
-  @Column({
-    comment:
-      'Nguồn cung cấp tỷ giá đã áp dụng (ví dụ nhập tay, cùng tiền tệ, hoặc tên hệ thống tỷ giá).',
-    name: 'exchange_rate_source',
-    type: 'varchar',
-    length: 32,
-    nullable: true,
-  })
-  exchangeRateSource!: string | null;
-
-  @Column({
     comment: 'Định danh kỳ tài chính của yêu cầu mua hàng.',
     name: 'fiscal_period_id',
     type: 'uuid',

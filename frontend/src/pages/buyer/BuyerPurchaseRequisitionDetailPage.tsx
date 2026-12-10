@@ -8,6 +8,7 @@ import {
   Result,
   Space,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -97,6 +98,9 @@ export function BuyerPurchaseRequisitionDetailPage() {
         title: t('pr.col.item'),
         key: 'item',
         render: (_, line) => {
+          if (line.lineType === 'delivery') {
+            return <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>;
+          }
           const item = catalog.find((i) => i.id === line.itemMasterId);
           if (item) return `${item.itemCode} — ${item.name}`;
           if (line.itemMasterId) return `#${line.itemMasterId.slice(0, 8)}`;
@@ -104,6 +108,32 @@ export function BuyerPurchaseRequisitionDetailPage() {
         },
       },
       { title: t('pr.col.qty'), dataIndex: 'quantity', render: (v) => v ?? '—' },
+      {
+        title: t('pr.field.deliveryPoint'),
+        key: 'deliveryAllocations',
+        width: 240,
+        render: (_, line) => {
+          if (line.lineType === 'delivery') return '—';
+          if (line.deliveryAllocations?.length) {
+            return line.deliveryAllocations
+              .map((a) => {
+                const loc = deliveryLocations.find((l) => l.id === a.deliveryLocationId);
+                const label = loc
+                  ? [loc.code, loc.name].filter(Boolean).join(' · ')
+                  : `${a.deliveryLocationId.slice(0, 8)}…`;
+                return `${label} × ${a.quantity}`;
+              })
+              .join(', ');
+          }
+          if (pr?.deliveryLocationId) {
+            const loc = deliveryLocations.find((l) => l.id === pr.deliveryLocationId);
+            return loc
+              ? [loc.code, loc.name].filter(Boolean).join(' · ')
+              : `${pr.deliveryLocationId.slice(0, 8)}…`;
+          }
+          return '—';
+        },
+      },
       {
         title: t('pr.col.unitPrice'),
         dataIndex: 'unitPrice',
@@ -231,11 +261,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
             <Descriptions.Item label={t('pr.field.currency')}>
               {(pr.quotationCurrencies?.length ? pr.quotationCurrencies : [pr.currency]).join(' · ')}
             </Descriptions.Item>
-            <Descriptions.Item label={t('pr.field.exchangeRate')}>
-              {pr.exchangeRateDate
-                ? `${pr.baseCurrency} · ${Number(pr.exchangeRate).toLocaleString(locale)} (${pr.exchangeRateDate})`
-                : t('pr.detail.rateCaptured')}
-            </Descriptions.Item>
+
             <Descriptions.Item label={t('pr.detail.lineCount')}>
               {pr.lines.length}
             </Descriptions.Item>

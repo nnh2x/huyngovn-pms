@@ -13,10 +13,11 @@ import {
   Select,
   Space,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
 import { useFiscalApi, type FiscalPeriod } from '../../api/fiscal';
@@ -39,6 +40,8 @@ import { formatMoney } from '../../utils/format';
 
 type LineDraft = {
   lineNumber: number;
+  lineType: 'goods' | 'service' | 'delivery';
+  allocations: { deliveryLocationId: string; quantity: string }[];
   budgetAccountId: string;
   itemMasterId: string;
   quantity: string;
@@ -69,7 +72,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
   const { listEmployeeProfiles } = useEmployeesApi();
   const { getBudgetReportSummary } = useBudgetReportsApi();
-  const { message } = AntApp.useApp();
+  const { message, notification } = AntApp.useApp();
 
   const { session } = useAuth();
   const { t, locale } = useI18n();
@@ -100,18 +103,19 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const [requesterId, setRequesterId] = useState('');
   const [orgUnitId, setOrgUnitId] = useState('');
   const [requireDeliveryPoint, setRequireDeliveryPoint] = useState(false);
-  const [deliveryLocationId, setDeliveryLocationId] = useState('');
   const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
   const [budgetRows, setBudgetRows] = useState<BudgetReportRow[]>([]);
   const [expiresAt, setExpiresAt] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([
     {
       lineNumber: 1,
+      lineType: 'goods',
       budgetAccountId: '',
       itemMasterId: '',
       quantity: '1',
       unitPrice: '',
       amount: '',
+      allocations: [],
       description: 'Line 1',
       neededByDate: '',
     },
@@ -316,16 +320,95 @@ export function BuyerCreatePurchaseRequisitionPage() {
     })();
   }, [session?.token, fiscalPeriodId, listBudgetAccounts, getBudgetReportSummary]);
 
+  /** Exactly one delivery-charge line (quantity 1, total fee in its unit
+   * price) whenever delivery at specified points is required. */
+  function ensureDeliveryLine() {
+    setLines((prev) => {
+      if (prev.some((l) => l.lineType === 'delivery')) return prev;
+      return [
+        ...prev,
+        {
+          lineNumber: prev.length + 1,
+          lineType: 'delivery' as const,
+          allocations: [],
+          budgetAccountId: accounts[0]?.id ?? '',
+          itemMasterId: '',
+          quantity: '1',
+          unitPrice: '',
+          amount: '',
+          description: t('pr.field.deliveryCharge'),
+          neededByDate: '',
+        },
+      ];
+    });
+  }
+
+  function updateAllocation(
+    lineIndex: number,
+    allocIndex: number,
+    patch: Partial<{ deliveryLocationId: string; quantity: string }>,
+  ) {
+    setLines((prev) =>
+      prev.map((line, li) =>
+        li === lineIndex
+          ? {
+              ...line,
+              allocations: line.allocations.map((a, ai) =>
+                ai === allocIndex ? { ...a, ...patch } : a,
+              ),
+            }
+          : line,
+      ),
+    );
+  }
+
+  function addAllocation(lineIndex: number) {
+    setLines((prev) =>
+      prev.map((line, li) => {
+        if (li !== lineIndex) return line;
+        const allocated = line.allocations.reduce(
+          (sum, a) => sum + (Number(a.quantity) || 0),
+          0,
+        );
+        const remaining = Math.max(1, (Number(line.quantity) || 1) - allocated);
+        return {
+          ...line,
+          allocations: [
+            ...line.allocations,
+            { deliveryLocationId: '', quantity: String(remaining) },
+          ],
+        };
+      }),
+    );
+  }
+
+  function removeAllocation(lineIndex: number, allocIndex: number) {
+    setLines((prev) =>
+      prev.map((line, li) =>
+        li === lineIndex
+          ? {
+              ...line,
+              allocations: line.allocations.filter((_, ai) => ai !== allocIndex),
+            }
+          : line,
+      ),
+    );
+  }
+
   function addLine(): void {
     setLines((prev) => [
       ...prev,
       {
         lineNumber: prev.length + 1,
+        lineType: 'goods',
         budgetAccountId: accounts[0]?.id ?? '',
         itemMasterId: '',
         quantity: '1',
         unitPrice: '',
         amount: '',
+        allocations: requireDeliveryPoint
+          ? [{ deliveryLocationId: '', quantity: '1' }]
+          : [],
         description: `Line ${prev.length + 1}`,
         neededByDate: '',
       },
@@ -392,9 +475,28 @@ export function BuyerCreatePurchaseRequisitionPage() {
       setError(t('pr.error.currencyRequired'));
       return;
     }
-    if (requireDeliveryPoint && !deliveryLocationId) {
-      setError(t('pr.error.deliveryLocationRequired'));
-      return;
+    if (requireDeliveryPoint && requisitionType === 'goods') {
+      for (const l of lines) {
+        if (l.lineType === 'delivery') continue;
+        if (!l.allocations.length || l.allocations.some((a) => !a.deliveryLocationId || !(Number(a.quantity) > 0))) {
+          setError(t('pr.error.deliveryAllocationsRequired'));
+          notification.error({
+            message: t('pr.error.deliveryAllocationsRequired'),
+            duration: 6,
+          });
+          return;
+        }
+        const allocated = l.allocations.reduce((sum, a) => sum + (Number(a.quantity) || 0), 0);
+        if (allocated !== (Number(l.quantity) || 0)) {
+          setError(t('pr.error.deliveryAllocationMismatch'));
+          notification.error({
+            message: t('pr.error.deliveryAllocationMismatch'),
+            description: t('pr.field.deliveryPoint'),
+            duration: 6,
+          });
+          return;
+        }
+      }
     }
     if (expiresAt && lines.some((line) => line.neededByDate && expiresAt < line.neededByDate)) {
       setError(t('pr.error.expiryBeforeNeeded'));
@@ -419,12 +521,12 @@ export function BuyerCreatePurchaseRequisitionPage() {
         orgUnitId,
         requestedByUserId: requesterId || undefined,
         quotationCurrencies,
-        deliveryLocationId: requireDeliveryPoint ? deliveryLocationId : undefined,
         neededByDate: lines.map((line) => line.neededByDate).filter(Boolean).sort()[0],
         expiresAt: expiresAt || undefined,
         title: title.trim() || undefined,
         lines: lines.map((l) => ({
           lineNumber: l.lineNumber,
+          lineType: l.lineType,
           budgetAccountId: l.budgetAccountId,
           amount: l.amount,
           quantity: l.quantity || undefined,
@@ -432,6 +534,13 @@ export function BuyerCreatePurchaseRequisitionPage() {
           description: l.description.trim() || undefined,
           itemMasterId: l.itemMasterId || undefined,
           neededByDate: l.neededByDate || undefined,
+          deliveryAllocations:
+            requireDeliveryPoint && requisitionType === 'goods' && l.lineType !== 'delivery' && l.allocations.length
+              ? l.allocations.map((a) => ({
+                  deliveryLocationId: a.deliveryLocationId,
+                  quantity: a.quantity,
+                }))
+              : undefined,
         })),
       });
       if (alsoSubmit) {
@@ -461,6 +570,14 @@ export function BuyerCreatePurchaseRequisitionPage() {
     () => lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
     [lines],
   );
+  const deliveryTotal = useMemo(
+    () =>
+      lines
+        .filter((l) => l.lineType === 'delivery')
+        .reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
+    [lines],
+  );
+
   const itemSummary = useMemo(() => {
     const grouped = new Map<
       string,
@@ -485,7 +602,10 @@ export function BuyerCreatePurchaseRequisitionPage() {
         title: t('pr.col.item'),
         key: 'item',
         width: 220,
-        render: (_, line, index) => (
+        render: (_, line, index) =>
+          line.lineType === 'delivery' ? (
+            <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>
+          ) : (
           <Select
             loading={optionsLoading}
             aria-label={`${t('pr.col.item')} #${line.lineNumber}`}
@@ -503,7 +623,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
             ]}
             style={{ width: '100%' }}
           />
-        ),
+          ),
       },
       {
         title: t('itemsCatalog.category'),
@@ -524,6 +644,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
             min={1}
             precision={0}
             step={1}
+            disabled={line.lineType === 'delivery'}
             value={Number(line.quantity) || undefined}
             onChange={(value) => setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: value?.toString() ?? '', amount: computeLineAmount(value?.toString() ?? '', row.unitPrice) } : row))}
             aria-label={`${t('pr.col.qty')} #${line.lineNumber}`}
@@ -538,6 +659,92 @@ export function BuyerCreatePurchaseRequisitionPage() {
         render: (_, line) => {
           const item = activeCatalog.find((row) => row.id === line.itemMasterId);
           return item?.defaultUomCode ?? '—';
+        },
+      },
+      {
+        title: t('pr.field.deliveryPoint'),
+        key: 'deliveryAllocations',
+        width: 300,
+        render: (_, line, index) => {
+          if (line.lineType === 'delivery' || !requireDeliveryPoint || requisitionType !== 'goods') return '—';
+          const allocatedQty = line.allocations.reduce(
+            (sum, a) => sum + (Number(a.quantity) || 0),
+            0,
+          );
+          const complete =
+            line.allocations.length > 0 &&
+            line.allocations.every((a) => a.deliveryLocationId) &&
+            allocatedQty === (Number(line.quantity) || 0);
+          return (
+            <Flex vertical gap={4}>
+              {line.allocations.map((alloc, allocIndex) => (
+                <Flex key={allocIndex} gap={4} align="center">
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ flex: 1, minWidth: 120 }}
+                    value={alloc.deliveryLocationId || undefined}
+                    placeholder={t('pr.field.deliveryAtSpecifiedPointPlaceholder')}
+                    onChange={(v) =>
+                      updateAllocation(index, allocIndex, {
+                        deliveryLocationId: v ?? '',
+                      })
+                    }
+                    options={deliveryLocations.map((l) => ({
+                      value: l.id,
+                      label: [l.code, l.name].filter(Boolean).join(' · '),
+                      disabled: line.allocations.some(
+                        (a, ai) => ai !== allocIndex && a.deliveryLocationId === l.id,
+                      ),
+                    }))}
+                  />
+                  <InputNumber
+                    min={1}
+                    precision={0}
+                    step={1}
+                    max={
+                      Math.max(
+                        1,
+                        (Number(line.quantity) || 0) -
+                          (allocatedQty - (Number(alloc.quantity) || 0)),
+                      )
+                    }
+                    style={{ width: 76 }}
+                    value={Number(alloc.quantity) || undefined}
+                    onChange={(v) =>
+                      updateAllocation(index, allocIndex, {
+                        quantity: v?.toString() ?? '',
+                      })
+                    }
+                    aria-label={`${t('pr.field.deliveryPoint')} #${line.lineNumber}`}
+                  />
+                  <Button
+                    type="text"
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    disabled={line.allocations.length <= 1}
+                    onClick={() => removeAllocation(index, allocIndex)}
+                  />
+                </Flex>
+              ))}
+              <Button
+                type="dashed"
+                size="small"
+                icon={<PlusOutlined />}
+                style={{ alignSelf: 'flex-start' }}
+                disabled={allocatedQty >= (Number(line.quantity) || 0)}
+                onClick={() => addAllocation(index)}
+              >
+                {t('pr.field.addDeliveryPoint')}
+              </Button>
+              {line.allocations.length > 0 && !complete ? (
+                <Typography.Text type="danger" style={{ fontSize: 11 }}>
+                  {t('pr.error.deliveryAllocationMismatch')}
+                </Typography.Text>
+              ) : null}
+            </Flex>
+          );
         },
       },
       {
@@ -629,8 +836,8 @@ export function BuyerCreatePurchaseRequisitionPage() {
         title: '',
         key: 'actions',
         width: 80,
-        render: (_, __, index) =>
-          lines.length > 1 ? (
+        render: (_, line, index) =>
+          lines.length > 1 && line.lineType !== 'delivery' ? (
             <Button
               type="text"
               danger
@@ -642,7 +849,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
           ) : null,
       },
     ],
-    [accounts, activeCatalog, categories, lines, optionsLoading, accountsLoading, t, locale],
+    [accounts, activeCatalog, categories, lines, optionsLoading, accountsLoading, t, locale, deliveryLocations, requireDeliveryPoint, requisitionType],
   );
 
   return (
@@ -681,7 +888,21 @@ export function BuyerCreatePurchaseRequisitionPage() {
               <Select showSearch optionFilterProp="label" loading={orgLoading} value={orgUnitId || undefined} onChange={setOrgUnitId} options={orgUnits.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} placeholder={orgLoading ? t('common.loading') : t('pr.field.departmentPlaceholder')} />
             </Form.Item>
             <Form.Item label={t('pr.field.requisitionType')} required>
-              <Select value={requisitionType} onChange={setRequisitionType} options={[{ value: 'goods', label: t('pr.type.goods') }, { value: 'service', label: t('pr.type.service') }, { value: 'mixed', label: t('pr.type.mixed') }]} />
+              <Select
+                value={requisitionType}
+                onChange={(v) => {
+                  setRequisitionType(v);
+                  if (v !== 'goods') {
+                    setRequireDeliveryPoint(false);
+                    setLines((prev) =>
+                      prev
+                        .filter((l) => l.lineType !== 'delivery')
+                        .map((l, i) => ({ ...l, allocations: [], lineNumber: i + 1 })),
+                    );
+                  }
+                }}
+                options={[{ value: 'goods', label: t('pr.type.goods') }, { value: 'service', label: t('pr.type.service') }, { value: 'mixed', label: t('pr.type.mixed') }]}
+              />
             </Form.Item>
             <Form.Item label={t('pr.field.requester')} required>
               <Select
@@ -715,33 +936,6 @@ export function BuyerCreatePurchaseRequisitionPage() {
             <Form.Item label={t('pr.field.expiresAt')}>
               <DatePicker format="YYYY-MM-DD" value={expiresAt ? dayjs(expiresAt) : null} onChange={(value) => setExpiresAt(value?.format('YYYY-MM-DD') ?? '')} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item label={t('pr.field.deliveryPoint')} style={{ gridColumn: 'span 2' }}>
-              <Flex align="center" gap="small">
-                <Checkbox
-                  checked={requireDeliveryPoint}
-                  onChange={(e) => {
-                    setRequireDeliveryPoint(e.target.checked);
-                    if (!e.target.checked) setDeliveryLocationId('');
-                  }}
-                >
-                  {t('pr.field.deliveryAtSpecifiedPoint')}
-                </Checkbox>
-                {requireDeliveryPoint ? (
-                  <Select
-                    showSearch
-                    optionFilterProp="label"
-                    value={deliveryLocationId || undefined}
-                    onChange={setDeliveryLocationId}
-                    placeholder={t('pr.field.deliveryAtSpecifiedPointPlaceholder')}
-                    style={{ flex: 1, minWidth: 160 }}
-                    options={deliveryLocations.map((l) => ({
-                      value: l.id,
-                      label: [l.code, l.name].filter(Boolean).join(' · '),
-                    }))}
-                  />
-                ) : null}
-              </Flex>
-            </Form.Item>
             <Form.Item label={t('pr.field.title')}>
               <Input
                 value={title}
@@ -752,10 +946,59 @@ export function BuyerCreatePurchaseRequisitionPage() {
             <Form.Item label={t('pr.field.currency')} required >
               <Select showSearch mode="multiple" optionFilterProp="label" maxTagCount="responsive" value={quotationCurrencies} onChange={setQuotationCurrencies} options={currencies.map((row) => ({ value: row.code, label: `${row.code} · ${row.name}` }))} />
             </Form.Item>
-            <Form.Item label={t('pr.field.exchangeRate')}>
-              <Input readOnly value={exchangeRate === null ? t('pr.field.noExchangeRate') : `1 ${currency} = ${formatMoney(exchangeRate, baseCurrency, locale)}`} />
-            </Form.Item>
+
           </div>
+          {requisitionType === 'goods' ? (
+            <div
+              style={{
+                marginTop: 16,
+                padding: 12,
+                border: '1px solid var(--color-border)',
+                borderRadius: 6,
+              }}
+            >
+              <Typography.Text strong>{t('pr.field.deliveryPoint')}</Typography.Text>
+              <div style={{ marginTop: 8 }}>
+                <Checkbox
+                  checked={requireDeliveryPoint}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRequireDeliveryPoint(checked);
+                    if (checked) {
+                      // Seed one allocation per goods line (full quantity,
+                      // point to be picked) and add the single total
+                      // delivery-charge line.
+                      setLines((prev) =>
+                        prev.map((l) =>
+                          l.lineType !== 'delivery' && l.allocations.length === 0
+                            ? {
+                                ...l,
+                                allocations: [
+                                  { deliveryLocationId: '', quantity: l.quantity || '1' },
+                                ],
+                              }
+                            : l,
+                        ),
+                      );
+                      ensureDeliveryLine();
+                    } else {
+                      setLines((prev) =>
+                        prev
+                          .filter((l) => l.lineType !== 'delivery')
+                          .map((l, i) => ({
+                            ...l,
+                            allocations: [],
+                            lineNumber: i + 1,
+                          })),
+                      );
+                    }
+                  }}
+                >
+                  {t('pr.field.deliveryAtSpecifiedPoint')}
+                </Checkbox>
+              </div>
+            </div>
+          ) : null}
           {quotationCurrencies.length > 0 ? (
             <Collapse
               style={{ marginTop: 12 }}
@@ -847,6 +1090,11 @@ export function BuyerCreatePurchaseRequisitionPage() {
               </Table.Summary.Row>
             )}
           />
+          {deliveryTotal > 0 ? (
+            <Typography.Text strong style={{ display: 'block', marginTop: 12 }}>
+              {t('pr.linesSummary.delivery')}: {formatMoney(deliveryTotal.toFixed(2), currency, locale)}
+            </Typography.Text>
+          ) : null}
           {itemSummary.length > 0 ? (
             <div style={{ marginTop: 16 }}>
               <Typography.Text strong>{t('pr.linesSummary')}</Typography.Text>

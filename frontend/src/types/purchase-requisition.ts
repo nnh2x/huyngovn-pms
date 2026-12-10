@@ -23,6 +23,8 @@ export type Paginated<T> = {
 export type PurchaseRequisitionLine = {
   id: string;
   lineNumber: number;
+  lineType?: 'goods' | 'service' | 'delivery';
+  deliveryAllocations?: { deliveryLocationId: string; quantity: string }[] | null;
   amount: string;
   quantity: string | null;
   unitPrice: string | null;
@@ -50,9 +52,6 @@ export type PurchaseRequisitionDetail = {
   quotationCurrencies?: string[] | null;
   quotationExchangeRates?: QuotationExchangeRate[] | null;
   baseCurrency: string;
-  exchangeRate: string;
-  exchangeRateDate: string | null;
-  exchangeRateSource: string | null;
   title: string | null;
   orgUnitId: string | null;
   deliveryLocationId?: string | null;

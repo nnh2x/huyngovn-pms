@@ -370,7 +370,9 @@ export class SourcingEventsService {
       .addSelect('item.item_code', 'itemCode')
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
-      .andWhere('pr.status = :status', { status: 'approved' });
+      .andWhere('pr.status = :status', { status: 'approved' })
+      // Delivery-charge lines are settled outside sourcing/RFQ.
+      .andWhere("line.line_type != 'delivery'");
 
     if (purchaseRequisitionId) {
       qb.andWhere('pr.id = :purchaseRequisitionId', { purchaseRequisitionId });
