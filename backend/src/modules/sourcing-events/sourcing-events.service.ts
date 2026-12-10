@@ -159,7 +159,9 @@ export class SourcingEventsService {
         .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
         .addSelect('SUM(sel.amount)', 'total')
         .where('sel.tenant_id = :tenantId', { tenantId })
-        .andWhere('se.status = :status', { status: 'draft' })
+        .andWhere('se.status IN (:...statuses)', {
+          statuses: ['draft', 'sent'],
+        })
         .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
           lineIds,
         })
@@ -436,7 +438,7 @@ export class SourcingEventsService {
       .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
       .addSelect('SUM(sel.amount)', 'total')
       .where('sel.tenant_id = :tenantId', { tenantId })
-      .andWhere('se.status = :status', { status: 'draft' })
+      .andWhere('se.status IN (:...statuses)', { statuses: ['draft', 'sent'] })
       .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
         lineIds,
       })

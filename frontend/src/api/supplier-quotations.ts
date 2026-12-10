@@ -58,6 +58,17 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
         { type: 'SupplierQuotation', id: quotationId },
       ],
     }),
+    reviseSupplierQuotation: build.mutation<unknown, string>({
+      query: (quotationId) => ({
+        url: `/supplier-quotations/${quotationId}/revise`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: (_result, _error, quotationId) => [
+        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: 'SupplierQuotation', id: quotationId },
+      ],
+    }),
     submitSupplierQuotation: build.mutation<unknown, string>({
       query: (quotationId) => ({
         url: `/supplier-quotations/${quotationId}/submit`,
@@ -107,6 +118,14 @@ export function useSupplierQuotationsApi() {
               quotationId,
               body,
             }),
+          ),
+        ),
+      reviseSupplierQuotation: (quotationId: string) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.reviseSupplierQuotation.initiate(
+              quotationId,
+            ),
           ),
         ),
       submitSupplierQuotation: (quotationId: string) =>

@@ -84,6 +84,7 @@ import { SupplierInvoice } from './entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './entities/purchase-order-confirmation-event.entity';
 import { SupplierQuotation } from './entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity';
+import { SupplierQuotationLineDeliveryFee } from './entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
 import { SupplierQuotationClarification } from './entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './entities/supplier-quotation-version.entity';
@@ -195,6 +196,7 @@ export const AppDataSource = new DataSource({
     InvoiceMatchRunLine,
     SupplierQuotation,
     SupplierQuotationLine,
+    SupplierQuotationLineDeliveryFee,
     SupplierQuotationAttachment,
     SupplierQuotationClarification,
     SupplierQuotationVersion,

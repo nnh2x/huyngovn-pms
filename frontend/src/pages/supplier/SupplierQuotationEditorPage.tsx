@@ -40,10 +40,12 @@ type LineInput = {
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
+  /** Supplier-entered shipping fee per allocation, parallel to deliveryLocations. */
+  deliveryFeeAmounts?: string[];
 };
 
 export function SupplierQuotationEditorPage() {
-  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation } = useSupplierQuotationsApi();
+  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation } = useSupplierQuotationsApi();
   const { getInvitationQuoteForm } = useSourcingInvitationsApi();
 
   const { id } = useParams<{ id: string }>();
@@ -63,7 +65,7 @@ export function SupplierQuotationEditorPage() {
   const [lines, setLines] = useState<LineInput[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'save' | 'submit' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
 
   const editable = quote?.status === 'draft' || isCreate;
 
@@ -88,6 +90,7 @@ export function SupplierQuotationEditorPage() {
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
+            deliveryFeeAmounts: (l.deliveryLocations ?? []).map(() => ''),
           })),
         );
         setQuote(null);
@@ -107,6 +110,14 @@ export function SupplierQuotationEditorPage() {
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
+            deliveryFeeAmounts: (l.deliveryLocations ?? []).map((loc) => {
+              const recorded = (l.deliveryFees ?? []).find(
+                (fee) => fee.deliveryLocationId === loc.id,
+              );
+              return recorded && Number(recorded.feeAmount) > 0
+                ? recorded.feeAmount
+                : '';
+            }),
           })),
         );
       }
@@ -134,6 +145,12 @@ export function SupplierQuotationEditorPage() {
           sourcingEventLineId: l.sourcingEventLineId,
           unitPrice: l.unitPrice,
           lineTotal: l.unitPrice,
+          deliveryFees: l.deliveryLocations?.length
+            ? l.deliveryLocations.map((loc, i) => ({
+                deliveryLocationId: loc.id,
+                feeAmount: l.deliveryFeeAmounts?.[i] || '0',
+              }))
+            : undefined,
         })),
       };
       if (isCreate && invitationId) {
@@ -167,6 +184,21 @@ export function SupplierQuotationEditorPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function reviseQuotation(): Promise<void> {
+    if (!session?.token || !quote?.id) return;
+    setBusy('revise');
+    setError(null);
+    try {
+      await reviseSupplierQuotation(quote.id);
+      message.success(t('common.updatedSuccess'));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Revise failed');
     } finally {
       setBusy(null);
     }
@@ -209,7 +241,7 @@ export function SupplierQuotationEditorPage() {
             return (
               <span>
                 {line.deliveryLocations.map((loc, i) => (
-                  <span key={`${loc.id}-${i}`}>
+                  <span key={`${loc.id}-${i}`} style={{ display: 'block', marginBottom: 6 }}>
                     <strong>
                       {[loc.code, loc.name].filter(Boolean).join(' · ')}
                     </strong>
@@ -220,7 +252,32 @@ export function SupplierQuotationEditorPage() {
                         <Typography.Text type="secondary">{loc.address}</Typography.Text>
                       </>
                     ) : null}
-                    {i < line.deliveryLocations!.length - 1 ? <br /> : null}
+                    <br />
+                    <Input
+                      value={line.deliveryFeeAmounts?.[i] ?? ''}
+                      onChange={(e) =>
+                        setLines((prev) =>
+                          prev.map((r) =>
+                            r.sourcingEventLineId === line.sourcingEventLineId
+                              ? {
+                                  ...r,
+                                  deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
+                                    (_l, li) =>
+                                      li === i
+                                        ? e.target.value
+                                        : (r.deliveryFeeAmounts?.[li] ?? ''),
+                                  ),
+                                }
+                              : r,
+                          ),
+                        )
+                      }
+                      disabled={!editable}
+                      inputMode="decimal"
+                      placeholder="0"
+                      style={{ width: 140, marginTop: 2 }}
+                      aria-label={`Delivery fee line ${line.lineNumber} point ${i + 1}`}
+                    />
                   </span>
                 ))}
               </span>
@@ -297,6 +354,15 @@ export function SupplierQuotationEditorPage() {
                 onClick={() => void submitQuotation()}
               >
                 Submit quotation
+              </Button>
+            ) : null}
+            {quote?.status === 'submitted' ? (
+              <Button
+                loading={busy === 'revise'}
+                disabled={busy !== null}
+                onClick={() => void reviseQuotation()}
+              >
+                {t('supplier.quote.revise')}
               </Button>
             ) : null}
           </Space>

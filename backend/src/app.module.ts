@@ -107,6 +107,7 @@ import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.
 import { SupplierQuotationsModule } from './modules/supplier-quotations/supplier-quotations.module';
 import { SupplierQuotation } from './database/entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './database/entities/supplier-quotation-line.entity';
+import { SupplierQuotationLineDeliveryFee } from './database/entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationClarification } from './database/entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './database/entities/supplier-quotation-version.entity';
 import { SupplierQuotationVersionLine } from './database/entities/supplier-quotation-version-line.entity';
@@ -260,6 +261,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
+              SupplierQuotationLineDeliveryFee,
               SupplierQuotationClarification,
               SupplierQuotationVersion,
               SupplierQuotationVersionLine,

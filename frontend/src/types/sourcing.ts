@@ -67,6 +67,14 @@ export type SupplierQuotationLineDetail = {
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
+  deliveryFees?: {
+    deliveryLocationId: string;
+    code: string | null;
+    name: string | null;
+    address: string;
+    quantity: string;
+    feeAmount: string;
+  }[];
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {

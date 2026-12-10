@@ -10,7 +10,7 @@ import { timestampColumnType } from '../column-types';
 
 export type SourcingEventType = 'rfq' | 'rfp';
 
-export type SourcingEventStatus = 'draft' | 'cancelled';
+export type SourcingEventStatus = 'draft' | 'sent' | 'cancelled';
 
 @Entity({ name: 'sourcing_events' })
 @Index(['tenantId', 'documentNumber'], { unique: true })

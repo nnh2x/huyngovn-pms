@@ -5,6 +5,7 @@ import { SourcingEventSupplierInvitation } from '../../database/entities/sourcin
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationClarification } from '../../database/entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
+import { SupplierQuotationLineDeliveryFee } from '../../database/entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
 import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
@@ -17,6 +18,7 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
     TypeOrmModule.forFeature([
       SupplierQuotation,
       SupplierQuotationLine,
+      SupplierQuotationLineDeliveryFee,
       SupplierQuotationVersion,
       SupplierQuotationVersionLine,
       SupplierQuotationClarification,

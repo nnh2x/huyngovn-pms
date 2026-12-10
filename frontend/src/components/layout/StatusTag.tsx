@@ -6,6 +6,7 @@ type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 const TONE_BY_STATUS: Record<string, Tone> = {
   draft: 'neutral',
+  sent: 'info',
   pending_approval: 'warning',
   pending: 'warning',
   approved: 'success',

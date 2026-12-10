@@ -78,9 +78,9 @@ export class SourcingEventInvitationsService {
       where: { id: sourcingEventId, tenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
-    if (event.status !== 'draft') {
+    if (event.status !== 'draft' && event.status !== 'sent') {
       throw new BadRequestException(
-        'Only draft sourcing events accept invitations',
+        'Only draft or sent sourcing events accept invitations',
       );
     }
 
@@ -137,10 +137,43 @@ export class SourcingEventInvitationsService {
       }
     }
 
+    // Existing links for the profile tenants must be reused — creating
+    // a second link for the same buyer+supplier tenant would violate
+    // the unique index (previously surfaced as a raw 500).
+    const profileTenantIds = profiles
+      .map((profile) => profile.tenantId)
+      .filter((v): v is string => Boolean(v));
+    const tenantLinks = profileTenantIds.length
+      ? await this.links.find({
+          where: {
+            buyerTenantId: tenantId,
+            supplierTenantId: In(profileTenantIds),
+          },
+        })
+      : [];
+    const alreadyInvited = await this.invitations.find({
+      where: {
+        tenantId,
+        sourcingEventId,
+        supplierTenantId: In([
+          ...links.map((l) => l.supplierTenantId),
+          ...profileTenantIds,
+        ]),
+      },
+    });
+    if (alreadyInvited.length > 0) {
+      throw new ConflictException('Supplier already invited to this event');
+    }
+
     const created = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(SourcingEventSupplierInvitation);
       const linkRepo = manager.getRepository(BuyerSupplierRelationship);
       const allLinks = [...links];
+      for (const tenantLink of tenantLinks) {
+        if (!allLinks.some((l) => l.id === tenantLink.id)) {
+          allLinks.push(tenantLink);
+        }
+      }
       for (const profile of profiles) {
         let link = allLinks.find(
           (row) => row.supplierTenantId === profile.tenantId,
@@ -211,13 +244,23 @@ export class SourcingEventInvitationsService {
         });
       }
 
+      // First send flips the event to the sent-to-suppliers state so
+      // suppliers can start recording quotations against it.
+      if (event.status === 'draft') {
+        await manager.update(
+          SourcingEvent,
+          { id: event.id },
+          { status: 'sent' },
+        );
+      }
+
       await this.audit.log({
         tenantId,
         actorUserId: user.sub,
         action: 'sourcing_event.suppliers_invited',
         resourceType: 'sourcing_event',
         resourceId: event.id,
-        metadata: { count: rows.length },
+        metadata: { count: rows.length, sourcingEventStatus: 'sent' },
       });
 
       return rows;

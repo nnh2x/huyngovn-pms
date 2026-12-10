@@ -8,6 +8,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { addMoney, asMoney, parseMoney } from '../../common/money';
 import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
+import { SupplierQuotationLineDeliveryFee } from '../../database/entities/supplier-quotation-line-delivery-fee.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
@@ -171,6 +172,19 @@ export class SupplierQuotationsService {
       code || name || address
         ? { id, code: code ?? null, name: name ?? null, address: address ?? '' }
         : (locationById.get(id) ?? null);
+    const feeRows = lines.length
+      ? await this.dataSource
+          .getRepository(SupplierQuotationLineDeliveryFee)
+          .find({
+            where: { supplierQuotationLineId: In(lines.map((l) => l.id)) },
+          })
+      : [];
+    const feesByLineId = new Map<string, SupplierQuotationLineDeliveryFee[]>();
+    for (const fee of feeRows) {
+      const list = feesByLineId.get(fee.supplierQuotationLineId) ?? [];
+      list.push(fee);
+      feesByLineId.set(fee.supplierQuotationLineId, list);
+    }
     const enriched = lines.map((row) => {
       const eventLine = eventLineById.get(row.sourcingEventLineId);
       const prLine = eventLine?.purchaseRequisitionLineId
@@ -190,6 +204,14 @@ export class SupplierQuotationsService {
               prLine.deliveryAddress,
             )
           : null,
+        deliveryFees: (feesByLineId.get(row.id) ?? []).map((fee) => ({
+          deliveryLocationId: fee.deliveryLocationId,
+          code: fee.deliveryLocationCode,
+          name: fee.deliveryLocationName,
+          address: fee.deliveryAddress ?? '',
+          quantity: String(fee.quantity),
+          feeAmount: String(fee.feeAmount),
+        })),
         deliveryLocations: lineAllocations.map((a) => ({
           ...(snapshotLocation(
             a.deliveryLocationId,
@@ -234,12 +256,134 @@ export class SupplierQuotationsService {
     return eventLines;
   }
 
+  /** Allocations (delivery points) allowed for fee entry, per event line. */
+  private async allocationsByEventLine(
+    buyerTenantId: string,
+    eventLines: SourcingEventLine[],
+  ): Promise<
+    Map<string, Map<string, PurchaseRequisitionLineDeliveryAllocation>>
+  > {
+    const prLineIds = eventLines
+      .map((l) => l.purchaseRequisitionLineId)
+      .filter((v): v is string => Boolean(v));
+    const allocations = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+          .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
+      : [];
+    const byEventLine = new Map<
+      string,
+      Map<string, PurchaseRequisitionLineDeliveryAllocation>
+    >();
+    for (const eventLine of eventLines) {
+      const byLocation = new Map<
+        string,
+        PurchaseRequisitionLineDeliveryAllocation
+      >();
+      if (eventLine.purchaseRequisitionLineId) {
+        for (const a of allocations) {
+          if (
+            a.purchaseRequisitionLineId === eventLine.purchaseRequisitionLineId
+          ) {
+            byLocation.set(a.deliveryLocationId, a);
+          }
+        }
+      }
+      byEventLine.set(eventLine.id, byLocation);
+    }
+    void buyerTenantId;
+    return byEventLine;
+  }
+
+  private validateDeliveryFees(
+    lines: {
+      sourcingEventLineId: string;
+      deliveryFees?: { deliveryLocationId: string; feeAmount: string }[];
+    }[],
+    allowedByEventLine: Map<
+      string,
+      Map<string, PurchaseRequisitionLineDeliveryAllocation>
+    >,
+  ): void {
+    for (const line of lines) {
+      const seen = new Set<string>();
+      for (const fee of line.deliveryFees ?? []) {
+        if (seen.has(fee.deliveryLocationId)) {
+          throw new BadRequestException(
+            'Duplicate delivery fee for the same delivery point on a line',
+          );
+        }
+        seen.add(fee.deliveryLocationId);
+        if (
+          !allowedByEventLine
+            .get(line.sourcingEventLineId)
+            ?.has(fee.deliveryLocationId)
+        ) {
+          throw new BadRequestException(
+            'Delivery fee point is not an allocated delivery point for this line',
+          );
+        }
+        parseMoney(fee.feeAmount, 'feeAmount');
+      }
+    }
+  }
+
+  private async saveLineDeliveryFees(
+    manager: EntityManager,
+    tenantId: string,
+    buyerTenantId: string,
+    quotationLineId: string,
+    fees: { deliveryLocationId: string; feeAmount: string }[] | undefined,
+    allocationsByLocation:
+      Map<string, PurchaseRequisitionLineDeliveryAllocation> | undefined,
+  ): Promise<void> {
+    const feeRepo = manager.getRepository(SupplierQuotationLineDeliveryFee);
+    await feeRepo.delete({ supplierQuotationLineId: quotationLineId });
+    if (!fees?.length) return;
+    const locationRepo = manager.getRepository(DeliveryLocation);
+    for (const fee of fees) {
+      const allocation = allocationsByLocation?.get(fee.deliveryLocationId);
+      const live = allocation
+        ? null
+        : await locationRepo.findOne({
+            where: { id: fee.deliveryLocationId, tenantId: buyerTenantId },
+          });
+      await feeRepo.save(
+        feeRepo.create({
+          tenantId,
+          supplierQuotationLineId: quotationLineId,
+          deliveryLocationId: fee.deliveryLocationId,
+          deliveryLocationCode:
+            allocation?.deliveryLocationCode ?? live?.code ?? null,
+          deliveryLocationName:
+            allocation?.deliveryLocationName ?? live?.name ?? null,
+          deliveryAddress:
+            allocation?.deliveryAddress ??
+            (live
+              ? [
+                  live.addressLine1,
+                  live.addressLine2,
+                  live.city,
+                  live.postalCode,
+                  live.country,
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+              : null),
+          quantity: allocation ? String(allocation.quantity) : '0.0000',
+          feeAmount: parseMoney(fee.feeAmount, 'feeAmount'),
+        }),
+      );
+    }
+  }
+
   private computeTotals(
     lines: {
       unitPrice: string;
       quantity?: string;
       taxAmount?: string;
       lineTotal?: string;
+      deliveryFees?: { feeAmount: string }[];
     }[],
   ) {
     const lineTotals = lines.map((line) =>
@@ -250,9 +394,20 @@ export class SupplierQuotationsService {
         lineTotal: line.lineTotal,
       }),
     );
-    const totalAmount = lineTotals.reduce(
-      (acc, value) => addMoney(acc, value),
+    const feesTotal = lines.reduce(
+      (sum, line) =>
+        addMoney(
+          sum,
+          (line.deliveryFees ?? []).reduce(
+            (acc, fee) => addMoney(acc, parseMoney(fee.feeAmount, 'feeAmount')),
+            '0.00',
+          ),
+        ),
       '0.00',
+    );
+    const totalAmount = addMoney(
+      lineTotals.reduce((acc, value) => addMoney(acc, value), '0.00'),
+      feesTotal,
     );
     return { lineTotals, totalAmount };
   }
@@ -304,19 +459,24 @@ export class SupplierQuotationsService {
       where: { id: invitation.sourcingEventId, tenantId: invitation.tenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
-    if (event.status !== 'draft') {
+    if (event.status !== 'draft' && event.status !== 'sent') {
       throw new BadRequestException(
         'Sourcing event is not open for quotations',
       );
     }
 
-    await this.resolveEventLines(
+    const eventLines = await this.resolveEventLines(
       {
         buyerTenantId: invitation.tenantId,
         sourcingEventId: event.id,
       } as SupplierQuotation,
       dto.lines.map((l) => l.sourcingEventLineId),
     );
+    const allowedFees = await this.allocationsByEventLine(
+      invitation.tenantId,
+      eventLines,
+    );
+    this.validateDeliveryFees(dto.lines, allowedFees);
 
     const seq = await this.sequences.next(user, 'supplier_quotation');
     const documentNumber = `QT-${String(seq.value).padStart(6, '0')}`;
@@ -346,7 +506,7 @@ export class SupplierQuotationsService {
       const lineRepo = manager.getRepository(SupplierQuotationLine);
       for (let i = 0; i < dto.lines.length; i += 1) {
         const input = dto.lines[i];
-        await lineRepo.save(
+        const savedLine = await lineRepo.save(
           lineRepo.create({
             tenantId: supplierTenantId,
             supplierQuotationId: quote.id,
@@ -356,6 +516,14 @@ export class SupplierQuotationsService {
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
           }),
+        );
+        await this.saveLineDeliveryFees(
+          manager,
+          supplierTenantId,
+          invitation.tenantId,
+          savedLine.id,
+          input.deliveryFees,
+          allowedFees.get(input.sourcingEventLineId),
         );
       }
 
@@ -403,12 +571,60 @@ export class SupplierQuotationsService {
     if (dto.leadTimeDays !== undefined) quote.leadTimeDays = dto.leadTimeDays;
 
     let lineTotals: string[] | null = null;
+    let normalizedLines = dto.lines;
+    let allowedFees = new Map<
+      string,
+      Map<string, PurchaseRequisitionLineDeliveryAllocation>
+    >();
     if (dto.lines != null) {
-      await this.resolveEventLines(
+      const eventLines = await this.resolveEventLines(
         quote,
         dto.lines.map((l) => l.sourcingEventLineId),
       );
-      const computed = this.computeTotals(dto.lines);
+      allowedFees = await this.allocationsByEventLine(
+        quote.buyerTenantId,
+        eventLines,
+      );
+      // Preserve previously recorded fees when the client omits them.
+      const existingLines = await this.quoteLines.find({
+        where: { supplierQuotationId: quote.id },
+      });
+      const existingFees = existingLines.length
+        ? await this.dataSource
+            .getRepository(SupplierQuotationLineDeliveryFee)
+            .find({
+              where: {
+                supplierQuotationLineId: In(existingLines.map((l) => l.id)),
+              },
+            })
+        : [];
+      const existingFeesByEventLine = new Map<
+        string,
+        SupplierQuotationLineDeliveryFee[]
+      >();
+      for (const fee of existingFees) {
+        const source = existingLines.find(
+          (l) => l.id === fee.supplierQuotationLineId,
+        );
+        if (!source) continue;
+        const list =
+          existingFeesByEventLine.get(source.sourcingEventLineId) ?? [];
+        list.push(fee);
+        existingFeesByEventLine.set(source.sourcingEventLineId, list);
+      }
+      normalizedLines = dto.lines.map((input) => ({
+        ...input,
+        deliveryFees:
+          input.deliveryFees ??
+          (existingFeesByEventLine.get(input.sourcingEventLineId) ?? []).map(
+            (fee) => ({
+              deliveryLocationId: fee.deliveryLocationId,
+              feeAmount: String(fee.feeAmount),
+            }),
+          ),
+      }));
+      this.validateDeliveryFees(normalizedLines, allowedFees);
+      const computed = this.computeTotals(normalizedLines);
       lineTotals = computed.lineTotals;
       quote.totalAmount = asMoney(computed.totalAmount);
     }
@@ -427,8 +643,8 @@ export class SupplierQuotationsService {
           existing.map((line) => [line.sourcingEventLineId, line]),
         );
 
-        for (let i = 0; i < dto.lines.length; i += 1) {
-          const input = dto.lines[i];
+        for (let i = 0; i < normalizedLines!.length; i += 1) {
+          const input = normalizedLines![i];
           const prior = byEventLine.get(input.sourcingEventLineId);
           const payload = {
             quantity: input.quantity ?? '1.0000',
@@ -436,12 +652,14 @@ export class SupplierQuotationsService {
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
           };
+          let savedLineId: string;
           if (prior) {
             Object.assign(prior, payload);
             await lineRepo.save(prior);
+            savedLineId = prior.id;
             byEventLine.delete(input.sourcingEventLineId);
           } else {
-            await lineRepo.save(
+            const createdLine = await lineRepo.save(
               lineRepo.create({
                 tenantId: supplierTenantId,
                 supplierQuotationId: quote.id,
@@ -449,7 +667,16 @@ export class SupplierQuotationsService {
                 ...payload,
               }),
             );
+            savedLineId = createdLine.id;
           }
+          await this.saveLineDeliveryFees(
+            manager,
+            supplierTenantId,
+            quote.buyerTenantId,
+            savedLineId,
+            input.deliveryFees,
+            allowedFees.get(input.sourcingEventLineId),
+          );
         }
 
         for (const orphan of byEventLine.values()) {
