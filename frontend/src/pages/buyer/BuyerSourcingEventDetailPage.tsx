@@ -21,6 +21,10 @@ import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
 import { useItemsApi } from '../../api/items';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
+import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
+import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
+import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -50,6 +54,9 @@ export function BuyerSourcingEventDetailPage() {
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listItems } = useItemsApi();
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
+  const { listBuyerSuppliers } = useBuyerSuppliersApi();
+  const { listBuyerSupplierDirectory } = useBuyerSupplierDirectoryApi();
+  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } = useSourcingInvitationsApi();
 
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -66,6 +73,7 @@ export function BuyerSourcingEventDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [openBusy, setOpenBusy] = useState(false);
+  const [sendBusy, setSendBusy] = useState(false);
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
   /** Linked PR details + lookup tables used to enrich the Overview tab
    * (source PR, budget account, item name per line). */
@@ -139,6 +147,57 @@ export function BuyerSourcingEventDetailPage() {
       void navigate(`${expected}${location.search}`, { replace: true });
     }
   }, [event, location.pathname, location.search, navigate]);
+
+  // One-click send: invite every approved supplier that has not been
+  // invited yet (active links + approved directory entries), then show
+  // the Suppliers tab with the sent invitations.
+  async function sendToSuppliers(): Promise<void> {
+    if (!session?.token || !id) return;
+    setSendBusy(true);
+    setError(null);
+    try {
+      const [supplierLinks, eventInvites, directory] = await Promise.all([
+        listBuyerSuppliers(),
+        listSourcingEventInvitations(id),
+        listBuyerSupplierDirectory().catch(() => []),
+      ]);
+      const activeLinks = supplierLinks.filter((l) => l.status === 'active');
+      const linkedProfileIds = new Set(
+        activeLinks.map((l) => l.supplierProfileId).filter(Boolean),
+      );
+      const linkById = new Map(activeLinks.map((l) => [l.id, l]));
+      const invitedLinkIds = new Set(
+        eventInvites.map((i) => i.buyerSupplierRelationshipId),
+      );
+      const invitedProfileIds = new Set(
+        eventInvites
+          .map((i) => linkById.get(i.buyerSupplierRelationshipId)?.supplierProfileId)
+          .filter(Boolean) as string[],
+      );
+      const linkIds = activeLinks
+        .filter((l) => !invitedLinkIds.has(l.id))
+        .map((l) => l.id);
+      const profileIds = directory
+        .filter(
+          (entry) =>
+            entry.status === 'approved' &&
+            !linkedProfileIds.has(entry.id) &&
+            !invitedProfileIds.has(entry.id),
+        )
+        .map((entry) => entry.id);
+      if (linkIds.length + profileIds.length === 0) {
+        setError(t('sourcingDetail.allSuppliersInvited'));
+        return;
+      }
+      await inviteSuppliersToSourcingEvent(id, linkIds, profileIds);
+      await load();
+      setSearchParams({ tab: SourcingEventTab.Suppliers });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Send failed');
+    } finally {
+      setSendBusy(false);
+    }
+  }
 
   async function openQuotations(): Promise<void> {
     if (!session?.token || !id) return;
@@ -706,6 +765,11 @@ export function BuyerSourcingEventDetailPage() {
         status={<StatusTag status={event.status} />}
         actions={
           <Space wrap>
+            {event.status === 'draft' ? (
+              <Button icon={<SendOutlined />} loading={sendBusy} disabled={sendBusy} onClick={() => void sendToSuppliers()}>
+                {t('sourcingDetail.sendToSuppliers')}
+              </Button>
+            ) : null}
             {!event.quotationsOpenedAt ? (
               <Button type="primary" loading={openBusy} onClick={() => void openQuotations()}>
                 {t('sourcingDetail.openQuotations')}
