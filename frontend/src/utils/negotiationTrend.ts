@@ -4,7 +4,13 @@ import type {
   PriceTrendSeries,
 } from '../types/sourcing';
 
-export type PriceMetric = 'unit' | 'amount' | 'shipping' | 'total' | 'effective';
+export type PriceMetric =
+  | 'unit'
+  | 'amount'
+  | 'shipping'
+  | 'total'
+  | 'effective'
+  | 'split';
 
 export type AnnotatedPoint = PriceTrendPoint & { round: number };
 
@@ -39,6 +45,8 @@ export function pointMetricValue(
       if (p.totalCost != null) return Number(p.totalCost);
       return unit * q + (shipping ?? 0);
     }
+    case 'split':
+      return unit;
     case 'effective': {
       const total =
         p.totalCost != null ? Number(p.totalCost) : unit * q + (shipping ?? 0);

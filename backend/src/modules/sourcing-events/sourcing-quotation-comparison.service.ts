@@ -9,6 +9,7 @@ import { asMoney, subMoney } from '../../common/money';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
 import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
 import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
@@ -38,6 +39,8 @@ export class SourcingQuotationComparisonService {
     private readonly quotations: Repository<SupplierQuotation>,
     @InjectRepository(SupplierQuotationLine)
     private readonly quoteLines: Repository<SupplierQuotationLine>,
+    @InjectRepository(PurchaseRequisitionLine)
+    private readonly prLines: Repository<PurchaseRequisitionLine>,
     @InjectRepository(SupplierQuotationVersion)
     private readonly versions: Repository<SupplierQuotationVersion>,
     @InjectRepository(SupplierQuotationVersionLine)
@@ -111,6 +114,15 @@ export class SourcingQuotationComparisonService {
       };
     }
 
+    // Total cost is always computed against the demanded quantity
+    // of the PR line: Total = Unit Price x Quantity + Shipping.
+    const prLine = selected.purchaseRequisitionLineId
+      ? await this.prLines.findOne({
+          where: { id: selected.purchaseRequisitionLineId },
+        })
+      : null;
+    const lineQuantity = prLine?.quantity ?? null;
+
     const quotes = await this.quotations.find({
       where: {
         sourcingEventId: eventId,
@@ -164,9 +176,6 @@ export class SourcingQuotationComparisonService {
           },
         })
       : [];
-    const quoteLineByQuote = new Map(
-      quoteLinesForTrend.map((l) => [l.supplierQuotationId, l]),
-    );
     const currentFees = quoteLinesForTrend.length
       ? await this.quoteLineFees.find({
           where: {
@@ -246,7 +255,6 @@ export class SourcingQuotationComparisonService {
       asMoney(Number(unitPrice) * (Number(quantity) || 1) + feesTotal);
 
     const series = quotes.map((quote) => {
-      const currentLine = quoteLineByQuote.get(quote.id);
       const points: {
         at: Date;
         kind: 'quoted' | 'target' | 'accepted' | 'counter';
@@ -265,11 +273,7 @@ export class SourcingQuotationComparisonService {
           kind: 'quoted',
           unitPrice: asMoney(vl.unitPrice),
           shippingCost: asMoney(versionFees),
-          totalCost: totalFor(
-            vl.unitPrice,
-            vl.quantity ?? currentLine?.quantity,
-            versionFees,
-          ),
+          totalCost: totalFor(vl.unitPrice, lineQuantity, versionFees),
           versionNumber: version.versionNumber,
         });
       }
@@ -286,11 +290,7 @@ export class SourcingQuotationComparisonService {
             kind: 'target',
             unitPrice: asMoney(neg.targetUnitPrice),
             shippingCost: asMoney(targetFees),
-            totalCost: totalFor(
-              neg.targetUnitPrice,
-              currentLine?.quantity,
-              targetFees,
-            ),
+            totalCost: totalFor(neg.targetUnitPrice, lineQuantity, targetFees),
           });
         }
         const resp = responseByNegotiation.get(neg.id);
@@ -337,7 +337,7 @@ export class SourcingQuotationComparisonService {
               kind: resp.acceptedTarget ? 'accepted' : 'counter',
               unitPrice,
               shippingCost: asMoney(feeTotal),
-              totalCost: totalFor(unitPrice, currentLine?.quantity, feeTotal),
+              totalCost: totalFor(unitPrice, lineQuantity, feeTotal),
             });
           }
         }
@@ -359,8 +359,7 @@ export class SourcingQuotationComparisonService {
     return {
       sourcingEventId: event.id,
       sourcingEventLineId: selected.id,
-      quantity:
-        quoteLinesForTrend.find((l) => l.quantity != null)?.quantity ?? null,
+      quantity: lineQuantity,
       quotationsOpenedAt: event.quotationsOpenedAt,
       series: series.filter((s) => s.points.length > 0),
     };

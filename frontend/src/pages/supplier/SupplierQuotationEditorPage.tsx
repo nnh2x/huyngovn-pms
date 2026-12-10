@@ -96,6 +96,7 @@ type LineInput = {
   lineNumber: number;
   amount: string;
   unitPrice: string;
+  quantity?: string;
   description?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
@@ -140,7 +141,9 @@ export function SupplierQuotationEditorPage() {
   const liveTotal = useMemo(
     () =>
       lines.reduce((sum, l) => {
-        const goods = parseFloat(l.unitPrice) || 0;
+        const goods =
+          (parseFloat(l.unitPrice) || 0) *
+          (parseFloat(l.quantity || '1') || 1);
         const fees = (l.deliveryFeeAmounts ?? []).reduce(
           (acc, f) => acc + (parseFloat(f) || 0),
           0,
@@ -179,6 +182,7 @@ export function SupplierQuotationEditorPage() {
             lineNumber: l.lineNumber,
             amount: l.amount,
             unitPrice: l.amount,
+            quantity: '1.0000',
             description: l.description,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
@@ -199,6 +203,7 @@ export function SupplierQuotationEditorPage() {
             lineNumber: index + 1,
             amount: l.lineTotal,
             unitPrice: l.unitPrice,
+            quantity: l.quantity ?? '1.0000',
             description: l.description,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
@@ -238,7 +243,10 @@ export function SupplierQuotationEditorPage() {
         lines: lines.map((l) => ({
           sourcingEventLineId: l.sourcingEventLineId,
           unitPrice: l.unitPrice,
-          lineTotal: l.unitPrice,
+          quantity: l.quantity || '1.0000',
+          lineTotal: (
+            (Number(l.unitPrice) || 0) * (Number(l.quantity) || 1)
+          ).toFixed(2),
           deliveryFees: l.deliveryLocations?.length
             ? l.deliveryLocations.map((loc, i) => ({
               deliveryLocationId: loc.id,

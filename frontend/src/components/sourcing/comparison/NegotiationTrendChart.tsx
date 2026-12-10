@@ -67,7 +67,7 @@ export function NegotiationTrendChart({
     ].sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
     const categories = allAts.map((_, i) => String(i + 1));
 
-    const dataFor = (series: PriceTrendSeries, actual: boolean) => {
+    const dataFor = (series: PriceTrendSeries, actual: boolean, panelMetric: PriceMetric) => {
       const annotated = pointsInRound(annotateRounds(series.points), round);
       let prevMetric: number | null = null;
       let initialTotal: number | null = null;
@@ -81,7 +81,7 @@ export function NegotiationTrendChart({
             p.at === at && (actual ? p.kind !== 'target' : p.kind === 'target'),
         );
         if (!pt) return null;
-        const value = pointMetricValue(pt, qty, metric);
+        const value = pointMetricValue(pt, qty, panelMetric);
         const item = {
           value,
           symbol:
@@ -115,42 +115,66 @@ export function NegotiationTrendChart({
 
     const echartsSeries: EChartsOption['series'] = [];
     const legendNames: string[] = [];
+    const isSplit = metric === 'split';
+    const panelMetrics: PriceMetric[] = isSplit ? ['unit', 'shipping'] : [metric];
     annotatedBySeries.forEach(({ series }, si) => {
       const color = SERIES_COLORS[si % SERIES_COLORS.length];
       const name = `${series.documentNumber} · ${getSupplierLabel(series.supplierTenantId)}`;
       legendNames.push(name);
-      echartsSeries.push({
-        name,
-        type: 'line',
-        data: dataFor(series, true),
-        symbol: 'circle',
-        symbolSize: 9,
-        showSymbol: true,
-        connectNulls: true,
-        lineStyle: { width: 2, color },
-        itemStyle: { color },
-        emphasis: { focus: 'series' },
-      });
-      echartsSeries.push({
-        name: `${name} · ${t('sourcingDetail.trend.target')}`,
-        type: 'line',
-        data: dataFor(series, false),
-        symbol: 'circle',
-        symbolSize: 9,
-        showSymbol: true,
-        connectNulls: true,
-        lineStyle: { color: '#fa8c16', type: 'dashed', width: 1.5 },
-        itemStyle: {
-          color: 'transparent',
-          borderColor: '#fa8c16',
-          borderWidth: 2,
-        },
-        emphasis: { focus: 'series' },
+      panelMetrics.forEach((panelMetric, pi) => {
+        echartsSeries.push({
+          name,
+          type: 'line',
+          xAxisIndex: pi,
+          yAxisIndex: pi,
+          data: dataFor(series, true, panelMetric),
+          symbol: 'circle',
+          symbolSize: 9,
+          showSymbol: true,
+          connectNulls: true,
+          lineStyle: { width: 2, color },
+          itemStyle: { color },
+          emphasis: { focus: 'series' },
+        });
+        echartsSeries.push({
+          name: `${name} · ${t('sourcingDetail.trend.target')}`,
+          type: 'line',
+          xAxisIndex: pi,
+          yAxisIndex: pi,
+          data: dataFor(series, false, panelMetric),
+          symbol: 'circle',
+          symbolSize: 9,
+          showSymbol: true,
+          connectNulls: true,
+          lineStyle: { color: '#fa8c16', type: 'dashed', width: 1.5 },
+          itemStyle: {
+            color: 'transparent',
+            borderColor: '#fa8c16',
+            borderWidth: 2,
+          },
+          emphasis: { focus: 'series' },
+        });
       });
     });
 
     return {
       animation: false,
+      title: isSplit
+        ? [
+            {
+              text: t('sourcingDetail.supplierQuotes.groupItemPrice'),
+              left: 8,
+              top: 22,
+              textStyle: { fontSize: 12, fontWeight: 600 },
+            },
+            {
+              text: t('sourcingDetail.supplierQuotes.groupShippingCost'),
+              left: 8,
+              top: '52%',
+              textStyle: { fontSize: 12, fontWeight: 600 },
+            },
+          ]
+        : undefined,
       legend: compact
         ? undefined
         : {
@@ -159,13 +183,30 @@ export function NegotiationTrendChart({
             left: 0,
             textStyle: { fontSize: 11 },
           },
-      grid: {
-        left: 8,
-        right: 16,
-        top: compact ? 12 : 36,
-        bottom: compact ? 8 : 52,
-        containLabel: true,
-      },
+      grid: isSplit
+        ? [
+            {
+              left: 8,
+              right: 16,
+              top: compact ? 12 : 36,
+              height: '38%',
+              containLabel: true,
+            },
+            {
+              left: 8,
+              right: 16,
+              top: '56%',
+              bottom: compact ? 8 : 52,
+              containLabel: true,
+            },
+          ]
+        : {
+            left: 8,
+            right: 16,
+            top: compact ? 12 : 36,
+            bottom: compact ? 8 : 52,
+            containLabel: true,
+          },
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'line' },
@@ -226,17 +267,74 @@ export function NegotiationTrendChart({
           return `<div style="font-size:12px"><b>${at}</b>${rows}</div>`;
         },
       },
-      xAxis: {
-        type: 'category',
-        data: categories,
-        boundaryGap: false,
-        name: t('sourcingDetail.trend.roundAxis'),
-        nameLocation: 'middle',
-        nameGap: 28,
-        axisTick: { show: false },
-        axisLabel: { fontSize: 11 },
-      },
-      yAxis: {
+      xAxis: isSplit
+        ? [
+            {
+              type: 'category',
+              gridIndex: 0,
+              data: categories,
+              boundaryGap: false,
+              axisTick: { show: false },
+              axisLabel: { show: false },
+            },
+            {
+              type: 'category',
+              gridIndex: 1,
+              data: categories,
+              boundaryGap: false,
+              name: t('sourcingDetail.trend.roundAxis'),
+              nameLocation: 'middle',
+              nameGap: 28,
+              axisTick: { show: false },
+              axisLabel: { fontSize: 11 },
+            },
+          ]
+        : {
+            type: 'category',
+            data: categories,
+            boundaryGap: false,
+            name: t('sourcingDetail.trend.roundAxis'),
+            nameLocation: 'middle',
+            nameGap: 28,
+            axisTick: { show: false },
+            axisLabel: { fontSize: 11 },
+          },
+      yAxis: isSplit
+        ? [
+            {
+              type: 'value',
+              gridIndex: 0,
+              scale: scale === 'log' ? 'log' : 'linear',
+              axisLabel: {
+                fontSize: 11,
+                formatter: (v: number) =>
+                  new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+                    style: 'currency',
+                    currency,
+                    notation: 'compact',
+                    maximumFractionDigits: 1,
+                  }).format(v),
+              },
+              splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
+            },
+            {
+              type: 'value',
+              gridIndex: 1,
+              scale: scale === 'log' ? 'log' : 'linear',
+              axisLabel: {
+                fontSize: 11,
+                formatter: (v: number) =>
+                  new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+                    style: 'currency',
+                    currency,
+                    notation: 'compact',
+                    maximumFractionDigits: 1,
+                  }).format(v),
+              },
+              splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
+            },
+          ]
+        : {
         type: 'value',
         scale: scale === 'log' ? 'log' : 'linear',
         axisLabel: {
@@ -254,8 +352,20 @@ export function NegotiationTrendChart({
       dataZoom: compact
         ? undefined
         : [
-            { type: 'inside', start: 0, end: 100 },
-            { type: 'slider', start: 0, end: 100, height: 22, bottom: 4 },
+            {
+              type: 'inside',
+              start: 0,
+              end: 100,
+              xAxisIndex: isSplit ? [0, 1] : 0,
+            },
+            {
+              type: 'slider',
+              start: 0,
+              end: 100,
+              height: 22,
+              bottom: 4,
+              xAxisIndex: isSplit ? [0, 1] : 0,
+            },
           ],
       series: echartsSeries,
     } as unknown as EChartsOption;

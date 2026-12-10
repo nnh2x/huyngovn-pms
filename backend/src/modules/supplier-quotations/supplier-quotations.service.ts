@@ -1753,7 +1753,7 @@ export class SupplierQuotationsService
       note,
     };
     await this.outbox.enqueue({
-      idempotencyKey: `supplier-quotation-negotiation:${negotiations.map((n) => n.id).join(',')}`,
+      idempotencyKey: `supplier-quotation-negotiation:${negotiations[0].id}:b${negotiations.length}`,
       eventType,
       payload,
     });
@@ -2058,7 +2058,7 @@ export class SupplierQuotationsService
       note,
     };
     await this.outbox.enqueue({
-      idempotencyKey: `supplier-quotation-negotiation-response:${responses.map((r) => r.id).join(',')}`,
+      idempotencyKey: `supplier-quotation-negotiation-response:${responses[0].id}:b${responses.length}`,
       eventType,
       payload,
     });

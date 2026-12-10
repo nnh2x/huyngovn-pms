@@ -97,7 +97,7 @@ export function BuyerSourcingEventDetailPage() {
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
   const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
   const [trendFullscreen, setTrendFullscreen] = useState(false);
-  const [trendMetric, setTrendMetric] = useState<PriceMetric>('unit');
+  const [trendMetric, setTrendMetric] = useState<PriceMetric>('split');
   const [trendSuppliers, setTrendSuppliers] = useState<string[] | undefined>(undefined);
   const [trendRound, setTrendRound] = useState<number | 'all'>('all');
   const [drawerQuoteId, setDrawerQuoteId] = useState<string | null>(null);
@@ -737,7 +737,7 @@ export function BuyerSourcingEventDetailPage() {
   const resetTrendFilters = () => {
     setTrendSuppliers(undefined);
     setTrendRound('all');
-    setTrendMetric('unit');
+    setTrendMetric('split');
     setTrendScale('linear');
   };
 
@@ -795,6 +795,10 @@ export function BuyerSourcingEventDetailPage() {
               value={trendMetric}
               onChange={(v) => setTrendMetric(v as PriceMetric)}
               options={[
+                {
+                  label: t('sourcingDetail.trend.modeSplit'),
+                  value: 'split',
+                },
                 { label: t('sourcingDetail.trend.modeUnit'), value: 'unit' },
                 {
                   label: t('sourcingDetail.trend.metricAmount'),
