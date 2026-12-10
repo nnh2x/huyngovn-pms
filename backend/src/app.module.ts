@@ -20,6 +20,10 @@ import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
 import { OutboxMessage } from './database/entities/outbox-message.entity';
 import { InAppNotification } from './database/entities/in-app-notification.entity';
+import { AiConversation } from './database/entities/ai-conversation.entity';
+import { AiMessage } from './database/entities/ai-message.entity';
+import { AiAgentRun } from './database/entities/ai-agent-run.entity';
+import { AiToolExecution } from './database/entities/ai-tool-execution.entity';
 import { StoredDocument } from './database/entities/stored-document.entity';
 import { CompanyProfile } from './database/entities/company-profile.entity';
 import { CompanyBankAccount } from './database/entities/company-bank-account.entity';
@@ -191,6 +195,10 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               NumberSequence,
               OutboxMessage,
               InAppNotification,
+    AiConversation,
+    AiMessage,
+    AiAgentRun,
+    AiToolExecution,
               StoredDocument,
               CompanyProfile,
               CompanyBankAccount,

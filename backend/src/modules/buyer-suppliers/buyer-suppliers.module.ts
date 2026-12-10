@@ -22,5 +22,6 @@ import { BuyerSuppliersService } from './buyer-suppliers.service';
   ],
   controllers: [BuyerSuppliersController],
   providers: [BuyerSuppliersService],
+  exports: [BuyerSuppliersService],
 })
 export class BuyerSuppliersModule {}

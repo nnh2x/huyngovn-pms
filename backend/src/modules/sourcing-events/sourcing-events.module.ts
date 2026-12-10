@@ -71,5 +71,12 @@ import { SourcingEventsService } from './sourcing-events.service';
     SourcingQuotationComparisonService,
     SourcingAwardService,
   ],
+  exports: [
+    SourcingEventsService,
+    SourcingEventInvitationsService,
+    SourcingEvaluationService,
+    SourcingQuotationComparisonService,
+    SourcingAwardService,
+  ],
 })
 export class SourcingEventsModule {}

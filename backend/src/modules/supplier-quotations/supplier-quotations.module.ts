@@ -40,5 +40,6 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
   ],
   controllers: [SupplierQuotationsController],
   providers: [SupplierQuotationsService],
+  exports: [SupplierQuotationsService],
 })
 export class SupplierQuotationsModule {}

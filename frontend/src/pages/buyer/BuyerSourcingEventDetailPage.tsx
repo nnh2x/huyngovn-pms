@@ -17,6 +17,7 @@ import {
 import type { TableColumnsType, TabsProps } from 'antd';
 import { QuotationComparisonWorkspace } from '../../components/sourcing/comparison/QuotationComparisonWorkspace';
 import { SupplierNegotiationDrawer } from '../../components/sourcing/comparison/SupplierNegotiationDrawer';
+import { AiAssistantDrawer } from '../../components/ai/AiAssistantDrawer';
 import {
   useSourcingEventsApi,
 } from '../../api/sourcing-events';
@@ -28,7 +29,7 @@ import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { SendOutlined } from '@ant-design/icons';
+import { RobotOutlined, SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -86,6 +87,12 @@ export function BuyerSourcingEventDetailPage() {
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
   const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiWsContext, setAiWsContext] = useState<{
+    view: string;
+    metric: string;
+    selectedQuotationIds: string[];
+  } | null>(null);
   const [drawerQuoteId, setDrawerQuoteId] = useState<string | null>(null);
   const [drawerFocusRound, setDrawerFocusRound] = useState<number | null>(null);
   const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
@@ -753,6 +760,7 @@ export function BuyerSourcingEventDetailPage() {
           statusByQuote={statusByQuote}
           getSupplierLabel={getSupplierLabel}
           onOpenSupplier={openSupplierDrawer}
+          onContextChange={setAiWsContext}
           itemSelect={trendItemSelect}
         />
       )}
@@ -1098,6 +1106,9 @@ export function BuyerSourcingEventDetailPage() {
         status={<StatusTag status={event.status} />}
         actions={
           <Space wrap>
+            <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>
+              {t('ai.open')}
+            </Button>
             {event.status === 'draft' ? (
               <Button icon={<SendOutlined />} loading={sendBusy} disabled={sendBusy} onClick={() => void sendToSuppliers()}>
                 {t('sourcingDetail.sendToSuppliers')}
@@ -1120,6 +1131,20 @@ export function BuyerSourcingEventDetailPage() {
       {error ? (
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
+
+      <AiAssistantDrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        context={{
+          rfqId: event.id,
+          rfqLabel: event.documentNumber,
+          itemLineId: trendData?.sourcingEventLineId ?? undefined,
+          itemLabel: selectedTrendItemLabel,
+          selectedQuotationIds: aiWsContext?.selectedQuotationIds,
+          metric: aiWsContext?.metric,
+          view: aiWsContext?.view,
+        }}
+      />
 
       <Tabs
         activeKey={tab}

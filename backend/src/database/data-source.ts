@@ -10,6 +10,10 @@ import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
 import { InAppNotification } from './entities/in-app-notification.entity';
+import { AiConversation } from './entities/ai-conversation.entity';
+import { AiMessage } from './entities/ai-message.entity';
+import { AiAgentRun } from './entities/ai-agent-run.entity';
+import { AiToolExecution } from './entities/ai-tool-execution.entity';
 import { StoredDocument } from './entities/stored-document.entity';
 import { CompanyProfile } from './entities/company-profile.entity';
 import { CompanyBankAccount } from './entities/company-bank-account.entity';
@@ -124,6 +128,10 @@ export const AppDataSource = new DataSource({
     NumberSequence,
     OutboxMessage,
     InAppNotification,
+    AiConversation,
+    AiMessage,
+    AiAgentRun,
+    AiToolExecution,
     StoredDocument,
     CompanyProfile,
     CompanyBankAccount,

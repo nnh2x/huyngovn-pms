@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Empty,
@@ -37,6 +37,13 @@ type Props = {
   statusByQuote: Record<string, string>;
   getSupplierLabel: (supplierTenantId?: string | null) => string;
   onOpenSupplier: (quotationId: string, focusRound?: number | null) => void;
+  /** Reports current comparison filters so page-level tools (AI
+   * assistant) can reuse the exact screen context. */
+  onContextChange?: (ctx: {
+    view: string;
+    metric: string;
+    selectedQuotationIds: string[];
+  }) => void;
   /** Item selector (owned by the page because it drives the fetch). */
   itemSelect: ReactNode;
 };
@@ -61,6 +68,7 @@ export function QuotationComparisonWorkspace({
   statusByQuote,
   getSupplierLabel,
   onOpenSupplier,
+  onContextChange,
   itemSelect,
 }: Props) {
   const { t } = useI18n();
@@ -90,6 +98,19 @@ export function QuotationComparisonWorkspace({
 
   const effectiveMetric: Exclude<PriceMetric, 'split'> =
     metric === 'split' ? 'unit' : metric;
+
+  const lastReportedRef = useRef('');
+  useEffect(() => {
+    if (!onContextChange) return;
+    const signature = `${view}|${metric}|${selectedIds.join(',')}`;
+    if (lastReportedRef.current === signature) return;
+    lastReportedRef.current = signature;
+    onContextChange({
+      view,
+      metric,
+      selectedQuotationIds: selectedIds,
+    });
+  }, [view, metric, selectedIds, onContextChange]);
 
   const resetFilters = () => {
     setMetric('split');
