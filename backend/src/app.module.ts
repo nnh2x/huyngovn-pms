@@ -28,6 +28,7 @@ import { EmployeeOrgMembership } from './database/entities/employee-org-membersh
 import { EmployeeProfile } from './database/entities/employee-profile.entity';
 import { ApprovalDelegation } from './database/entities/approval-delegation.entity';
 import { SupplierProfile } from './database/entities/supplier-profile.entity';
+import { SupplierProfileCategory } from './database/entities/supplier-profile-category.entity';
 import { SupplierContact } from './database/entities/supplier-contact.entity';
 import { SupplierBankAccount } from './database/entities/supplier-bank-account.entity';
 import { SupplierDocumentLink } from './database/entities/supplier-document-link.entity';
@@ -189,6 +190,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               EmployeeProfile,
               ApprovalDelegation,
               SupplierProfile,
+              SupplierProfileCategory,
               SupplierContact,
               SupplierBankAccount,
               SupplierDocumentLink,

@@ -15,6 +15,10 @@ import { ErrorState } from '../ui/ErrorState';
 import { PageHeader } from '../ui/PageHeader';
 import { useToken, SectionTitle } from './shared';
 
+type SupplierTableRow =
+  | (BuyerSupplierLink & { rowType: 'link' })
+  | (BuyerSupplierDirectoryEntry & { rowType: 'directory' });
+
 export function MasterDataSuppliersPanel() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
   const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry } = useBuyerSupplierDirectoryApi();
@@ -77,13 +81,17 @@ export function MasterDataSuppliersPanel() {
   }, [token, listItemCategories]);
 
   const filtered = useMemo(() => {
+    const allRows: SupplierTableRow[] = [
+      ...rows.map((row) => ({ ...row, rowType: 'link' as const })),
+      ...directoryEntries.map((row) => ({ ...row, rowType: 'directory' as const })),
+    ];
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => {
+    if (!q) return allRows;
+    return allRows.filter((row) => {
       const haystack = [
         row.legalName,
         row.taxId,
-        row.supplierTenantId,
+        row.rowType === 'link' ? row.supplierTenantId : '',
         row.categories.join(' '),
       ]
         .filter(Boolean)
@@ -91,7 +99,7 @@ export function MasterDataSuppliersPanel() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [rows, search]);
+  }, [rows, directoryEntries, search]);
 
   function openCreate(): void {
     setEditing(null);
@@ -190,16 +198,18 @@ export function MasterDataSuppliersPanel() {
     }
   }
 
-  const columns: TableColumnsType<BuyerSupplierLink> = [
+  const columns: TableColumnsType<SupplierTableRow> = [
     {
       title: t('suppliers.col.name'),
       key: 'name',
       render: (_, row) => (
         <div>
-          <strong>{row.legalName || row.supplierTenantName || `#${row.supplierTenantId.slice(0, 8)}`}</strong>
+          <strong>{row.legalName || (row.rowType === 'link' ? row.supplierTenantName : '') || `#${row.id.slice(0, 8)}`}</strong>
           <div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {[row.supplierTenantName, row.supplierTenantSlug].filter(Boolean).join(' · ') || row.taxId || ''}
+              {row.rowType === 'link'
+                ? [row.supplierTenantName, row.supplierTenantSlug].filter(Boolean).join(' · ') || row.taxId || ''
+                : [row.contactName, row.contactEmail, row.contactPhone].filter(Boolean).join(' · ')}
             </Typography.Text>
           </div>
         </div>
@@ -210,6 +220,18 @@ export function MasterDataSuppliersPanel() {
       dataIndex: 'taxId',
       key: 'tax',
       render: (tax: string | undefined) => tax || '—',
+    },
+    {
+      title: t('suppliers.legalAddress'),
+      key: 'address',
+      render: (_, row) => row.rowType === 'directory' ? row.legalAddress : '—',
+    },
+    {
+      title: t('suppliers.bankDetails'),
+      key: 'bank',
+      render: (_, row) => row.rowType === 'directory' && row.bankName
+        ? `${row.bankName} · ${row.bankAccountNumber} · ${row.bankAccountName}`
+        : '—',
     },
     {
       title: t('suppliers.col.categories'),
@@ -235,39 +257,12 @@ export function MasterDataSuppliersPanel() {
       title: '',
       key: 'actions',
       width: 96,
-      render: (_, row) => (
+        render: (_, row) => row.rowType === 'link' ? (
         <Button type="link" size="small" onClick={() => openEdit(row)}>
           {t('suppliers.edit')}
         </Button>
-      ),
+        ) : null,
     },
-  ];
-
-  const directoryColumns: TableColumnsType<BuyerSupplierDirectoryEntry> = [
-    { title: t('suppliers.col.name'), dataIndex: 'legalName', key: 'legalName' },
-    { title: t('suppliers.col.tax'), dataIndex: 'taxId', key: 'taxId' },
-    { title: t('suppliers.legalAddress'), dataIndex: 'legalAddress', key: 'legalAddress' },
-    {
-      title: t('suppliers.contactName'),
-      key: 'contact',
-      render: (_, row) => `${row.contactName} · ${row.contactEmail} · ${row.contactPhone}`,
-    },
-    {
-      title: t('suppliers.bankDetails'),
-      key: 'bank',
-      render: (_, row) => row.bankName
-        ? `${row.bankName} · ${row.bankAccountNumber} · ${row.bankAccountName}`
-        : '—',
-    },
-    {
-      title: t('suppliers.field.categories'),
-      dataIndex: 'categories',
-      key: 'categories',
-      render: (ids: string[]) => ids
-        .map((id) => categories.find((category) => category.id === id)?.name ?? id)
-        .join(', ') || '—',
-    },
-    { title: t('pr.col.status'), dataIndex: 'status', key: 'status' },
   ];
   const categoryOptions = categories
     .filter((category) =>
@@ -308,22 +303,12 @@ export function MasterDataSuppliersPanel() {
           />
           <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </FilterBar>
-        <EnterpriseTable<BuyerSupplierLink>
+        <EnterpriseTable<SupplierTableRow>
           rowKey="id"
           loading={loading}
           columns={columns}
           dataSource={filtered}
           emptyText={t('suppliers.empty')}
-        />
-      </Card>
-
-      <Card title={t('suppliers.directoryTitle')} variant="borderless" style={{ marginTop: 16 }}>
-        <EnterpriseTable<BuyerSupplierDirectoryEntry>
-          rowKey="id"
-          loading={loading}
-          columns={directoryColumns}
-          dataSource={directoryEntries}
-          pagination={{ pageSize: 10 }}
         />
       </Card>
 

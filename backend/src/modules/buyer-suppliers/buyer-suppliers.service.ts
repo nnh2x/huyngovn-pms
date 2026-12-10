@@ -6,9 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
-import { BuyerSupplierDirectoryEntry } from '../../database/entities/buyer-supplier-directory-entry.entity';
 import { ItemCategory } from '../../database/entities/item-category.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { Tenant } from '../../database/entities/tenant.entity';
@@ -22,6 +21,24 @@ import {
 import type { InviteSupplierDto } from './dto/invite-supplier.dto';
 import type { CreateDirectoryEntryDto } from './dto/create-directory-entry.dto';
 
+type BuyerSupplierDirectoryRecord = Pick<
+  SupplierProfile,
+  | 'id'
+  | 'buyerTenantId'
+  | 'legalName'
+  | 'taxId'
+  | 'legalAddress'
+  | 'contactName'
+  | 'contactEmail'
+  | 'contactPhone'
+  | 'bankName'
+  | 'bankAccountNumber'
+  | 'bankAccountName'
+  | 'status'
+  | 'createdAt'
+  | 'updatedAt'
+> & { buyerTenantId: string; categories: string[]; status: 'draft' };
+
 @Injectable()
 export class BuyerSuppliersService {
   constructor(
@@ -31,8 +48,6 @@ export class BuyerSuppliersService {
     private readonly supplierProfiles: Repository<SupplierProfile>,
     @InjectRepository(Tenant)
     private readonly tenants: Repository<Tenant>,
-    @InjectRepository(BuyerSupplierDirectoryEntry)
-    private readonly directory: Repository<BuyerSupplierDirectoryEntry>,
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
     private readonly audit: AuditService,
@@ -41,10 +56,10 @@ export class BuyerSuppliersService {
   async createDirectoryEntry(
     dto: CreateDirectoryEntryDto,
     user: RequestUser,
-  ): Promise<BuyerSupplierDirectoryEntry> {
+  ): Promise<BuyerSupplierDirectoryRecord> {
     const buyerTenantId = this.requireBuyerTenant(user);
     const taxId = dto.taxId.trim();
-    const duplicate = await this.directory.findOne({
+    const duplicate = await this.supplierProfiles.findOne({
       where: { buyerTenantId, taxId },
     });
     if (duplicate)
@@ -66,8 +81,9 @@ export class BuyerSuppliersService {
       throw new BadRequestException('Complete all bank account fields');
     }
 
-    const entry = this.directory.create({
+    const entry = this.supplierProfiles.create({
       buyerTenantId,
+      tenantId: null,
       legalName: dto.legalName.trim(),
       taxId,
       legalAddress: dto.legalAddress.trim(),
@@ -77,28 +93,55 @@ export class BuyerSuppliersService {
       bankName: dto.bankName?.trim() || null,
       bankAccountNumber: dto.bankAccountNumber?.trim() || null,
       bankAccountName: dto.bankAccountName?.trim() || null,
-      categories: categoryIds,
+      categoryRows: categoryIds.map((categoryId) => ({ categoryId })),
       status: 'draft',
+      rejectionReason: null,
     });
-    const saved = await this.directory.save(entry);
+    const saved = await this.supplierProfiles.save(entry);
     await this.audit.log({
       tenantId: buyerTenantId,
       actorUserId: user.sub,
       action: 'buyer_supplier.directory_entry_created',
-      resourceType: 'buyer_supplier_directory_entry',
+      resourceType: 'supplier_profile',
       resourceId: saved.id,
     });
-    return saved;
+    return { ...this.toDirectoryRecord(saved), categories: categoryIds };
   }
 
   async listDirectory(
     user: RequestUser,
-  ): Promise<BuyerSupplierDirectoryEntry[]> {
+  ): Promise<BuyerSupplierDirectoryRecord[]> {
     const buyerTenantId = this.requireBuyerTenant(user);
-    return this.directory.find({
+    const profiles = await this.supplierProfiles.find({
       where: { buyerTenantId },
+      relations: { categoryRows: true },
       order: { createdAt: 'DESC' },
     });
+    return profiles.map((profile) => ({
+      ...this.toDirectoryRecord(profile),
+      categories: profile.categoryRows.map(({ categoryId }) => categoryId),
+    }));
+  }
+
+  private toDirectoryRecord(
+    profile: SupplierProfile,
+  ): Omit<BuyerSupplierDirectoryRecord, 'categories'> {
+    return {
+      id: profile.id,
+      buyerTenantId: profile.buyerTenantId!,
+      legalName: profile.legalName,
+      taxId: profile.taxId,
+      legalAddress: profile.legalAddress,
+      contactName: profile.contactName!,
+      contactEmail: profile.contactEmail!,
+      contactPhone: profile.contactPhone!,
+      bankName: profile.bankName,
+      bankAccountNumber: profile.bankAccountNumber,
+      bankAccountName: profile.bankAccountName,
+      status: 'draft',
+      createdAt: profile.createdAt,
+      updatedAt: profile.updatedAt,
+    };
   }
 
   private requireBuyerTenant(user: RequestUser): string {
@@ -125,7 +168,9 @@ export class BuyerSuppliersService {
     });
     if (
       rows.length !== categoryIds.length ||
-      rows.some((row) => row.status !== 'active' && !allowInactive.includes(row.id))
+      rows.some(
+        (row) => row.status !== 'active' && !allowInactive.includes(row.id),
+      )
     ) {
       throw new BadRequestException('Invalid or inactive supplier category');
     }
@@ -354,27 +399,34 @@ export class BuyerSuppliersService {
 
   private async resolveApprovedProfile(
     dto: InviteSupplierDto,
-  ): Promise<SupplierProfile> {
+  ): Promise<SupplierProfile & { tenantId: string }> {
     if (dto.supplierTenantId) {
       const profile = await this.supplierProfiles.findOne({
-        where: { tenantId: dto.supplierTenantId, status: 'approved' },
+        where: {
+          tenantId: dto.supplierTenantId,
+          buyerTenantId: IsNull(),
+          status: 'approved',
+        },
       });
       if (!profile) {
         throw new NotFoundException(
           'Approved supplier profile not found for tenant',
         );
       }
+      if (!profile.tenantId) {
+        throw new NotFoundException('Registered supplier profile not found');
+      }
       if (dto.supplierTaxId && profile.taxId !== dto.supplierTaxId.trim()) {
         throw new BadRequestException(
           'Tax ID does not match supplier tenant profile',
         );
       }
-      return profile;
+      return profile as SupplierProfile & { tenantId: string };
     }
 
     const taxId = dto.supplierTaxId!.trim();
     const matches = await this.supplierProfiles.find({
-      where: { taxId, status: 'approved' },
+      where: { taxId, buyerTenantId: IsNull(), status: 'approved' },
     });
     if (matches.length === 0) {
       throw new NotFoundException('Approved supplier not found for tax ID');
@@ -384,7 +436,10 @@ export class BuyerSuppliersService {
         'Multiple suppliers share this tax ID; specify supplierTenantId',
       );
     }
-    return matches[0];
+    if (!matches[0].tenantId) {
+      throw new NotFoundException('Registered supplier profile not found');
+    }
+    return matches[0] as SupplierProfile & { tenantId: string };
   }
 
   private async requireLink(id: string): Promise<BuyerSupplierRelationship> {

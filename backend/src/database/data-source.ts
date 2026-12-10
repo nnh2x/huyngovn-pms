@@ -18,11 +18,11 @@ import { EmployeeOrgMembership } from './entities/employee-org-membership.entity
 import { EmployeeProfile } from './entities/employee-profile.entity';
 import { ApprovalDelegation } from './entities/approval-delegation.entity';
 import { SupplierProfile } from './entities/supplier-profile.entity';
+import { SupplierProfileCategory } from './entities/supplier-profile-category.entity';
 import { SupplierContact } from './entities/supplier-contact.entity';
 import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './entities/buyer-supplier-relationship.entity';
-import { BuyerSupplierDirectoryEntry } from './entities/buyer-supplier-directory-entry.entity';
 import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
@@ -123,11 +123,11 @@ export const AppDataSource = new DataSource({
     EmployeeProfile,
     ApprovalDelegation,
     SupplierProfile,
+    SupplierProfileCategory,
     SupplierContact,
     SupplierBankAccount,
     SupplierDocumentLink,
     BuyerSupplierRelationship,
-    BuyerSupplierDirectoryEntry,
     ItemCategory,
     ItemMaster,
     UnitOfMeasure,

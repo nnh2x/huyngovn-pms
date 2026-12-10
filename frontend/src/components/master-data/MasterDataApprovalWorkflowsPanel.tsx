@@ -238,6 +238,7 @@ export function MasterDataApprovalWorkflowsPanel() {
         rowKey="id"
         pagination={rows.length > 20 ? { pageSize: 20 } : false}
         size="small"
+        scroll={{ x: undefined }}
         emptyText={t('master.empty')}
       />
 
