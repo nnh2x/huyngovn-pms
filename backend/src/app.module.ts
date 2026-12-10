@@ -60,6 +60,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
 import { SupplierPortalGuard } from './modules/auth/supplier-portal.guard';
+import { PasswordChangeGuard } from './modules/auth/password-change.guard';
 import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.module';
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
 import { ItemsModule } from './modules/items/items.module';
@@ -330,6 +331,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PasswordChangeGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: SupplierPortalGuard },
   ],

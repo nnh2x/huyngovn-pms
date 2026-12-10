@@ -17,6 +17,8 @@ import { User } from '../../database/entities/user.entity';
 import type { AuthTokens, JwtPayload, UserRole } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { RequestUser } from './jwt.strategy';
 import { TenantsService } from '../tenants/tenants.service';
 
 @Injectable()
@@ -106,6 +108,36 @@ export class AuthService {
     });
   }
 
+  async changePassword(
+    dto: ChangePasswordDto,
+    actor: RequestUser,
+  ): Promise<AuthTokens> {
+    const user = await this.users.findOne({ where: { id: actor.sub } });
+    if (
+      !user ||
+      !(await bcrypt.compare(dto.currentPassword, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await bcrypt.hash(
+      dto.newPassword,
+      this.config.get('auth.bcryptRounds', { infer: true }),
+    );
+    return this.sessions.manager.transaction(async (manager) => {
+      await manager.update(User, user.id, {
+        passwordHash,
+        mustChangePassword: false,
+      });
+      await manager.update(
+        RefreshSession,
+        { userId: user.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+      const updated = await manager.findOneByOrFail(User, { id: user.id });
+      return this.issueTokens(updated, manager);
+    });
+  }
+
   async logout(refreshToken: string): Promise<void> {
     const hash = this.hashToken(refreshToken);
     const session = await this.sessions.findOne({
@@ -147,6 +179,7 @@ export class AuthService {
       role: user.role,
       tenantId: user.tenantId,
       supplierPortalRole: user.supplierPortalRole,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
@@ -185,6 +218,7 @@ export class AuthService {
       accessToken,
       refreshToken,
       expiresIn: accessTtl,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 

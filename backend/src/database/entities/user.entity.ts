@@ -42,6 +42,15 @@ export class User {
   passwordHash!: string;
 
   @Column({
+    comment:
+      'Yêu cầu người dùng đổi mật khẩu khởi tạo trước khi dùng hệ thống.',
+    name: 'must_change_password',
+    type: 'boolean',
+    default: false,
+  })
+  mustChangePassword!: boolean;
+
+  @Column({
     comment: 'Vai trò phân quyền của người dùng trong hệ thống.',
     type: 'varchar',
     length: 32,

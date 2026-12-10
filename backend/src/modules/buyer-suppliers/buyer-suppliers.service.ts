@@ -5,12 +5,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import type { AppConfiguration } from '../../config/configuration';
+import { AuditEvent } from '../../database/entities/audit-event.entity';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from '../../database/entities/item-category.entity';
+import { RefreshSession } from '../../database/entities/refresh-session.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
+import { TenantMembership } from '../../database/entities/tenant-membership.entity';
 import { Tenant } from '../../database/entities/tenant.entity';
+import { User } from '../../database/entities/user.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -37,7 +45,17 @@ type BuyerSupplierDirectoryRecord = Pick<
   | 'status'
   | 'createdAt'
   | 'updatedAt'
-> & { buyerTenantId: string; categories: string[]; status: 'draft' };
+> & {
+  buyerTenantId: string;
+  categories: string[];
+  status: SupplierProfile['status'];
+  initialPasswordPending: boolean;
+};
+
+export type ApprovedSupplierDirectoryRecord = BuyerSupplierDirectoryRecord & {
+  supplierEmail: string;
+  initialPassword: string;
+};
 
 @Injectable()
 export class BuyerSuppliersService {
@@ -51,6 +69,9 @@ export class BuyerSuppliersService {
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
     private readonly audit: AuditService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+    private readonly config: ConfigService<AppConfiguration, true>,
   ) {}
 
   async createDirectoryEntry(
@@ -117,10 +138,204 @@ export class BuyerSuppliersService {
       relations: { categoryRows: true },
       order: { createdAt: 'DESC' },
     });
+    const tenantIds = profiles
+      .map((profile) => profile.tenantId)
+      .filter((tenantId): tenantId is string => Boolean(tenantId));
+    const pendingUsers = tenantIds.length
+      ? await this.dataSource.getRepository(User).find({
+          where: {
+            tenantId: In(tenantIds),
+            role: 'supplier',
+            mustChangePassword: true,
+          },
+          select: ['tenantId'],
+        })
+      : [];
+    const pendingTenantIds = new Set(
+      pendingUsers.map((supplier) => supplier.tenantId),
+    );
     return profiles.map((profile) => ({
       ...this.toDirectoryRecord(profile),
       categories: profile.categoryRows.map(({ categoryId }) => categoryId),
+      initialPasswordPending: Boolean(
+        profile.tenantId && pendingTenantIds.has(profile.tenantId),
+      ),
     }));
+  }
+
+  async approveDirectoryEntry(
+    id: string,
+    user: RequestUser,
+  ): Promise<ApprovedSupplierDirectoryRecord> {
+    const buyerTenantId = this.requireBuyerTenant(user);
+    return this.dataSource.transaction(async (manager) => {
+      const profile = await manager.findOne(SupplierProfile, {
+        where: { id, buyerTenantId, tenantId: IsNull(), status: 'draft' },
+        relations: { categoryRows: true },
+      });
+      if (!profile) throw new NotFoundException('Supplier draft not found');
+
+      const email = profile.contactEmail!.trim().toLowerCase();
+      if (await manager.findOne(User, { where: { email } })) {
+        throw new ConflictException(
+          'Supplier contact email already registered',
+        );
+      }
+
+      const tenantName = profile.legalName.trim();
+      const tenantSlug = await this.createSupplierSlug(
+        manager,
+        tenantName,
+        profile.taxId,
+        profile.id,
+      );
+      const tenant = await manager.save(
+        Tenant,
+        manager.create(Tenant, {
+          slug: tenantSlug,
+          name: tenantName,
+          status: 'active',
+        }),
+      );
+
+      const initialPassword = `${randomBytes(24).toString('base64url')}A1`;
+      const passwordHash = await bcrypt.hash(
+        initialPassword,
+        this.config.get('auth.bcryptRounds', { infer: true }),
+      );
+      const supplier = await manager.save(
+        User,
+        manager.create(User, {
+          email,
+          passwordHash,
+          role: 'supplier',
+          accountStatus: 'active',
+          mustChangePassword: true,
+          tenantId: tenant.id,
+          supplierPortalRole: 'admin',
+        }),
+      );
+      await manager.save(
+        TenantMembership,
+        manager.create(TenantMembership, {
+          tenantId: tenant.id,
+          userId: supplier.id,
+        }),
+      );
+
+      profile.tenantId = tenant.id;
+      profile.status = 'approved';
+      const approved = await manager.save(SupplierProfile, profile);
+      await manager.save(
+        AuditEvent,
+        manager.create(AuditEvent, {
+          tenantId: buyerTenantId,
+          actorUserId: user.sub,
+          action: 'buyer_supplier.directory_entry_approved',
+          resourceType: 'supplier_profile',
+          resourceId: profile.id,
+        }),
+      );
+
+      return {
+        ...this.toDirectoryRecord(approved),
+        categories:
+          profile.categoryRows?.map(({ categoryId }) => categoryId) ?? [],
+        initialPasswordPending: true,
+        supplierEmail: email,
+        initialPassword,
+      };
+    });
+  }
+
+  async reissueInitialPassword(
+    id: string,
+    user: RequestUser,
+  ): Promise<ApprovedSupplierDirectoryRecord> {
+    const buyerTenantId = this.requireBuyerTenant(user);
+    return this.dataSource.transaction(async (manager) => {
+      const profile = await manager.findOne(SupplierProfile, {
+        where: {
+          id,
+          buyerTenantId,
+          tenantId: Not(IsNull()),
+          status: 'approved',
+        },
+        relations: { categoryRows: true },
+      });
+      if (!profile?.tenantId) {
+        throw new NotFoundException('Approved supplier not found');
+      }
+      const supplier = await manager.findOne(User, {
+        where: {
+          tenantId: profile.tenantId,
+          role: 'supplier',
+          mustChangePassword: true,
+        },
+      });
+      if (!supplier) {
+        throw new ConflictException(
+          'Supplier has already changed the initial password',
+        );
+      }
+
+      const initialPassword = `${randomBytes(24).toString('base64url')}A1`;
+      supplier.passwordHash = await bcrypt.hash(
+        initialPassword,
+        this.config.get('auth.bcryptRounds', { infer: true }),
+      );
+      await manager.save(User, supplier);
+      await manager.update(
+        RefreshSession,
+        { userId: supplier.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+      await manager.save(
+        AuditEvent,
+        manager.create(AuditEvent, {
+          tenantId: buyerTenantId,
+          actorUserId: user.sub,
+          action: 'buyer_supplier.initial_password_reissued',
+          resourceType: 'supplier_profile',
+          resourceId: profile.id,
+        }),
+      );
+      return {
+        ...this.toDirectoryRecord(profile),
+        categories: profile.categoryRows.map(({ categoryId }) => categoryId),
+        initialPasswordPending: true,
+        supplierEmail: supplier.email,
+        initialPassword,
+      };
+    });
+  }
+
+  private async createSupplierSlug(
+    manager: DataSource['manager'],
+    name: string,
+    taxId: string,
+    profileId: string,
+  ): Promise<string> {
+    const nameSlug = name
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const taxSuffix =
+      taxId
+        .replace(/[^a-z0-9]/gi, '')
+        .toLowerCase()
+        .slice(-8) || 'supplier';
+    const suffix = `${taxSuffix}-${profileId.slice(0, 8)}`;
+    const base = (nameSlug || 'supplier')
+      .slice(0, 64 - suffix.length - 1)
+      .replace(/-+$/g, '');
+    const slug = `${base}-${suffix}`;
+    if (await manager.findOne(Tenant, { where: { slug } })) {
+      throw new ConflictException('Could not create a unique supplier tenant');
+    }
+    return slug;
   }
 
   private toDirectoryRecord(
@@ -138,7 +353,8 @@ export class BuyerSuppliersService {
       bankName: profile.bankName,
       bankAccountNumber: profile.bankAccountNumber,
       bankAccountName: profile.bankAccountName,
-      status: 'draft',
+      status: profile.status,
+      initialPasswordPending: false,
       createdAt: profile.createdAt,
       updatedAt: profile.updatedAt,
     };
@@ -402,11 +618,7 @@ export class BuyerSuppliersService {
   ): Promise<SupplierProfile & { tenantId: string }> {
     if (dto.supplierTenantId) {
       const profile = await this.supplierProfiles.findOne({
-        where: {
-          tenantId: dto.supplierTenantId,
-          buyerTenantId: IsNull(),
-          status: 'approved',
-        },
+        where: { tenantId: dto.supplierTenantId, status: 'approved' },
       });
       if (!profile) {
         throw new NotFoundException(
@@ -426,7 +638,7 @@ export class BuyerSuppliersService {
 
     const taxId = dto.supplierTaxId!.trim();
     const matches = await this.supplierProfiles.find({
-      where: { taxId, buyerTenantId: IsNull(), status: 'approved' },
+      where: { taxId, tenantId: Not(IsNull()), status: 'approved' },
     });
     if (matches.length === 0) {
       throw new NotFoundException('Approved supplier not found for tax ID');

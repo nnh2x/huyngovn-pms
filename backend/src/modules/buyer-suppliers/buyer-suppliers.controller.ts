@@ -39,6 +39,24 @@ export class BuyerSuppliersController {
     return this.buyerSuppliers.listDirectory(user);
   }
 
+  @Post('directory/:id/approve')
+  @Roles('buyer', 'platform_admin')
+  approveDirectoryEntry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.approveDirectoryEntry(id, user);
+  }
+
+  @Post('directory/:id/initial-password')
+  @Roles('buyer', 'platform_admin')
+  reissueInitialPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.reissueInitialPassword(id, user);
+  }
+
   @Post('invite')
   @Roles('buyer', 'platform_admin')
   invite(@Body() dto: InviteSupplierDto, @CurrentUser() user: RequestUser) {

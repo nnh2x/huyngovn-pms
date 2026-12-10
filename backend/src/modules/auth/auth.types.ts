@@ -7,6 +7,7 @@ export type JwtPayload = {
   email: string;
   role: UserRole;
   tenantId: string | null;
+  mustChangePassword?: boolean;
   supplierPortalRole?: SupplierPortalRole | null;
 };
 
@@ -16,5 +17,6 @@ export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  mustChangePassword?: boolean;
   aiResponse?: string | null;
 };

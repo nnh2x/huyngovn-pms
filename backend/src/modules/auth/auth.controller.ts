@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
+import { AllowPasswordChange } from '../../common/decorators/allow-password-change.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -8,6 +9,7 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TestPasswordResetDto } from './dto/test-password-reset.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import type { RequestUser } from './jwt.strategy';
 
 @ApiTags('auth')
@@ -49,6 +51,15 @@ export class AuthController {
   ): Promise<{ ok: true }> {
     await this.auth.resetPasswordForTest(dto.email, dto.password);
     return { ok: true };
+  }
+
+  @Post('change-password')
+  @AllowPasswordChange()
+  changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.auth.changePassword(dto, user);
   }
 
   @Get('me')
