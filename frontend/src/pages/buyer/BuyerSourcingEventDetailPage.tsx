@@ -962,6 +962,7 @@ export function BuyerSourcingEventDetailPage() {
     key: string;
     quote: SupplierQuotationDetail;
     h: QuotationNegotiationHistoryEntry;
+    round: number;
   };
 
   const historyBeforeOf = (row: NegotiationHistoryRow) =>
@@ -980,6 +981,13 @@ export function BuyerSourcingEventDetailPage() {
   };
 
   const negotiationHistoryColumns: TableColumnsType<NegotiationHistoryRow> = [
+    {
+      title: t('sourcingDetail.trend.roundAxis'),
+      key: 'round',
+      width: 80,
+      align: 'center',
+      render: (_, row) => row.round,
+    },
     {
       title: t('sourcingDetail.negotiationHistory.col.time'),
       key: 'time',
@@ -1123,9 +1131,22 @@ export function BuyerSourcingEventDetailPage() {
   ];
 
   const negotiationHistoryRows: NegotiationHistoryRow[] = supplierQuotes
-    .flatMap((q) =>
-      (q.negotiationHistory ?? []).map((h) => ({ key: h.id, quote: q, h })),
-    )
+    .flatMap((q) => {
+      const byLine = new Map<string, QuotationNegotiationHistoryEntry[]>();
+      for (const h of q.negotiationHistory ?? []) {
+        const list = byLine.get(h.sourcingEventLineId) ?? [];
+        list.push(h);
+        byLine.set(h.sourcingEventLineId, list);
+      }
+      return [...byLine.values()].flatMap((list) =>
+        [...list]
+          .sort(
+            (a, b) =>
+              new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+          )
+          .map((h, i) => ({ key: h.id, quote: q, h, round: i + 1 })),
+      );
+    })
     .sort(
       (a, b) =>
         new Date(a.h.createdAt).getTime() - new Date(b.h.createdAt).getTime(),

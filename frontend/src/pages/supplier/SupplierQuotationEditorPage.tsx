@@ -107,7 +107,7 @@ type LineInput = {
 };
 
 export function SupplierQuotationEditorPage() {
-  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation, respondNegotiationQuotation } = useSupplierQuotationsApi();
+  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation, respondNegotiationQuotation, listMySupplierQuotations } = useSupplierQuotationsApi();
   const { getInvitationQuoteForm } = useSourcingInvitationsApi();
 
   const { id } = useParams<{ id: string }>();
@@ -158,6 +158,18 @@ export function SupplierQuotationEditorPage() {
       if (isCreate) {
         if (!invitationId) {
           throw new Error('Missing invitationId query parameter.');
+        }
+        const mine = await listMySupplierQuotations().catch(() => []);
+        const existingActive = mine.find(
+          (q) =>
+            q.sourcingEventSupplierInvitationId === invitationId &&
+            (q.status === 'draft' || q.status === 'submitted'),
+        );
+        if (existingActive) {
+          void navigate(`/supplier/quotations/${existingActive.id}`, {
+            replace: true,
+          });
+          return;
         }
         const ctx = await getInvitationQuoteForm(invitationId);
         setFormCtx(ctx);
@@ -636,11 +648,14 @@ export function SupplierQuotationEditorPage() {
               const neg = line.latestNegotiation;
               if (!neg) return '—';
               const resp = neg.supplierResponse;
-              const agreed = resp
-                ? resp.acceptedTarget
-                  ? neg.targetUnitPrice
-                  : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                : neg.targetUnitPrice;
+              const agreed =
+                quote?.buyerDecision === 'accepted'
+                  ? line.unitPrice
+                  : resp
+                    ? resp.acceptedTarget
+                      ? neg.targetUnitPrice
+                      : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                    : neg.targetUnitPrice;
               return agreed != null
                 ? formatMoney(agreed, currency, locale)
                 : '—';
@@ -655,11 +670,14 @@ export function SupplierQuotationEditorPage() {
               const neg = line.latestNegotiation;
               if (!neg) return '—';
               const resp = neg.supplierResponse;
-              const agreed = resp
-                ? resp.acceptedTarget
-                  ? neg.targetUnitPrice
-                  : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                : neg.targetUnitPrice;
+              const agreed =
+                quote?.buyerDecision === 'accepted'
+                  ? line.unitPrice
+                  : resp
+                    ? resp.acceptedTarget
+                      ? neg.targetUnitPrice
+                      : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                    : neg.targetUnitPrice;
               return renderVariance(
                 neg.currentUnitPrice ?? line.unitPrice,
                 agreed,
@@ -774,7 +792,7 @@ export function SupplierQuotationEditorPage() {
         ],
       },
     ],
-    [editable, currency, locale, t],
+    [editable, currency, locale, t, quote?.buyerDecision],
   );
 
   function agreedUnitPrice(line: LineInput): string {
@@ -1020,8 +1038,26 @@ export function SupplierQuotationEditorPage() {
       : (resp.counterUnitPrice ?? historyBeforeOf(h));
   };
 
+  const roundByHistoryId = (() => {
+    const map = new Map<string, number>();
+    const counts = new Map<string, number>();
+    for (const h of quote?.negotiationHistory ?? []) {
+      const next = (counts.get(h.sourcingEventLineId) ?? 0) + 1;
+      counts.set(h.sourcingEventLineId, next);
+      map.set(h.id, next);
+    }
+    return map;
+  })();
+
   const negotiationHistoryColumns: TableColumnsType<QuotationNegotiationHistoryEntry> =
     [
+      {
+        title: t('sourcingDetail.trend.roundAxis'),
+        key: 'round',
+        width: 80,
+        align: 'center',
+        render: (_, h) => roundByHistoryId.get(h.id) ?? '—',
+      },
       {
         title: t('sourcingDetail.negotiationHistory.col.time'),
         key: 'time',

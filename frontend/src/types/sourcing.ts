@@ -270,6 +270,8 @@ export type PriceTrendSeries = {
   documentNumber: string;
   supplierTenantId: string;
   currency: string;
+  buyerDecision?: string | null;
+  status?: string;
   points: PriceTrendPoint[];
 };
 

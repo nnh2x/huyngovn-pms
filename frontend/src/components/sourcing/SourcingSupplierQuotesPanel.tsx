@@ -248,7 +248,10 @@ export function SourcingSupplierQuotesPanel({
   );
 
   const lineColumns = useCallback(
-    (currency: string): TableColumnsType<SupplierQuotationLineDetail> => {
+    (
+      currency: string,
+      buyerDecision?: string | null,
+    ): TableColumnsType<SupplierQuotationLineDetail> => {
       // One allocation list per line so every column stacks in the
       // same order. Delivery point, address, quantity to deliver and
       // delivery fee are separate columns — never combined in one cell.
@@ -416,11 +419,14 @@ export function SourcingSupplierQuotesPanel({
                 const neg = line.latestNegotiation;
                 if (!neg) return '—';
                 const resp = neg.supplierResponse;
-                const agreed = resp
-                  ? resp.acceptedTarget
-                    ? neg.targetUnitPrice
-                    : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                  : neg.targetUnitPrice;
+                const agreed =
+                  buyerDecision === 'accepted'
+                    ? line.unitPrice
+                    : resp
+                      ? resp.acceptedTarget
+                        ? neg.targetUnitPrice
+                        : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                      : neg.targetUnitPrice;
                 return agreed != null ? money(agreed, currency) : '—';
               },
             },
@@ -433,11 +439,14 @@ export function SourcingSupplierQuotesPanel({
                 const neg = line.latestNegotiation;
                 if (!neg) return '—';
                 const resp = neg.supplierResponse;
-                const agreed = resp
-                  ? resp.acceptedTarget
-                    ? neg.targetUnitPrice
-                    : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                  : neg.targetUnitPrice;
+                const agreed =
+                  buyerDecision === 'accepted'
+                    ? line.unitPrice
+                    : resp
+                      ? resp.acceptedTarget
+                        ? neg.targetUnitPrice
+                        : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                      : neg.targetUnitPrice;
                 return renderVariance(
                   neg.currentUnitPrice ?? line.unitPrice,
                   agreed,
@@ -794,7 +803,7 @@ export function SourcingSupplierQuotesPanel({
                     rowKey="id"
                     size="small"
                     pagination={false}
-                    columns={lineColumns(quote.currency)}
+                    columns={lineColumns(quote.currency, quote.buyerDecision)}
                     dataSource={quote.lines ?? []}
                     scroll={{ x: 'max-content' }}
                   />

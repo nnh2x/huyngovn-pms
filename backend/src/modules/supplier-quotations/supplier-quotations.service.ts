@@ -795,6 +795,8 @@ export class SupplierQuotationsService
         id: row.id,
         documentNumber: row.documentNumber,
         sourcingEventId: row.sourcingEventId,
+        sourcingEventSupplierInvitationId:
+          row.sourcingEventSupplierInvitationId,
         status: row.status,
         negotiationStatus: row.negotiationStatus ?? 'none',
         buyerDecision: row.buyerDecision,
@@ -828,9 +830,23 @@ export class SupplierQuotationsService
       },
     });
     if (existingActive) {
-      throw new BadRequestException(
-        'An active quotation already exists for this invitation',
-      );
+      // A live quotation for this invitation already exists: resume
+      // it instead of dead-ending the supplier. A draft absorbs the
+      // submitted prices; a submitted quotation is returned as-is
+      // so the client can open/revise it through the normal flow.
+      if (existingActive.status === 'draft') {
+        return this.updateDraft(
+          existingActive.id,
+          {
+            currency: dto.currency,
+            validityDate: dto.validityDate,
+            leadTimeDays: dto.leadTimeDays,
+            lines: dto.lines,
+          },
+          user,
+        );
+      }
+      return this.get(existingActive.id, user);
     }
 
     const event = await this.events.findOne({

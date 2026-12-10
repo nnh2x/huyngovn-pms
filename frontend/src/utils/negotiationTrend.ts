@@ -75,10 +75,16 @@ export function agreedPoint(
   series: PriceTrendSeries,
 ): AnnotatedPoint | null {
   const annotated = annotateRounds(series.points);
-  const agreed = annotated.filter(
-    (p) => p.kind === 'accepted' || p.kind === 'counter',
-  );
-  return agreed[agreed.length - 1] ?? null;
+  // Buyer accepted the quotation: the agreed price is the accepted
+  // quotation's own latest price — not any earlier counter-offer.
+  if (series.buyerDecision === 'accepted') {
+    const actual = annotated.filter((p) => p.kind !== 'target');
+    return actual[actual.length - 1] ?? null;
+  }
+  // Not yet accepted: only a supplier accepting the buyer target
+  // counts as agreed; a counter-offer alone is not an agreement.
+  const accepted = annotated.filter((p) => p.kind === 'accepted');
+  return accepted[accepted.length - 1] ?? null;
 }
 
 export function maxRound(seriesList: PriceTrendSeries[]): number {

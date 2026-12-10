@@ -350,6 +350,8 @@ export class SourcingQuotationComparisonService {
         documentNumber: quote.documentNumber,
         supplierTenantId: quote.supplierTenantId,
         currency: quote.currency,
+        buyerDecision: quote.buyerDecision,
+        status: quote.status,
         points,
       };
     });
