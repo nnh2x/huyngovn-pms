@@ -531,6 +531,13 @@ export function BuyerCreatePurchaseRequisitionPage() {
     return exchangeRate === null ? 0 : total * exchangeRate;
   }, [displayLines, exchangeRate]);
 
+  const approvalPreviewCostCenterId = useMemo(() => {
+    const first = displayLines.find((l) => l.budgetAccountId);
+    return first
+      ? (accounts.find((a) => a.id === first.budgetAccountId)?.costCenterId ?? null)
+      : null;
+  }, [displayLines, accounts]);
+
   useEffect(() => {
     if (!session?.token || !orgUnitId) {
       setApprovalPreview(null);
@@ -543,6 +550,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         documentType: 'purchase_requisition',
         amount: approvalPreviewAmount.toFixed(2),
         orgUnitId,
+        costCenterId: approvalPreviewCostCenterId || undefined,
       })
         .then((matched) => {
           if (!cancelled) setApprovalPreview(matched);
@@ -558,7 +566,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [session?.token, orgUnitId, approvalPreviewAmount, matchApprovalWorkflow]);
+  }, [session?.token, orgUnitId, approvalPreviewAmount, approvalPreviewCostCenterId, matchApprovalWorkflow]);
 
   const budgetSummary = useMemo(() => {
     const grouped = new Map<string, number>();
@@ -1021,7 +1029,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
                 onChange={setFiscalPeriodId}
                 options={periods.map((p) => ({
                   value: p.id,
-                  label: `${t('pr.field.period')} ${p.periodIndex} (${p.startsOn} → ${p.endsOn})`,
+                  label: `${p.granularity === 'quarter' ? `Q${p.periodIndex}` : `${t('pr.field.period')} ${p.periodIndex}`} (${p.startsOn} → ${p.endsOn})`,
                 }))}
               />
             </Form.Item>

@@ -1448,12 +1448,20 @@ export class PurchaseRequisitionsService {
     lineRows: PurchaseRequisitionLine[],
     tenantId: string,
   ): Promise<{ orgUnitId: string | null; costCenterId: string | null }> {
+    const firstAccount = lineRows[0]?.budgetAccountId
+      ? await this.accounts.findOne({
+          where: { id: lineRows[0].budgetAccountId, tenantId },
+        })
+      : null;
     if (pr.orgUnitId) {
-      return { orgUnitId: pr.orgUnitId, costCenterId: null };
+      // Department is the primary scope; still carry the first line's
+      // cost center so department+cost-center workflows can match.
+      return {
+        orgUnitId: pr.orgUnitId,
+        costCenterId: firstAccount?.costCenterId ?? null,
+      };
     }
-    const account = await this.accounts.findOne({
-      where: { id: lineRows[0]?.budgetAccountId, tenantId },
-    });
+    const account = firstAccount;
     if (!account?.costCenterId) {
       return { orgUnitId: null, costCenterId: null };
     }

@@ -39,7 +39,7 @@ export class ApprovalWorkflowsService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   private requireTenant(user: RequestUser): string {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
@@ -241,7 +241,7 @@ export class ApprovalWorkflowsService {
     user: RequestUser,
   ): Promise<ApprovalWorkflowDetail | null> {
     const tenantId = this.requireTenant(user);
-    const rows = await this.definitions.find({ where: { tenantId } });
+    const rows = await this.definitions.find({ where: { tenantId, status: 'active', documentType: dto.documentType } });
     const pick = pickBestWorkflowDefinition(rows, {
       documentType: dto.documentType,
       amount: parseMoney(dto.amount),

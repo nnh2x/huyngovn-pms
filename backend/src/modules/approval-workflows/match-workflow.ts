@@ -13,6 +13,7 @@ export type WorkflowDefinitionCandidate = {
   costCenterId: string | null;
   minAmount: string | null;
   maxAmount: string | null;
+  createdAt?: string | Date | null;
 };
 
 export type WorkflowMatchContext = {
@@ -74,8 +75,20 @@ export function pickBestWorkflowDefinition<
   if (matching.length === 0) return null;
 
   const ranked = [...matching].sort((a, b) => {
+    // 1) Department scope first: a workflow pinned to the document's
+    //    department beats any general workflow, however new it is.
+    const aDept =
+      a.orgUnitId && a.orgUnitId === (ctx.orgUnitId ?? null) ? 1 : 0;
+    const bDept =
+      b.orgUnitId && b.orgUnitId === (ctx.orgUnitId ?? null) ? 1 : 0;
+    if (aDept !== bDept) return bDept - aDept;
+    // 2) Remaining specificity (cost center / amount range).
     const specificity = workflowMatcherScore(b) - workflowMatcherScore(a);
     if (specificity !== 0) return specificity;
+    // 3) Newest workflow for this business/document type wins.
+    const aTime = a.createdAt ? new Date(a.createdAt).getTime() || 0 : 0;
+    const bTime = b.createdAt ? new Date(b.createdAt).getTime() || 0 : 0;
+    if (aTime !== bTime) return bTime - aTime;
     const version = b.version - a.version;
     if (version !== 0) return version;
     return a.id.localeCompare(b.id);

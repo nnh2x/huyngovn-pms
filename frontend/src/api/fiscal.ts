@@ -5,6 +5,7 @@ import { useAppDispatch } from '../store/hooks';
 export type FiscalPeriod = {
   id: string;
   code?: string;
+  granularity?: string;
   periodIndex: number;
   status: 'open' | 'closed';
   startsOn: string;

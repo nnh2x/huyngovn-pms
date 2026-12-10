@@ -16,7 +16,7 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
 import type { UpdateFiscalYearDto } from './dto/update-fiscal-year.dto';
 import { assertFiscalPeriodOpenForDate } from './fiscal-period-lock';
-import { generateMonthlyPeriods } from './generate-monthly-periods';
+import { generateQuarterlyPeriods } from './generate-quarterly-periods';
 
 @Injectable()
 export class FiscalService {
@@ -56,7 +56,7 @@ export class FiscalService {
     });
     const saved = await this.years.save(year);
     await this.periods.save(
-      generateMonthlyPeriods(saved.id, saved.code, saved.startsOn).map((p) =>
+      generateQuarterlyPeriods(saved.id, saved.code, saved.startsOn).map((p) =>
         this.periods.create(p),
       ),
     );

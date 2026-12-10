@@ -40,10 +40,50 @@ describe('match-workflow', () => {
       orgUnitId: 'ou-1',
       costCenterId: 'cc-1',
     });
-    expect(match?.id).toBe('b');
+    // Department-scoped workflow wins over a cost-center-only one.
+    expect(match?.id).toBe('a');
     expect(workflowMatcherScore(defs[0])).toBeGreaterThan(
       workflowMatcherScore(defs[1]),
     );
+  });
+
+  it('picks the newest workflow within the same scope', () => {
+    const defs = [
+      {
+        ...base,
+        id: 'old-high-version',
+        version: 9,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        ...base,
+        id: 'new-low-version',
+        version: 1,
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        ...base,
+        id: 'dept-old',
+        version: 1,
+        orgUnitId: 'ou-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    // Department scope beats newer general workflows.
+    expect(
+      pickBestWorkflowDefinition(defs, {
+        documentType: 'purchase_requisition',
+        amount: '500.00',
+        orgUnitId: 'ou-1',
+      })?.id,
+    ).toBe('dept-old');
+    // Without a department, the most recently created workflow wins.
+    expect(
+      pickBestWorkflowDefinition(defs, {
+        documentType: 'purchase_requisition',
+        amount: '500.00',
+      })?.id,
+    ).toBe('new-low-version');
   });
 
   it('applies amount thresholds', () => {
