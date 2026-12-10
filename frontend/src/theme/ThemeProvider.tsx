@@ -21,11 +21,31 @@ function readStoredTheme(): ThemeId {
   return 'light';
 }
 
+function readPrefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeId] = useState<ThemeId>(readStoredTheme);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(
+    readPrefersReducedMotion,
+  );
   const { antdLocale } = useI18n();
   const palette = PALETTES[themeId];
-  const theme = useMemo(() => antdTheme(palette), [palette]);
+  const theme = useMemo(
+    () => antdTheme(palette, !prefersReducedMotion),
+    [palette, prefersReducedMotion],
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setPrefersReducedMotion(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeId;

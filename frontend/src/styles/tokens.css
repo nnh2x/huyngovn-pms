@@ -90,11 +90,18 @@
   --table-header-bg: #f7f8fa;
 }
 
+/* Reduced motion: do NOT force animation-duration globally — that breaks
+   rc-motion based popups (Select/Dropdown align runs after the enter
+   animation and ends up positioned off-screen). Antd motion is disabled
+   properly via the `motion` theme token in ThemeProvider; here we only
+   calm our own decorative animations. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .skel__bar {
+    animation: none;
+  }
+
+  .enterprise-select__suffix,
+  .enterprise-table__resize-handle {
+    transition: none;
   }
 }

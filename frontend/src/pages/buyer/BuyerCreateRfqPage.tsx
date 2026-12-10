@@ -8,7 +8,6 @@ import {
   Divider,
   Form,
   Input,
-  Select,
   Space,
   Typography,
 } from 'antd';
@@ -16,6 +15,7 @@ import type { TableColumnsType } from 'antd';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { EnterpriseSelect } from '../../components/ui/Select';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +23,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
 import type { EligiblePrLine } from '../../types/sourcing';
 import { formatDate, formatMoney } from '../../utils/format';
+import { PurchaseRequisitionStatus } from '../../types/enums';
 
 type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
 
@@ -41,6 +42,7 @@ export function BuyerCreateRfqPage({
   const [searchParams] = useSearchParams();
   const [approvedPrs, setApprovedPrs] = useState<PurchaseRequisitionListItem[]>([]);
   const [loadingPrs, setLoadingPrs] = useState(false);
+  const [prLoadFailed, setPrLoadFailed] = useState(false);
   const [prId, setPrId] = useState(() => searchParams.get('prId') ?? '');
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -48,17 +50,17 @@ export function BuyerCreateRfqPage({
   const copy =
     eventType === 'rfq'
       ? {
-          kicker: t('kicker.rfq'),
-          title: t('rfq.newTitle'),
-          desc: t('rfq.newDesc'),
-          submit: t('rfq.create'),
-        }
+        kicker: t('kicker.rfq'),
+        title: t('rfq.newTitle'),
+        desc: t('rfq.newDesc'),
+        submit: t('rfq.create'),
+      }
       : {
-          kicker: t('kicker.rfp'),
-          title: t('rfp.newTitle'),
-          desc: t('rfp.newDesc'),
-          submit: t('rfp.create'),
-        };
+        kicker: t('kicker.rfp'),
+        title: t('rfp.newTitle'),
+        desc: t('rfp.newDesc'),
+        submit: t('rfp.create'),
+      };
   const [evaluationCriteria, setEvaluationCriteria] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -92,14 +94,33 @@ export function BuyerCreateRfqPage({
     [session?.token, listEligiblePrLines],
   );
 
-  useEffect(() => {
+  const loadApprovedPrs = useCallback(async () => {
     if (!session?.token) return;
     setLoadingPrs(true);
-    void listPurchaseRequisitions({ status: 'approved', limit: 100 })
-      .then((res) => setApprovedPrs(res.data))
-      .catch(() => undefined)
-      .finally(() => setLoadingPrs(false));
-  }, [session?.token, listPurchaseRequisitions]);
+    try {
+      const res = await listPurchaseRequisitions({
+        status: PurchaseRequisitionStatus.Approved,
+        limit: 100,
+      });
+      setApprovedPrs(res.data ?? []);
+      setPrLoadFailed(false);
+      setError(null);
+    } catch (err) {
+      // Never swallow this silently: an empty select with no explanation
+      // looks like the feature is broken. Surface it in the banner, in the
+      // dropdown empty state, and offer an inline retry.
+      setPrLoadFailed(true);
+      setError(
+        `${t('rfq.loadPrsFailed')} ${err instanceof Error ? err.message : ''}`.trim(),
+      );
+    } finally {
+      setLoadingPrs(false);
+    }
+  }, [session?.token, listPurchaseRequisitions, t]);
+
+  useEffect(() => {
+    void loadApprovedPrs();
+  }, [loadApprovedPrs]);
 
   useEffect(() => {
     const initialPrId = searchParams.get('prId');
@@ -225,14 +246,46 @@ export function BuyerCreateRfqPage({
               label={t('rfq.selectPrLabel')}
               required
               style={{ flex: 1, minWidth: 300, marginBottom: 0 }}
+              extra={
+                prLoadFailed ? (
+                  <Space wrap size={8}>
+                    <Typography.Text type="danger">
+                      {t('rfq.loadPrsFailed')}
+                    </Typography.Text>
+                    <Button
+                      size="small"
+                      loading={loadingPrs}
+                      onClick={() => void loadApprovedPrs()}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </Space>
+                ) : !loadingPrs && approvedPrs.length === 0 && !error ? (
+                  t('rfq.noApprovedPrs')
+                ) : undefined
+              }
             >
-              <Select
+              <EnterpriseSelect
                 showSearch
                 allowClear
                 loading={loadingPrs}
                 value={prId || undefined}
                 placeholder={t('rfq.selectPrPh')}
                 optionFilterProp="label"
+                style={{ width: 'min(480px, 80vw)' }}
+                placement="bottomLeft"
+                builtinPlacements={{
+                  bottomLeft: {
+                    points: ['tl', 'bl'],
+                    offset: [0, 4],
+                    overflow: { adjustX: true, adjustY: false, shiftY: true },
+                    htmlRegion: 'visible',
+                    dynamicInset: true,
+                  },
+                }}
+                emptyText={
+                  prLoadFailed ? t('rfq.loadPrsFailed') : t('rfq.noApprovedPrs')
+                }
                 onChange={(value) => {
                   const next = value ?? '';
                   setPrId(next);
@@ -244,7 +297,8 @@ export function BuyerCreateRfqPage({
                 }}
                 options={approvedPrs.map((pr) => ({
                   value: pr.id,
-                  label: `${pr.documentNumber} · ${formatMoney(pr.totalAmount, 'VND', locale)} · ${formatDate(pr.updatedAt, locale)}`,
+                  label: pr.documentNumber,
+                  description: `${formatMoney(pr.totalAmount, 'VND', locale)} · ${formatDate(pr.updatedAt, locale)}`,
                 }))}
               />
             </Form.Item>

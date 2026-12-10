@@ -1,7 +1,7 @@
 import { theme as antdAlgorithms, type ThemeConfig } from 'antd';
 import type { Palette } from './palettes';
 
-export function antdTheme(palette: Palette): ThemeConfig {
+export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
   const dark = palette.id === 'dark';
   return {
     algorithm: dark ? antdAlgorithms.darkAlgorithm : antdAlgorithms.defaultAlgorithm,
@@ -26,6 +26,7 @@ export function antdTheme(palette: Palette): ThemeConfig {
       controlHeight: 36,
       lineHeight: 1.5,
       wireframe: false,
+      motion: motionEnabled,
     },
     components: {
       Layout: {

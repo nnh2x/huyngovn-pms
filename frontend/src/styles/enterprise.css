@@ -303,6 +303,75 @@
   padding-inline: 0;
 }
 
+/* EnterpriseSelect (components/ui/Select.tsx): rotating caret, two-line
+   options, roomy dropdown items and a friendly empty state. */
+.enterprise-select__suffix {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+
+.enterprise-select__suffix[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.enterprise-select-dropdown .ant-select-item {
+  padding: 8px 12px;
+}
+
+.enterprise-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--color-info-bg);
+  font-weight: 600;
+}
+
+.enterprise-select__option {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.enterprise-select__option-label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enterprise-select__option-desc {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enterprise-select__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 12px;
+  color: var(--color-ink-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.enterprise-select__empty .anticon {
+  font-size: 20px;
+}
+
+/* Drawer slide runs on the transform compositor layer (like the antd docs
+   demos) so opening stays smooth even with a heavy form inside. */
+.ant-drawer-content-wrapper {
+  will-change: transform;
+}
+
+.ant-drawer .ant-drawer-body {
+  overscroll-behavior: contain;
+}
+
 .ws-summary {
   display: flex;
   flex-wrap: wrap;

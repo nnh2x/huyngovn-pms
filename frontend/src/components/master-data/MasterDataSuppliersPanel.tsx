@@ -123,9 +123,10 @@ export function MasterDataSuppliersPanel() {
   }
 
   function closeDrawer(): void {
+    // Only flip `open` here: clearing editing/form mid-animation re-renders
+    // the drawer body while it slides and causes visible stutter. Cleanup
+    // runs in the Drawer's afterOpenChange once fully closed.
     setDrawer(null);
-    setEditing(null);
-    form.resetFields();
   }
 
   async function onSave(): Promise<void> {
@@ -330,8 +331,14 @@ export function MasterDataSuppliersPanel() {
         title={drawer === 'edit' ? t('suppliers.edit') : drawer === 'invite' ? t('suppliers.linkExisting') : t('suppliers.create')}
         open={drawer !== null}
         onClose={closeDrawer}
+        afterOpenChange={(open) => {
+          if (!open) {
+            setEditing(null);
+            form.resetFields();
+          }
+        }}
         width={560}
-        destroyOnClose
+        placement="right"
         extra={
           <Space>
             <Button onClick={closeDrawer}>{t('common.cancel')}</Button>
