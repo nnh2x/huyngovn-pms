@@ -1,3 +1,7 @@
+// Official antd v5 <-> React 19 compatibility patch (silences the
+// "[antd: compatible]" warning and fixes the legacy render API usage).
+// Must be imported once at the app entry, before antd components render.
+import '@ant-design/v5-patch-for-react-19';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';

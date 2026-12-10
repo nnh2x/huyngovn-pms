@@ -189,9 +189,22 @@ export function EnterpriseTable<RecordType extends object>({
       setBodyY((prev) => (prev != null && Math.abs(prev - next) < 2 ? prev : next));
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // Coalesce bursts (window drags, sidebar resize) into one measure per
+    // frame instead of measuring on every ResizeObserver tick.
+    let rafId = 0;
+    const schedule = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        measure();
+      });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [explicitY, toolbarVisible]);
 
   // --- Column resize ----------------------------------------------------
@@ -218,24 +231,55 @@ export function EnterpriseTable<RecordType extends object>({
                   event.stopPropagation();
                   const startX = event.clientX;
                   const startWidth = th.clientWidth;
+                  // DOM-direct resize during the drag (header <th> plus the
+                  // matching <col> in every split table antd renders), so
+                  // pointermove never re-renders the whole table; React
+                  // state is committed once on release.
+                  const wrap = th.closest('.enterprise-table');
+                  const thIndex = th.parentElement
+                    ? Array.from(th.parentElement.children).indexOf(th)
+                    : -1;
+                  const cols =
+                    wrap && thIndex >= 0
+                      ? Array.from(wrap.querySelectorAll('table'))
+                          .map(
+                            (t) =>
+                              t.querySelectorAll(':scope > colgroup > col')[
+                                thIndex
+                              ],
+                          )
+                          .filter((c): c is Element => c != null)
+                      : [];
+                  let lastWidth = startWidth;
                   document.body.style.cursor = 'col-resize';
                   document.body.style.userSelect = 'none';
                   const onMove = (ev: PointerEvent) => {
-                    const next = Math.max(
+                    lastWidth = Math.max(
                       40,
                       Math.round(startWidth + ev.clientX - startX),
                     );
-                    setWidths((prev) =>
-                      prev[key] === next ? prev : { ...prev, [key]: next },
-                    );
+                    th.style.width = `${lastWidth}px`;
+                    for (const col of cols) {
+                      (col as HTMLElement).style.width = `${lastWidth}px`;
+                    }
                   };
                   const onUp = () => {
                     window.removeEventListener('pointermove', onMove);
                     document.body.style.cursor = '';
                     document.body.style.userSelect = '';
+                    setWidths((prev) =>
+                      prev[key] === lastWidth
+                        ? prev
+                        : { ...prev, [key]: lastWidth },
+                    );
                   };
-                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointermove', onMove, {
+                    passive: true,
+                  });
                   window.addEventListener('pointerup', onUp, { once: true });
+                  window.addEventListener('pointercancel', onUp, {
+                    once: true,
+                  });
                 }}
               />
             ) : null}

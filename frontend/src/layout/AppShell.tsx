@@ -158,19 +158,32 @@ export function AppShell({
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setResizing(true);
-              }}
-              onPointerMove={(event) => {
-                if (resizing) {
-                  setSiderWidth(
-                    Math.min(
-                      SIDER_MAX_WIDTH,
-                      Math.max(SIDER_MIN_WIDTH, event.clientX),
-                    ),
+                // DOM-direct resize while dragging (no per-move re-render
+                // of the whole shell/menu); commit state on release.
+                const sider = event.currentTarget.closest<HTMLElement>(
+                  '.ant-layout-sider',
+                );
+                let lastWidth = siderWidth;
+                const onMove = (ev: PointerEvent) => {
+                  lastWidth = Math.min(
+                    SIDER_MAX_WIDTH,
+                    Math.max(SIDER_MIN_WIDTH, ev.clientX),
                   );
-                }
+                  if (sider) sider.style.width = `${lastWidth}px`;
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  setSiderWidth(lastWidth);
+                  setResizing(false);
+                };
+                window.addEventListener('pointermove', onMove, {
+                  passive: true,
+                });
+                window.addEventListener('pointerup', onUp, { once: true });
+                window.addEventListener('pointercancel', onUp, {
+                  once: true,
+                });
               }}
-              onPointerUp={() => setResizing(false)}
-              onLostPointerCapture={() => setResizing(false)}
             />
           ) : null}
         </Sider>

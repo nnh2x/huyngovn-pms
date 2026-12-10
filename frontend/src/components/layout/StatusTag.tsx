@@ -34,10 +34,19 @@ export function StatusTag({
   status,
   label,
 }: {
-  status: string;
+  status?: string | null;
   label?: string;
 }) {
   const { t } = useI18n();
+  // Tolerate missing status (partial API payloads) instead of crashing
+  // the whole page — render a neutral placeholder.
+  if (!status) {
+    return (
+      <Tag bordered={false} className="status-pill status-pill--neutral">
+        {label ?? '—'}
+      </Tag>
+    );
+  }
   const key = `status.${status}`;
   const text =
     label ??

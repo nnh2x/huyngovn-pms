@@ -45,7 +45,10 @@ export const axiosBaseQuery: BaseQueryFn<AxiosQueryArgs, unknown, Error> = async
       data: args.body,
       params: args.params,
       signal: api.signal,
-      validateStatus: args.validateStatus,
+      // Only forward validateStatus when the caller set one: passing it
+      // explicitly as undefined disables axios's default 2xx check, which
+      // made 4xx/5xx error bodies resolve as successful data.
+      ...(args.validateStatus ? { validateStatus: args.validateStatus } : {}),
     });
     if (readTenantId() !== tenantAtStart) return { error: aborted() };
     return { data: response.data };
