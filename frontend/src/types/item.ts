@@ -6,6 +6,7 @@ export type ItemMaster = {
   name: string;
   itemType: ItemType;
   categoryId: string | null;
+  categoryIds?: string[];
   defaultUomCode: string | null;
   defaultTaxRate: string | null;
   nonCatalogRequest: boolean;

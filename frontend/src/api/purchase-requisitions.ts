@@ -21,6 +21,7 @@ export type ListPrParams = {
 export type CreatePurchaseRequisitionBody = {
   fiscalPeriodId: string;
   currency?: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
   orgUnitId: string;
   neededByDate?: string;
   expiresAt?: string;
@@ -30,8 +31,10 @@ export type CreatePurchaseRequisitionBody = {
     lineNumber: number;
     budgetAccountId: string;
     amount: string;
+    quantity?: string;
     description?: string;
     itemMasterId?: string;
+    neededByDate?: string;
   }[];
 };
 

@@ -8,6 +8,7 @@ type CreateItemBody = {
   name: string;
   itemType?: 'goods' | 'service';
   categoryId?: string;
+  categoryIds?: string[];
   defaultUomCode?: string;
   nonCatalogRequest?: boolean;
 };
@@ -16,6 +17,7 @@ type UpdateItemBody = {
   name?: string;
   itemType?: 'goods' | 'service';
   categoryId?: string | null;
+  categoryIds?: string[];
   defaultUomCode?: string | null;
   status?: 'active' | 'inactive';
 };

@@ -47,7 +47,7 @@ export function BuyerItemMasterPage() {
   const [itemCode, setItemCode] = useState('');
   const [itemName, setItemName] = useState('');
   const [itemType, setItemType] = useState<ItemType>(ItemType.Goods);
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [uom, setUom] = useState('EA');
 
   const [catDrawerOpen, setCatDrawerOpen] = useState(false);
@@ -99,7 +99,7 @@ export function BuyerItemMasterPage() {
     setItemCode('');
     setItemName('');
     setItemType(ItemType.Goods);
-    setCategoryId('');
+    setCategoryIds([]);
   }
 
   function openCreateItem() {
@@ -112,7 +112,7 @@ export function BuyerItemMasterPage() {
     setItemCode(row.itemCode);
     setItemName(row.name);
     setItemType(row.itemType);
-    setCategoryId(row.categoryId ?? '');
+    setCategoryIds(row.categoryIds ?? (row.categoryId ? [row.categoryId] : []));
     setUom(row.defaultUomCode ?? (uomOptions[0]?.code ?? 'EA'));
     setItemDrawerOpen(true);
   }
@@ -132,7 +132,8 @@ export function BuyerItemMasterPage() {
         await updateItem(editingItem.id, {
           name: itemName.trim(),
           itemType,
-          categoryId: categoryId || null,
+          categoryIds,
+          categoryId: categoryIds[0] ?? null,
           defaultUomCode: uom.trim() || null,
         });
         message.success(t('common.updatedSuccess'));
@@ -141,7 +142,8 @@ export function BuyerItemMasterPage() {
           itemCode: itemCode.trim(),
           name: itemName.trim(),
           itemType,
-          categoryId: categoryId || undefined,
+          categoryIds,
+          categoryId: categoryIds[0] || undefined,
           defaultUomCode: uom.trim() || undefined,
         });
         message.success(t('common.createdSuccess'));
@@ -240,7 +242,10 @@ export function BuyerItemMasterPage() {
   }
 
   const categoryName = useCallback(
-    (id: string | null) => categories.find((c) => c.id === id)?.name ?? '—',
+    (id: string | null, ids?: string[]) => {
+      const allIds = ids?.length ? ids : id ? [id] : [];
+      return allIds.map((categoryId) => categories.find((c) => c.id === categoryId)?.name ?? '—').join(', ') || '—';
+    },
     [categories],
   );
 
@@ -278,7 +283,7 @@ export function BuyerItemMasterPage() {
       {
         title: t('itemsCatalog.category'),
         key: 'category',
-        render: (_, row) => categoryName(row.categoryId),
+        render: (_, row) => categoryName(row.categoryId, row.categoryIds),
       },
       {
         title: t('nav.uom'),
@@ -443,8 +448,9 @@ export function BuyerItemMasterPage() {
             <Form.Item label={t('itemsCatalog.category')}>
               <Select
                 allowClear
-                value={categoryId || undefined}
-                onChange={(v) => setCategoryId(v ?? '')}
+                mode="multiple"
+                value={categoryIds}
+                onChange={setCategoryIds}
                 placeholder="—"
                 options={categories.map((c) => ({
                   value: c.id,

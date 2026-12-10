@@ -11,6 +11,8 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useItemsApi } from '../../api/items';
+import { useOrganizationApi, type OrgUnit } from '../../api/organization';
+import { useEmployeesApi, type TenantDirectoryUser } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ApprovalProgress } from '../../components/ApprovalProgress';
@@ -30,6 +32,8 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const { getPurchaseRequisition, submitPurchaseRequisition } =
     usePurchaseRequisitionsApi();
   const { listItems } = useItemsApi();
+  const { listOrgUnits } = useOrganizationApi();
+  const { listEmployeeDirectoryUsers } = useEmployeesApi();
   const { message } = AntApp.useApp();
 
   const { id } = useParams<{ id: string }>();
@@ -40,13 +44,21 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [loading, setLoading] = useState(true);
   const [submitBusy, setSubmitBusy] = useState(false);
   const [catalog, setCatalog] = useState<ItemMaster[]>([]);
+  const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
+  const [users, setUsers] = useState<TenantDirectoryUser[]>([]);
 
   useEffect(() => {
     if (!session?.token) return;
     void listItems()
       .then(setCatalog)
       .catch(() => setCatalog([]));
-  }, [session?.token, listItems]);
+    void listOrgUnits({ page: 1, limit: 200 })
+      .then((result) => setOrgUnits(result.data))
+      .catch(() => setOrgUnits([]));
+    void listEmployeeDirectoryUsers()
+      .then(setUsers)
+      .catch(() => setUsers([]));
+  }, [session?.token, listItems, listOrgUnits, listEmployeeDirectoryUsers]);
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -174,6 +186,9 @@ export function BuyerPurchaseRequisitionDetailPage() {
             <Descriptions.Item label={t('pr.detail.status')}>
               <StatusTag status={pr.status} />
             </Descriptions.Item>
+            <Descriptions.Item label="Loại yêu cầu mua hàng">
+              {{ goods: 'Hàng hóa', service: 'Dịch vụ', mixed: 'Hàng hóa và dịch vụ' }[pr.requisitionType] ?? pr.requisitionType}
+            </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.approval')}>
               <StatusTag status={pr.approvalStatus} />
             </Descriptions.Item>
@@ -182,6 +197,15 @@ export function BuyerPurchaseRequisitionDetailPage() {
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.neededBy')}>
               {formatDate(pr.neededByDate, locale)}
+            </Descriptions.Item>
+            <Descriptions.Item label="Phòng ban phê duyệt">
+              {orgUnits.find((unit) => unit.id === pr.orgUnitId)?.name ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Ngày hết hạn">
+              {formatDate(pr.expiresAt, locale)}
+            </Descriptions.Item>
+            <Descriptions.Item label="Người yêu cầu">
+              {users.find((user) => user.id === pr.createdByUserId)?.email ?? '—'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.total')}>
               {formatMoney(String(lineTotal), pr.currency, locale)}

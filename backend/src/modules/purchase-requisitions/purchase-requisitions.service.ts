@@ -154,6 +154,7 @@ export class PurchaseRequisitionsService {
         tenantId,
         documentNumber,
         status: 'draft',
+        requisitionType: dto.requisitionType,
         currency: (dto.currency ?? 'VND').toUpperCase(),
         baseCurrency: 'VND',
         exchangeRate: '1',
@@ -596,6 +597,9 @@ export class PurchaseRequisitionsService {
       }
       if (pr.status !== 'draft') {
         throw new BadRequestException('Only draft PRs can be submitted');
+      }
+      if (pr.expiresAt && pr.expiresAt < new Date().toISOString().slice(0, 10)) {
+        throw new BadRequestException('Purchase requisition has expired');
       }
 
       const lineRows = await manager

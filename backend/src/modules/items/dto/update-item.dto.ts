@@ -4,6 +4,8 @@ import {
   IsIn,
   IsNumber,
   IsObject,
+  ArrayMaxSize,
+  IsArray,
   IsOptional,
   IsString,
   IsUUID,
@@ -28,6 +30,13 @@ export class UpdateItemDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string | null;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(32)
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()

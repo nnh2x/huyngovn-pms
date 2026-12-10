@@ -56,14 +56,13 @@ export class PurchaseRequisitionLineInputDto {
   @IsString()
   neededByDate?: string;
 
-  @ApiPropertyOptional({ example: '2026-12-31' })
-  @IsOptional()
-  @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  expiresAt?: string;
 }
 
 export class CreatePurchaseRequisitionDto {
+  @ApiProperty({ enum: ['goods', 'service', 'mixed'] })
+  @IsString()
+  @Matches(/^(goods|service|mixed)$/)
+  requisitionType!: 'goods' | 'service' | 'mixed';
   @ApiPropertyOptional({ example: 'VND' })
   @IsOptional()
   @IsString()
@@ -80,15 +79,20 @@ export class CreatePurchaseRequisitionDto {
   @MaxLength(255)
   title?: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty()
   @IsUUID()
-  orgUnitId?: string;
+  orgUnitId!: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   neededByDate?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  expiresAt?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

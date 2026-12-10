@@ -54,19 +54,63 @@ export class PurchaseRequisition {
   })
   status!: PurchaseRequisitionStatus;
 
-  @Column({ name: 'currency', type: 'varchar', length: 3, default: 'VND' })
+  @Column({
+    comment:
+      'Loại yêu cầu mua hàng: hàng hóa (goods), dịch vụ (service) hoặc hỗn hợp cả hai (mixed).',
+    name: 'requisition_type',
+    type: 'varchar',
+    length: 16,
+    default: 'goods',
+  })
+  requisitionType!: 'goods' | 'service' | 'mixed';
+
+  @Column({
+    comment:
+      'Mã tiền tệ giao dịch của yêu cầu (giá trị trên các dòng tính theo tiền tệ này).',
+    name: 'currency',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
   currency!: string;
 
-  @Column({ name: 'base_currency', type: 'varchar', length: 3, default: 'VND' })
+  @Column({
+    comment:
+      'Tiền tệ cơ sở dùng để quy đổi và báo cáo (thường là VND) cho yêu cầu.',
+    name: 'base_currency',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
   baseCurrency!: string;
 
-  @Column({ name: 'exchange_rate', type: 'decimal', precision: 20, scale: 10, default: '1' })
+  @Column({
+    comment:
+      'Tỷ giá quy đổi từ tiền tệ giao dịch sang tiền tệ cơ sở áp dụng cho yêu cầu này (1 khi trùng tiền tệ).',
+    name: 'exchange_rate',
+    type: 'decimal',
+    precision: 20,
+    scale: 10,
+    default: '1',
+  })
   exchangeRate!: string;
 
-  @Column({ name: 'exchange_rate_date', type: 'date', nullable: true })
+  @Column({
+    comment: 'Ngày hiệu lực của tỷ giá quy đổi đã áp dụng cho yêu cầu.',
+    name: 'exchange_rate_date',
+    type: 'date',
+    nullable: true,
+  })
   exchangeRateDate!: string | null;
 
-  @Column({ name: 'exchange_rate_source', type: 'varchar', length: 32, nullable: true })
+  @Column({
+    comment:
+      'Nguồn cung cấp tỷ giá đã áp dụng (ví dụ nhập tay, cùng tiền tệ, hoặc tên hệ thống tỷ giá).',
+    name: 'exchange_rate_source',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
   exchangeRateSource!: string | null;
 
   @Column({
@@ -100,7 +144,13 @@ export class PurchaseRequisition {
   })
   neededByDate!: string | null;
 
-  @Column({ name: 'expires_at', type: 'date', nullable: true })
+  @Column({
+    comment:
+      'Ngày hết hạn hiệu lực của yêu cầu; quá ngày này yêu cầu không còn được xử lý tiếp.',
+    name: 'expires_at',
+    type: 'date',
+    nullable: true,
+  })
   expiresAt!: string | null;
 
   @Column({

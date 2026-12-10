@@ -4,6 +4,7 @@ export type PurchaseRequisitionListItem = {
   id: string;
   documentNumber: string;
   status: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
   fiscalPeriodId: string;
   createdByUserId: string;
   createdAt: string;
@@ -28,7 +29,6 @@ export type PurchaseRequisitionLine = {
   budgetAccountId: string;
   itemMasterId: string | null;
   neededByDate: string | null;
-  expiresAt: string | null;
   description?: string | null;
 };
 
@@ -36,6 +36,8 @@ export type PurchaseRequisitionDetail = {
   id: string;
   documentNumber: string;
   status: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
+  createdByUserId: string;
   currency: string;
   baseCurrency: string;
   exchangeRate: string;
@@ -44,6 +46,7 @@ export type PurchaseRequisitionDetail = {
   title: string | null;
   orgUnitId: string | null;
   neededByDate: string | null;
+  expiresAt: string | null;
   notes: string | null;
   approvalStatus: string;
   revisionNumber: number;

@@ -6,9 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ItemCategory } from '../../database/entities/item-category.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
+import { ItemMasterCategory } from '../../database/entities/item-master-category.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -23,13 +24,15 @@ export class ItemsService {
     private readonly items: Repository<ItemMaster>,
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
+    @InjectRepository(ItemMasterCategory)
+    private readonly itemCategories: Repository<ItemMasterCategory>,
     private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateItemDto, user: RequestUser): Promise<ItemMaster> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
-    await this.validateCategory(dto.categoryId, user.tenantId);
+    const categoryIds = await this.validateCategories(dto.categoryIds ?? (dto.categoryId ? [dto.categoryId] : []), user.tenantId);
 
     const dup = await this.items.findOne({
       where: { tenantId: user.tenantId, itemCode: dto.itemCode.trim() },
@@ -41,7 +44,7 @@ export class ItemsService {
       itemCode: dto.itemCode.trim(),
       name: dto.name.trim(),
       itemType: dto.itemType ?? 'goods',
-      categoryId: dto.categoryId ?? null,
+      categoryId: categoryIds[0] ?? null,
       defaultUomCode: dto.defaultUomCode?.trim() ?? null,
       technicalSpecs: dto.technicalSpecs ?? null,
       defaultTaxRate:
@@ -50,6 +53,7 @@ export class ItemsService {
       status: 'active',
     });
     const saved = await this.items.save(item);
+    if (categoryIds.length) await this.itemCategories.save(categoryIds.map((categoryId) => this.itemCategories.create({ itemMasterId: saved.id, categoryId })));
     await this.audit.log({
       tenantId: user.tenantId,
       actorUserId: user.sub,
@@ -57,22 +61,25 @@ export class ItemsService {
       resourceType: 'item_master',
       resourceId: saved.id,
     });
-    return saved;
+    return { ...saved, categoryIds };
   }
 
-  async list(user: RequestUser): Promise<ItemMaster[]> {
+  async list(user: RequestUser): Promise<(ItemMaster & { categoryIds: string[] })[]> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
-    return this.items.find({
+    const rows = await this.items.find({
       where: { tenantId: user.tenantId },
+      relations: { categoryRows: true },
       order: { itemCode: 'ASC' },
     });
+    return rows.map((row) => ({ ...row, categoryIds: row.categoryRows.map((category) => category.categoryId) }));
   }
 
   async getOne(id: string, user: RequestUser): Promise<ItemMaster> {
     const item = await this.requireItem(id);
     assertTenantAccess(item.tenantId, user);
-    return item;
+    const row = await this.items.findOne({ where: { id }, relations: { categoryRows: true } });
+    return { ...item, categoryIds: row?.categoryRows.map((category) => category.categoryId) ?? (item.categoryId ? [item.categoryId] : []) };
   }
 
   async getSnapshot(id: string, user: RequestUser): Promise<ItemSnapshot> {
@@ -96,6 +103,12 @@ export class ItemsService {
       item.categoryId = dto.categoryId;
     } else if (dto.categoryId === null) {
       item.categoryId = null;
+    }
+    if (dto.categoryIds !== undefined) {
+      const categoryIds = await this.validateCategories(dto.categoryIds, item.tenantId);
+      await this.itemCategories.delete({ itemMasterId: item.id });
+      if (categoryIds.length) await this.itemCategories.save(categoryIds.map((categoryId) => this.itemCategories.create({ itemMasterId: item.id, categoryId })));
+      item.categoryId = categoryIds[0] ?? null;
     }
 
     if (dto.name !== undefined) item.name = dto.name.trim();
@@ -157,6 +170,16 @@ export class ItemsService {
     if (!category || category.status !== 'active') {
       throw new BadRequestException('Invalid or inactive category');
     }
+  }
+
+  private async validateCategories(categoryIds: string[], tenantId: string): Promise<string[]> {
+    const unique = [...new Set(categoryIds)];
+    if (!unique.length) return unique;
+    const rows = await this.categories.find({ where: { id: In(unique), tenantId } });
+    if (rows.length !== unique.length || rows.some((row) => row.status !== 'active')) {
+      throw new BadRequestException('Invalid or inactive category');
+    }
+    return unique;
   }
 
   private async requireItem(id: string): Promise<ItemMaster> {

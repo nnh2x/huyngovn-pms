@@ -25,6 +25,7 @@ import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
+import { ItemMasterCategory } from './entities/item-master-category.entity';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
 import { Currency } from './entities/currency.entity';
@@ -98,14 +99,14 @@ export const AppDataSource = new DataSource({
   ...(databaseUrl
     ? { type: 'postgres' as const, url: databaseUrl, ssl }
     : {
-        type: 'postgres' as const,
-        host: process.env.DB_HOST ?? 'localhost',
-        port: Number(process.env.DB_PORT ?? 5432),
-        username: process.env.DB_USERNAME ?? 'postgres',
-        password: process.env.DB_PASSWORD ?? 'postgres',
-        database: process.env.DB_NAME ?? 'pms',
-        ssl,
-      }),
+      type: 'postgres' as const,
+      host: process.env.DB_HOST ?? 'localhost',
+      port: Number(process.env.DB_PORT ?? 5432),
+      username: process.env.DB_USERNAME ?? 'postgres',
+      password: process.env.DB_PASSWORD ?? 'postgres',
+      database: process.env.DB_NAME ?? 'pms',
+      ssl,
+    }),
   entities: [
     AppBootstrap,
     User,
@@ -132,6 +133,7 @@ export const AppDataSource = new DataSource({
     BuyerSupplierRelationship,
     ItemCategory,
     ItemMaster,
+    ItemMasterCategory,
     UnitOfMeasure,
     UomConversion,
     Currency,
