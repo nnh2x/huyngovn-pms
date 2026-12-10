@@ -6,7 +6,10 @@ import {
   Button,
   Card,
   Descriptions,
+  Modal,
   Result,
+  Segmented,
+  Select,
   Tag,
   Space,
   Table,
@@ -14,6 +17,15 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType, TabsProps } from 'antd';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import {
   useSourcingEventsApi,
 } from '../../api/sourcing-events';
@@ -25,7 +37,7 @@ import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { SendOutlined } from '@ant-design/icons';
+import { FullscreenOutlined, SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -37,6 +49,8 @@ import type { ItemMaster } from '../../types/item';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
 import type {
+  PriceTrend,
+  PriceTrendPoint,
   QuotationComparison,
   QuotationNegotiationHistoryEntry,
   SourcingAward,
@@ -53,7 +67,7 @@ import { SourcingEventTab } from '../../types/enums';
 type TabKey = SourcingEventTab;
 
 export function BuyerSourcingEventDetailPage() {
-  const { getSourcingEvent, getQuotationComparison, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+  const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listItems } = useItemsApi();
@@ -80,6 +94,11 @@ export function BuyerSourcingEventDetailPage() {
   const [openBusy, setOpenBusy] = useState(false);
   const [sendBusy, setSendBusy] = useState(false);
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
+  const [trendData, setTrendData] = useState<PriceTrend | null>(null);
+  const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
+  const [trendFullscreen, setTrendFullscreen] = useState(false);
+  const [trendMode, setTrendMode] = useState<'unit' | 'total'>('unit');
+  const [trendScale, setTrendScale] = useState<'linear' | 'log'>('linear');
   const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
   const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
   /** Linked PR details + lookup tables used to enrich the Overview tab
@@ -102,6 +121,11 @@ export function BuyerSourcingEventDetailPage() {
         getSourcingAward(id),
       ]);
       setComparison(cmp);
+      const trend = await getPriceTrend(id).catch(() => null);
+      setTrendData(trend);
+      if (trend?.sourcingEventLineId) {
+        setTrendLineId(trend.sourcingEventLineId);
+      }
       setResults(rank);
       setAward(aw);
       const pos = await listPurchaseOrdersForSourcingEvent(id,
@@ -149,6 +173,20 @@ export function BuyerSourcingEventDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!session?.token || !id || !trendLineId) return;
+    if (trendData?.sourcingEventLineId === trendLineId) return;
+    let cancelled = false;
+    void getPriceTrend(id, trendLineId)
+      .then((d) => {
+        if (!cancelled) setTrendData(d);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [trendLineId, trendData?.sourcingEventLineId, session?.token, id, getPriceTrend]);
 
   useEffect(() => {
     if (!event) return;
@@ -696,23 +734,397 @@ export function BuyerSourcingEventDetailPage() {
     </Space>
   );
 
+  const trendKindLabel = (kind: PriceTrendPoint['kind']) =>
+    kind === 'quoted'
+      ? t('sourcingDetail.trend.quoted')
+      : kind === 'target'
+        ? t('sourcingDetail.trend.target')
+        : kind === 'accepted'
+          ? t('sourcingDetail.trend.accepted')
+          : t('sourcingDetail.trend.counter');
+
+  const trendRowsByTime = new Map<number, Record<string, unknown>>();
+  (trendData?.series ?? []).forEach((srs, si) => {
+    const key = `s${si}`;
+    for (const pt of srs.points) {
+      const ts = new Date(pt.at).getTime();
+      const row = trendRowsByTime.get(ts) ?? { ts, at: pt.at };
+      if (pt.kind === 'target') {
+        row[`${key}Target`] = Number(pt.unitPrice);
+        if (pt.totalCost != null) {
+          row[`${key}TotalTarget`] = Number(pt.totalCost);
+        }
+      } else {
+        row[key] = Number(pt.unitPrice);
+        if (pt.totalCost != null) {
+          row[`${key}Total`] = Number(pt.totalCost);
+        }
+      }
+      row[`${key}_kind`] = pt.kind;
+      trendRowsByTime.set(ts, row);
+    }
+  });
+  const trendRows = [...trendRowsByTime.values()].sort(
+    (a, b) => Number(a.ts) - Number(b.ts),
+  );
+  const trendColors = ['#1677ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
+
+  const renderTrendChart = (height: number) => {
+    if (!trendData) return null;
+    return (
+    <div>
+              <ResponsiveContainer width="100%" height={height}>
+                <LineChart
+                  data={trendRows}
+                  margin={{ top: 24, right: 24, bottom: 0, left: 8 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="ts"
+                    type="number"
+                    domain={['dataMin', 'dataMax']}
+                    tickFormatter={(ts: number) =>
+                      new Intl.DateTimeFormat(
+                        locale === 'vi' ? 'vi-VN' : 'en-US',
+                        {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        },
+                      ).format(new Date(ts))
+                    }
+                    tick={{ fontSize: 11 }}
+                    interval="preserveStartEnd"
+                    minTickGap={40}
+                  />
+                  <YAxis
+                    scale={trendScale}
+                    domain={
+                      trendScale === 'log'
+                        ? ['auto', 'auto']
+                        : [
+                            (dataMin: number) =>
+                              Math.max(0, Math.floor(dataMin * 0.92)),
+                            (dataMax: number) => Math.ceil(dataMax * 1.15),
+                          ]
+                    }
+                    tickFormatter={(v: number) =>
+                      formatMoney(
+                        v,
+                        trendData.series[0]?.currency ?? 'VND',
+                        locale,
+                      )
+                    }
+                    tick={{ fontSize: 11 }}
+                    width={110}
+                  />
+                  <RechartsTooltip
+                    content={({ active, payload, label }: any) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0].payload as Record<string, unknown>;
+                      return (
+                        <div
+                          style={{
+                            background: 'var(--color-bg-elevated, #fff)',
+                            border: '1px solid #d9d9d9',
+                            borderRadius: 8,
+                            padding: '8px 12px',
+                            fontSize: 12,
+                          }}
+                        >
+                          <div style={{ marginBottom: 4 }}>
+                            <Typography.Text strong>
+                              {formatDate(
+                                new Date(Number(label)).toISOString(),
+                                locale,
+                                true,
+                              )}
+                            </Typography.Text>
+                          </div>
+                          {payload.map((entry: any) => {
+                            const k = String(entry.dataKey);
+                            const isTarget = k.endsWith('Target');
+                            const baseKey = k.replace(
+                              /TotalTarget$|Target$|Total$/,
+                              '',
+                            );
+                            const si = Number(baseKey.slice(1));
+                            const kind = (
+                              isTarget
+                                ? 'target'
+                                : row[`${k}_kind`]
+                            ) as PriceTrendPoint['kind'] | undefined;
+                            return (
+                              <div key={k}>
+                                <span
+                                  style={{
+                                    color: isTarget
+                                      ? '#fa8c16'
+                                      : trendColors[si % trendColors.length],
+                                  }}
+                                >
+                                  ●
+                                </span>
+                                {` ${trendData.series[si]?.documentNumber ?? ''} · ${kind ? trendKindLabel(kind) : ''}: `}
+                                <Typography.Text strong>
+                                  {formatMoney(
+                                    entry.value as number,
+                                    trendData.series[si]?.currency ?? 'VND',
+                                    locale,
+                                  )}
+                                </Typography.Text>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    }}
+                  />
+                  {trendData.series.map((srs, si) => {
+                    const key = `s${si}`;
+                    const color = trendColors[si % trendColors.length];
+                    return [
+                      <Line
+                        key={`${srs.quotationId}-actual`}
+                        type="linear"
+                        dataKey={trendMode === 'unit' ? key : `${key}Total`}
+                        stroke={color}
+                        strokeWidth={2}
+                        connectNulls
+                        dot={(props: any) => {
+                          const actualKey =
+                            trendMode === 'unit' ? key : `${key}Total`;
+                          if (props.payload?.[actualKey] == null) {
+                            return <circle cx={-10} cy={-10} r={0} />;
+                          }
+                          const kind = props.payload?.[`${key}_kind`];
+                          const cx = props.cx ?? 0;
+                          const cy = props.cy ?? 0;
+                          if (kind === 'counter') {
+                            return (
+                              <polygon
+                                points={`${cx},${cy - 6} ${cx + 6},${cy} ${cx},${cy + 6} ${cx - 6},${cy}`}
+                                fill="#722ed1"
+                                stroke="#fff"
+                                strokeWidth={1}
+                              />
+                            );
+                          }
+                          if (kind === 'accepted') {
+                            return (
+                              <circle
+                                cx={cx}
+                                cy={cy}
+                                r={5}
+                                fill={color}
+                                stroke="#fff"
+                                strokeWidth={1.5}
+                              />
+                            );
+                          }
+                          return (
+                            <circle cx={cx} cy={cy} r={4} fill={color} />
+                          );
+                        }}
+                      />,
+                      <Line
+                        key={`${srs.quotationId}-target`}
+                        type="linear"
+                        dataKey={
+                          trendMode === 'unit'
+                            ? `${key}Target`
+                            : `${key}TotalTarget`
+                        }
+                        stroke="#fa8c16"
+                        strokeWidth={1.5}
+                        strokeDasharray="5 5"
+                        connectNulls
+                        dot={(props: any) =>
+                          props.payload?.[
+                            trendMode === 'unit'
+                              ? `${key}Target`
+                              : `${key}TotalTarget`
+                          ] == null ? (
+                            <circle cx={-10} cy={-10} r={0} />
+                          ) : (
+                            <circle
+                              cx={props.cx ?? 0}
+                              cy={props.cy ?? 0}
+                              r={5}
+                              fill="none"
+                              stroke="#fa8c16"
+                              strokeWidth={2}
+                            />
+                          )
+                        }
+                      />,
+                    ];
+                  })}
+                </LineChart>
+              </ResponsiveContainer>
+              <Space wrap size="small" style={{ marginTop: 4 }}>
+                {trendData.series.map((srs, si) => (
+                  <span key={srs.quotationId}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        background: trendColors[si % trendColors.length],
+                        marginRight: 4,
+                      }}
+                    />
+                    {`${srs.documentNumber} · ${getSupplierLabel(srs.supplierTenantId)}`}
+                  </span>
+                ))}
+                <span>
+                  <span style={{ color: '#fa8c16' }}>○</span>{' '}
+                  {t('sourcingDetail.trend.target')}
+                </span>
+                <span>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      border: '2px solid currentColor',
+                      marginRight: 4,
+                      verticalAlign: 'middle',
+                    }}
+                  />
+                  {t('sourcingDetail.trend.accepted')}
+                </span>
+                <span>
+                  <span style={{ color: '#722ed1' }}>◆</span>{' '}
+                  {t('sourcingDetail.trend.counter')}
+                </span>
+                {trendCheapest ? (
+                  <Typography.Text strong style={{ color: '#389e0d' }}>
+                    {`${t('sourcingDetail.trend.cheapest')}: ${trendCheapest.srs.documentNumber} · ${formatMoney(trendCheapest.value as number, trendCheapest.srs.currency, locale)}`}
+                  </Typography.Text>
+                ) : null}
+              </Space>
+    </div>
+    );
+  };
+
+  const trendLatestBySeries = (trendData?.series ?? [])
+    .map((srs) => {
+      const actual = srs.points.filter((p) => p.kind !== 'target');
+      const last = actual[actual.length - 1];
+      return {
+        srs,
+        value: last
+          ? Number(
+              trendMode === 'unit'
+                ? last.unitPrice
+                : (last.totalCost ?? last.unitPrice),
+            )
+          : null,
+      };
+    })
+    .filter((x) => x.value != null);
+  const trendCheapest = trendLatestBySeries.length
+    ? trendLatestBySeries.reduce((a, b) => ((b.value as number) < (a.value as number) ? b : a))
+    : null;
+
   const quotesPanel = (
+    <>
     <Card variant="borderless">
       {!comparison?.quotationsOpenedAt ? (
         <Typography.Text type="secondary">
           {t('sourcingDetail.quotesNotOpened')}
         </Typography.Text>
       ) : (
-        <Table
-          rowKey="quotationId"
-          size="middle"
-          pagination={false}
-          columns={quoteColumns}
-          dataSource={comparison.quotations}
-          scroll={{ x: 'max-content' }}
-        />
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {trendData && trendRows.length ? (
+            <div>
+              <Space wrap style={{ marginBottom: 8 }}>
+                <Typography.Text strong>
+                  {t('sourcingDetail.trend.title')}
+                </Typography.Text>
+                <Select
+                  value={trendData.sourcingEventLineId ?? undefined}
+                  onChange={(v) => setTrendLineId(v)}
+                  options={event.lines.map((l, idx) => ({
+                    value: l.id,
+                    label: `#${idx + 1} ${
+                      (l.purchaseRequisitionLineId
+                        ? prLineById.get(l.purchaseRequisitionLineId)
+                        : undefined)?.description ?? ''
+                    }`,
+                  }))}
+                  style={{ minWidth: 280 }}
+                />
+                <Segmented
+                  size="small"
+                  value={trendMode}
+                  onChange={(v) => setTrendMode(v as 'unit' | 'total')}
+                  options={[
+                    {
+                      label: t('sourcingDetail.trend.modeUnit'),
+                      value: 'unit',
+                    },
+                    {
+                      label: t('sourcingDetail.trend.modeTotal'),
+                      value: 'total',
+                    },
+                  ]}
+                />
+                <Segmented
+                  size="small"
+                  value={trendScale}
+                  onChange={(v) => setTrendScale(v as 'linear' | 'log')}
+                  options={[
+                    {
+                      label: t('sourcingDetail.trend.scaleLinear'),
+                      value: 'linear',
+                    },
+                    {
+                      label: t('sourcingDetail.trend.scaleLog'),
+                      value: 'log',
+                    },
+                  ]}
+                />
+                <Button
+                  icon={<FullscreenOutlined />}
+                  onClick={() => setTrendFullscreen(true)}
+                >
+                  {t('sourcingDetail.trend.fullscreen')}
+                </Button>
+              </Space>
+              {renderTrendChart(320)}
+            </div>
+          ) : null}
+          <Table
+            rowKey="quotationId"
+            size="middle"
+            pagination={false}
+            columns={quoteColumns}
+            dataSource={comparison.quotations}
+            scroll={{ x: 'max-content' }}
+          />
+        </Space>
       )}
     </Card>
+    <Modal
+      open={trendFullscreen}
+      onCancel={() => setTrendFullscreen(false)}
+      footer={null}
+      width="100vw"
+      style={{ top: 0, paddingBottom: 0, maxWidth: '100vw' }}
+      styles={{
+        body: { height: 'calc(100vh - 110px)', overflowY: 'auto' },
+      }}
+      title={t('sourcingDetail.trend.title')}
+      destroyOnHidden
+    >
+      {trendData ? renderTrendChart(Math.max(420, window.innerHeight - 170)) : null}
+    </Modal>
+    </>
   );
 
   const evaluationPanel = (

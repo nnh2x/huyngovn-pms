@@ -3,6 +3,7 @@ import type { Paginated } from '../types/purchase-requisition';
 import type { PurchaseOrderListItem } from '../types/purchase-order';
 import type {
   EligiblePrLine,
+  PriceTrend,
   QuotationComparison,
   SourcingAward,
   SourcingAwardAllocation,
@@ -49,6 +50,19 @@ const sourcingEventsApi = baseApi.injectEndpoints({
     getSourcingEvent: build.query<SourcingEventDetail, string>({
       query: (id) => ({ url: `/sourcing-events/${id}` }),
       providesTags: (_result, _error, id) => [{ type: 'SourcingEvent', id }],
+    }),
+    getPriceTrend: build.query<
+      PriceTrend,
+      { eventId: string; lineId?: string }
+    >({
+      query: ({ eventId, lineId }) => ({
+        url: withQuery(`/sourcing-events/${eventId}/price-trend`, {
+          lineId,
+        }),
+      }),
+      providesTags: (_result, _error, { eventId }) => [
+        { type: 'SourcingEvent', id: `${eventId}:comparison` },
+      ],
     }),
     getQuotationComparison: build.query<QuotationComparison, string>({
       query: (eventId) => ({
@@ -154,6 +168,15 @@ export function useSourcingEventsApi() {
         ),
       getSourcingEvent: (id: string) =>
         settle(dispatch(sourcingEventsApi.endpoints.getSourcingEvent.initiate(id))),
+      getPriceTrend: (eventId: string, lineId?: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getPriceTrend.initiate({
+              eventId,
+              lineId,
+            }),
+          ),
+        ),
       getQuotationComparison: (eventId: string) =>
         settle(
           dispatch(

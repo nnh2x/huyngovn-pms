@@ -2,7 +2,10 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
@@ -19,7 +22,10 @@ import { SupplierQuotationClarification } from '../../database/entities/supplier
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
 import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
-import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import {
+  SupplierQuotation,
+  type NegotiationDisplayStatus,
+} from '../../database/entities/supplier-quotation.entity';
 import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
 import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
 import { SupplierQuotationNegotiationResponse } from '../../database/entities/supplier-quotation-negotiation-response.entity';
@@ -40,7 +46,38 @@ import type { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation
 import { computeQuoteLineTotal } from './quote-line-total';
 
 @Injectable()
-export class SupplierQuotationsService {
+export class SupplierQuotationsService
+  implements OnModuleInit, OnModuleDestroy
+{
+  private readonly logger = new Logger(SupplierQuotationsService.name);
+  private negotiationStatusTimer: NodeJS.Timeout | null = null;
+  private refreshingNegotiationStatuses = false;
+
+  onModuleInit() {
+    void this.refreshAllNegotiationStatuses().catch((err) =>
+      this.logger.warn(
+        `Initial negotiation status sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+      ),
+    );
+    this.negotiationStatusTimer = setInterval(
+      () => {
+        void this.refreshAllNegotiationStatuses().catch((err) =>
+          this.logger.warn(
+            `Negotiation status sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+      },
+      2 * 60 * 1000,
+    );
+    this.negotiationStatusTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.negotiationStatusTimer) {
+      clearInterval(this.negotiationStatusTimer);
+      this.negotiationStatusTimer = null;
+    }
+  }
   constructor(
     @InjectRepository(SupplierQuotation)
     private readonly quotations: Repository<SupplierQuotation>,
@@ -130,6 +167,89 @@ export class SupplierQuotationsService {
     );
   }
 
+  private async computeNegotiationStatus(
+    quote: SupplierQuotation,
+  ): Promise<NegotiationDisplayStatus> {
+    const negotiationRows = await this.negotiations.find({
+      where: { supplierQuotationId: quote.id },
+      order: { createdAt: 'DESC' },
+    });
+    if (!negotiationRows.length) {
+      return this.deriveNegotiationStatus(quote, [], new Set());
+    }
+    const responses = await this.negotiationResponses.find({
+      where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
+    });
+    return this.deriveNegotiationStatus(
+      quote,
+      negotiationRows,
+      new Set(responses.map((r) => r.negotiationId)),
+    );
+  }
+
+  private async syncNegotiationStatus(quote: SupplierQuotation): Promise<void> {
+    const status = await this.computeNegotiationStatus(quote);
+    if (quote.negotiationStatus !== status) {
+      quote.negotiationStatus = status;
+      await this.quotations.update(quote.id, { negotiationStatus: status });
+    }
+  }
+
+  /**
+   * Scheduled sweep (every 2 minutes, plus once at startup):
+   * recomputes the stored negotiation status for every quotation
+   * from its negotiation rounds/responses and buyer decision, and
+   * persists any changes. The frontend only displays this value.
+   */
+  async refreshAllNegotiationStatuses(): Promise<number> {
+    if (this.refreshingNegotiationStatuses) return 0;
+    this.refreshingNegotiationStatuses = true;
+    try {
+      const quotes = await this.quotations.find({ take: 5000 });
+      if (!quotes.length) return 0;
+      const negotiationRows = await this.negotiations.find({
+        where: { supplierQuotationId: In(quotes.map((q) => q.id)) },
+        order: { createdAt: 'DESC' },
+      });
+      const responses = negotiationRows.length
+        ? await this.negotiationResponses.find({
+            where: {
+              negotiationId: In(negotiationRows.map((n) => n.id)),
+            },
+          })
+        : [];
+      const respondedIds = new Set(responses.map((r) => r.negotiationId));
+      const byQuote = new Map<string, SupplierQuotationNegotiation[]>();
+      for (const neg of negotiationRows) {
+        const list = byQuote.get(neg.supplierQuotationId) ?? [];
+        list.push(neg);
+        byQuote.set(neg.supplierQuotationId, list);
+      }
+      let updated = 0;
+      for (const quote of quotes) {
+        const status = this.deriveNegotiationStatus(
+          quote,
+          byQuote.get(quote.id) ?? [],
+          respondedIds,
+        );
+        if (quote.negotiationStatus !== status) {
+          await this.quotations.update(quote.id, {
+            negotiationStatus: status,
+          });
+          updated += 1;
+        }
+      }
+      if (updated > 0) {
+        this.logger.log(
+          `Negotiation status sweep updated ${updated} quotation(s)`,
+        );
+      }
+      return updated;
+    } finally {
+      this.refreshingNegotiationStatuses = false;
+    }
+  }
+
   /**
    * Display negotiation status for a quotation revision:
    * 'negotiating' while a buyer round awaits the supplier response,
@@ -142,6 +262,7 @@ export class SupplierQuotationsService {
     respondedNegotiationIds: Set<string>,
   ): 'none' | 'negotiating' | 'negotiated' {
     if (quote.status !== 'submitted') return 'none';
+    if (quote.buyerDecision === 'accepted') return 'negotiated';
     const submittedAt = quote.submittedAt
       ? new Date(quote.submittedAt).getTime()
       : 0;
@@ -471,11 +592,13 @@ export class SupplierQuotationsService {
     return {
       ...quote,
       totalAmount: asMoney(quote.totalAmount),
-      negotiationStatus: this.deriveNegotiationStatus(
-        quote,
-        negotiationRows,
-        new Set(responseByNegotiation.keys()),
-      ),
+      negotiationStatus:
+        quote.negotiationStatus ??
+        this.deriveNegotiationStatus(
+          quote,
+          negotiationRows,
+          new Set(responseByNegotiation.keys()),
+        ),
       latestNegotiationAt: latestNegotiationAt
         ? new Date(latestNegotiationAt).toISOString()
         : null,
@@ -667,57 +790,14 @@ export class SupplierQuotationsService {
       order: { updatedAt: 'DESC' },
       take: 100,
     });
-    const negotiationRows = rows.length
-      ? await this.negotiations.find({
-          where: { supplierQuotationId: In(rows.map((r) => r.id)) },
-          order: { createdAt: 'DESC' },
-        })
-      : [];
-    const latestNegotiationByQuote = new Map<string, Date>();
-    const negotiationsByQuote = new Map<
-      string,
-      SupplierQuotationNegotiation[]
-    >();
-    for (const neg of negotiationRows) {
-      if (!latestNegotiationByQuote.has(neg.supplierQuotationId)) {
-        latestNegotiationByQuote.set(neg.supplierQuotationId, neg.createdAt);
-      }
-      const list = negotiationsByQuote.get(neg.supplierQuotationId) ?? [];
-      list.push(neg);
-      negotiationsByQuote.set(neg.supplierQuotationId, list);
-    }
-    const allResponses = negotiationRows.length
-      ? await this.negotiationResponses.find({
-          where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
-        })
-      : [];
-    const respondedIdsByQuote = new Map<string, Set<string>>();
-    const negotiationById = new Map(negotiationRows.map((n) => [n.id, n]));
-    for (const resp of allResponses) {
-      const owner = negotiationById.get(
-        resp.negotiationId,
-      )?.supplierQuotationId;
-      if (!owner) continue;
-      const set = respondedIdsByQuote.get(owner) ?? new Set<string>();
-      set.add(resp.negotiationId);
-      respondedIdsByQuote.set(owner, set);
-    }
     return rows.map((row) => {
-      const latestNegotiationAt = latestNegotiationByQuote.get(row.id) ?? null;
       return {
         id: row.id,
         documentNumber: row.documentNumber,
         sourcingEventId: row.sourcingEventId,
         status: row.status,
-        negotiationStatus: this.deriveNegotiationStatus(
-          row,
-          negotiationsByQuote.get(row.id) ?? [],
-          respondedIdsByQuote.get(row.id) ?? new Set<string>(),
-        ),
+        negotiationStatus: row.negotiationStatus ?? 'none',
         buyerDecision: row.buyerDecision,
-        latestNegotiationAt: latestNegotiationAt
-          ? new Date(latestNegotiationAt).toISOString()
-          : null,
         totalAmount: asMoney(row.totalAmount),
         revisionNumber: row.revisionNumber,
         updatedAt: row.updatedAt,
@@ -776,8 +856,29 @@ export class SupplierQuotationsService {
     );
     this.validateDeliveryFees(dto.lines, allowedFees);
 
-    const seq = await this.sequences.next(user, 'supplier_quotation');
-    const documentNumber = `QT-${String(seq.value).padStart(6, '0')}`;
+    // Document numbers are unique per buyer tenant, so the sequence
+    // is scoped to the invitation's buyer tenant — not the supplier's.
+    // Skip numbers already taken (legacy per-supplier sequences may
+    // have produced colliding numbers for this buyer).
+    let seq = await this.sequences.next(user, 'supplier_quotation', {
+      tenantId: invitation.tenantId,
+      allowCrossTenant: true,
+    });
+    let documentNumber = `QT-${String(seq.value).padStart(6, '0')}`;
+    while (
+      await this.quotations.exists({
+        where: {
+          buyerTenantId: invitation.tenantId,
+          documentNumber,
+        },
+      })
+    ) {
+      seq = await this.sequences.next(user, 'supplier_quotation', {
+        tenantId: invitation.tenantId,
+        allowCrossTenant: true,
+      });
+      documentNumber = `QT-${String(seq.value).padStart(6, '0')}`;
+    }
     const { lineTotals, totalAmount } = this.computeTotals(dto.lines);
 
     const createdId = await this.dataSource.transaction(async (manager) => {
@@ -1103,6 +1204,7 @@ export class SupplierQuotationsService {
       metadata: { revisionNumber: quote.revisionNumber },
     });
 
+    await this.syncNegotiationStatus(quote);
     return this.get(id, user);
   }
 
@@ -1160,6 +1262,7 @@ export class SupplierQuotationsService {
       quote.status === 'submitted' &&
       quote.submitIdempotencyKey === dto.idempotencyKey
     ) {
+      await this.syncNegotiationStatus(quote);
       return this.get(id, user);
     }
     if (quote.status !== 'draft') {
@@ -1240,6 +1343,7 @@ export class SupplierQuotationsService {
       where: { id, supplierTenantId },
     });
     if (!quote) throw new NotFoundException('Quotation not found');
+    await this.syncNegotiationStatus(quote);
     if (quote.status === 'withdrawn') return this.get(id, user);
     if (quote.status !== 'submitted') {
       throw new BadRequestException(
@@ -1388,6 +1492,7 @@ export class SupplierQuotationsService {
       },
     });
 
+    await this.syncNegotiationStatus(quote);
     return this.get(id, user);
   }
 
@@ -1685,6 +1790,7 @@ export class SupplierQuotationsService {
       },
     });
 
+    await this.syncNegotiationStatus(quote);
     return this.get(id, user);
   }
 
@@ -1991,6 +2097,7 @@ export class SupplierQuotationsService {
       },
     });
 
+    await this.syncNegotiationStatus(quote);
     return this.get(id, user);
   }
 

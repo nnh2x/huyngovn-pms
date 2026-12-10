@@ -256,6 +256,29 @@ export type QuotationComparison = {
   quotations: QuotationComparisonRow[];
 };
 
+export type PriceTrendPoint = {
+  at: string;
+  kind: 'quoted' | 'target' | 'accepted' | 'counter';
+  unitPrice: string;
+  totalCost?: string;
+  versionNumber?: number;
+};
+
+export type PriceTrendSeries = {
+  quotationId: string;
+  documentNumber: string;
+  supplierTenantId: string;
+  currency: string;
+  points: PriceTrendPoint[];
+};
+
+export type PriceTrend = {
+  sourcingEventId: string;
+  sourcingEventLineId: string | null;
+  quotationsOpenedAt: string | null;
+  series: PriceTrendSeries[];
+};
+
 export type SourcingEvaluationResult = {
   quotationId: string;
   documentNumber: string;

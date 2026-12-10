@@ -8,13 +8,15 @@ import {
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
 
+export type NegotiationDisplayStatus = 'none' | 'negotiating' | 'negotiated';
+
 export type SupplierQuotationStatus =
   'draft' | 'submitted' | 'withdrawn' | 'closed';
 
 export type BuyerQuotationDecision = 'accepted' | 'rejected';
 
 @Entity({ name: 'supplier_quotations' })
-@Index(['buyerTenantId', 'documentNumber',], { unique: true })
+@Index(['buyerTenantId', 'documentNumber'], { unique: true })
 @Index(['sourcingEventSupplierInvitationId'], {
   unique: true,
   where: "status IN ('draft', 'submitted')",
@@ -135,6 +137,16 @@ export class SupplierQuotation {
     default: 0,
   })
   revisionNumber!: number;
+
+  @Column({
+    comment:
+      'Trạng thái đàm phán đã lưu (none/negotiating/negotiated), được job quét mỗi 2 phút cập nhật từ các vòng đàm phán và quyết định của bên mua; frontend chỉ hiển thị giá trị này từ API.',
+    name: 'negotiation_status',
+    type: 'varchar',
+    length: 16,
+    default: 'none',
+  })
+  negotiationStatus!: NegotiationDisplayStatus;
 
   @Column({
     comment:

@@ -100,13 +100,11 @@ export function SupplierQuotationsPage() {
       render: (_, row) => (
         <StatusTag
           status={
-            row.buyerDecision === 'accepted'
-              ? 'negotiated'
-              : row.negotiationStatus === 'negotiating'
-                ? 'negotiating'
-                : row.negotiationStatus === 'negotiated'
-                  ? 'negotiated'
-                  : row.status
+            row.negotiationStatus === 'negotiating'
+              ? 'negotiating'
+              : row.negotiationStatus === 'negotiated'
+                ? 'negotiated'
+                : row.status
           }
         />
       ),

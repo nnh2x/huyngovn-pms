@@ -1229,13 +1229,11 @@ export function SupplierQuotationEditorPage() {
         <Space style={{ marginBottom: 16 }}>
           <StatusTag
             status={
-              quote.buyerDecision === 'accepted'
-                ? 'negotiated'
-                : quote.negotiationStatus === 'negotiating'
-                  ? 'negotiating'
-                  : quote.negotiationStatus === 'negotiated'
-                    ? 'negotiated'
-                    : quote.status
+              quote.negotiationStatus === 'negotiating'
+                ? 'negotiating'
+                : quote.negotiationStatus === 'negotiated'
+                  ? 'negotiated'
+                  : quote.status
             }
           />
           <Typography.Text>

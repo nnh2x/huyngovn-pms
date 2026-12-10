@@ -14,6 +14,13 @@ import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-ev
 import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
+import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
+import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
+import { SupplierQuotationNegotiationResponse } from '../../database/entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationLineDeliveryFee } from '../../database/entities/supplier-quotation-line-delivery-fee.entity';
+import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { User } from '../../database/entities/user.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
@@ -43,6 +50,13 @@ import { SourcingEventsService } from './sourcing-events.service';
       SupplierQuotation,
       SupplierQuotationLine,
       SupplierQuotationEvaluationScore,
+      SupplierQuotationVersion,
+      SupplierQuotationVersionLine,
+      SupplierQuotationNegotiation,
+      SupplierQuotationNegotiationResponse,
+      SupplierQuotationLineDeliveryFee,
+      SupplierQuotationNegotiationDeliveryFee,
+      SupplierQuotationNegotiationResponseDeliveryFee,
       User,
       EmployeeProfile,
     ]),

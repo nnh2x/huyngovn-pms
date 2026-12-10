@@ -124,6 +124,17 @@ export class SourcingEventsController {
     return this.service.openQuotations(id, user);
   }
 
+  @Get(':id/price-trend')
+  @Roles('buyer', 'platform_admin')
+  priceTrend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('lineId', new ParseUUIDPipe({ optional: true }))
+    lineId: string | undefined,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.comparison.getPriceTrend(id, lineId, user);
+  }
+
   @Get(':id/quotation-comparison')
   @Roles('buyer', 'platform_admin')
   quotationComparison(
