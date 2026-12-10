@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Alert,
   App as AntApp,
   Button,
   Card,
@@ -28,8 +29,38 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef } from '../../types/sourcing';
+import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation } from '../../types/sourcing';
 import { formatMoney } from '../../utils/format';
+
+function formatIntQty(value?: string | null): string {
+  if (value == null) return '\u2014';
+  const n = Number(value);
+  return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
+}
+
+function moneyInputFormatter(
+  value: string | number | undefined,
+  locale: 'vi' | 'en',
+): string {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function moneyInputParser(
+  value: string | undefined,
+  locale: 'vi' | 'en',
+): number {
+  const cleaned =
+    locale === 'vi'
+      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
+      : String(value ?? '').replace(/,/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
 type LineInput = {
   sourcingEventLineId: string;
@@ -42,6 +73,8 @@ type LineInput = {
   deliveryLocations?: AllocationLocationRef[];
   /** Supplier-entered shipping fee per allocation, parallel to deliveryLocations. */
   deliveryFeeAmounts?: string[];
+  /** Latest buyer negotiation proposal for this line, when present. */
+  latestNegotiation?: QuotationLatestNegotiation | null;
 };
 
 export function SupplierQuotationEditorPage() {
@@ -68,6 +101,19 @@ export function SupplierQuotationEditorPage() {
   const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
 
   const editable = quote?.status === 'draft' || isCreate;
+
+  const liveTotal = useMemo(
+    () =>
+      lines.reduce((sum, l) => {
+        const goods = parseFloat(l.unitPrice) || 0;
+        const fees = (l.deliveryFeeAmounts ?? []).reduce(
+          (acc, f) => acc + (parseFloat(f) || 0),
+          0,
+        );
+        return sum + goods + fees;
+      }, 0),
+    [lines],
+  );
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -110,6 +156,7 @@ export function SupplierQuotationEditorPage() {
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
+            latestNegotiation: l.latestNegotiation ?? null,
             deliveryFeeAmounts: (l.deliveryLocations ?? []).map((loc) => {
               const recorded = (l.deliveryFees ?? []).find(
                 (fee) => fee.deliveryLocationId === loc.id,
@@ -214,7 +261,7 @@ export function SupplierQuotationEditorPage() {
         render: (_, line) => line.description || '—',
       },
       {
-        title: 'Delivery point',
+        title: t('pr.field.deliveryPoint'),
         key: 'deliveryPoint',
         width: 300,
         render: (_, line) => {
@@ -241,80 +288,128 @@ export function SupplierQuotationEditorPage() {
             return (
               <span>
                 {line.deliveryLocations.map((loc, i) => (
-                  <span key={`${loc.id}-${i}`} style={{ display: 'block', marginBottom: 6 }}>
+                  <span
+                    key={`${loc.id}-${i}`}
+                    style={{ display: 'block', marginBottom: 6 }}
+                  >
                     <strong>
                       {[loc.code, loc.name].filter(Boolean).join(' · ')}
                     </strong>
-                    {` × ${loc.quantity}`}
                     {loc.address ? (
                       <>
                         <br />
                         <Typography.Text type="secondary">{loc.address}</Typography.Text>
                       </>
                     ) : null}
-                    <br />
-                    <Input
-                      value={line.deliveryFeeAmounts?.[i] ?? ''}
-                      onChange={(e) =>
-                        setLines((prev) =>
-                          prev.map((r) =>
-                            r.sourcingEventLineId === line.sourcingEventLineId
-                              ? {
-                                  ...r,
-                                  deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
-                                    (_l, li) =>
-                                      li === i
-                                        ? e.target.value
-                                        : (r.deliveryFeeAmounts?.[li] ?? ''),
-                                  ),
-                                }
-                              : r,
-                          ),
-                        )
-                      }
-                      disabled={!editable}
-                      inputMode="decimal"
-                      placeholder="0"
-                      style={{ width: 140, marginTop: 2 }}
-                      aria-label={`Delivery fee line ${line.lineNumber} point ${i + 1}`}
-                    />
                   </span>
                 ))}
               </span>
             );
           }
-          return '—';
+          return '\u2014';
         },
       },
       {
-        title: 'Event line budget',
-        dataIndex: 'amount',
-        key: 'amount',
+        title: t('pr.field.deliveryQty'),
+        key: 'deliveryQty',
+        width: 140,
         align: 'right',
-        render: (v: string) => formatMoney(v, currency, locale),
+        render: (_, line) => {
+          if (!line.deliveryLocations?.length) return '\u2014';
+          return (
+            <span>
+              {line.deliveryLocations.map((loc, i) => (
+                <span
+                  key={`${loc.id}-${i}`}
+                  style={{ display: 'block', marginBottom: 6 }}
+                >
+                  <Typography.Text strong>{formatIntQty(loc.quantity)}</Typography.Text>
+                </span>
+              ))}
+            </span>
+          );
+        },
+      },
+      {
+        title: t('pr.field.deliveryCharge'),
+        key: 'deliveryCharge',
+        width: 190,
+        render: (_, line) => {
+          if (!line.deliveryLocations?.length) return '\u2014';
+          return (
+            <span>
+              {line.deliveryLocations.map((loc, i) => (
+                <span
+                  key={`${loc.id}-${i}`}
+                  style={{ display: 'block', marginBottom: 6 }}
+                >
+                  <InputNumber
+                    min={0}
+                    precision={2}
+                    step={0.01}
+                    formatter={(v) => moneyInputFormatter(v, locale)}
+                    parser={(v) => moneyInputParser(v, locale)}
+                    value={
+                      line.deliveryFeeAmounts?.[i]
+                        ? Number(line.deliveryFeeAmounts[i]) || undefined
+                        : undefined
+                    }
+                    onChange={(v) =>
+                      setLines((prev) =>
+                        prev.map((r) =>
+                          r.sourcingEventLineId === line.sourcingEventLineId
+                            ? {
+                                ...r,
+                                deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
+                                  (_l, li) =>
+                                    li === i
+                                      ? (v?.toString() ?? '')
+                                      : (r.deliveryFeeAmounts?.[li] ?? ''),
+                                ),
+                              }
+                            : r,
+                        ),
+                      )
+                    }
+                    disabled={!editable}
+                    placeholder="0"
+                    aria-label={`Delivery fee line ${line.lineNumber} point ${i + 1}`}
+                    style={{ width: '100%' }}
+                  />
+                </span>
+              ))}
+            </span>
+          );
+        },
       },
       {
         title: 'Unit price',
         key: 'unitPrice',
         render: (_, line) => (
-          <Input
-            value={line.unitPrice}
-            onChange={(e) =>
+          <InputNumber
+            min={0}
+            precision={2}
+            step={0.01}
+            formatter={(v) => moneyInputFormatter(v, locale)}
+            parser={(v) => moneyInputParser(v, locale)}
+            value={Number(line.unitPrice) || undefined}
+            onChange={(v) =>
               setLines((prev) =>
                 prev.map((r) =>
                   r.sourcingEventLineId === line.sourcingEventLineId
-                    ? { ...r, unitPrice: e.target.value }
+                    ? { ...r, unitPrice: v?.toString() ?? '' }
                     : r,
                 ),
               )
             }
             disabled={!editable}
             aria-label={`Unit price line ${line.lineNumber}`}
+            style={{ width: '100%' }}
           />
         ),
       },
     ],
-    [editable, currency, locale],
+    [editable, locale, t],
   );
 
   if (loading) {
@@ -379,11 +474,84 @@ export function SupplierQuotationEditorPage() {
 
       {quote ? (
         <Space style={{ marginBottom: 16 }}>
-          <StatusTag status={quote.status} />
+          <StatusTag
+            status={
+              quote.negotiationStatus === 'negotiating'
+                ? 'negotiating'
+                : quote.status
+            }
+          />
           <Typography.Text>
             {t('common.total')}: {formatMoney(quote.totalAmount, quote.currency, locale)}
           </Typography.Text>
         </Space>
+      ) : null}
+
+      {quote?.status === 'closed' ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.closedTitle')}
+          description={t('supplier.quote.closedHint')}
+          action={
+            quote.sourcingEventSupplierInvitationId ? (
+              <Link
+                to={`/supplier/quotations/new?invitationId=${quote.sourcingEventSupplierInvitationId}`}
+              >
+                <Button type="primary" size="small">
+                  {t('supplier.quote.createNew')}
+                </Button>
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      {lines.some((l) => l.latestNegotiation) ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('sourcingDetail.supplierQuotes.latestNegotiation')}
+          description={
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {lines
+                .filter((l) => l.latestNegotiation)
+                .map((line) => {
+                  const neg = line.latestNegotiation!;
+                  return (
+                    <li key={line.sourcingEventLineId}>
+                      <strong>{line.description || `#${line.lineNumber}`}</strong>
+                      {neg.targetUnitPrice != null ? (
+                        <>
+                          {' — '}
+                          {t('sourcingDetail.supplierQuotes.targetUnitPrice')}:{' '}
+                          <strong>
+                            {formatMoney(neg.targetUnitPrice, currency, locale)}
+                          </strong>
+                        </>
+                      ) : null}
+                      {neg.deliveryFeeTargets.map((fee) => (
+                        <span key={fee.deliveryLocationId}>
+                          {' — '}
+                          {t('sourcingDetail.supplierQuotes.targetDeliveryFee')}{' '}
+                          {[fee.code, fee.name].filter(Boolean).join(' · ')}:{' '}
+                          <strong>
+                            {formatMoney(fee.targetFeeAmount, currency, locale)}
+                          </strong>
+                          {fee.currentFeeAmount != null
+                            ? ` (${t('sourcingDetail.supplierQuotes.currentPrice')} ${formatMoney(fee.currentFeeAmount, currency, locale)})`
+                            : ''}
+                        </span>
+                      ))}
+                      {neg.note ? <span>{` — ${neg.note}`}</span> : null}
+                    </li>
+                  );
+                })}
+            </ul>
+          }
+        />
       ) : null}
 
       <Card variant="borderless">
@@ -428,6 +596,9 @@ export function SupplierQuotationEditorPage() {
 
           {editable ? (
             <div className="ws-form__actions">
+              <Typography.Text strong style={{ marginRight: 'auto' }}>
+                {t('common.total')}: {formatMoney(liveTotal.toFixed(2), currency, locale)}
+              </Typography.Text>
               <Link to="/supplier/quotations">
                 <Button>Cancel</Button>
               </Link>

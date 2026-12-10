@@ -38,10 +38,28 @@ export type SupplierQuotationListItem = {
   id: string;
   documentNumber: string;
   sourcingEventId: string;
-  status: 'draft' | 'submitted' | 'withdrawn';
+  supplierTenantId?: string;
+  sourcingEventSupplierInvitationId?: string;
+  status: 'draft' | 'submitted' | 'withdrawn' | 'closed';
   totalAmount: string;
   revisionNumber: number;
+  submittedAt?: string | null;
   updatedAt: string;
+  /** Buyer deal decision on the submitted revision (null = not decided yet). */
+  buyerDecision?: 'accepted' | 'rejected' | null;
+  buyerDecisionNote?: string | null;
+  buyerDecisionAt?: string | null;
+  buyerDecisionByUserId?: string | null;
+  /** Derived: 'negotiating' while a buyer negotiation round awaits
+   * the supplier's revised resubmission for the current revision. */
+  negotiationStatus?: 'none' | 'negotiating' | null;
+  latestNegotiationAt?: string | null;
+};
+
+export type SupplierQuotationsByEvent = {
+  sourcingEventId: string;
+  quotationsOpenedAt: string | null;
+  quotations: SupplierQuotationDetail[];
 };
 
 export type DeliveryLocationRef = {
@@ -54,6 +72,29 @@ export type DeliveryLocationRef = {
 export type AllocationLocationRef = DeliveryLocationRef & {
   quantity: string;
   deliveryFeeAmount: string;
+};
+
+export type NegotiationDeliveryFeeTargetInfo = {
+  deliveryLocationId: string;
+  code: string | null;
+  name: string | null;
+  address: string;
+  quantity: string;
+  currentFeeAmount: string | null;
+  targetFeeAmount: string;
+};
+
+/** Latest buyer negotiation round for one quoted line (target unit
+ * price and/or target delivery fees), attached by the backend to
+ * each quotation line detail. */
+export type QuotationLatestNegotiation = {
+  id: string;
+  sourcingEventLineId: string;
+  targetUnitPrice: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: NegotiationDeliveryFeeTargetInfo[];
 };
 
 export type SupplierQuotationLineDetail = {
@@ -75,6 +116,7 @@ export type SupplierQuotationLineDetail = {
     quantity: string;
     feeAmount: string;
   }[];
+  latestNegotiation?: QuotationLatestNegotiation | null;
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {

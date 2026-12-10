@@ -163,6 +163,7 @@ export const ITEM_MASTER_TAB_VALUES = Object.values(ItemMasterTab);
 export const SourcingEventTab = {
   Overview: 'overview',
   Suppliers: 'suppliers',
+  SupplierQuotes: 'supplier-quotes',
   Quotes: 'quotes',
   Evaluation: 'evaluation',
   Award: 'award',

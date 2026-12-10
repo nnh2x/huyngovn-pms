@@ -20,12 +20,17 @@ import { SupplierQuotationLine } from '../../database/entities/supplier-quotatio
 import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
 import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
+import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { InAppNotification } from '../../database/entities/in-app-notification.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import type { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
+import type { NegotiateSupplierQuotationDto } from './dto/negotiate-supplier-quotation.dto';
 import type { CreateQuotationClarificationDto } from './dto/create-quotation-clarification.dto';
 import type { SubmitSupplierQuotationDto } from './dto/submit-supplier-quotation.dto';
 import type { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation.dto';
@@ -50,6 +55,12 @@ export class SupplierQuotationsService {
     private readonly events: Repository<SourcingEvent>,
     @InjectRepository(SourcingEventLine)
     private readonly eventLines: Repository<SourcingEventLine>,
+    @InjectRepository(InAppNotification)
+    private readonly inbox: Repository<InAppNotification>,
+    @InjectRepository(SupplierQuotationNegotiation)
+    private readonly negotiations: Repository<SupplierQuotationNegotiation>,
+    @InjectRepository(SupplierQuotationNegotiationDeliveryFee)
+    private readonly negotiationFees: Repository<SupplierQuotationNegotiationDeliveryFee>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -91,6 +102,25 @@ export class SupplierQuotationsService {
       return quote;
     }
     throw new ForbiddenException();
+  }
+
+  /**
+   * A submitted quotation is "negotiating" while the latest buyer
+   * negotiation round is newer than the supplier's current
+   * submission — i.e. the ball is with the supplier to revise and
+   * resubmit. Resubmitting (newer submittedAt) clears the state.
+   */
+  private isNegotiating(
+    quote: SupplierQuotation,
+    latestNegotiationAt: Date | null | undefined,
+  ): boolean {
+    return (
+      quote.status === 'submitted' &&
+      !!quote.submittedAt &&
+      !!latestNegotiationAt &&
+      new Date(latestNegotiationAt).getTime() >
+        new Date(quote.submittedAt).getTime()
+    );
   }
 
   private mapLines(lines: SupplierQuotationLine[]) {
@@ -185,6 +215,72 @@ export class SupplierQuotationsService {
       list.push(fee);
       feesByLineId.set(fee.supplierQuotationLineId, list);
     }
+    const negotiationRows = lines.length
+      ? await this.negotiations.find({
+          where: { supplierQuotationId: quote.id },
+          order: { createdAt: 'DESC' },
+        })
+      : [];
+    const negotiationFeeRows = negotiationRows.length
+      ? await this.negotiationFees.find({
+          where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
+        })
+      : [];
+    const negFeesByNegotiation = new Map<
+      string,
+      SupplierQuotationNegotiationDeliveryFee[]
+    >();
+    for (const fee of negotiationFeeRows) {
+      const list = negFeesByNegotiation.get(fee.negotiationId) ?? [];
+      list.push(fee);
+      negFeesByNegotiation.set(fee.negotiationId, list);
+    }
+    const latestNegotiationByLine = new Map<
+      string,
+      {
+        id: string;
+        sourcingEventLineId: string;
+        targetUnitPrice: string | null;
+        note: string | null;
+        createdByUserId: string;
+        createdAt: Date;
+        deliveryFeeTargets: {
+          deliveryLocationId: string;
+          code: string | null;
+          name: string | null;
+          address: string;
+          quantity: string;
+          currentFeeAmount: string | null;
+          targetFeeAmount: string;
+        }[];
+      }
+    >();
+    for (const neg of negotiationRows) {
+      if (latestNegotiationByLine.has(neg.sourcingEventLineId)) continue;
+      latestNegotiationByLine.set(neg.sourcingEventLineId, {
+        id: neg.id,
+        sourcingEventLineId: neg.sourcingEventLineId,
+        targetUnitPrice:
+          neg.targetUnitPrice != null ? asMoney(neg.targetUnitPrice) : null,
+        note: neg.note,
+        createdByUserId: neg.createdByUserId,
+        createdAt: neg.createdAt,
+        deliveryFeeTargets: (negFeesByNegotiation.get(neg.id) ?? []).map(
+          (fee) => ({
+            deliveryLocationId: fee.deliveryLocationId,
+            code: fee.deliveryLocationCode,
+            name: fee.deliveryLocationName,
+            address: fee.deliveryAddress ?? '',
+            quantity: String(fee.quantity),
+            currentFeeAmount:
+              fee.currentFeeAmount != null
+                ? asMoney(fee.currentFeeAmount)
+                : null,
+            targetFeeAmount: asMoney(fee.targetFeeAmount),
+          }),
+        ),
+      });
+    }
     const enriched = lines.map((row) => {
       const eventLine = eventLineById.get(row.sourcingEventLineId);
       const prLine = eventLine?.purchaseRequisitionLineId
@@ -194,6 +290,8 @@ export class SupplierQuotationsService {
         (a) => a.purchaseRequisitionLineId === prLine?.id,
       );
       return {
+        latestNegotiation:
+          latestNegotiationByLine.get(row.sourcingEventLineId) ?? null,
         description: prLine?.description ?? null,
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId
@@ -229,9 +327,16 @@ export class SupplierQuotationsService {
         })),
       };
     });
+    const latestNegotiationAt = negotiationRows[0]?.createdAt ?? null;
     return {
       ...quote,
       totalAmount: asMoney(quote.totalAmount),
+      negotiationStatus: this.isNegotiating(quote, latestNegotiationAt)
+        ? 'negotiating'
+        : 'none',
+      latestNegotiationAt: latestNegotiationAt
+        ? new Date(latestNegotiationAt).toISOString()
+        : null,
       lines: this.mapLines(lines).map((row, i) => ({ ...row, ...enriched[i] })),
     };
   }
@@ -419,15 +524,36 @@ export class SupplierQuotationsService {
       order: { updatedAt: 'DESC' },
       take: 100,
     });
-    return rows.map((row) => ({
-      id: row.id,
-      documentNumber: row.documentNumber,
-      sourcingEventId: row.sourcingEventId,
-      status: row.status,
-      totalAmount: asMoney(row.totalAmount),
-      revisionNumber: row.revisionNumber,
-      updatedAt: row.updatedAt,
-    }));
+    const negotiationRows = rows.length
+      ? await this.negotiations.find({
+          where: { supplierQuotationId: In(rows.map((r) => r.id)) },
+          order: { createdAt: 'DESC' },
+        })
+      : [];
+    const latestNegotiationByQuote = new Map<string, Date>();
+    for (const neg of negotiationRows) {
+      if (!latestNegotiationByQuote.has(neg.supplierQuotationId)) {
+        latestNegotiationByQuote.set(neg.supplierQuotationId, neg.createdAt);
+      }
+    }
+    return rows.map((row) => {
+      const latestNegotiationAt = latestNegotiationByQuote.get(row.id) ?? null;
+      return {
+        id: row.id,
+        documentNumber: row.documentNumber,
+        sourcingEventId: row.sourcingEventId,
+        status: row.status,
+        negotiationStatus: this.isNegotiating(row, latestNegotiationAt)
+          ? 'negotiating'
+          : 'none',
+        latestNegotiationAt: latestNegotiationAt
+          ? new Date(latestNegotiationAt).toISOString()
+          : null,
+        totalAmount: asMoney(row.totalAmount),
+        revisionNumber: row.revisionNumber,
+        updatedAt: row.updatedAt,
+      };
+    });
   }
 
   async create(dto: CreateSupplierQuotationDto, user: RequestUser) {
@@ -446,12 +572,15 @@ export class SupplierQuotationsService {
       );
     }
 
-    const existing = await this.quotations.findOne({
-      where: { sourcingEventSupplierInvitationId: invitation.id },
+    const existingActive = await this.quotations.findOne({
+      where: {
+        sourcingEventSupplierInvitationId: invitation.id,
+        status: In(['draft', 'submitted']),
+      },
     });
-    if (existing && existing.status !== 'withdrawn') {
+    if (existingActive) {
       throw new BadRequestException(
-        'Quotation already exists for this invitation',
+        'An active quotation already exists for this invitation',
       );
     }
 
@@ -821,6 +950,10 @@ export class SupplierQuotationsService {
       quote.revisionNumber = nextVersion;
       quote.submitIdempotencyKey = dto.idempotencyKey;
       quote.submittedAt = submittedAt;
+      quote.buyerDecision = null;
+      quote.buyerDecisionNote = null;
+      quote.buyerDecisionAt = null;
+      quote.buyerDecisionByUserId = null;
       await quoteRepo.save(quote);
     });
 
@@ -871,6 +1004,410 @@ export class SupplierQuotationsService {
       action: 'supplier_quotation.withdrawn',
       resourceType: 'supplier_quotation',
       resourceId: quote.id,
+    });
+
+    return this.get(id, user);
+  }
+
+  /**
+   * Buyer-facing list of quotations for one sourcing event, with full
+   * line detail. Prices stay sealed until the buyer opens quotations
+   * (same gate as quotation comparison): before opening, an empty
+   * list with `quotationsOpenedAt: null` is returned.
+   */
+  async listByEvent(eventId: string, user: RequestUser) {
+    const tenantId = this.requireBuyer(user);
+    const event = await this.events.findOne({
+      where: { id: eventId, tenantId },
+    });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+    if (!event.quotationsOpenedAt) {
+      return {
+        sourcingEventId: event.id,
+        quotationsOpenedAt: null,
+        quotations: [],
+      };
+    }
+    const quotes = await this.quotations.find({
+      where: {
+        sourcingEventId: eventId,
+        buyerTenantId: tenantId,
+        status: In(['submitted', 'withdrawn', 'closed']),
+      },
+      order: { submittedAt: 'DESC', documentNumber: 'ASC' },
+    });
+    const quotations = await Promise.all(
+      quotes.map((quote) => this.mapQuoteResponse(quote)),
+    );
+    return {
+      sourcingEventId: event.id,
+      quotationsOpenedAt: event.quotationsOpenedAt,
+      quotations,
+    };
+  }
+
+  /**
+   * Buyer deal action on a submitted quotation: accept or reject the
+   * quoted price (with an optional negotiation note). Every decision
+   * notifies the supplier tenant: an outbox event for downstream
+   * consumers plus an in-app notification visible in the supplier
+   * portal inbox immediately. The supplier can then revise and
+   * resubmit, which clears the decision for the new revision.
+   */
+  async buyerDecision(
+    id: string,
+    dto: BuyerQuotationDecisionDto,
+    user: RequestUser,
+  ) {
+    const quote = await this.loadQuoteForUser(id, user);
+    if (quote.status !== 'submitted') {
+      throw new BadRequestException(
+        'Only submitted quotations can be accepted or rejected',
+      );
+    }
+    const note = dto.note?.trim() ? dto.note.trim() : null;
+    const decidedAt = new Date();
+    quote.buyerDecision = dto.decision;
+    if (dto.decision === 'rejected') {
+      // Rejected quotations are closed on the supplier side: no
+      // revise/edit on this document — the supplier must submit a
+      // brand-new quotation for the same invitation.
+      quote.status = 'closed';
+    }
+    quote.buyerDecisionNote = note;
+    quote.buyerDecisionAt = decidedAt;
+    quote.buyerDecisionByUserId = user.sub;
+    await this.quotations.save(quote);
+
+    const eventType = `supplier_quotation.buyer_${dto.decision}`;
+    const payload: Record<string, unknown> = {
+      quotationId: quote.id,
+      documentNumber: quote.documentNumber,
+      sourcingEventId: quote.sourcingEventId,
+      buyerTenantId: quote.buyerTenantId,
+      supplierTenantId: quote.supplierTenantId,
+      decision: dto.decision,
+      note,
+      revisionNumber: quote.revisionNumber,
+      totalAmount: asMoney(quote.totalAmount),
+      currency: quote.currency,
+    };
+    await this.outbox.enqueue({
+      idempotencyKey: `supplier-quotation-buyer-decision:${quote.id}:r${quote.revisionNumber}:${dto.decision}:${decidedAt.getTime()}`,
+      eventType,
+      payload,
+    });
+    await this.inbox.save(
+      this.inbox.create({
+        tenantId: quote.supplierTenantId,
+        recipientUserId: null,
+        eventType,
+        title:
+          dto.decision === 'accepted'
+            ? `Quotation ${quote.documentNumber} accepted`
+            : `Quotation ${quote.documentNumber} rejected`,
+        body:
+          (dto.decision === 'accepted'
+            ? `The buyer accepted your quotation ${quote.documentNumber} (total ${asMoney(quote.totalAmount)} ${quote.currency}).`
+            : `The buyer rejected your quotation ${quote.documentNumber} (total ${asMoney(quote.totalAmount)} ${quote.currency}). This quotation is now closed and can no longer be revised. Please submit a new quotation with your best price.`) +
+          (note ? ` Buyer note: ${note}` : ''),
+        payload,
+        sourceOutboxId: null,
+        readAt: null,
+      }),
+    );
+
+    await this.audit.log({
+      tenantId: quote.buyerTenantId,
+      actorUserId: user.sub,
+      action: `supplier_quotation.buyer_${dto.decision}`,
+      resourceType: 'supplier_quotation',
+      resourceId: quote.id,
+      metadata: {
+        decision: dto.decision,
+        documentNumber: quote.documentNumber,
+        supplierTenantId: quote.supplierTenantId,
+        hasNote: note != null,
+      },
+    });
+
+    return this.get(id, user);
+  }
+
+  /**
+   * Buyer negotiation round on one quoted line: propose a target
+   * unit price and/or target delivery fees per delivery point. The
+   * supplier is notified (outbox event + in-app inbox) and sees the
+   * latest proposal per line in the quotation detail; revising and
+   * resubmitting answers the negotiation with new prices.
+   */
+  async negotiate(
+    id: string,
+    dto: NegotiateSupplierQuotationDto,
+    user: RequestUser,
+  ) {
+    const quote = await this.loadQuoteForUser(id, user);
+    if (quote.status !== 'submitted') {
+      throw new BadRequestException(
+        'Only submitted quotations can be negotiated',
+      );
+    }
+    if (
+      new Set(dto.lines.map((l) => l.sourcingEventLineId)).size !==
+      dto.lines.length
+    ) {
+      throw new BadRequestException(
+        'Duplicate sourcing event line in negotiation',
+      );
+    }
+
+    const buyerTenantId = quote.buyerTenantId;
+    const eventLines = await this.eventLines.find({
+      where: {
+        tenantId: buyerTenantId,
+        sourcingEventId: quote.sourcingEventId,
+        id: In(dto.lines.map((l) => l.sourcingEventLineId)),
+      },
+    });
+    const eventLineById = new Map(eventLines.map((l) => [l.id, l]));
+    if (eventLines.length !== dto.lines.length) {
+      throw new BadRequestException('Sourcing event line not found');
+    }
+    const allowedByLine = await this.allocationsByEventLine(
+      buyerTenantId,
+      eventLines,
+    );
+
+    // Current supplier fees per quoted line, for snapshot context.
+    const quoteLines = await this.quoteLines.find({
+      where: {
+        supplierQuotationId: quote.id,
+        sourcingEventLineId: In(dto.lines.map((l) => l.sourcingEventLineId)),
+      },
+    });
+    const quoteLineByEventLine = new Map(
+      quoteLines.map((l) => [l.sourcingEventLineId, l]),
+    );
+    if (quoteLines.length !== dto.lines.length) {
+      throw new BadRequestException(
+        'Quotation line not found for this quotation',
+      );
+    }
+    const currentFees = await this.dataSource
+      .getRepository(SupplierQuotationLineDeliveryFee)
+      .find({
+        where: {
+          supplierQuotationLineId: In(quoteLines.map((l) => l.id)),
+        },
+      });
+    const currentFeeByQuoteLine = new Map<
+      string,
+      SupplierQuotationLineDeliveryFee[]
+    >();
+    for (const fee of currentFees) {
+      const list = currentFeeByQuoteLine.get(fee.supplierQuotationLineId) ?? [];
+      list.push(fee);
+      currentFeeByQuoteLine.set(fee.supplierQuotationLineId, list);
+    }
+
+    const prepared = dto.lines.map((input) => {
+      const feeTargets = input.deliveryFeeTargets ?? [];
+      const hasUnitTarget =
+        input.targetUnitPrice != null && input.targetUnitPrice !== '';
+      if (!hasUnitTarget && feeTargets.length === 0) {
+        throw new BadRequestException(
+          'Provide a target unit price and/or at least one target delivery fee per negotiated item',
+        );
+      }
+      const allocationsByLocation =
+        allowedByLine.get(input.sourcingEventLineId) ?? new Map();
+      const seen = new Set<string>();
+      for (const fee of feeTargets) {
+        if (seen.has(fee.deliveryLocationId)) {
+          throw new BadRequestException(
+            'Duplicate delivery fee target for the same delivery point',
+          );
+        }
+        seen.add(fee.deliveryLocationId);
+        if (!allocationsByLocation.has(fee.deliveryLocationId)) {
+          throw new BadRequestException(
+            'Delivery fee point is not an allocated delivery point for this line',
+          );
+        }
+        parseMoney(fee.targetFeeAmount, 'targetFeeAmount');
+      }
+      return {
+        input,
+        feeTargets,
+        targetUnitPrice: hasUnitTarget
+          ? parseMoney(input.targetUnitPrice!, 'targetUnitPrice')
+          : null,
+        allocationsByLocation,
+      };
+    });
+
+    const note = dto.note?.trim() ? dto.note.trim() : null;
+    const negotiations = await this.dataSource.transaction(async (manager) => {
+      const negRepo = manager.getRepository(SupplierQuotationNegotiation);
+      const feeRepo = manager.getRepository(
+        SupplierQuotationNegotiationDeliveryFee,
+      );
+      const locationRepo = manager.getRepository(DeliveryLocation);
+      const savedList: SupplierQuotationNegotiation[] = [];
+      for (const prep of prepared) {
+        const saved = await negRepo.save(
+          negRepo.create({
+            tenantId: buyerTenantId,
+            supplierQuotationId: quote.id,
+            sourcingEventLineId: prep.input.sourcingEventLineId,
+            targetUnitPrice: prep.targetUnitPrice,
+            note,
+            createdByUserId: user.sub,
+          }),
+        );
+        savedList.push(saved);
+        const quoteLine = quoteLineByEventLine.get(
+          prep.input.sourcingEventLineId,
+        )!;
+        const currentByLocation = new Map(
+          (currentFeeByQuoteLine.get(quoteLine.id) ?? []).map((f) => [
+            f.deliveryLocationId,
+            f,
+          ]),
+        );
+        for (const fee of prep.feeTargets) {
+          const alloc = prep.allocationsByLocation.get(fee.deliveryLocationId)!;
+          const live =
+            alloc.deliveryLocationCode || alloc.deliveryLocationName
+              ? null
+              : await locationRepo.findOne({
+                  where: {
+                    id: fee.deliveryLocationId,
+                    tenantId: buyerTenantId,
+                  },
+                });
+          await feeRepo.save(
+            feeRepo.create({
+              tenantId: buyerTenantId,
+              negotiationId: saved.id,
+              deliveryLocationId: fee.deliveryLocationId,
+              deliveryLocationCode:
+                alloc.deliveryLocationCode ?? live?.code ?? null,
+              deliveryLocationName:
+                alloc.deliveryLocationName ?? live?.name ?? null,
+              deliveryAddress:
+                alloc.deliveryAddress ??
+                (live
+                  ? [
+                      live.addressLine1,
+                      live.addressLine2,
+                      live.city,
+                      live.postalCode,
+                      live.country,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
+                  : null),
+              quantity: String(alloc.quantity),
+              currentFeeAmount:
+                currentByLocation.get(fee.deliveryLocationId)?.feeAmount ??
+                null,
+              targetFeeAmount: parseMoney(
+                fee.targetFeeAmount,
+                'targetFeeAmount',
+              ),
+            }),
+          );
+        }
+      }
+      return savedList;
+    });
+
+    const prLineIds = eventLines
+      .map((l) => l.purchaseRequisitionLineId)
+      .filter((v): v is string => Boolean(v));
+    const prLines = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLine)
+          .find({ where: { id: In(prLineIds) } })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const labelOf = (eventLineId: string) =>
+      prLineById.get(
+        eventLineById.get(eventLineId)?.purchaseRequisitionLineId ?? '',
+      )?.description ?? eventLineId.slice(0, 8);
+
+    const eventType = 'supplier_quotation.negotiated';
+    const payload: Record<string, unknown> = {
+      quotationId: quote.id,
+      documentNumber: quote.documentNumber,
+      sourcingEventId: quote.sourcingEventId,
+      buyerTenantId: quote.buyerTenantId,
+      supplierTenantId: quote.supplierTenantId,
+      negotiationIds: negotiations.map((n) => n.id),
+      lines: prepared.map((prep, i) => ({
+        negotiationId: negotiations[i].id,
+        sourcingEventLineId: prep.input.sourcingEventLineId,
+        targetUnitPrice: prep.targetUnitPrice,
+        deliveryFeeTargets: prep.feeTargets.map((fee) => ({
+          deliveryLocationId: fee.deliveryLocationId,
+          targetFeeAmount: parseMoney(fee.targetFeeAmount, 'targetFeeAmount'),
+        })),
+      })),
+      note,
+    };
+    await this.outbox.enqueue({
+      idempotencyKey: `supplier-quotation-negotiation:${negotiations.map((n) => n.id).join(',')}`,
+      eventType,
+      payload,
+    });
+    const proposalParts = prepared.map((prep) => {
+      const parts: string[] = [];
+      if (prep.targetUnitPrice != null) {
+        parts.push(
+          `target unit price ${prep.targetUnitPrice} ${quote.currency}`,
+        );
+      }
+      for (const fee of prep.feeTargets) {
+        const alloc = prep.allocationsByLocation.get(fee.deliveryLocationId);
+        const label =
+          [alloc?.deliveryLocationCode, alloc?.deliveryLocationName]
+            .filter(Boolean)
+            .join(' ') || fee.deliveryLocationId;
+        parts.push(
+          `delivery fee at ${label} target ${parseMoney(fee.targetFeeAmount, 'targetFeeAmount')} ${quote.currency}`,
+        );
+      }
+      return `${labelOf(prep.input.sourcingEventLineId)}: ${parts.join('; ')}`;
+    });
+    await this.inbox.save(
+      this.inbox.create({
+        tenantId: quote.supplierTenantId,
+        recipientUserId: null,
+        eventType,
+        title: `Quotation ${quote.documentNumber} — price negotiation`,
+        body:
+          `The buyer wants to negotiate ${quote.documentNumber}: ${proposalParts.join(' | ')}.` +
+          (note ? ` Buyer note: ${note}` : '') +
+          ' Please revise your quotation with your best price.',
+        payload,
+        sourceOutboxId: null,
+        readAt: null,
+      }),
+    );
+
+    await this.audit.log({
+      tenantId: quote.buyerTenantId,
+      actorUserId: user.sub,
+      action: 'supplier_quotation.negotiated',
+      resourceType: 'supplier_quotation',
+      resourceId: quote.id,
+      metadata: {
+        negotiationIds: negotiations.map((n) => n.id),
+        lineCount: prepared.length,
+        feeTargetCount: prepared.reduce((n, p) => n + p.feeTargets.length, 0),
+        supplierTenantId: quote.supplierTenantId,
+      },
     });
 
     return this.get(id, user);

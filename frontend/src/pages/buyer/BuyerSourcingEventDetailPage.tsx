@@ -28,6 +28,7 @@ import { SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
+import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingSupplierQuotesPanel';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -442,7 +443,7 @@ export function BuyerSourcingEventDetailPage() {
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} tabs={5} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
+      <LoadingSkeleton variant="detail" back={false} tabs={6} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
     );
   }
 
@@ -735,6 +736,18 @@ export function BuyerSourcingEventDetailPage() {
             onError={setError}
           />
         ) : null,
+    },
+    {
+      key: SourcingEventTab.SupplierQuotes,
+      label: t('sourcingDetail.tab.supplierQuotes'),
+      children: (
+        <SourcingSupplierQuotesPanel
+          eventId={event.id}
+          quotationsOpenedAt={event.quotationsOpenedAt}
+          onError={setError}
+          onChanged={() => void load()}
+        />
+      ),
     },
     { key: SourcingEventTab.Quotes, label: t('sourcingDetail.tab.quotes'), children: quotesPanel },
     { key: SourcingEventTab.Evaluation, label: t('sourcingDetail.tab.evaluation'), children: evaluationPanel },

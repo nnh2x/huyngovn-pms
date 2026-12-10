@@ -9,6 +9,9 @@ import { SupplierQuotationLineDeliveryFee } from '../../database/entities/suppli
 import { SupplierQuotationVersionLine } from '../../database/entities/supplier-quotation-version-line.entity';
 import { SupplierQuotationVersion } from '../../database/entities/supplier-quotation-version.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { InAppNotification } from '../../database/entities/in-app-notification.entity';
+import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
+import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { SupplierQuotationsController } from './supplier-quotations.controller';
 import { SupplierQuotationsService } from './supplier-quotations.service';
@@ -25,6 +28,9 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
       SourcingEventSupplierInvitation,
       SourcingEvent,
       SourcingEventLine,
+      InAppNotification,
+      SupplierQuotationNegotiation,
+      SupplierQuotationNegotiationDeliveryFee,
     ]),
     CommonServicesModule,
   ],

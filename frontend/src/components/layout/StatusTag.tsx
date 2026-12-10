@@ -11,6 +11,7 @@ const TONE_BY_STATUS: Record<string, Tone> = {
   pending: 'warning',
   approved: 'success',
   submitted: 'info',
+  negotiating: 'warning',
   accepted: 'success',
   acknowledged: 'success',
   open: 'info',
