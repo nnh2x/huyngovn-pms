@@ -1,12 +1,17 @@
+/*
+ * Fallback tokens aligned with the procura palette (theme/palettes.ts).
+ * ThemeProvider overwrites these inline from the active preset, so this
+ * block only matters for first paint before React mounts.
+ */
 :root,
 [data-theme='light'],
 [data-theme='harbor'],
 [data-theme='forest'] {
-  --color-primary: #0369a1;
-  --color-primary-hover: #075985;
-  --sidebar-bg: #0f172a;
-  --sidebar-nav-active: #1e293b;
-  --sidebar-accent: #7dd3fc;
+  --color-primary: #176b5b;
+  --color-primary-hover: #125447;
+  --sidebar-bg: #172421;
+  --sidebar-nav-active: #293b35;
+  --sidebar-accent: #8cc5a8;
 }
 
 :root {
@@ -14,14 +19,15 @@
 
   --font-ui: 'IBM Plex Sans', Inter, system-ui, sans-serif;
 
-  --color-ink: #0f172a;
-  --color-ink-muted: #475569;
-  --color-ink-subtle: #64748b;
-  --color-canvas: #f8fafc;
+  --color-ink: #182522;
+  --color-ink-muted: #586862;
+  /* Dark enough for WCAG AA (>=4.5:1) on white for small labels. */
+  --color-ink-subtle: #4f6459;
+  --color-canvas: #f3f5f2;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-border: #dde3de;
+  --color-border-strong: #c9d4cc;
   --color-on-primary: #ffffff;
 
   --color-success: #17765a;
@@ -34,8 +40,8 @@
   --color-info-bg: #e0f2f7;
   --color-neutral-bg: #e8eff2;
 
-  --color-workspace-bg: #f1f5f9;
-  --color-text-placeholder: #475569;
+  --color-workspace-bg: #edf1ee;
+  --color-text-placeholder: #5f7268;
   --color-chip-brand-bg: var(--color-info-bg);
   --color-chip-brand-text: var(--color-primary);
 
@@ -70,15 +76,15 @@
   --content-max: 72rem;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
 
-  --sidebar-text: #eaf3fa;
-  --sidebar-text-muted: #b9d2e2;
-  --sidebar-group-text: #7fa3bc;
-  --sidebar-footer-text: #8fa9be;
+  --sidebar-text: #e9f2ec;
+  --sidebar-text-muted: #a9bdb0;
+  --sidebar-group-text: #7e968a;
+  --sidebar-footer-text: #8fa398;
   --sidebar-hover-bg: rgb(255 255 255 / 6%);
   --sidebar-control-bg: rgb(255 255 255 / 6%);
   --sidebar-control-border: rgb(255 255 255 / 22%);
   --sidebar-divider: rgb(255 255 255 / 12%);
-  --table-header-bg: #e9f1f4;
+  --table-header-bg: #e9efea;
 }
 
 /* Dark overrides must come AFTER the light base above: equal-specificity
@@ -86,23 +92,23 @@
    otherwise override these tokens in dark mode. */
 [data-theme='dark'],
 [data-theme='ink'] {
-  --color-primary: #38bdf8;
-  --color-primary-hover: #7dd3fc;
-  --sidebar-bg: #020617;
-  --sidebar-nav-active: #1e293b;
-  --sidebar-accent: #7dd3fc;
-  --color-ink: #e6f0f5;
-  --color-ink-muted: #9fb8c4;
-  --color-ink-subtle: #7e9db0;
-  --color-text-placeholder: #93a5bb;
-  --color-neutral-text: #a9bccd;
-  --color-canvas: #0f172a;
-  --color-surface: #111c2e;
-  --color-surface-raised: #111c2e;
-  --color-border: #26364d;
-  --color-border-strong: #3b4d68;
-  --color-workspace-bg: #0b1220;
-  --table-header-bg: #162235;
+  --color-primary: #69b99a;
+  --color-primary-hover: #8cc5a8;
+  --sidebar-bg: #101a17;
+  --sidebar-nav-active: #263630;
+  --sidebar-accent: #8cc5a8;
+  --color-ink: #e7eee9;
+  --color-ink-muted: #a8b8af;
+  --color-ink-subtle: #9db3a6;
+  --color-text-placeholder: #93a89b;
+  --color-neutral-text: #a9bdaa;
+  --color-canvas: #111916;
+  --color-surface: #19231f;
+  --color-surface-raised: #19231f;
+  --color-border: #2b3932;
+  --color-border-strong: #3d5046;
+  --color-workspace-bg: #0d1411;
+  --table-header-bg: #1e2b25;
   --color-success: #34d399;
   --color-success-bg: rgb(16 185 129 / 16%);
   --color-warning: #fbbf24;
@@ -111,7 +117,7 @@
   --color-danger-bg: rgb(239 68 68 / 16%);
   --color-info-bg: rgb(8 145 178 / 18%);
   --color-neutral-bg: rgb(148 179 196 / 16%);
-  --color-chip-brand-text: #7fc8e8;
+  --color-chip-brand-text: #8cc5a8;
   color-scheme: dark;
 }
 

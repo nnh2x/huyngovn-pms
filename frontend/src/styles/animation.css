@@ -1,0 +1,72 @@
+/* Page transitions — port of the template's animation.css, tuned for PMS.
+ *
+ * Smoothness notes (why opacity-only):
+ * - PMS pages are heavy (data tables, sticky headers, shadows). Animating
+ *   `transform` on the whole page forces a repaint every frame and makes
+ *   the wrapper a containing block, which breaks `position: sticky` inside
+ *   tables while the animation runs (header jumps when it ends).
+ * - Opacity is compositor-driven: the browser can fade the already-rastered
+ *   page without re-layout/repaint, which is what makes it feel smooth.
+ * - Short duration (180ms) + ease-out curve: the fade starts immediately,
+ *   so it doesn't compete perceptually with the new page's mount cost and
+ *   the skeleton→page swap doesn't flicker for long. */
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-fade-in-soft {
+  from {
+    opacity: 0.001;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.app-content__page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.page-transition--fade-slide,
+.page-transition--fade,
+.page-transition--fade-up,
+.page-transition--fade-down {
+  animation: page-fade-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
+}
+
+.page-transition--fade-up {
+  animation-name: page-fade-in-soft;
+}
+
+.page-transition--fade-down {
+  animation-name: page-fade-in-soft;
+}
+
+html.color-blind-mode {
+  filter: invert(1);
+}
+
+html.gray-mode {
+  filter: grayscale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition--fade-slide,
+  .page-transition--fade,
+  .page-transition--fade-up,
+  .page-transition--fade-down {
+    animation: none;
+    will-change: auto;
+  }
+}

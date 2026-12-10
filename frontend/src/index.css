@@ -1,2 +1,5 @@
 @import './styles/global.css';
 @import './styles/enterprise.css';
+@import './styles/animation.css';
+/* Tailwind v4 (theme + utilities only, no preflight — see tailwind.css) */
+@import './styles/tailwind.css';

@@ -3,14 +3,15 @@ import { useMocks } from '../../config/features';
 import { LanguageSwitch } from '../../i18n/LanguageSwitch';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useShellStatus } from '../../layout/ShellStatusContext';
-import { PALETTES, type ThemeId } from '../../theme/palettes';
+import type { ThemeMode } from '../../theme/palettes';
 import { useTheme } from '../../theme/ThemeProvider';
+import { ThemeMode as ThemeModeEnum } from '../../types/enums';
 import { NotificationInboxPanel } from './NotificationInboxPanel';
 import './workspace.css';
 
 export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
   const { health, meta } = useShellStatus();
-  const { themeId, setThemeId } = useTheme();
+  const { themeMode, setThemeMode } = useTheme();
   const { t } = useI18n();
 
   return (
@@ -19,13 +20,14 @@ export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
       <LanguageSwitch />
       <Segmented
         size="small"
-        value={themeId}
+        value={themeMode}
         aria-label="Color preset"
-        onChange={(value) => setThemeId(value as ThemeId)}
-        options={(Object.keys(PALETTES) as ThemeId[]).map((id) => ({
-          value: id,
-          label: PALETTES[id].label,
-        }))}
+        onChange={(value) => setThemeMode(value as ThemeMode)}
+        options={[
+          { value: ThemeModeEnum.Light, label: t('shell.themeLight') },
+          { value: ThemeModeEnum.Dark, label: t('shell.themeDark') },
+          { value: ThemeModeEnum.Auto, label: t('shell.themeAuto') },
+        ]}
       />
       <span className="workspace-utility__search" aria-hidden="true">
         {t('shell.search')}

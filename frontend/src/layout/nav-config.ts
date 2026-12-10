@@ -9,6 +9,19 @@ export type NavItem = {
   icon?: string;
 };
 
+/**
+ * A top-level navigation group. Drives the template's top / two-column /
+ * mixed layouts, where the header (or icon rail) selects a group and the
+ * sider shows that group's items.
+ */
+export type NavGroup = {
+  key: string;
+  labelKey: MessageKey;
+  /** Representative route used for the group icon. */
+  iconPath: string;
+  items: NavItem[];
+};
+
 export const MASTER_NAV_ITEMS: NavItem[] = [
   { to: '/buyer/master/items', labelKey: 'nav.items', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/uom', labelKey: 'nav.uom', groupKey: 'nav.group.master', icon: '▦' },
@@ -55,4 +68,62 @@ export function searchableNavForPortal(portal: PortalRole): NavItem[] {
     ...navForPortal('buyer').filter((item) => item.to !== '/buyer/master'),
     ...MASTER_NAV_ITEMS,
   ];
+}
+
+/** Grouped navigation for the top / two-column / mixed layout modes. */
+export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
+  const items = searchableNavForPortal(portal);
+  const order: { key: string; labelKey: MessageKey }[] =
+    portal === 'supplier'
+      ? [{ key: 'workspace', labelKey: 'nav.group.workspace' }]
+      : [
+          { key: 'workspace', labelKey: 'nav.group.workspace' },
+          { key: 'procure', labelKey: 'nav.group.procure' },
+          { key: 'finance', labelKey: 'nav.group.finance' },
+          { key: 'master', labelKey: 'nav.group.master' },
+        ];
+
+  return order
+    .map((group) => {
+      const groupItems =
+        portal === 'buyer' && group.key === 'master'
+          ? MASTER_NAV_ITEMS
+          : items.filter((item) => item.to.startsWith('/buyer/master/') ? group.key === 'master' : true)
+              .filter((item) => groupKeyOf(item, portal) === group.key);
+      return {
+        key: group.key,
+        labelKey: group.labelKey,
+        iconPath: groupItems[0]?.to ?? '',
+        items: groupItems,
+      };
+    })
+    .filter((group) => group.items.length > 0);
+}
+
+function groupKeyOf(item: NavItem, portal: PortalRole): string {
+  if (portal === 'supplier') return 'workspace';
+  if (item.to.startsWith('/buyer/master')) return 'master';
+  if (item.to === '/buyer/budget' || item.to === '/buyer/reports') return 'finance';
+  if (item.to === '/buyer/dashboard') return 'workspace';
+  return 'procure';
+}
+
+/** Longest-prefix nav match for a pathname (list route of a detail page). */
+export function matchNavItem(portal: PortalRole, pathname: string): NavItem | undefined {
+  const items = searchableNavForPortal(portal);
+  return [...items]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
+}
+
+/** Group key owning a pathname, for two-column/mixed sider derivation. */
+export function groupKeyForPath(portal: PortalRole, pathname: string): string {
+  const groups = navGroupsForPortal(portal);
+  for (const group of groups) {
+    const hit = group.items.some(
+      (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
+    );
+    if (hit) return group.key;
+  }
+  return groups[0]?.key ?? 'workspace';
 }

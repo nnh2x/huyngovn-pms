@@ -2,6 +2,7 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
+  text-transform: uppercase;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -178,6 +179,53 @@
   color: var(--color-ink-subtle);
 }
 
+/* MetricCard icon tile (Flowbite-style soft tinted square). */
+.metric-card__layout {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.metric-card__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  font-size: 18px;
+}
+
+.metric-card__icon[data-tone='primary'] {
+  background: var(--color-info-bg);
+  color: var(--color-primary);
+}
+
+.metric-card__icon[data-tone='success'] {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.metric-card__icon[data-tone='warning'] {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.metric-card__icon[data-tone='danger'] {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.metric-card__icon[data-tone='neutral'] {
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+}
+
+.metric-card__body {
+  min-width: 0;
+}
+
 .ui-stat .ant-statistic-title {
   font-size: 13px;
   color: var(--color-ink-muted);
@@ -196,6 +244,9 @@
 }
 
 .status-pill.ant-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-inline-end: 0;
   border: none;
   border-radius: 999px;
@@ -203,6 +254,15 @@
   font-weight: 600;
   line-height: 20px;
   padding-inline: 8px;
+}
+
+/* Flowbite-style status dot (decorative; the text label carries meaning). */
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
 }
 
 .status-pill--neutral {
@@ -310,6 +370,33 @@
 }
 
 .enterprise-table .ant-pagination {
+  flex: none;
+}
+
+/* Fill-mode containment: even before EnterpriseTable measures scroll.y
+   (first frame after the skeleton swaps in), the table must never spill
+   over the pagination or the card edge. The internal body region owns
+   vertical scrolling; wheel chaining stops at the table. */
+.ws-list--fill .enterprise-table .ant-table {
+  overflow: hidden;
+}
+
+.ws-list--fill .enterprise-table .ant-table-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.ws-list--fill .enterprise-table .ant-table-body,
+.ws-list--fill .enterprise-table .ant-table-content {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.ws-list--fill .enterprise-table .ant-table-header {
   flex: none;
 }
 

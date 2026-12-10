@@ -1,7 +1,7 @@
 import { theme as antdAlgorithms, type ThemeConfig } from 'antd';
 import type { Palette } from './palettes';
 
-export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
+export function antdTheme(palette: Palette, motionEnabled = true, borderRadius = 6): ThemeConfig {
   const dark = palette.id === 'dark';
   return {
     algorithm: dark ? antdAlgorithms.darkAlgorithm : antdAlgorithms.defaultAlgorithm,
@@ -23,9 +23,9 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       colorBgContainer: palette.colorBgContainer,
       colorBorder: palette.colorBorder,
       colorBorderSecondary: palette.colorBorder,
-      borderRadius: 5,
-      borderRadiusSM: 4,
-      borderRadiusLG: 8,
+      borderRadius,
+      borderRadiusSM: Math.max(2, borderRadius - 2),
+      borderRadiusLG: borderRadius + 2,
       fontFamily: "'IBM Plex Sans', Inter, system-ui, sans-serif",
       fontSize: 14,
       controlHeight: 36,
@@ -72,8 +72,11 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
         fontWeight: 600,
         primaryShadow: 'none',
         defaultShadow: 'none',
-        borderRadius: 6,
+        borderRadius: Math.max(2, borderRadius),
         controlHeight: 36,
+      },
+      Tabs: {
+        horizontalItemGutter: 12,
       },
       Breadcrumb: {
         fontSize: 13,

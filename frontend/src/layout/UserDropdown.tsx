@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
-import { ThemeId } from '../types/enums';
+import { ThemeMode } from '../types/enums';
+import type { ThemeMode as ThemeModeType } from '../theme/palettes';
 
 export function UserDropdown() {
   const { session, setSession } = useAuth();
   const { t } = useI18n();
-  const { themeId, setThemeId } = useTheme();
+  const { themeMode, setThemeMode } = useTheme();
   const email = session?.email ?? t('shell.account');
 
   return (
@@ -30,12 +31,13 @@ export function UserDropdown() {
             <Typography.Text type="secondary">{t('shell.theme')}</Typography.Text>
             <Segmented
               block
-              value={themeId}
+              value={themeMode}
               aria-label={t('shell.theme')}
-              onChange={(value) => setThemeId(value as ThemeId)}
+              onChange={(value) => setThemeMode(value as ThemeModeType)}
               options={[
-                { value: ThemeId.Light, label: t('shell.themeLight') },
-                { value: ThemeId.Dark, label: t('shell.themeDark') },
+                { value: ThemeMode.Light, label: t('shell.themeLight') },
+                { value: ThemeMode.Dark, label: t('shell.themeDark') },
+                { value: ThemeMode.Auto, label: t('shell.themeAuto') },
               ]}
             />
           </div>

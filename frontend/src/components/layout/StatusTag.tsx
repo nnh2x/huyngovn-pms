@@ -62,6 +62,7 @@ export function StatusTag({
   const tone = TONE_BY_STATUS[status] ?? 'neutral';
   return (
     <Tag bordered={false} className={`status-pill status-pill--${tone}`}>
+      <span className="status-pill__dot" aria-hidden="true" />
       {text}
     </Tag>
   );

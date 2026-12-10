@@ -1,19 +1,32 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Layout, Menu } from 'antd';
+import { Breadcrumb, Button, FloatButton, Layout, Menu, Tooltip, Watermark } from 'antd';
 import type { MenuProps } from 'antd';
+import { MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { MessageKey } from '../i18n/messages';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { setPreference } from '../store/preferencesSlice';
+import { useTheme } from '../theme/ThemeProvider';
 import { GlobalHeader } from './GlobalHeader';
-import { MASTER_NAV_ITEMS, navForPortal } from './nav-config';
+import { LayoutTabbar } from './layout-tabbar/LayoutTabbar';
+import {
+  MASTER_NAV_ITEMS,
+  groupKeyForPath,
+  matchNavItem,
+  navForPortal,
+  navGroupsForPortal,
+  searchableNavForPortal,
+  type NavGroup,
+  type NavItem,
+} from './nav-config';
 import { navIconForPath } from './nav-icons';
 import { ShellStatusProvider, type ShellStatus } from './ShellStatusContext';
 import './shell.css';
 
 const { Sider } = Layout;
-const SIDER_WIDTH = 232;
-const SIDER_COLLAPSED = 60;
+const SIDER_COLLAPSED_FALLBACK = 60;
 const SIDER_MIN_WIDTH = 200;
 const SIDER_MAX_WIDTH = 320;
 const MASTER_MENU_KEY = '/buyer/master';
@@ -26,6 +39,59 @@ function resolveSelectedKey(pathname: string, paths: string[]): string {
   return pathname;
 }
 
+function Brand({ collapsed, workspaceTag }: { collapsed?: boolean; workspaceTag: string }) {
+  return (
+    <div className="app-brand app-brand--antd">
+      <span className="app-brand__mark" aria-hidden="true">P</span>
+      {!collapsed ? (
+        <div className="app-brand__text">
+          <span className="app-brand__name">procura</span>
+          <span className="app-brand__workspace">{workspaceTag}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function BreadcrumbTrail({ portal }: { portal: 'buyer' | 'supplier' }) {
+  const { t } = useI18n();
+  const location = useLocation();
+  const searchableItems = useMemo(() => searchableNavForPortal(portal), [portal]);
+
+  const crumbs = useMemo(() => {
+    const home = searchableItems[0];
+    const match = matchNavItem(portal, location.pathname);
+    const trail: { title: ReactNode }[] = [];
+    if (home) trail.push({ title: <Link to={home.to}>{t(home.labelKey)}</Link> });
+    if (match && match.to.startsWith('/buyer/master/')) {
+      trail.push({ title: <Link to="/buyer/master/items">{t('nav.group.master')}</Link> });
+    }
+    if (match && match.to !== home?.to) {
+      trail.push({ title: <Link to={match.to}>{t(match.labelKey)}</Link> });
+    }
+    if (match && location.pathname !== match.to) {
+      trail.push({ title: t('shell.detail') });
+    }
+    return trail;
+  }, [searchableItems, location.pathname, t, portal]);
+
+  return <Breadcrumb items={crumbs} />;
+}
+
+function flatGroupItems(group: NavGroup, t: (key: MessageKey) => string): MenuProps['items'] {
+  return group.items.map((item) => ({
+    key: item.to,
+    icon: navIconForPath(item.to),
+    label: <Link to={item.to}>{t(item.labelKey)}</Link>,
+  }));
+}
+
+/**
+ * Application shell — port of the template's container-layout with its four
+ * navigation styles (side / top / two-column / mixed), driven by the
+ * preferences store. Business routes render through the same Outlet in
+ * every mode; only the chrome around them changes.
+ */
 export function AppShell({
   health,
   meta,
@@ -36,20 +102,13 @@ export function AppShell({
   const { session } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(max-width: 991px)').matches
-      : false,
-  );
-  const [narrow, setNarrow] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(max-width: 991px)').matches
-      : false,
-  );
-  const [siderWidth, setSiderWidth] = useState(SIDER_WIDTH);
-  const [resizing, setResizing] = useState(false);
+  const dispatch = useAppDispatch();
+  const prefs = useAppSelector((state) => state.preferences);
+  const { refreshNonce, isMaximize } = useAppSelector((state) => state.tabs);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
   const portal = session?.portal ?? 'buyer';
-  const items = navForPortal(portal);
+  const homePath = portal === 'buyer' ? '/buyer/dashboard' : '/supplier/dashboard';
   const workspaceTag =
     portal === 'buyer' ? t('shell.buyerWorkspace') : t('shell.supplierWorkspace');
   const shellStatus: ShellStatus = {
@@ -57,38 +116,70 @@ export function AppShell({
     meta: meta ? { name: meta.name, version: meta.version } : null,
   };
 
-  const groups = useMemo(() => {
-    const map = new Map<MessageKey | '', typeof items>();
-    for (const item of items) {
-      const group = item.groupKey ?? '';
-      if (!map.has(group)) map.set(group, []);
-      map.get(group)!.push(item);
-    }
-    return map;
-  }, [items]);
+  const style = prefs.navigationStyle;
+  const isTop = style === 'top';
+  const isTwoColumn = style === 'two-column';
+  const isMixed = style === 'mixed';
+  const hasSider = !isTop;
 
+  const [collapsed, setCollapsed] = useState<boolean>(prefs.sidebarCollapsed);
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 991px)').matches,
+  );
+  const [resizing, setResizing] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>(() =>
+    groupKeyForPath(portal, location.pathname),
+  );
+
+  /* Keep the local collapse toggle in sync when changed in Preferences. */
+  useEffect(() => {
+    setCollapsed(prefs.sidebarCollapsed);
+  }, [prefs.sidebarCollapsed]);
+
+  useEffect(() => {
+    if (narrow) setCollapsed(true);
+  }, [location.pathname, narrow]);
+
+  /* The sider group follows the route in two-column / mixed modes. */
+  useEffect(() => {
+    setSelectedGroupKey(groupKeyForPath(portal, location.pathname));
+  }, [location.pathname, portal, style]);
+
+  const groups = useMemo(() => navGroupsForPortal(portal), [portal]);
+  const activeGroup =
+    groups.find((group) => group.key === selectedGroupKey) ?? groups[0];
+
+  const items = useMemo(() => navForPortal(portal), [portal]);
   const paths = useMemo(
     () => [...items.map((item) => item.to), ...MASTER_NAV_ITEMS.map((item) => item.to)],
     [items],
   );
   const selectedKey = resolveSelectedKey(location.pathname, paths);
 
-  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  /* Dynamic document title (template: enableDynamicTitle). */
   useEffect(() => {
-    if (location.pathname.startsWith(`${MASTER_MENU_KEY}/`)) {
-      setOpenKeys((prev) =>
-        prev.includes(MASTER_MENU_KEY) ? prev : [...prev, MASTER_MENU_KEY],
-      );
+    if (!prefs.enableDynamicTitle) return;
+    const match = matchNavItem(portal, location.pathname);
+    if (match) {
+      const suffix =
+        location.pathname !== match.to ? ` · ${t('shell.detail')}` : '';
+      document.title = `${t(match.labelKey)}${suffix} · Procura`;
     }
-  }, [location.pathname]);
+  }, [prefs.enableDynamicTitle, portal, location.pathname, t]);
 
-  useEffect(() => {
-    if (narrow) setCollapsed(true);
-  }, [location.pathname, narrow]);
-
-  const menuItems = useMemo((): MenuProps['items'] => {
+  /* Side-mode grouped menu (master data stays a submenu, as before). */
+  const sideMenuItems = useMemo((): MenuProps['items'] => {
+    const byGroup = new Map<MessageKey | '', NavItem[]>();
+    for (const item of items) {
+      const group = item.groupKey ?? '';
+      if (!byGroup.has(group)) byGroup.set(group, []);
+      byGroup.get(group)!.push(item);
+    }
     const result: MenuProps['items'] = [];
-    for (const [group, groupItems] of groups) {
+    for (const [group, groupItems] of byGroup) {
       const masterItem = groupItems.find((item) => item.to === MASTER_MENU_KEY);
       if (masterItem) {
         result.push({
@@ -112,99 +203,293 @@ export function AppShell({
       else result.push(...children);
     }
     return result;
-  }, [groups, t]);
+  }, [items, t]);
+
+  useEffect(() => {
+    if (location.pathname.startsWith(`${MASTER_MENU_KEY}/`)) {
+      setOpenKeys((prev) =>
+        prev.includes(MASTER_MENU_KEY) ? prev : [...prev, MASTER_MENU_KEY],
+      );
+    }
+  }, [location.pathname]);
+
+  const onOpenChange = (keys: string[]) => {
+    if (!prefs.accordion) {
+      setOpenKeys(keys);
+      return;
+    }
+    const latestOpen = keys.find((key) => !openKeys.includes(key));
+    setOpenKeys(latestOpen ? [latestOpen, ...keys.filter((key) => key !== latestOpen && key === MASTER_MENU_KEY)] : keys);
+  };
+
+  const toggleCollapsed = (value: boolean) => {
+    setCollapsed(value);
+    dispatch(setPreference({ key: 'sidebarCollapsed', value }));
+  };
+
+  /* Template behaviour: the sidebar follows a dark app theme; otherwise
+     it uses the user's sidebar theme preference (light by default). */
+  const { isDark } = useTheme();
+  const effectiveSidebarTheme = isDark ? 'dark' : prefs.sidebarTheme;
+  const siderThemeClass = `app-shell-sider--${effectiveSidebarTheme}`;
+  const siderCollapsedWidth = narrow ? 0 : prefs.sideCollapsedWidth || SIDER_COLLAPSED_FALLBACK;
+  const headerDarkSurface = (isTop || isMixed) && effectiveSidebarTheme === 'dark';
+
+  const toggleButton = (
+    <Tooltip title={collapsed ? t('shell.expand') : t('shell.collapse')}>
+      <Button
+        type="text"
+        aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
+        icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+        onClick={() => toggleCollapsed(!collapsed)}
+      />
+    </Tooltip>
+  );
+
+  /* Replay the enter animation only on real navigation — a tab Refresh
+     remounts the same page (refreshNonce bump) and must not flash/fade. */
+  const prevPathnameRef = useRef(location.pathname);
+  const pathnameChanged = prevPathnameRef.current !== location.pathname;
+  useEffect(() => {
+    prevPathnameRef.current = location.pathname;
+  }, [location.pathname]);
+
+  const transitionClass =
+    prefs.transitionEnable && pathnameChanged
+      ? `page-transition page-transition--${prefs.transitionName}`
+      : '';
+
+  const footerNode = prefs.enableFooter ? (
+    <footer className="app-shell-footer">
+      <span>{t('footer.copyright')}</span>
+      <span className="app-shell-footer__meta">
+        {meta ? `${meta.name} ${meta.version}` : portal}
+      </span>
+    </footer>
+  ) : null;
+
+  const contentColumn = (
+    <>
+      <LayoutTabbar homePath={homePath} />
+      <div className="app-shell-scroll" ref={scrollRef}>
+        <Layout.Content
+          id="main-content"
+          className={`app-content app-content--${portal} app-content--antd`}
+        >
+          <div
+            key={`${location.pathname}#${refreshNonce}`}
+            className={`app-content__page ${transitionClass}`}
+          >
+            <Outlet />
+          </div>
+          {!prefs.fixedFooter ? footerNode : null}
+        </Layout.Content>
+      </div>
+      {prefs.fixedFooter ? footerNode : null}
+      {prefs.enableBackTopButton ? (
+        <FloatButton.BackTop
+          icon={<RocketOutlined />}
+          target={() => document.getElementById('main-content') ?? scrollRef.current ?? document}
+        />
+      ) : null}
+    </>
+  );
+
+  const resizer = !collapsed && !narrow && style === 'side' ? (
+    <div
+      className="app-shell-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('shell.resize')}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setResizing(true);
+        const sider = event.currentTarget.closest<HTMLElement>('.ant-layout-sider');
+        let lastWidth = prefs.sidebarWidth;
+        const onMove = (ev: PointerEvent) => {
+          lastWidth = Math.min(SIDER_MAX_WIDTH, Math.max(SIDER_MIN_WIDTH, ev.clientX));
+          if (sider) sider.style.width = `${lastWidth}px`;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          dispatch(setPreference({ key: 'sidebarWidth', value: lastWidth }));
+          setResizing(false);
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp, { once: true });
+        window.addEventListener('pointercancel', onUp, { once: true });
+      }}
+    />
+  ) : null;
+
+  const siderProps = {
+    collapsible: true,
+    breakpoint: 'lg' as const,
+    collapsed,
+    onCollapse: toggleCollapsed,
+    onBreakpoint: (broken: boolean) => {
+      setNarrow(broken);
+      if (broken) setCollapsed(true);
+    },
+    width: prefs.sidebarWidth,
+    collapsedWidth: siderCollapsedWidth,
+    trigger: null,
+  };
+
+  const groupMenu = (group: NavGroup | undefined) => (
+    <Menu
+      theme={effectiveSidebarTheme}
+      mode="inline"
+      selectedKeys={[selectedKey]}
+      items={group ? flatGroupItems(group, t) : []}
+      className="app-shell-menu"
+    />
+  );
+
+  const horizontalGroupMenu = (mode: 'top' | 'mixed') => (
+    <Menu
+      mode="horizontal"
+      theme={headerDarkSurface ? 'dark' : effectiveSidebarTheme}
+      selectedKeys={mode === 'mixed' ? [activeGroup?.key ?? ''] : [selectedKey]}
+      className="app-shell-top-menu"
+      items={groups.map((group) => ({
+        key: group.key,
+        icon: navIconForPath(group.iconPath),
+        label: t(group.labelKey),
+        ...(mode === 'top'
+          ? { children: flatGroupItems(group, t) }
+          : {}),
+      }))}
+      onClick={({ key }) => {
+        if (mode === 'mixed') setSelectedGroupKey(key);
+      }}
+    />
+  );
+
+  let shell: ReactNode;
+
+  if (isMaximize) {
+    shell = (
+      <Layout className="app-shell-root app-shell-root--column">
+        <Layout className="app-shell-column">{contentColumn}</Layout>
+      </Layout>
+    );
+  } else if (isTop) {
+    shell = (
+      <Layout className="app-shell-root app-shell-root--column">
+        <Layout className="app-shell-column">
+          <GlobalHeader darkSurface={headerDarkSurface}>
+            <span className="global-header__top-start">
+              <Brand workspaceTag={workspaceTag} />
+              {horizontalGroupMenu('top')}
+            </span>
+          </GlobalHeader>
+          {contentColumn}
+        </Layout>
+      </Layout>
+    );
+  } else if (isTwoColumn) {
+    shell = (
+      <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
+        <div className={`app-rail app-rail--${effectiveSidebarTheme}`}>
+          <Brand collapsed workspaceTag={workspaceTag} />
+          <nav className="app-rail__groups" aria-label={workspaceTag}>
+            {groups.map((group) => (
+              <button
+                key={group.key}
+                type="button"
+                className={`app-rail__item${group.key === activeGroup?.key ? ' is-active' : ''}`}
+                aria-pressed={group.key === activeGroup?.key}
+                onClick={() => setSelectedGroupKey(group.key)}
+              >
+                <span className="app-rail__icon">{navIconForPath(group.iconPath)}</span>
+                <span className="app-rail__label">{t(group.labelKey)}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+        {hasSider ? (
+          <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass} app-shell-sider--second`}>
+            <div className="app-shell-sider__group-title">
+              {activeGroup ? t(activeGroup.labelKey) : workspaceTag}
+            </div>
+            {groupMenu(activeGroup)}
+          </Sider>
+        ) : null}
+        <Layout className="app-shell-column">
+          <GlobalHeader darkSurface={false}>
+            <span className="global-header__start-row">
+              {toggleButton}
+              <BreadcrumbTrail portal={portal} />
+            </span>
+          </GlobalHeader>
+          {contentColumn}
+        </Layout>
+      </Layout>
+    );
+  } else if (isMixed) {
+    shell = (
+      <Layout className="app-shell-root app-shell-root--column">
+        <Layout className="app-shell-column">
+          <GlobalHeader darkSurface={headerDarkSurface}>
+            <span className="global-header__top-start">
+              <Brand workspaceTag={workspaceTag} />
+              {horizontalGroupMenu('mixed')}
+            </span>
+          </GlobalHeader>
+          <Layout className="app-shell-row">
+            <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
+              <div className="app-shell-sider__group-title">
+                {activeGroup ? t(activeGroup.labelKey) : workspaceTag}
+              </div>
+              {groupMenu(activeGroup)}
+              <div className="app-shell-sider__footer">{toggleButton}</div>
+            </Sider>
+            <Layout className="app-shell-column">{contentColumn}</Layout>
+          </Layout>
+        </Layout>
+      </Layout>
+    );
+  } else {
+    /* side (default) */
+    shell = (
+      <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
+        <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
+          <Brand collapsed={collapsed} workspaceTag={workspaceTag} />
+          <Menu
+            theme={effectiveSidebarTheme}
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            openKeys={openKeys}
+            onOpenChange={onOpenChange}
+            items={sideMenuItems}
+            className="app-shell-menu"
+          />
+          {resizer}
+        </Sider>
+        <Layout className="app-shell-column">
+          <GlobalHeader>
+            <span className="global-header__start-row">
+              {toggleButton}
+              <BreadcrumbTrail portal={portal} />
+            </span>
+          </GlobalHeader>
+          {contentColumn}
+        </Layout>
+      </Layout>
+    );
+  }
 
   return (
     <ShellStatusProvider value={shellStatus}>
       <a className="skip-link" href="#main-content">
         {t('shell.skipToContent')}
       </a>
-      <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
-        <Sider
-          collapsible
-          breakpoint="lg"
-          collapsed={collapsed}
-          onCollapse={setCollapsed}
-          onBreakpoint={(broken) => {
-            setNarrow(broken);
-            if (broken) setCollapsed(true);
-          }}
-          width={siderWidth}
-          collapsedWidth={narrow ? 0 : SIDER_COLLAPSED}
-          trigger={null}
-          className="app-shell-sider"
-        >
-          <div className="app-brand app-brand--antd">
-            <span className="app-brand__mark" aria-hidden="true">P</span>
-            {!collapsed ? (
-              <div className="app-brand__text">
-                <span className="app-brand__name">procura</span>
-                <span className="app-brand__workspace">{workspaceTag}</span>
-              </div>
-            ) : null}
-          </div>
-          <Menu
-            theme="dark"
-            mode="inline"
-            selectedKeys={[selectedKey]}
-            openKeys={openKeys}
-            onOpenChange={setOpenKeys}
-            items={menuItems}
-            className="app-shell-menu"
-          />
-          {!collapsed && !narrow ? (
-            <div
-              className="app-shell-resizer"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize sidebar"
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                setResizing(true);
-                // DOM-direct resize while dragging (no per-move re-render
-                // of the whole shell/menu); commit state on release.
-                const sider = event.currentTarget.closest<HTMLElement>(
-                  '.ant-layout-sider',
-                );
-                let lastWidth = siderWidth;
-                const onMove = (ev: PointerEvent) => {
-                  lastWidth = Math.min(
-                    SIDER_MAX_WIDTH,
-                    Math.max(SIDER_MIN_WIDTH, ev.clientX),
-                  );
-                  if (sider) sider.style.width = `${lastWidth}px`;
-                };
-                const onUp = () => {
-                  window.removeEventListener('pointermove', onMove);
-                  setSiderWidth(lastWidth);
-                  setResizing(false);
-                };
-                window.addEventListener('pointermove', onMove, {
-                  passive: true,
-                });
-                window.addEventListener('pointerup', onUp, { once: true });
-                window.addEventListener('pointercancel', onUp, {
-                  once: true,
-                });
-              }}
-            />
-          ) : null}
-        </Sider>
-        <Layout className="app-shell-column">
-          <GlobalHeader
-            collapsed={collapsed}
-            onToggle={() => setCollapsed((value) => !value)}
-          />
-          <div className="app-shell-scroll">
-            <Layout.Content
-              id="main-content"
-              className={`app-content app-content--${portal} app-content--antd`}
-            >
-              <Outlet />
-            </Layout.Content>
-          </div>
-        </Layout>
-      </Layout>
+      {prefs.watermark ? (
+        <Watermark content={prefs.watermarkContent || 'procura'}>{shell}</Watermark>
+      ) : (
+        shell
+      )}
     </ShellStatusProvider>
   );
 }
