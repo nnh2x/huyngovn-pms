@@ -251,6 +251,7 @@ export class SourcingQuotationComparisonService {
         at: Date;
         kind: 'quoted' | 'target' | 'accepted' | 'counter';
         unitPrice: string;
+        shippingCost: string;
         totalCost: string;
         versionNumber?: number;
       }[] = [];
@@ -258,14 +259,16 @@ export class SourcingQuotationComparisonService {
         if (version.supplierQuotationId !== quote.id) continue;
         const vl = versionLineByVersion.get(version.id);
         if (!vl) continue;
+        const versionFees = feesAtVersion(quote.id, version.submittedAt);
         points.push({
           at: version.submittedAt,
           kind: 'quoted',
           unitPrice: asMoney(vl.unitPrice),
+          shippingCost: asMoney(versionFees),
           totalCost: totalFor(
             vl.unitPrice,
             vl.quantity ?? currentLine?.quantity,
-            feesAtVersion(quote.id, version.submittedAt),
+            versionFees,
           ),
           versionNumber: version.versionNumber,
         });
@@ -273,18 +276,20 @@ export class SourcingQuotationComparisonService {
       for (const neg of negotiations) {
         if (neg.supplierQuotationId !== quote.id) continue;
         if (neg.targetUnitPrice != null) {
+          const targetFees = sumFees(
+            (negFeesByNegotiation.get(neg.id) ?? []).map((f) => ({
+              amount: f.targetFeeAmount,
+            })),
+          );
           points.push({
             at: neg.createdAt,
             kind: 'target',
             unitPrice: asMoney(neg.targetUnitPrice),
+            shippingCost: asMoney(targetFees),
             totalCost: totalFor(
               neg.targetUnitPrice,
               currentLine?.quantity,
-              sumFees(
-                (negFeesByNegotiation.get(neg.id) ?? []).map((f) => ({
-                  amount: f.targetFeeAmount,
-                })),
-              ),
+              targetFees,
             ),
           });
         }
@@ -331,6 +336,7 @@ export class SourcingQuotationComparisonService {
               at: resp.createdAt,
               kind: resp.acceptedTarget ? 'accepted' : 'counter',
               unitPrice,
+              shippingCost: asMoney(feeTotal),
               totalCost: totalFor(unitPrice, currentLine?.quantity, feeTotal),
             });
           }
@@ -351,6 +357,8 @@ export class SourcingQuotationComparisonService {
     return {
       sourcingEventId: event.id,
       sourcingEventLineId: selected.id,
+      quantity:
+        quoteLinesForTrend.find((l) => l.quantity != null)?.quantity ?? null,
       quotationsOpenedAt: event.quotationsOpenedAt,
       series: series.filter((s) => s.points.length > 0),
     };

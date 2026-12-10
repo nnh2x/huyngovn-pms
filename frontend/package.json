@@ -17,6 +17,8 @@
     "antd": "^5.29.3",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
+    "echarts": "^6.1.0",
+    "echarts-for-react": "^3.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-redux": "^9.3.1",

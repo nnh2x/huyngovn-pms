@@ -260,6 +260,7 @@ export type PriceTrendPoint = {
   at: string;
   kind: 'quoted' | 'target' | 'accepted' | 'counter';
   unitPrice: string;
+  shippingCost?: string;
   totalCost?: string;
   versionNumber?: number;
 };
@@ -275,6 +276,7 @@ export type PriceTrendSeries = {
 export type PriceTrend = {
   sourcingEventId: string;
   sourcingEventLineId: string | null;
+  quantity?: string | null;
   quotationsOpenedAt: string | null;
   series: PriceTrendSeries[];
 };
