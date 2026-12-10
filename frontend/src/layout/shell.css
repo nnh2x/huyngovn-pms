@@ -138,14 +138,14 @@
 }
 
 .app-shell-root.ant-layout {
-  height: 100vh;
-  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
 }
 
 .app-shell-sider.ant-layout-sider {
-  height: 100vh;
-  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   position: sticky;
   top: 0;
   align-self: flex-start;
@@ -181,20 +181,24 @@
 
 .app-shell-column.ant-layout {
   min-width: 0;
-  height: 100vh;
-  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--color-workspace-bg);
 }
 
+/* Main-context viewport: GlobalHeader is fixed (flex item above), this area
+   fills the remaining height and never scrolls as a whole — each page root
+   (.ws-list/.ws-detail/.ws-form) owns its body scroll instead. */
 .app-shell-scroll {
   min-width: 0;
   min-height: 0;
   flex: 1;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--color-workspace-bg);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent) transparent;
@@ -213,16 +217,16 @@
 }
 
 .global-header.ant-layout-header {
-  height: 64px;
-  line-height: 64px;
+  flex: none;
+  height: var(--topbar-height);
+  line-height: var(--topbar-height);
   padding: 0 16px;
   display: flex;
   align-items: center;
   gap: 16px;
   background: var(--color-surface-raised);
   border-bottom: 1px solid var(--color-border);
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
 }
 
@@ -263,7 +267,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 64px;
+  height: var(--topbar-height);
+  flex: none;
   padding: 0 16px;
 }
 
@@ -296,7 +301,19 @@
   padding: 0;
   width: 100%;
   min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* Fallback scroll for non-.ws-* roots (route-loading skeletons); pages
+     built on .ws-list/.ws-detail/.ws-form fill this box and scroll their
+     own body, so this never creates a second visible scrollbar there. */
+  overflow-y: auto;
   background: var(--color-workspace-bg);
+}
+
+.app-content--antd > .skel {
+  flex: none;
 }
 
 .app-shell-sider .ant-layout-sider-children {

@@ -2,10 +2,11 @@ import { useMemo } from 'react';
 import type { Paginated } from '../types/purchase-requisition';
 import { baseApi, settle, withQuery } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
+import type { OrgUnitType } from '../types/enums';
 
 export type OrgUnit = {
   id: string;
-  type: 'branch' | 'department';
+  type: OrgUnitType;
   code: string;
   name: string;
   parentId: string | null;
@@ -14,7 +15,7 @@ export type OrgUnit = {
 
 type OrgListParams = { page?: number; limit?: number };
 type CreateOrgUnitBody = {
-  type: 'branch' | 'department';
+  type: OrgUnitType;
   code: string;
   name: string;
   parentId?: string;

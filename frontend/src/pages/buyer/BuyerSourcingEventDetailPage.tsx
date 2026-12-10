@@ -32,14 +32,9 @@ import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatDate, formatMoney } from '../../utils/format';
 
-const TAB_KEYS = [
-  'overview',
-  'suppliers',
-  'quotes',
-  'evaluation',
-  'award',
-] as const;
-type TabKey = (typeof TAB_KEYS)[number];
+import { SourcingEventTab } from '../../types/enums';
+
+type TabKey = SourcingEventTab;
 
 export function BuyerSourcingEventDetailPage() {
   const { getSourcingEvent, getQuotationComparison, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
@@ -48,7 +43,7 @@ export function BuyerSourcingEventDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = (searchParams.get('tab') as TabKey) || 'overview';
+  const tab = (searchParams.get('tab') as TabKey) || SourcingEventTab.Overview;
   const { session } = useAuth();
   const { t, locale } = useI18n();
   const { getSupplierLabel } = useSupplierLookup();
@@ -260,9 +255,9 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const tabItems: TabsProps['items'] = [
-    { key: 'overview', label: 'Overview', children: overviewPanel },
+    { key: SourcingEventTab.Overview, label: 'Overview', children: overviewPanel },
     {
-      key: 'suppliers',
+      key: SourcingEventTab.Suppliers,
       label: 'Suppliers',
       children:
         session?.token != null ? (
@@ -273,10 +268,10 @@ export function BuyerSourcingEventDetailPage() {
           />
         ) : null,
     },
-    { key: 'quotes', label: 'Quote comparison', children: quotesPanel },
-    { key: 'evaluation', label: 'Evaluation', children: evaluationPanel },
+    { key: SourcingEventTab.Quotes, label: 'Quote comparison', children: quotesPanel },
+    { key: SourcingEventTab.Evaluation, label: 'Evaluation', children: evaluationPanel },
     {
-      key: 'award',
+      key: SourcingEventTab.Award,
       label: 'Award',
       children:
         session?.token != null ? (

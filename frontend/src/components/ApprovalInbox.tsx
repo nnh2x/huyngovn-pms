@@ -33,6 +33,8 @@ import { ErrorState } from './ui/ErrorState';
 import { LoadingSkeleton } from './ui/LoadingSkeleton';
 import { StatCard } from './ui/StatCard';
 import { TabStrip } from './ui/TabStrip';
+import { ApprovalInboxTab } from '../types/enums';
+import type { MessageKey } from '../i18n/messages';
 
 type AuthSession = {
   token: string;
@@ -47,11 +49,11 @@ type Props = {
   variant?: 'legacy' | 'figma';
 };
 
-const INBOX_TABS = [
-  { id: 'pending', labelKey: 'approvals.tab.pending' },
-  { id: 'delegated', labelKey: 'approvals.tab.delegated' },
-  { id: 'history', labelKey: 'approvals.tab.history' },
-] as const;
+const INBOX_TABS: { id: ApprovalInboxTab; labelKey: MessageKey }[] = [
+  { id: ApprovalInboxTab.Pending, labelKey: 'approvals.tab.pending' },
+  { id: ApprovalInboxTab.Delegated, labelKey: 'approvals.tab.delegated' },
+  { id: ApprovalInboxTab.History, labelKey: 'approvals.tab.history' },
+];
 
 function documentLink(
   documentType: string,
@@ -94,7 +96,7 @@ export function ApprovalInbox({
   const [actionBusy, setActionBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] =
-    useState<(typeof INBOX_TABS)[number]['id']>('pending');
+    useState<ApprovalInboxTab>(ApprovalInboxTab.Pending);
 
   const loadInbox = useCallback(async () => {
     setLoading(true);
@@ -121,9 +123,9 @@ export function ApprovalInbox({
 
   const filteredInbox = useMemo(() => {
     let rows = inbox;
-    if (activeTab === 'delegated') {
+    if (activeTab === ApprovalInboxTab.Delegated) {
       rows = rows.filter((item) => item.delegatedToRole);
-    } else if (activeTab === 'history') {
+    } else if (activeTab === ApprovalInboxTab.History) {
       return [];
     }
     const q = search.trim().toLowerCase();
@@ -309,7 +311,7 @@ export function ApprovalInbox({
         tabs={INBOX_TABS.map((tab) => ({ id: tab.id, label: t(tab.labelKey) }))}
         activeId={activeTab}
         onChange={(id) =>
-          setActiveTab(id as (typeof INBOX_TABS)[number]['id'])
+          setActiveTab(id as ApprovalInboxTab)
         }
       />
 
@@ -343,13 +345,13 @@ export function ApprovalInbox({
               placeholder={t('pr.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              disabled={activeTab === 'history'}
+              disabled={activeTab === ApprovalInboxTab.History}
               style={{ minWidth: 240, maxWidth: 360 }}
             />
             <Button onClick={() => void loadInbox()}>{t('common.refresh')}</Button>
           </FilterBar>
 
-          {activeTab === 'history' ? (
+          {activeTab === ApprovalInboxTab.History ? (
             <EmptyState title={t('approvals.historyEmpty')} />
           ) : (
             <EnterpriseTable<ApprovalTask>

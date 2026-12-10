@@ -10,12 +10,13 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { SourcingEventListItem } from '../../types/sourcing';
+import type { SourcingEventTab } from '../../types/enums';
 
 type Props = {
   kicker: string;
   title: string;
   description: string;
-  defaultTab: 'evaluation' | 'quotes';
+  defaultTab: SourcingEventTab;
 };
 
 export function BuyerSourcingHubPage({
@@ -88,7 +89,7 @@ export function BuyerSourcingHubPage({
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader kicker={kicker} title={title} description={description} />
 
       <Card variant="borderless">

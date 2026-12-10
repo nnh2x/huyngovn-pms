@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { App as AntApp, Button, Flex, Form, Input, InputNumber, Select, Space, Typography } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
+import { ApprovalDocumentType } from '../../types/enums';
 import { useToken, MasterPanel, DataTable, MiniForm, SectionTitle } from './shared';
 
 export function MasterDataApprovalWorkflowsPanel() {
@@ -14,7 +15,7 @@ export function MasterDataApprovalWorkflowsPanel() {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listApprovalWorkflows>>>([]);
   const [name, setName] = useState('');
   const [documentType, setDocumentType] =
-    useState<(typeof APPROVAL_DOCUMENT_TYPES)[number]>('purchase_requisition');
+    useState<ApprovalDocumentType>(ApprovalDocumentType.PurchaseRequisition);
   const [steps, setSteps] = useState([{ stepIndex: 1, approverRole: 'buyer' }]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof getApprovalWorkflow>> | null>(
@@ -142,7 +143,7 @@ export function MasterDataApprovalWorkflowsPanel() {
         <Form.Item label="Document type" style={{ marginBottom: 0 }}>
           <Select
             value={documentType}
-            onChange={(v) => setDocumentType(v as (typeof APPROVAL_DOCUMENT_TYPES)[number])}
+            onChange={(v) => setDocumentType(v as ApprovalDocumentType)}
             style={{ minWidth: 200 }}
             options={APPROVAL_DOCUMENT_TYPES.map((d) => ({ value: d, label: d.replace(/_/g, ' ') }))}
           />

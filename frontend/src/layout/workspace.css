@@ -1,23 +1,36 @@
+/* Main-context fill chain: AppShell content box -> canvas -> page container
+   -> body -> page root (.ws-list/.ws-detail/.ws-form). Every level is
+   height-constrained with min-height: 0 so the page root can own scrolling
+   and list pages can pin their table to the remaining viewport height. */
+
 .workspace-canvas {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   min-width: 0;
-  min-height: 100%;
 }
 
 .page-container {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 20px 24px 32px;
+  padding: 12px 16px 12px;
   box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .workspace-canvas__body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   min-width: 0;
 }

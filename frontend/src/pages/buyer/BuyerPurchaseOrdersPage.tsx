@@ -12,13 +12,15 @@ import { useAuth } from '../../context/AuthContext';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import { PurchaseOrderTab } from '../../types/enums';
+import type { MessageKey } from '../../i18n/messages';
 import { formatMoney } from '../../utils/format';
 
-const TABS = [
-  { value: 'all', labelKey: 'po.tab.all' },
-  { value: 'issued', labelKey: 'po.tab.issued' },
-  { value: 'draft', labelKey: 'po.tab.draft' },
-] as const;
+const TABS: { value: PurchaseOrderTab; labelKey: MessageKey }[] = [
+  { value: PurchaseOrderTab.All, labelKey: 'po.tab.all' },
+  { value: PurchaseOrderTab.Issued, labelKey: 'po.tab.issued' },
+  { value: PurchaseOrderTab.Draft, labelKey: 'po.tab.draft' },
+];
 
 export function BuyerPurchaseOrdersPage() {
   const { listPurchaseOrders } = usePurchaseOrdersApi();
@@ -34,7 +36,7 @@ export function BuyerPurchaseOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] =
-    useState<(typeof TABS)[number]['value']>('all');
+    useState<PurchaseOrderTab>(PurchaseOrderTab.All);
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -61,9 +63,9 @@ export function BuyerPurchaseOrdersPage() {
 
   const filtered = useMemo(() => {
     return rows.filter((row) => {
-      if (activeTab === 'issued' && row.status !== 'issued') return false;
+      if (activeTab === PurchaseOrderTab.Issued && row.status !== 'issued') return false;
       if (
-        activeTab === 'draft' &&
+        activeTab === PurchaseOrderTab.Draft &&
         !['draft', 'pending_approval', 'approved'].includes(row.status)
       ) {
         return false;
@@ -116,7 +118,7 @@ export function BuyerPurchaseOrdersPage() {
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.buyer')}
         title={t('po.title')}
@@ -132,7 +134,7 @@ export function BuyerPurchaseOrdersPage() {
         value={activeTab}
         options={TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
         onChange={(value) =>
-          setActiveTab(value as (typeof TABS)[number]['value'])
+          setActiveTab(value as PurchaseOrderTab)
         }
         style={{ marginBottom: 16 }}
       />

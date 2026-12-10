@@ -1,8 +1,10 @@
+import type { ItemType } from './enums';
+
 export type ItemMaster = {
   id: string;
   itemCode: string;
   name: string;
-  itemType: 'goods' | 'service';
+  itemType: ItemType;
   categoryId: string | null;
   defaultUomCode: string | null;
   defaultTaxRate: string | null;

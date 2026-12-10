@@ -9,6 +9,7 @@ import { BuyerMasterDataLayout } from './layout/BuyerMasterDataLayout';
 import { BuyerWorkspaceLayout } from './layout/BuyerWorkspaceLayout';
 import { SupplierWorkspaceLayout } from './layout/SupplierWorkspaceLayout';
 import { PortalGate } from './routes/PortalGate';
+import { SourcingEventTab } from './types/enums';
 import { RequireAuth } from './routes/RequireAuth';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -326,7 +327,7 @@ function AppRoutes() {
                       kicker={t('kicker.sourcing')}
                       title={t('quotes.title')}
                       description={t('quotes.desc')}
-                      defaultTab="quotes"
+                      defaultTab={SourcingEventTab.Quotes}
                     />
                   }
                 />
@@ -337,7 +338,7 @@ function AppRoutes() {
                       kicker={t('kicker.sourcing')}
                       title={t('eval.title')}
                       description={t('eval.desc')}
-                      defaultTab="evaluation"
+                      defaultTab={SourcingEventTab.Evaluation}
                     />
                   }
                 />

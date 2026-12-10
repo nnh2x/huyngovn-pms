@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { App as AntApp, Button, Form, Input, Select } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useToken, MasterPanel, DataTable, MiniForm } from './shared';
+import { OrgUnitType } from '../../types/enums';
 
 export function MasterDataOrgPanel() {
   const { listOrgUnits, createOrgUnit } = useOrganizationApi();
@@ -11,7 +12,7 @@ export function MasterDataOrgPanel() {
   const { t } = useI18n();
   const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listOrgUnits>>['data']>([]);
-  const [type, setType] = useState<'department' | 'branch'>('department');
+  const [type, setType] = useState<OrgUnitType>(OrgUnitType.Department);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export function MasterDataOrgPanel() {
       />
       <MiniForm onSubmit={submit} busy={busy}>
         <Form.Item label="Type" style={{ marginBottom: 0 }}>
-          <Select value={type} onChange={(v) => setType(v as typeof type)} style={{ minWidth: 140 }} options={[{ value: 'department', label: 'Department' }, { value: 'branch', label: 'Branch' }]} />
+          <Select value={type} onChange={(v) => setType(v as OrgUnitType)} style={{ minWidth: 140 }} options={[{ value: OrgUnitType.Department, label: 'Department' }, { value: OrgUnitType.Branch, label: 'Branch' }]} />
         </Form.Item>
         <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
           <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />

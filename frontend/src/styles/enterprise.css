@@ -93,8 +93,17 @@
   color: var(--color-ink-subtle);
 }
 
+/* PageHeader stays pinned while only the body below it scrolls. The page
+   root (.ws-list/.ws-detail/.ws-form) is the scroll container, so sticky
+   top: 0 sticks to its top edge; the opaque background prevents content
+   showing through while scrolling underneath. */
 .page-header {
-  padding: 4px 0 12px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex: none;
+  padding: 2px 0 10px;
+  background: var(--color-workspace-bg);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -169,7 +178,77 @@
 .ws-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  /* Page root = the one scroll region of the main context. min-height: 0 +
+     flex: 1 lets it fill the viewport height left under GlobalHeader. */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Fill mode (list pages): no page scroll — header/filters stay put and the
+   table card takes the remaining height; EnterpriseTable scrolls its body
+   internally (see EnterpriseTable.tsx) with pagination pinned at the card
+   bottom. */
+.ws-list--fill {
+  overflow: hidden;
+}
+
+/* Transient full-page states (route skeletons, error results) are flex
+   items of the canvas body; keep them from being compressed/clipped. */
+.workspace-canvas__body > .skel,
+.workspace-canvas__body > .ant-result {
+  flex: none;
+}
+
+.ws-list--fill > .ant-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-list--fill > .ant-card > .ant-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ws-list--fill .ant-card-body > .enterprise-table {
+  flex: 1;
+  min-height: 0;
+}
+
+/* EnterpriseTable fill chain (only grows when a .ws-list--fill ancestor
+   constrains it; otherwise it is a plain block wrapper). */
+.enterprise-table {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.enterprise-table .ant-table-wrapper,
+.enterprise-table .ant-spin-nested-loading,
+.enterprise-table .ant-spin-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.enterprise-table .ant-table {
+  flex: 1;
+  min-height: 0;
+}
+
+.enterprise-table .ant-pagination {
+  flex: none;
 }
 
 .ws-summary {

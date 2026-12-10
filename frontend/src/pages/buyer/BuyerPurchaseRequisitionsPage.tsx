@@ -13,14 +13,22 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
+import {
+  PurchaseRequisitionStatus,
+  PurchaseRequisitionTab,
+} from '../../types/enums';
 import { downloadTextFile, rowsToCsv } from '../../utils/csv';
 import { formatDate, formatMoney } from '../../utils/format';
 
-const PR_TABS = [
-  { value: 'all', labelKey: 'pr.tab.all' },
-  { value: 'drafts', labelKey: 'pr.tab.drafts' },
-  { value: 'approval', labelKey: 'pr.tab.approval' },
-] as const;
+import type { MessageKey } from '../../i18n/messages';
+
+type PrTabOption = { value: PurchaseRequisitionTab; labelKey: MessageKey };
+
+const PR_TABS: PrTabOption[] = [
+  { value: PurchaseRequisitionTab.All, labelKey: 'pr.tab.all' },
+  { value: PurchaseRequisitionTab.Drafts, labelKey: 'pr.tab.drafts' },
+  { value: PurchaseRequisitionTab.Approval, labelKey: 'pr.tab.approval' },
+];
 
 export function BuyerPurchaseRequisitionsPage() {
   const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
@@ -33,9 +41,9 @@ export function BuyerPurchaseRequisitionsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<PurchaseRequisitionStatus | ''>('');
   const [activeTab, setActiveTab] =
-    useState<(typeof PR_TABS)[number]['value']>('all');
+    useState<PurchaseRequisitionTab>(PurchaseRequisitionTab.All);
   const [orgUnitId, setOrgUnitId] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
@@ -49,11 +57,11 @@ export function BuyerPurchaseRequisitionsPage() {
   const statusOptions = useMemo(
     () => [
       { value: '', label: t('pr.filter.all') },
-      { value: 'draft', label: t('status.draft') },
-      { value: 'pending_approval', label: t('status.pending_approval') },
-      { value: 'approved', label: t('status.approved') },
-      { value: 'closed', label: t('status.closed') },
-      { value: 'cancelled', label: t('status.cancelled') },
+      { value: PurchaseRequisitionStatus.Draft, label: t('status.draft') },
+      { value: PurchaseRequisitionStatus.PendingApproval, label: t('status.pending_approval') },
+      { value: PurchaseRequisitionStatus.Approved, label: t('status.approved') },
+      { value: PurchaseRequisitionStatus.Closed, label: t('status.closed') },
+      { value: PurchaseRequisitionStatus.Cancelled, label: t('status.cancelled') },
     ],
     [t],
   );
@@ -70,9 +78,9 @@ export function BuyerPurchaseRequisitionsPage() {
   }, [session?.token, listOrgUnits]);
 
   useEffect(() => {
-    if (activeTab === 'drafts') setStatus('draft');
-    else if (activeTab === 'approval') setStatus('pending_approval');
-    else if (activeTab === 'all') setStatus('');
+    if (activeTab === PurchaseRequisitionTab.Drafts) setStatus(PurchaseRequisitionStatus.Draft);
+    else if (activeTab === PurchaseRequisitionTab.Approval) setStatus(PurchaseRequisitionStatus.PendingApproval);
+    else if (activeTab === PurchaseRequisitionTab.All) setStatus('');
   }, [activeTab]);
 
   const load = useCallback(async () => {
@@ -238,7 +246,7 @@ export function BuyerPurchaseRequisitionsPage() {
             label: t(tab.labelKey),
           }))}
           onChange={(value) => {
-            setActiveTab(value as (typeof PR_TABS)[number]['value']);
+            setActiveTab(value as PurchaseRequisitionTab);
             setPage(1);
           }}
         />
@@ -265,7 +273,7 @@ export function BuyerPurchaseRequisitionsPage() {
             options={statusOptions}
             onChange={(value) => {
               setStatus(value);
-              setActiveTab('all');
+              setActiveTab(PurchaseRequisitionTab.All);
               setPage(1);
             }}
             style={{ minWidth: 180 }}

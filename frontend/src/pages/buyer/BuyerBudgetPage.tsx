@@ -18,11 +18,13 @@ import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { downloadTextFile, rowsToCsv } from '../../utils/csv';
 import { formatDate, formatMoney } from '../../utils/format';
+import { BudgetTab } from '../../types/enums';
+import type { MessageKey } from '../../i18n/messages';
 
-const TABS = [
-  { id: 'summary', labelKey: 'budget.tab.summary' },
-  { id: 'ledger', labelKey: 'budget.tab.ledger' },
-] as const;
+const TABS: { id: BudgetTab; labelKey: MessageKey }[] = [
+  { id: BudgetTab.Summary, labelKey: 'budget.tab.summary' },
+  { id: BudgetTab.Ledger, labelKey: 'budget.tab.ledger' },
+];
 
 export function BuyerBudgetPage() {
   const { getBudgetReportSummary, getBudgetReportLedger } = useBudgetReportsApi();
@@ -30,7 +32,7 @@ export function BuyerBudgetPage() {
 
   const { session } = useAuth();
   const { t, locale } = useI18n();
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('summary');
+  const [tab, setTab] = useState<BudgetTab>(BudgetTab.Summary);
   const [periodId, setPeriodId] = useState('');
   const [periods, setPeriods] = useState<{ id: string; label: string }[]>([]);
   const [accountFilter, setAccountFilter] = useState('');
@@ -104,7 +106,7 @@ export function BuyerBudgetPage() {
   ]);
 
   useEffect(() => {
-    if (tab === 'summary') void loadSummary();
+    if (tab === BudgetTab.Summary) void loadSummary();
     else void loadLedger();
   }, [tab, loadSummary, loadLedger]);
 
@@ -232,7 +234,7 @@ export function BuyerBudgetPage() {
   }
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.finance')}
         title={t('budget.title')}
@@ -241,7 +243,7 @@ export function BuyerBudgetPage() {
       <TabStrip
         tabs={TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
         activeId={tab}
-        onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
+        onChange={(id) => setTab(id as BudgetTab)}
       />
 
       <FilterBar>
@@ -257,7 +259,7 @@ export function BuyerBudgetPage() {
           style={{ minWidth: 220 }}
           aria-label={t('pr.field.fiscalPeriod')}
         />
-        {tab === 'summary' ? (
+        {tab === BudgetTab.Summary ? (
           <Button onClick={() => exportSummaryCsv()}>{t('common.export')}</Button>
         ) : (
           <>
@@ -294,16 +296,16 @@ export function BuyerBudgetPage() {
       {error ? (
         <ErrorState
           message={error}
-          onRetry={() => (tab === 'summary' ? void loadSummary() : void loadLedger())}
+          onRetry={() => (tab === BudgetTab.Summary ? void loadSummary() : void loadLedger())}
           style={{ marginBottom: 16 }}
         />
       ) : null}
 
       <Card
         variant="borderless"
-        title={tab === 'summary' ? t('budget.tab.summary') : t('budget.tab.ledger')}
+        title={tab === BudgetTab.Summary ? t('budget.tab.summary') : t('budget.tab.ledger')}
       >
-        {tab === 'summary' ? (
+        {tab === BudgetTab.Summary ? (
           <EnterpriseTable<BudgetReportRow>
             rowKey="budgetAccountId"
             loading={loading}

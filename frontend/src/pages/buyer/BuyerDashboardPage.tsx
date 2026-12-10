@@ -12,12 +12,14 @@ import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ProcurementDashboard } from '../../types/procurement-dashboard';
 import { formatMoney } from '../../utils/format';
+import { DashboardTab } from '../../types/enums';
+import type { MessageKey } from '../../i18n/messages';
 
-const OVERVIEW_TABS = [
-  { id: 'overview', labelKey: 'dash.tab.overview' },
-  { id: 'my-work', labelKey: 'dash.tab.myWork' },
-  { id: 'exceptions', labelKey: 'dash.tab.exceptions' },
-] as const;
+const OVERVIEW_TABS: { id: DashboardTab; labelKey: MessageKey }[] = [
+  { id: DashboardTab.Overview, labelKey: 'dash.tab.overview' },
+  { id: DashboardTab.MyWork, labelKey: 'dash.tab.myWork' },
+  { id: DashboardTab.Exceptions, labelKey: 'dash.tab.exceptions' },
+];
 
 export function BuyerDashboardPage() {
   const { getProcurementDashboard } = useProcurementDashboardApi();
@@ -28,7 +30,7 @@ export function BuyerDashboardPage() {
   const [dash, setDash] = useState<ProcurementDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] =
-    useState<(typeof OVERVIEW_TABS)[number]['id']>('overview');
+    useState<DashboardTab>(DashboardTab.Overview);
 
   const load = async () => {
     if (!session?.token) return;
@@ -108,7 +110,7 @@ export function BuyerDashboardPage() {
         }))}
         activeId={activeTab}
         onChange={(id) =>
-          setActiveTab(id as (typeof OVERVIEW_TABS)[number]['id'])
+          setActiveTab(id as DashboardTab)
         }
       />
       {!dash && !error ? (
@@ -123,7 +125,7 @@ export function BuyerDashboardPage() {
         ))}
       </Row>
 
-      {activeTab === 'overview' ? (
+      {activeTab === DashboardTab.Overview ? (
         <div className="dash-panels">
           <Card title={t('dash.pipeline')} variant="borderless">
             <div className="dash-metrics">
@@ -160,20 +162,20 @@ export function BuyerDashboardPage() {
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
-              activeTab === 'my-work'
+              activeTab === DashboardTab.MyWork
                 ? t('dash.myWorkEmpty')
                 : t('dash.exceptionEmpty')
             }
           >
             <Link
               to={
-                activeTab === 'my-work'
+                activeTab === DashboardTab.MyWork
                   ? '/buyer/approvals'
                   : '/buyer/invoice-matching'
               }
             >
               <Button type="primary">
-                {activeTab === 'my-work' ? t('dash.openApprovals') : t('dash.openMatching')}
+                {activeTab === DashboardTab.MyWork ? t('dash.openApprovals') : t('dash.openMatching')}
               </Button>
             </Link>
           </Empty>

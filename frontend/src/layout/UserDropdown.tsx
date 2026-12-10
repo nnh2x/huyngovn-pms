@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
-import type { ThemeId } from '../theme/palettes';
+import { ThemeId } from '../types/enums';
 
 export function UserDropdown() {
   const { session, setSession } = useAuth();
@@ -34,8 +34,8 @@ export function UserDropdown() {
               aria-label={t('shell.theme')}
               onChange={(value) => setThemeId(value as ThemeId)}
               options={[
-                { value: 'light', label: t('shell.themeLight') },
-                { value: 'dark', label: t('shell.themeDark') },
+                { value: ThemeId.Light, label: t('shell.themeLight') },
+                { value: ThemeId.Dark, label: t('shell.themeDark') },
               ]}
             />
           </div>

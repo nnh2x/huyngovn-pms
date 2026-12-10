@@ -14,14 +14,14 @@ export type ApprovalWorkflowRow = {
   maxAmount: string | null;
 };
 
-const DOC_TYPES = [
-  'purchase_requisition',
-  'purchase_order',
-  'budget_adjustment',
-  'cancellation',
-] as const;
+import {
+  APPROVAL_DOCUMENT_TYPE_VALUES,
+  type ApprovalDocumentType,
+} from '../types/enums';
 
-export type ApprovalDocumentType = (typeof DOC_TYPES)[number];
+export type { ApprovalDocumentType };
+
+const DOC_TYPES = APPROVAL_DOCUMENT_TYPE_VALUES;
 
 export type ApprovalWorkflowDetail = ApprovalWorkflowRow & {
   steps: { stepIndex: number; approverRole: string }[];

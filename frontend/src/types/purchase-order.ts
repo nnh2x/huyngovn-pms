@@ -1,3 +1,5 @@
+import type { SupplierPoConfirmationAction } from './enums';
+
 export type PurchaseOrderListItem = {
   id: string;
   documentNumber: string;
@@ -62,10 +64,7 @@ export type GoodsReceipt = {
   postedAt: string | null;
 };
 
-export type SupplierPoConfirmationAction =
-  | 'acknowledge'
-  | 'reject'
-  | 'request_date_change';
+export type { SupplierPoConfirmationAction };
 
 export type PoConfirmationEvent = {
   id: string;

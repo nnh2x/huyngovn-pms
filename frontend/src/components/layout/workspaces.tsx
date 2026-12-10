@@ -23,7 +23,7 @@ export function ListWorkspace({
   children: ReactNode;
 }) {
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={kicker}
         title={title}

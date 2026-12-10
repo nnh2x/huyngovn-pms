@@ -18,11 +18,12 @@ import { TabStrip } from '../../components/ui/TabStrip';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
+import { ItemMasterTab, ItemType } from '../../types/enums';
 
-const TABS = [
-  { id: 'items', label: 'Items' },
-  { id: 'categories', label: 'Categories' },
-] as const;
+const TABS: { id: ItemMasterTab; label: string }[] = [
+  { id: ItemMasterTab.Items, label: 'Items' },
+  { id: ItemMasterTab.Categories, label: 'Categories' },
+];
 
 export function BuyerItemMasterPage() {
   const { listItemCategories, createItemCategory } = useItemCategoriesApi();
@@ -32,7 +33,7 @@ export function BuyerItemMasterPage() {
   const { session } = useAuth();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('items');
+  const [tab, setTab] = useState<ItemMasterTab>(ItemMasterTab.Items);
   const [items, setItems] = useState<ItemMaster[]>([]);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [uomOptions, setUomOptions] = useState<{ code: string; name: string }[]>([]);
@@ -42,7 +43,7 @@ export function BuyerItemMasterPage() {
 
   const [itemCode, setItemCode] = useState('');
   const [itemName, setItemName] = useState('');
-  const [itemType, setItemType] = useState<'goods' | 'service'>('goods');
+  const [itemType, setItemType] = useState<ItemType>(ItemType.Goods);
   const [categoryId, setCategoryId] = useState('');
   const [uom, setUom] = useState('EA');
 
@@ -206,7 +207,7 @@ export function BuyerItemMasterPage() {
       <TabStrip
         tabs={[...TABS]}
         activeId={tab}
-        onChange={(id) => setTab(id as (typeof TABS)[number]['id'])}
+        onChange={(id) => setTab(id as ItemMasterTab)}
       />
       {error ? (
         <ErrorState
@@ -215,7 +216,7 @@ export function BuyerItemMasterPage() {
           style={{ marginBottom: 16 }}
         />
       ) : null}
-      {tab === 'items' ? (
+      {tab === ItemMasterTab.Items ? (
         <>
           <Card title="Catalog" variant="borderless">
             <EnterpriseTable<ItemMaster>
@@ -243,8 +244,8 @@ export function BuyerItemMasterPage() {
                     value={itemType}
                     onChange={(v) => setItemType(v)}
                     options={[
-                      { value: 'goods', label: 'Goods' },
-                      { value: 'service', label: 'Service' },
+                      { value: ItemType.Goods, label: 'Goods' },
+                      { value: ItemType.Service, label: 'Service' },
                     ]}
                   />
                 </Form.Item>
@@ -279,7 +280,7 @@ export function BuyerItemMasterPage() {
         </>
       ) : null}
 
-      {tab === 'categories' ? (
+      {tab === ItemMasterTab.Categories ? (
         <>
           <Card title="Categories" variant="borderless">
             <EnterpriseTable<ItemCategory>

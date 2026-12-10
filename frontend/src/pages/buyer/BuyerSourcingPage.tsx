@@ -131,7 +131,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={copy.kicker}
         title={copy.title}

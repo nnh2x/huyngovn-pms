@@ -7,7 +7,8 @@ import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useI18n } from '../i18n/LocaleProvider';
 
 import { useAuth } from '../context/AuthContext';
-import type { AuthSession, PortalRole } from '../types/auth';
+import type { AuthSession } from '../types/auth';
+import { PortalRole } from '../types/enums';
 import './login.css';
 
 function tenantFromToken(accessToken: string): string | null {
@@ -28,7 +29,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const { tenantId: pathTenantId } = useParams();
   const [searchParams] = useSearchParams();
-  const [portal, setPortal] = useState<PortalRole>('buyer');
+  const [portal, setPortal] = useState<PortalRole>(PortalRole.Buyer);
   const tenantId = pathTenantId ?? searchParams.get('tenantId') ?? searchParams.get('tenant_id') ?? '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -108,8 +109,8 @@ export function LoginPage() {
           value={portal}
           onChange={(v) => setPortal(v as PortalRole)}
           options={[
-            { label: t('login.buyer'), value: 'buyer' },
-            { label: t('login.supplier'), value: 'supplier' },
+            { label: t('login.buyer'), value: PortalRole.Buyer },
+            { label: t('login.supplier'), value: PortalRole.Supplier },
           ]}
           aria-label={t('login.portal')}
         />

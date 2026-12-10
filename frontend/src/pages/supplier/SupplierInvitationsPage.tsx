@@ -139,7 +139,7 @@ export function SupplierInvitationsPage() {
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.supplierSourcing')}
         title={t('invitations.title')}

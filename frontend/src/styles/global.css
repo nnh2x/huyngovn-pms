@@ -9,10 +9,15 @@
 html,
 body,
 #root {
-  min-height: 100%;
+  height: 100%;
 }
 
 body {
+  /* App viewport lock: the shell owns scrolling (content area only), the
+     document itself never scrolls. LoginPage provides its own scroll
+     region (.login-page) for short viewports. */
+  height: 100dvh;
+  overflow: hidden;
   margin: 0;
   font-family: var(--font-ui);
   font-size: 15px;

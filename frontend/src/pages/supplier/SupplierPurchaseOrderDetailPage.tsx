@@ -29,8 +29,8 @@ import type {
   PoConfirmationEvent,
   PurchaseOrderDetail,
   PurchaseOrderLine,
-  SupplierPoConfirmationAction,
 } from '../../types/purchase-order';
+import { SupplierPoConfirmationAction } from '../../types/enums';
 import { formatDate, formatMoney } from '../../utils/format';
 
 const CONFIRM_ACTIONS: {
@@ -39,17 +39,17 @@ const CONFIRM_ACTIONS: {
   description: string;
 }[] = [
   {
-    id: 'acknowledge',
+    id: SupplierPoConfirmationAction.Acknowledge,
     label: 'Acknowledge',
     description: 'Confirm you can fulfill this PO as issued.',
   },
   {
-    id: 'reject',
+    id: SupplierPoConfirmationAction.Reject,
     label: 'Reject',
     description: 'Decline the order (optional comment for buyer).',
   },
   {
-    id: 'request_date_change',
+    id: SupplierPoConfirmationAction.RequestDateChange,
     label: 'Request date change',
     description: 'Propose a different delivery date.',
   },
@@ -67,7 +67,7 @@ export function SupplierPurchaseOrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [action, setAction] =
-    useState<SupplierPoConfirmationAction>('acknowledge');
+    useState<SupplierPoConfirmationAction>(SupplierPoConfirmationAction.Acknowledge);
   const [message, setMessage] = useState('');
   const [proposedDate, setProposedDate] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
@@ -114,7 +114,7 @@ export function SupplierPurchaseOrderDetailPage() {
 
   async function submitConfirmation(): Promise<void> {
     if (!session?.token || !id || !canConfirm) return;
-    if (action === 'request_date_change' && !proposedDate.trim()) {
+    if (action === SupplierPoConfirmationAction.RequestDateChange && !proposedDate.trim()) {
       setError('Proposed delivery date is required for a date change request.');
       return;
     }
@@ -126,7 +126,7 @@ export function SupplierPurchaseOrderDetailPage() {
         idempotencyKey: crypto.randomUUID(),
         message: message.trim() || undefined,
         proposedDeliveryDate:
-          action === 'request_date_change' ? proposedDate : undefined,
+          action === SupplierPoConfirmationAction.RequestDateChange ? proposedDate : undefined,
       });
       setMessage('');
       setProposedDate('');
@@ -140,7 +140,7 @@ export function SupplierPurchaseOrderDetailPage() {
   }
 
   function handleConfirmClick(): void {
-    if (action === 'reject') {
+    if (action === SupplierPoConfirmationAction.Reject) {
       confirmDialog({
         title: t('supplier.po.confirmRejectTitle'),
         content: t('supplier.po.confirmRejectDesc'),
@@ -254,7 +254,7 @@ export function SupplierPurchaseOrderDetailPage() {
               </Typography.Paragraph>
             ) : null}
             <Form layout="vertical">
-              {action === 'request_date_change' ? (
+              {action === SupplierPoConfirmationAction.RequestDateChange ? (
                 <Form.Item label="Proposed delivery date" required>
                   <DatePicker
                     style={{ width: '100%', maxWidth: 280 }}
@@ -276,8 +276,8 @@ export function SupplierPurchaseOrderDetailPage() {
                 />
               </Form.Item>
               <Button
-                type={action === 'reject' ? 'default' : 'primary'}
-                danger={action === 'reject'}
+                type={action === SupplierPoConfirmationAction.Reject ? 'default' : 'primary'}
+                danger={action === SupplierPoConfirmationAction.Reject}
                 loading={actionBusy}
                 onClick={handleConfirmClick}
               >

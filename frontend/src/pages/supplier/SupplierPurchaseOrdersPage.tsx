@@ -72,7 +72,7 @@ export function SupplierPurchaseOrdersPage() {
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.supplierFulfillment')}
         title={t('supplierPo.title')}
