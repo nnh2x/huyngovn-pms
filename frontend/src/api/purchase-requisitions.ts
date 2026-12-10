@@ -23,6 +23,9 @@ export type CreatePurchaseRequisitionBody = {
   currency?: string;
   requisitionType: 'goods' | 'service' | 'mixed';
   orgUnitId: string;
+  requestedByUserId?: string;
+  quotationCurrencies?: string[];
+  deliveryLocationId?: string;
   neededByDate?: string;
   expiresAt?: string;
   title?: string;

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsInt,
@@ -55,7 +56,6 @@ export class PurchaseRequisitionLineInputDto {
   @IsOptional()
   @IsString()
   neededByDate?: string;
-
 }
 
 export class CreatePurchaseRequisitionDto {
@@ -68,6 +68,18 @@ export class CreatePurchaseRequisitionDto {
   @IsString()
   @Matches(/^[A-Z]{3}$/)
   currency?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['VND', 'USD'],
+    description:
+      'Currencies suppliers may quote in. First entry is the primary currency; defaults to [currency].',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @Matches(/^[A-Z]{3}$/, { each: true })
+  quotationCurrencies?: string[];
 
   @ApiProperty()
   @IsUUID()
@@ -82,6 +94,22 @@ export class CreatePurchaseRequisitionDto {
   @ApiProperty()
   @IsUUID()
   orgUnitId!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Employee who requests this PR (must belong to orgUnitId when a membership exists). Defaults to the signed-in user.',
+  })
+  @IsOptional()
+  @IsUUID()
+  requestedByUserId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Specified delivery warehouse/location (required when a delivery point is specified).',
+  })
+  @IsOptional()
+  @IsUUID()
+  deliveryLocationId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

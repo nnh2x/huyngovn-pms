@@ -50,7 +50,7 @@ export function BuyerBudgetPage() {
         const opts = years.flatMap((y) =>
           y.periods.map((p) => ({
             id: p.id,
-            label: `${y.code} · P${p.periodNumber} (${p.status})`,
+            label: `${y.code} · P${p.periodIndex} (${p.status})`,
           })),
         );
         setPeriods(opts);

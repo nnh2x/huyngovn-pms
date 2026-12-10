@@ -32,6 +32,14 @@ export type PurchaseRequisitionLine = {
   description?: string | null;
 };
 
+export type QuotationExchangeRate = {
+  currency: string;
+  baseCurrency: string;
+  rate: string | null;
+  rateDate: string | null;
+  source: string | null;
+};
+
 export type PurchaseRequisitionDetail = {
   id: string;
   documentNumber: string;
@@ -39,12 +47,15 @@ export type PurchaseRequisitionDetail = {
   requisitionType: 'goods' | 'service' | 'mixed';
   createdByUserId: string;
   currency: string;
+  quotationCurrencies?: string[] | null;
+  quotationExchangeRates?: QuotationExchangeRate[] | null;
   baseCurrency: string;
   exchangeRate: string;
   exchangeRateDate: string | null;
   exchangeRateSource: string | null;
   title: string | null;
   orgUnitId: string | null;
+  deliveryLocationId?: string | null;
   neededByDate: string | null;
   expiresAt: string | null;
   notes: string | null;

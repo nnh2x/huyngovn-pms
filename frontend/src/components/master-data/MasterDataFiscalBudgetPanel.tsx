@@ -255,7 +255,7 @@ export function MasterDataFiscalBudgetPanel() {
   const openPeriods = years.flatMap((y) =>
     y.periods
       .filter((p) => p.status === 'open')
-      .map((p) => ({ id: p.id, label: `${y.code} · P${p.periodNumber}` })),
+      .map((p) => ({ id: p.id, label: `${y.code} · P${p.periodIndex}` })),
   );
 
   const policyLabel = (value?: string) =>

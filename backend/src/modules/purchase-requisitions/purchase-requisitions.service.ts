@@ -38,6 +38,9 @@ import { appendBudgetLedger } from '../budget-ledger/budget-ledger';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
+import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
+import { User } from '../../database/entities/user.entity';
+import { EmployeeOrgMembership } from '../../database/entities/employee-org-membership.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { Currency } from '../../database/entities/currency.entity';
@@ -146,6 +149,85 @@ export class PurchaseRequisitionsService {
     await this.assertFiscalPeriodOpen(dto.fiscalPeriodId, tenantId);
     this.validateLineInputs(dto.lines);
 
+    // Requester defaults to the signed-in user; when explicitly given,
+    // they must be a tenant user and — if they have a department
+    // membership — belong to the requesting department.
+    const requestedByUserId = dto.requestedByUserId ?? user.sub;
+    if (dto.requestedByUserId && dto.requestedByUserId !== user.sub) {
+      const requester = await this.dataSource
+        .getRepository(User)
+        .findOne({ where: { id: dto.requestedByUserId, tenantId } });
+      if (!requester) {
+        throw new BadRequestException('Requester not found in tenant');
+      }
+      if (dto.orgUnitId) {
+        const membership = await this.dataSource
+          .getRepository(EmployeeOrgMembership)
+          .findOne({
+            where: { tenantId, userId: dto.requestedByUserId },
+          });
+        if (membership && membership.orgUnitId !== dto.orgUnitId) {
+          throw new BadRequestException(
+            'Requester does not belong to the selected department',
+          );
+        }
+      }
+    }
+
+    if (dto.deliveryLocationId) {
+      const location = await this.dataSource
+        .getRepository(DeliveryLocation)
+        .findOne({
+          where: { id: dto.deliveryLocationId, tenantId },
+        });
+      if (!location || location.status !== 'active') {
+        throw new BadRequestException(
+          'Delivery location not found or inactive',
+        );
+      }
+    }
+
+    const quotationCurrencies = [
+      ...new Set(
+        (dto.quotationCurrencies?.length
+          ? dto.quotationCurrencies
+          : [dto.currency ?? 'VND']
+        ).map((code) => code.toUpperCase()),
+      ),
+    ];
+
+    // Snapshot the directory rate for every accepted quotation currency
+    // at creation time. Missing rates stay null (shown as "no rate yet")
+    // instead of blocking PR creation; the primary currency snapshot is
+    // refreshed again at submit time via resolvePrRate.
+    const snapshotConfig = await this.procurementConfigs.findOne({
+      where: { tenantId },
+    });
+    const snapshotBaseCurrency =
+      snapshotConfig?.settings?.defaultCurrency?.toUpperCase() ?? 'VND';
+    const quotationExchangeRates = await Promise.all(
+      quotationCurrencies.map(async (code) => {
+        try {
+          const resolved = await this.resolvePrRate(code, tenantId);
+          return {
+            currency: code,
+            baseCurrency: resolved.baseCurrency,
+            rate: resolved.rate,
+            rateDate: resolved.rateDate,
+            source: resolved.rateSource,
+          };
+        } catch {
+          return {
+            currency: code,
+            baseCurrency: snapshotBaseCurrency,
+            rate: null,
+            rateDate: null,
+            source: null,
+          };
+        }
+      }),
+    );
+
     const seq = await this.sequences.next(user, 'purchase_requisition');
     const documentNumber = `PR-${String(seq.value).padStart(6, '0')}`;
 
@@ -155,7 +237,9 @@ export class PurchaseRequisitionsService {
         documentNumber,
         status: 'draft',
         requisitionType: dto.requisitionType,
-        currency: (dto.currency ?? 'VND').toUpperCase(),
+        currency: quotationCurrencies[0],
+        quotationCurrencies,
+        quotationExchangeRates,
         baseCurrency: 'VND',
         exchangeRate: '1',
         exchangeRateDate: null,
@@ -163,9 +247,10 @@ export class PurchaseRequisitionsService {
         fiscalPeriodId: dto.fiscalPeriodId,
         submitIdempotencyKey: null,
         lineVersion: 1,
-        createdByUserId: user.sub,
+        createdByUserId: requestedByUserId,
         title: dto.title?.trim() ?? null,
         orgUnitId: dto.orgUnitId ?? null,
+        deliveryLocationId: dto.deliveryLocationId ?? null,
         neededByDate: dto.neededByDate ?? null,
         expiresAt: dto.expiresAt ?? null,
         notes: dto.notes?.trim() ?? null,
@@ -185,6 +270,7 @@ export class PurchaseRequisitionsService {
       action: 'purchase_requisition.created',
       resourceType: 'purchase_requisition',
       resourceId: pr.id,
+      metadata: { requestedByUserId },
     });
 
     return this.get(pr.id, user);

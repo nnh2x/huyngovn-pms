@@ -7,11 +7,13 @@ import {
   Descriptions,
   Result,
   Space,
+  Table,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useItemsApi } from '../../api/items';
 import { useOrganizationApi, type OrgUnit } from '../../api/organization';
+import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useEmployeesApi, type TenantDirectoryUser } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { StatusTag } from '../../components/layout/StatusTag';
@@ -34,6 +36,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const { listItems } = useItemsApi();
   const { listOrgUnits } = useOrganizationApi();
   const { listEmployeeDirectoryUsers } = useEmployeesApi();
+  const { listDeliveryLocations } = useDeliveryLocationsApi();
   const { message } = AntApp.useApp();
 
   const { id } = useParams<{ id: string }>();
@@ -46,6 +49,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [catalog, setCatalog] = useState<ItemMaster[]>([]);
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [users, setUsers] = useState<TenantDirectoryUser[]>([]);
+  const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -58,7 +62,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
     void listEmployeeDirectoryUsers()
       .then(setUsers)
       .catch(() => setUsers([]));
-  }, [session?.token, listItems, listOrgUnits, listEmployeeDirectoryUsers]);
+    void listDeliveryLocations()
+      .then(setDeliveryLocations)
+      .catch(() => setDeliveryLocations([]));
+  }, [session?.token, listItems, listOrgUnits, listEmployeeDirectoryUsers, listDeliveryLocations]);
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -181,6 +188,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
         </Space>
       }
       summary={
+        <>
         <Card title={t('pr.summary')} size="small" variant="borderless">
           <Descriptions column={{ xs: 1, md: 2 }} size="small">
             <Descriptions.Item label={t('pr.detail.status')}>
@@ -198,22 +206,35 @@ export function BuyerPurchaseRequisitionDetailPage() {
             <Descriptions.Item label={t('pr.detail.neededBy')}>
               {formatDate(pr.neededByDate, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Phòng ban phê duyệt">
+            <Descriptions.Item label={t('pr.detail.department')}>
               {orgUnits.find((unit) => unit.id === pr.orgUnitId)?.name ?? '—'}
             </Descriptions.Item>
-            <Descriptions.Item label="Ngày hết hạn">
+            <Descriptions.Item label={t('pr.field.deliveryPoint')}>
+              {pr.deliveryLocationId
+                ? (() => {
+                    const loc = deliveryLocations.find((l) => l.id === pr.deliveryLocationId);
+                    return loc
+                      ? [loc.code, loc.name].filter(Boolean).join(' · ')
+                      : `${pr.deliveryLocationId.slice(0, 8)}…`;
+                  })()
+                : '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pr.field.expiresAt')}>
               {formatDate(pr.expiresAt, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Người yêu cầu">
+            <Descriptions.Item label={t('pr.field.requester')}>
               {users.find((user) => user.id === pr.createdByUserId)?.email ?? '—'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.total')}>
               {formatMoney(String(lineTotal), pr.currency, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label="Base currency / rate">
+            <Descriptions.Item label={t('pr.field.currency')}>
+              {(pr.quotationCurrencies?.length ? pr.quotationCurrencies : [pr.currency]).join(' · ')}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pr.field.exchangeRate')}>
               {pr.exchangeRateDate
                 ? `${pr.baseCurrency} · ${Number(pr.exchangeRate).toLocaleString(locale)} (${pr.exchangeRateDate})`
-                : 'Rate captured when submitted'}
+                : t('pr.detail.rateCaptured')}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.lineCount')}>
               {pr.lines.length}
@@ -223,6 +244,41 @@ export function BuyerPurchaseRequisitionDetailPage() {
             </Descriptions.Item>
           </Descriptions>
         </Card>
+        {pr.quotationExchangeRates && pr.quotationExchangeRates.length > 0 ? (
+        <Card title={t('pr.detail.quotationRates')} size="small" variant="borderless">
+          <Table
+            rowKey="currency"
+            size="small"
+            pagination={false}
+            dataSource={pr.quotationExchangeRates}
+            columns={[
+              { title: t('pr.field.currency'), dataIndex: 'currency', key: 'currency' },
+              {
+                title: t('pr.field.exchangeRate'),
+                key: 'rate',
+                align: 'right',
+                render: (_, row) =>
+                  row.rate === null
+                    ? t('pr.field.noExchangeRate')
+                    : `1 ${row.currency} = ${Number(row.rate).toLocaleString(locale, { maximumSignificantDigits: 10 })} ${row.baseCurrency}`,
+              },
+              {
+                title: t('pr.field.exchangeRateDate'),
+                dataIndex: 'rateDate',
+                key: 'rateDate',
+                render: (v: string | null) => v ?? '—',
+              },
+              {
+                title: t('pr.field.exchangeRateSource'),
+                dataIndex: 'source',
+                key: 'source',
+                render: (v: string | null) => v ?? '—',
+              },
+            ]}
+          />
+        </Card>
+        ) : null}
+        </>
       }
       aside={
         pr.status === 'draft' ? (

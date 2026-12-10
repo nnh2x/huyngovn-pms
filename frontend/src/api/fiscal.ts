@@ -4,10 +4,11 @@ import { useAppDispatch } from '../store/hooks';
 
 export type FiscalPeriod = {
   id: string;
-  periodNumber: number;
+  code?: string;
+  periodIndex: number;
   status: 'open' | 'closed';
-  startDate: string;
-  endDate: string;
+  startsOn: string;
+  endsOn: string;
 };
 
 export type FiscalYear = {
