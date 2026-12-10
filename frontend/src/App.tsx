@@ -138,6 +138,10 @@ const MasterDataEmployeesPanel = lazyNamed(
   () => import('./components/master-data/MasterDataEmployeesPanel'),
   'MasterDataEmployeesPanel',
 );
+const MasterDataEmployeeDelegationsPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataEmployeeDelegationsPanel'),
+  'MasterDataEmployeeDelegationsPanel',
+);
 const MasterDataSuppliersPanel = lazyNamed(
   () => import('./components/master-data/MasterDataSuppliersPanel'),
   'MasterDataSuppliersPanel',
@@ -380,6 +384,7 @@ function AppRoutes() {
                   <Route path="procurement" element={<MasterDataProcurementConfigPanel />} />
                   <Route path="approvals" element={<MasterDataApprovalWorkflowsPanel />} />
                   <Route path="employees" element={<MasterDataEmployeesPanel />} />
+                  <Route path="employee-delegations" element={<MasterDataEmployeeDelegationsPanel />} />
                   <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
                   <Route path="suppliers/:id" element={<MasterDataSuppliersPanel />} />
                 </Route>

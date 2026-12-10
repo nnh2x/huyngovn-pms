@@ -33,6 +33,7 @@ export const MASTER_NAV_ITEMS: NavItem[] = [
   { to: '/buyer/master/procurement', labelKey: 'nav.procurement', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/approvals', labelKey: 'nav.workflows', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/employee-delegations', labelKey: 'nav.employeeDelegations', groupKey: 'nav.group.master', icon: '↪' },
   { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
 ];
 

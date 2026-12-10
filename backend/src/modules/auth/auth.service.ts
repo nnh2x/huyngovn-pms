@@ -13,6 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import type { AppConfiguration } from '../../config/configuration';
 import { RefreshSession } from '../../database/entities/refresh-session.entity';
+import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { User } from '../../database/entities/user.entity';
 import type { AuthTokens, JwtPayload, UserRole } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
@@ -27,6 +28,8 @@ export class AuthService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(RefreshSession)
     private readonly sessions: Repository<RefreshSession>,
+    @InjectRepository(SupplierProfile)
+    private readonly supplierProfiles: Repository<SupplierProfile>,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly tenants: TenantsService,
@@ -47,12 +50,19 @@ export class AuthService {
 
     const rounds = this.config.get('auth.bcryptRounds', { infer: true });
     const passwordHash = await bcrypt.hash(dto.password, rounds);
+    const supplierProfile =
+      dto.role === 'supplier' && dto.tenantId
+        ? await this.supplierProfiles.findOne({
+            where: { tenantId: dto.tenantId },
+          })
+        : null;
     const user = this.users.create({
       email: dto.email.toLowerCase(),
       passwordHash,
       role: dto.role,
       accountStatus: 'active',
       tenantId: dto.tenantId ?? null,
+      supplierProfileId: supplierProfile?.id ?? null,
       supplierPortalRole: dto.role === 'supplier' ? 'admin' : null,
     });
     await this.users.save(user);

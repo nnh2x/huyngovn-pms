@@ -138,28 +138,24 @@ export class BuyerSuppliersService {
       relations: { categoryRows: true },
       order: { createdAt: 'DESC' },
     });
-    const tenantIds = profiles
-      .map((profile) => profile.tenantId)
-      .filter((tenantId): tenantId is string => Boolean(tenantId));
-    const pendingUsers = tenantIds.length
+    const pendingProfileIds = profiles.map((profile) => profile.id);
+    const pendingUsers = pendingProfileIds.length
       ? await this.dataSource.getRepository(User).find({
           where: {
-            tenantId: In(tenantIds),
+            supplierProfileId: In(pendingProfileIds),
             role: 'supplier',
             mustChangePassword: true,
           },
-          select: ['tenantId'],
+          select: ['supplierProfileId'],
         })
       : [];
-    const pendingTenantIds = new Set(
-      pendingUsers.map((supplier) => supplier.tenantId),
+    const pendingProfileIdSet = new Set(
+      pendingUsers.map((supplier) => supplier.supplierProfileId),
     );
     return profiles.map((profile) => ({
       ...this.toDirectoryRecord(profile),
       categories: profile.categoryRows.map(({ categoryId }) => categoryId),
-      initialPasswordPending: Boolean(
-        profile.tenantId && pendingTenantIds.has(profile.tenantId),
-      ),
+      initialPasswordPending: Boolean(pendingProfileIdSet.has(profile.id)),
     }));
   }
 
@@ -212,6 +208,7 @@ export class BuyerSuppliersService {
           accountStatus: 'active',
           mustChangePassword: true,
           tenantId: tenant.id,
+          supplierProfileId: profile.id,
           supplierPortalRole: 'admin',
         }),
       );
@@ -268,7 +265,7 @@ export class BuyerSuppliersService {
       }
       const supplier = await manager.findOne(User, {
         where: {
-          tenantId: profile.tenantId,
+          supplierProfileId: profile.id,
           role: 'supplier',
           mustChangePassword: true,
         },
