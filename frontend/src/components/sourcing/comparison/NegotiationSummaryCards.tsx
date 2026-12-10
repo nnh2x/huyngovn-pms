@@ -1,4 +1,4 @@
-import { Card, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import { formatMoney } from '../../../utils/format';
 import {
@@ -26,20 +26,19 @@ export function NegotiationSummaryCards({
     label: string,
     value: string | null,
     sub: string | null,
-    accent: string,
     valueColor?: string,
   ) => (
-    <Card
-      size="small"
-      variant="borderless"
+    <div
       style={{
-        borderLeft: `3px solid ${accent}`,
         background: 'var(--color-bg-elevated, #fff)',
+        border: '1px solid var(--color-border, #d9d9d9)',
+        borderRadius: 8,
+        padding: '10px 14px',
       }}
     >
       <Typography.Text
         type="secondary"
-        style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 }}
+        style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4 }}
       >
         {label}
       </Typography.Text>
@@ -58,7 +57,7 @@ export function NegotiationSummaryCards({
           </Typography.Text>
         </div>
       ) : null}
-    </Card>
+    </div>
   );
 
   const moneyOf = (row: CompareRow | null | undefined, v: number | null) =>
@@ -85,13 +84,11 @@ export function NegotiationSummaryCards({
         t('sourcingDetail.trend.kpiLowestUnit'),
         moneyOf(kpis.lowestUnit?.row, kpis.lowestUnit?.value ?? null),
         subOf(kpis.lowestUnit?.row),
-        '#1677ff',
       )}
       {card(
         t('sourcingDetail.trend.kpiLowestShipping'),
         moneyOf(kpis.lowestShipping?.row, kpis.lowestShipping?.value ?? null),
         subOf(kpis.lowestShipping?.row),
-        '#fa8c16',
       )}
       {card(
         t('sourcingDetail.trend.kpiLowestTotal'),
@@ -99,7 +96,6 @@ export function NegotiationSummaryCards({
         kpis.lowestTotal?.row
           ? `${subOf(kpis.lowestTotal.row)} · Qty ${qty != null ? Math.trunc(qty) : '—'}`
           : null,
-        '#52c41a',
       )}
       {card(
         t('sourcingDetail.trend.kpiSaving'),
@@ -109,8 +105,7 @@ export function NegotiationSummaryCards({
               savingPctText ? ` · ${savingPctText}` : ''
             }`
           : null,
-        '#722ed1',
-        kpis.bestSaving && kpis.bestSaving.value < 0 ? '#cf1322' : '#389e0d',
+        kpis.bestSaving && kpis.bestSaving.value < 0 ? '#cf1322' : '#237804',
       )}
     </div>
   );

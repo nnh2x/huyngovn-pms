@@ -743,7 +743,6 @@ export function BuyerSourcingEventDetailPage() {
 
   const quotesPanel = (
     <>
-    <Card variant="borderless">
       {!comparison?.quotationsOpenedAt ? (
         <Typography.Text type="secondary">
           {t('sourcingDetail.quotesNotOpened')}
@@ -841,19 +840,19 @@ export function BuyerSourcingEventDetailPage() {
             getSupplierLabel={getSupplierLabel}
           />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-            <div style={{ flex: '2 1 600px', minWidth: 0 }}>
+            <div style={{ flex: '2 1 900px', minWidth: 0 }}>
               <NegotiationTrendChart
                 trend={trendData}
                 metric={trendMetric}
                 scale={trendScale}
                 supplierIds={trendSuppliers}
                 round={trendRound}
-                height={380}
+                height={trendMetric === 'split' ? 560 : 460}
                 getSupplierLabel={getSupplierLabel}
                 onSeriesClick={setDrawerQuoteId}
               />
             </div>
-            <div style={{ flex: '1 1 340px', minWidth: 0 }}>
+            <div style={{ flex: '1 1 340px', minWidth: 340 }}>
               <SupplierCostBreakdownChart
                 trend={trendData}
                 supplierIds={trendSuppliers}
@@ -870,7 +869,6 @@ export function BuyerSourcingEventDetailPage() {
           />
         </Space>
       )}
-    </Card>
     <Modal
       open={trendFullscreen}
       onCancel={() => setTrendFullscreen(false)}

@@ -43,7 +43,7 @@ export function SupplierCostBreakdownChart({
       legend: {
         top: 0,
         left: 0,
-        textStyle: { fontSize: 11 },
+        textStyle: { fontSize: 12 },
         data: [
           t('sourcingDetail.trend.metricAmount'),
           t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
@@ -71,7 +71,7 @@ export function SupplierCostBreakdownChart({
       xAxis: {
         type: 'value',
         axisLabel: {
-          fontSize: 11,
+          fontSize: 12,
           formatter: (v: number) => formatCompactMoney(v, currency, locale),
         },
         splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
@@ -80,7 +80,7 @@ export function SupplierCostBreakdownChart({
         type: 'category',
         data: categories,
         inverse: true,
-        axisLabel: { fontSize: 11 },
+        axisLabel: { fontSize: 12 },
         axisTick: { show: false },
       },
       series: [
@@ -102,7 +102,7 @@ export function SupplierCostBreakdownChart({
           label: {
             show: true,
             position: 'right',
-            fontSize: 11,
+            fontSize: 12,
             formatter: (params: { data?: { total?: number | null } }) =>
               params.data?.total != null
                 ? formatMoney(params.data.total, currency, locale)

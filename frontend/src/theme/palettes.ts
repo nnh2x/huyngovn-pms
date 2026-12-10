@@ -88,8 +88,8 @@ const PRESETS: Record<BuiltinThemeId, Record<ThemeId, PresetColors>> = {
   blue: {
     light: {
       label: 'Light',
-      colorPrimary: '#1677FF',
-      colorPrimaryHover: '#4096FF',
+      colorPrimary: '#0958D9',
+      colorPrimaryHover: '#096DD9',
       sidebarBg: '#001529',
       sidebarNavActive: '#1677FF',
       sidebarAccent: '#4096FF',

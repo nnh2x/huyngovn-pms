@@ -163,14 +163,14 @@ export function NegotiationTrendChart({
         ? [
             {
               text: t('sourcingDetail.supplierQuotes.groupItemPrice'),
-              left: 8,
-              top: 22,
+              left: 110,
+              top: 24,
               textStyle: { fontSize: 12, fontWeight: 600 },
             },
             {
               text: t('sourcingDetail.supplierQuotes.groupShippingCost'),
-              left: 8,
-              top: '52%',
+              left: 110,
+              top: '49.5%',
               textStyle: { fontSize: 12, fontWeight: 600 },
             },
           ]
@@ -181,22 +181,22 @@ export function NegotiationTrendChart({
             data: legendNames,
             top: 0,
             left: 0,
-            textStyle: { fontSize: 11 },
+            textStyle: { fontSize: 12 },
           },
       grid: isSplit
         ? [
             {
               left: 8,
               right: 16,
-              top: compact ? 12 : 36,
-              height: '38%',
+              top: compact ? 36 : 64,
+              height: '34%',
               containLabel: true,
             },
             {
               left: 8,
               right: 16,
-              top: '56%',
-              bottom: compact ? 8 : 52,
+              top: '54%',
+              bottom: compact ? 8 : 64,
               containLabel: true,
             },
           ]
@@ -286,7 +286,7 @@ export function NegotiationTrendChart({
               nameLocation: 'middle',
               nameGap: 28,
               axisTick: { show: false },
-              axisLabel: { fontSize: 11 },
+              axisLabel: { fontSize: 12 },
             },
           ]
         : {
@@ -297,7 +297,7 @@ export function NegotiationTrendChart({
             nameLocation: 'middle',
             nameGap: 28,
             axisTick: { show: false },
-            axisLabel: { fontSize: 11 },
+            axisLabel: { fontSize: 12 },
           },
       yAxis: isSplit
         ? [
@@ -306,7 +306,7 @@ export function NegotiationTrendChart({
               gridIndex: 0,
               scale: scale === 'log' ? 'log' : 'linear',
               axisLabel: {
-                fontSize: 11,
+                fontSize: 12,
                 formatter: (v: number) =>
                   new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
                     style: 'currency',
@@ -322,7 +322,7 @@ export function NegotiationTrendChart({
               gridIndex: 1,
               scale: scale === 'log' ? 'log' : 'linear',
               axisLabel: {
-                fontSize: 11,
+                fontSize: 12,
                 formatter: (v: number) =>
                   new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
                     style: 'currency',
@@ -338,7 +338,7 @@ export function NegotiationTrendChart({
         type: 'value',
         scale: scale === 'log' ? 'log' : 'linear',
         axisLabel: {
-          fontSize: 11,
+          fontSize: 12,
           formatter: (v: number) =>
             new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
               style: 'currency',
@@ -382,6 +382,8 @@ export function NegotiationTrendChart({
 
   return (
     <ReactECharts
+      key={`${metric}-${scale}-${round}-${supplierIds?.join(',') ?? 'all'}`}
+      notMerge
       option={option}
       style={{ height, width: '100%' }}
       opts={{ renderer: 'svg' }}
