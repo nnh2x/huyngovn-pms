@@ -1,0 +1,528 @@
+/* Per-screen skeleton: bars/cards sized to the real layouts they stand in
+   (PageHeader, StatCard, antd Table/Form/Card spacing) so replacing the
+   skeleton with content does not shift the page. */
+
+.skel {
+  --skel-base: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --skel-shine: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  width: 100%;
+  min-width: 0;
+}
+
+.skel--page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.skel__bar {
+  display: block;
+  height: 0.875rem;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--skel-base) 25%,
+    var(--skel-shine) 50%,
+    var(--skel-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skel-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* PageHeader (.page-header: kicker 12px, title 22px, desc lines, button) */
+.skel__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skel__header-main {
+  display: grid;
+  flex: 1;
+  min-width: 12rem;
+  max-width: 44rem;
+  gap: 8px;
+}
+
+.skel__bar--back {
+  width: 7.5rem;
+  height: 0.8125rem;
+}
+
+.skel__bar--kicker {
+  height: 0.75rem;
+}
+
+.skel__bar--title {
+  height: 1.75rem;
+  border-radius: 6px;
+}
+
+.skel__bar--desc {
+  height: 0.8125rem;
+}
+
+.skel__bar--action {
+  flex: none;
+  width: 7rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+.skel__bar--action-primary {
+  background-color: color-mix(in srgb, var(--color-primary) 32%, var(--skel-base));
+}
+
+/* Cards (antd Card borderless in this app: bordered, 24px body, small = 12px) */
+.skel__card {
+  display: grid;
+  gap: 14px;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.skel__bar--card-title {
+  height: 1rem;
+  margin-bottom: 2px;
+}
+
+/* Stat cards (MetricCard: Statistic 13px label / 28px value / hint) */
+.skel__stats {
+  display: grid;
+  grid-template-columns: repeat(var(--skel-stats, 4), minmax(0, 1fr));
+  gap: 16px;
+}
+
+.skel__stat {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.skel__bar--stat-label {
+  height: 0.8125rem;
+}
+
+.skel__bar--stat-value {
+  height: 2.125rem;
+  border-radius: 6px;
+}
+
+.skel__bar--stat-hint {
+  height: 0.8125rem;
+}
+
+@media (max-width: 991px) {
+  .skel__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575px) {
+  .skel__stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tabs / summary chips / filters */
+.skel__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skel__bar--tab {
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+.skel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skel__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+}
+
+.skel__bar--chip-label,
+.skel__bar--chip-value {
+  height: 0.8125rem;
+}
+
+.skel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.skel__bar--filter-search,
+.skel__bar--filter,
+.skel__bar--filter-btn {
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+.skel__bar--filter-search {
+  max-width: 100%;
+}
+
+.skel__bar--filter {
+  max-width: 100%;
+}
+
+.skel__bar--filter-btn {
+  width: 5.5rem;
+}
+
+/* Table (antd size=middle row ≈53px, small ≈37px) */
+.skel__table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.skel__table {
+  min-width: 100%;
+}
+
+.skel__tr {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  min-height: 3.3125rem;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skel__tr--head {
+  min-height: 2.75rem;
+  background: var(--table-header-bg);
+  border-radius: 6px 6px 0 0;
+}
+
+.skel__table--small .skel__tr {
+  min-height: 2.3125rem;
+}
+
+.skel__cell {
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+
+.skel__bar--th {
+  height: 0.75rem;
+}
+
+.skel__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.skel__bar--pager {
+  height: 0.875rem;
+}
+
+.skel__pager-pages {
+  display: flex;
+  gap: 8px;
+}
+
+.skel__bar--page-btn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+/* Description grid (antd Descriptions, 2 columns) */
+.skel__desc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.skel__desc-item {
+  display: grid;
+  gap: 6px;
+}
+
+.skel__bar--desc-label {
+  height: 0.75rem;
+}
+
+.skel__bar--desc-value {
+  height: 0.875rem;
+}
+
+@media (max-width: 767px) {
+  .skel__desc {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Detail aside layout (matches .ws-detail__grid.has-aside) */
+.skel__detail-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.skel__detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .skel__detail-grid.has-aside {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+}
+
+/* Form fields (FormWorkspace vertical forms, 2-column grid) */
+.skel__form-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--skel-form-cols, 2), minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.skel__field {
+  display: grid;
+  gap: 8px;
+}
+
+.skel__bar--field-label {
+  height: 0.8125rem;
+}
+
+.skel__bar--input {
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+.skel__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.skel__form-lines {
+  margin-top: 16px;
+}
+
+@media (max-width: 800px) {
+  .skel__form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dashboard panels (.dash-panels + .dash-metric) */
+.skel__panels {
+  display: grid;
+  gap: 16px;
+}
+
+.skel__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px;
+}
+
+.skel__metric {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+@media (min-width: 992px) {
+  .skel__panels {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .skel__metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.skel__panel-lines {
+  display: grid;
+  gap: 12px;
+}
+
+.skel__list-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Login (matches .login-page / .login-card proportions) */
+.skel--login {
+  min-height: 100vh;
+}
+
+.skel__login {
+  display: grid;
+  min-height: 100vh;
+  background: var(--color-canvas);
+}
+
+.skel__login-hero {
+  display: none;
+}
+
+.skel__login-card {
+  align-self: center;
+  display: grid;
+  gap: 12px;
+  width: min(100% - 2rem, 27rem);
+  margin: 2.5rem auto;
+  padding: 1.5rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+
+.skel__bar--on-dark {
+  --skel-base: rgb(255 255 255 / 10%);
+  --skel-shine: rgb(255 255 255 / 20%);
+  background-color: transparent;
+}
+
+.skel__bar--login-eyebrow {
+  height: 0.75rem;
+}
+
+.skel__bar--login-heading {
+  height: 1.75rem;
+  border-radius: 6px;
+}
+
+.skel__bar--login-sub {
+  height: 0.875rem;
+  margin-bottom: 8px;
+}
+
+.skel__bar--segmented {
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+
+.skel__bar--login-submit {
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--color-primary) 32%, var(--skel-base));
+}
+
+.skel__bar--login-register {
+  justify-self: center;
+  height: 0.875rem;
+}
+
+@media (min-width: 800px) {
+  .skel__login {
+    grid-template-columns: minmax(0, 1.1fr) minmax(24rem, 0.9fr);
+  }
+
+  .skel__login-hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 100vh;
+    padding: 2rem clamp(1.5rem, 6vw, 4.5rem);
+    background:
+      radial-gradient(ellipse at 80% 10%, rgb(255 255 255 / 8%), transparent 42%),
+      var(--sidebar-bg);
+  }
+
+  .skel__login-brand,
+  .skel__login-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .skel__login-mark {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 12%);
+  }
+
+  .skel__login-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #8fcbb4;
+  }
+
+  .skel__login-copy {
+    display: grid;
+    gap: 14px;
+    max-width: 34rem;
+  }
+
+  .skel__bar--login-kicker {
+    height: 0.75rem;
+    margin-bottom: 6px;
+  }
+
+  .skel__bar--login-title {
+    height: 2.75rem;
+    border-radius: 8px;
+  }
+
+  .skel__bar--login-copy-line {
+    height: 1rem;
+  }
+
+  .skel__login-card {
+    margin: 2rem auto;
+  }
+}

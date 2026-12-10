@@ -14,7 +14,6 @@ import { useUnitsOfMeasureApi } from '../../api/units-of-measure';
 import { Badge } from '../../components/ui/Badge';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { TabStrip } from '../../components/ui/TabStrip';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -216,10 +215,6 @@ export function BuyerItemMasterPage() {
           style={{ marginBottom: 16 }}
         />
       ) : null}
-      {loading && items.length === 0 && categories.length === 0 ? (
-        <LoadingSkeleton rows={5} />
-      ) : null}
-
       {tab === 'items' ? (
         <>
           <Card title="Catalog" variant="borderless">

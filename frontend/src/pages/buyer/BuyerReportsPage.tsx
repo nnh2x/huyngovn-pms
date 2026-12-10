@@ -185,7 +185,7 @@ export function BuyerReportsPage() {
       ) : null}
 
       {dashLoading ? (
-        <LoadingSkeleton rows={3} />
+        <LoadingSkeleton variant="dashboard" showHeader={false} tabs={0} statCards={4} />
       ) : dash ? (
         <>
           <Row gutter={[16, 16]}>

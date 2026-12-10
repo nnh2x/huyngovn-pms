@@ -116,7 +116,9 @@ export function BuyerPurchaseRequisitionDetailPage() {
   }
 
   if (loading) {
-    return <LoadingSkeleton rows={8} />;
+    return (
+      <LoadingSkeleton variant="detail" summaryItems={7} tableRows={5} tableColumns={5} />
+    );
   }
 
   if (error && !pr) {

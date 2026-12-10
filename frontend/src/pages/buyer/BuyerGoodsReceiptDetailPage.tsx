@@ -109,7 +109,9 @@ export function BuyerGoodsReceiptDetailPage() {
   );
 
   if (loading) {
-    return <LoadingSkeleton rows={8} />;
+    return (
+      <LoadingSkeleton variant="detail" back={false} summaryItems={3} tableRows={4} tableColumns={5} />
+    );
   }
 
   if (error && !grn) {

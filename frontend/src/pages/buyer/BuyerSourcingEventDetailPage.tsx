@@ -6,7 +6,6 @@ import {
   Card,
   Descriptions,
   Result,
-  Skeleton,
   Space,
   Table,
   Tabs,
@@ -20,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type {
@@ -158,7 +158,9 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   if (loading) {
-    return <Skeleton active paragraph={{ rows: 10 }} />;
+    return (
+      <LoadingSkeleton variant="detail" back={false} tabs={5} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
+    );
   }
 
   if (!event) {

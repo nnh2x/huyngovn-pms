@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { http } from './api/client';
 import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { AuthProvider } from './context/AuthContext';
@@ -101,43 +101,43 @@ const BuyerItemMasterPage = lazyNamed(
 );
 
 const MasterDataUomPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataUomPanel'),
   'MasterDataUomPanel',
 );
 const MasterDataLocationsPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataLocationsPanel'),
   'MasterDataLocationsPanel',
 );
 const MasterDataCostCentersPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataCostCentersPanel'),
   'MasterDataCostCentersPanel',
 );
 const MasterDataOrgPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataOrgPanel'),
   'MasterDataOrgPanel',
 );
 const MasterDataFiscalBudgetPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataFiscalBudgetPanel'),
   'MasterDataFiscalBudgetPanel',
 );
 const MasterDataCompanyPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataCompanyPanel'),
   'MasterDataCompanyPanel',
 );
 const MasterDataProcurementConfigPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataProcurementConfigPanel'),
   'MasterDataProcurementConfigPanel',
 );
 const MasterDataApprovalWorkflowsPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataApprovalWorkflowsPanel'),
   'MasterDataApprovalWorkflowsPanel',
 );
 const MasterDataEmployeesPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataEmployeesPanel'),
   'MasterDataEmployeesPanel',
 );
 const MasterDataSuppliersPanel = lazyNamed(
-  () => import('./components/master-data/MasterDataPanels'),
+  () => import('./components/master-data/MasterDataSuppliersPanel'),
   'MasterDataSuppliersPanel',
 );
 
@@ -168,6 +168,99 @@ const SupplierPurchaseOrderDetailPage = lazyNamed(
 
 type ApiMeta = { product: string; name: string; version: string };
 
+/** Lazy-route fallback scaled to the screen being loaded (see LoadingSkeleton). */
+function RouteLoadingFallback() {
+  const { pathname } = useLocation();
+  const seg = pathname.split('/').filter(Boolean);
+  const [portal, section] = seg;
+  const last = seg[seg.length - 1];
+
+  if (section === 'login' || last === 'login') {
+    return <LoadingSkeleton variant="login" />;
+  }
+  if (last === 'dashboard') {
+    return (
+      <LoadingSkeleton
+        variant="dashboard"
+        statCards={portal === 'supplier' ? 3 : 4}
+        tabs={portal === 'supplier' ? 0 : 3}
+        summaryItems={portal === 'supplier' ? 0 : undefined}
+      />
+    );
+  }
+  if (portal === 'buyer' && section === 'master') {
+    return (
+      <LoadingSkeleton
+        variant="list"
+        filters={0}
+        tableRows={6}
+        tableColumns={4}
+        showPagination={false}
+      />
+    );
+  }
+  if (section === 'approvals') {
+    return (
+      <LoadingSkeleton variant="dashboard" statCards={4} tabs={3} summaryItems={0} />
+    );
+  }
+  if (section === 'reports') {
+    return (
+      <LoadingSkeleton
+        variant="list"
+        statCards={4}
+        filters={2}
+        tableRows={6}
+        tableColumns={4}
+        showPagination={false}
+      />
+    );
+  }
+  if (section === 'budget') {
+    return (
+      <LoadingSkeleton variant="list" tabs={2} filters={1} tableRows={8} showPagination={false} />
+    );
+  }
+  if (portal === 'supplier' && section === 'quotations' && seg.length > 2) {
+    return (
+      <LoadingSkeleton
+        variant="form"
+        formFields={3}
+        formColumns={3}
+        sections={1}
+        tableRows={4}
+        tableColumns={3}
+      />
+    );
+  }
+  if (last === 'new') {
+    const isSimpleForm = section === 'goods-receipts';
+    return (
+      <LoadingSkeleton
+        variant="form"
+        formFields={isSimpleForm ? 2 : 5}
+        formColumns={isSimpleForm ? 1 : 2}
+        sections={isSimpleForm ? 0 : 1}
+        tableRows={4}
+      />
+    );
+  }
+  if (seg.length > 2) {
+    return (
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        summaryItems={portal === 'supplier' ? 4 : 6}
+        tableRows={5}
+        tableColumns={5}
+        tabs={section === 'rfq' || section === 'rfp' || section === 'sourcing' ? 5 : 0}
+        sections={1}
+      />
+    );
+  }
+  return <LoadingSkeleton variant="list" tableRows={8} tableColumns={5} />;
+}
+
 function AppRoutes() {
   const { t } = useI18n();
   const [meta, setMeta] = useState<ApiMeta | null>(null);
@@ -191,7 +284,7 @@ function AppRoutes() {
   }, []);
 
   return (
-    <Suspense fallback={<LoadingSkeleton rows={8} />}>
+    <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/:tenantId/login" element={<LoginPage />} />

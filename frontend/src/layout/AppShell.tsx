@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { MessageKey } from '../i18n/messages';
 import { GlobalHeader } from './GlobalHeader';
-import { navForPortal } from './nav-config';
+import { MASTER_NAV_ITEMS, navForPortal } from './nav-config';
 import { navIconForPath } from './nav-icons';
 import { ShellStatusProvider, type ShellStatus } from './ShellStatusContext';
 import './shell.css';
@@ -16,6 +16,7 @@ const SIDER_WIDTH = 248;
 const SIDER_COLLAPSED = 72;
 const SIDER_MIN_WIDTH = 200;
 const SIDER_MAX_WIDTH = 400;
+const MASTER_MENU_KEY = '/buyer/master';
 
 function resolveSelectedKey(pathname: string, paths: string[]): string {
   const byLength = [...paths].sort((a, b) => b.length - a.length);
@@ -66,8 +67,20 @@ export function AppShell({
     return map;
   }, [items]);
 
-  const paths = useMemo(() => items.map((item) => item.to), [items]);
+  const paths = useMemo(
+    () => [...items.map((item) => item.to), ...MASTER_NAV_ITEMS.map((item) => item.to)],
+    [items],
+  );
   const selectedKey = resolveSelectedKey(location.pathname, paths);
+
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  useEffect(() => {
+    if (location.pathname.startsWith(`${MASTER_MENU_KEY}/`)) {
+      setOpenKeys((prev) =>
+        prev.includes(MASTER_MENU_KEY) ? prev : [...prev, MASTER_MENU_KEY],
+      );
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     if (narrow) setCollapsed(true);
@@ -76,6 +89,20 @@ export function AppShell({
   const menuItems = useMemo((): MenuProps['items'] => {
     const result: MenuProps['items'] = [];
     for (const [group, groupItems] of groups) {
+      const masterItem = groupItems.find((item) => item.to === MASTER_MENU_KEY);
+      if (masterItem) {
+        result.push({
+          key: MASTER_MENU_KEY,
+          icon: navIconForPath(MASTER_MENU_KEY),
+          label: t(masterItem.labelKey),
+          children: MASTER_NAV_ITEMS.map((sub) => ({
+            key: sub.to,
+            icon: navIconForPath(sub.to),
+            label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+          })),
+        });
+        continue;
+      }
       const children = groupItems.map((item) => ({
         key: item.to,
         icon: navIconForPath(item.to),
@@ -117,6 +144,8 @@ export function AppShell({
             theme="dark"
             mode="inline"
             selectedKeys={[selectedKey]}
+            openKeys={openKeys}
+            onOpenChange={setOpenKeys}
             items={menuItems}
             className="app-shell-menu"
           />

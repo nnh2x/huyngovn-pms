@@ -30,6 +30,7 @@ import { confirmDialog } from './ui/ConfirmDialog';
 import { EmptyState } from './ui/EmptyState';
 import { EnterpriseTable } from './ui/EnterpriseTable';
 import { ErrorState } from './ui/ErrorState';
+import { LoadingSkeleton } from './ui/LoadingSkeleton';
 import { StatCard } from './ui/StatCard';
 import { TabStrip } from './ui/TabStrip';
 
@@ -312,13 +313,23 @@ export function ApprovalInbox({
         }
       />
 
-      <Row gutter={[16, 16]}>
-        {kpis.map((k) => (
-          <Col xs={24} sm={12} lg={6} key={k.label}>
-            <StatCard label={k.label} value={k.value} hint={k.hint} />
-          </Col>
-        ))}
-      </Row>
+      {loading && inbox.length === 0 ? (
+        <LoadingSkeleton
+          variant="dashboard"
+          showHeader={false}
+          tabs={0}
+          statCards={4}
+          summaryItems={0}
+        />
+      ) : (
+        <Row gutter={[16, 16]}>
+          {kpis.map((k) => (
+            <Col xs={24} sm={12} lg={6} key={k.label}>
+              <StatCard label={k.label} value={k.value} hint={k.hint} />
+            </Col>
+          ))}
+        </Row>
+      )}
 
       {error ? (
         <ErrorState message={error} onRetry={() => void loadInbox()} />

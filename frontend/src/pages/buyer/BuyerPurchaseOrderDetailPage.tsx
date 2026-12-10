@@ -206,7 +206,10 @@ export function BuyerPurchaseOrderDetailPage() {
       [po?.currency, locale],
     );
 
-  if (loading) return <LoadingSkeleton rows={10} />;
+  if (loading)
+    return (
+      <LoadingSkeleton variant="detail" back={false} summaryItems={6} tableRows={5} tableColumns={6} sections={2} />
+    );
 
   if (error && !po) {
     return (

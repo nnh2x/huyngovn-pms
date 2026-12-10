@@ -1,45 +1,26 @@
-import { useMemo } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Menu } from 'antd';
-import type { MenuProps } from 'antd';
+import { Outlet, useLocation } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useI18n } from '../i18n/LocaleProvider';
 import { MASTER_NAV_ITEMS } from './nav-config';
-import { navIconForPath } from './nav-icons';
 
+/**
+ * Master-data screens are separate pages reached from the "Master Data"
+ * dropdown in the main sidebar (see AppShell). This layout only renders
+ * the per-item header + the routed panel — no second in-page nav.
+ */
 export function BuyerMasterDataLayout() {
   const { t } = useI18n();
   const location = useLocation();
 
-  const items = useMemo<MenuProps['items']>(
-    () =>
-      MASTER_NAV_ITEMS.map((item) => ({
-        key: item.to,
-        icon: navIconForPath(item.to),
-        label: <Link to={item.to}>{t(item.labelKey)}</Link>,
-      })),
-    [t],
-  );
+  const active = MASTER_NAV_ITEMS.find((item) => item.to === location.pathname);
 
   return (
     <div className="ws-list">
       <PageHeader
         kicker={t('kicker.buyer')}
-        title={t('nav.group.master')}
+        title={active ? t(active.labelKey) : t('nav.group.master')}
       />
-      <div className="ws-master">
-        <nav className="ws-master__nav" aria-label={t('nav.group.master')}>
-          <Menu
-            mode="inline"
-            selectedKeys={[location.pathname]}
-            items={items}
-            style={{ background: 'transparent' }}
-          />
-        </nav>
-        <div className="ws-master__content">
-          <Outlet />
-        </div>
-      </div>
+      <Outlet />
     </div>
   );
 }

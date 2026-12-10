@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Col, Empty, List, Row, Typography } from 'antd';
 import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { TabStrip } from '../../components/ui/TabStrip';
@@ -110,6 +111,10 @@ export function BuyerDashboardPage() {
           setActiveTab(id as (typeof OVERVIEW_TABS)[number]['id'])
         }
       />
+      {!dash && !error ? (
+        <LoadingSkeleton variant="dashboard" showHeader={false} tabs={0} statCards={4} />
+      ) : (
+        <>
       <Row gutter={[16, 16]}>
         {kpis.map((k) => (
           <Col xs={24} sm={12} lg={6} key={k.label}>
@@ -173,6 +178,8 @@ export function BuyerDashboardPage() {
             </Link>
           </Empty>
         </Card>
+      )}
+        </>
       )}
     </div>
   );

@@ -55,6 +55,8 @@ export function BuyerCreatePurchaseRequisitionPage() {
     },
   ]);
   const [alsoSubmit, setAlsoSubmit] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [accountsLoading, setAccountsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +64,8 @@ export function BuyerCreatePurchaseRequisitionPage() {
     if (!session?.token) return;
     void listItems()
       .then(setCatalogItems)
-      .catch(() => setCatalogItems([]));
+      .catch(() => setCatalogItems([]))
+      .finally(() => setOptionsLoading(false));
   }, [session?.token, listItems]);
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
 
   useEffect(() => {
     if (!session?.token || !fiscalPeriodId) return;
+    setAccountsLoading(true);
     void (async () => {
       try {
         const rows = await listBudgetAccounts(fiscalPeriodId);
@@ -102,6 +106,8 @@ export function BuyerCreatePurchaseRequisitionPage() {
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load budgets');
+      } finally {
+        setAccountsLoading(false);
       }
     })();
   }, [session?.token, fiscalPeriodId, listBudgetAccounts]);
@@ -190,6 +196,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         width: 220,
         render: (_, line, index) => (
           <Select
+            loading={optionsLoading}
             aria-label={`${t('pr.col.item')} #${line.lineNumber}`}
             value={line.itemMasterId || undefined}
             onChange={(v) => onItemPick(index, v ?? '')}
@@ -212,6 +219,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         width: 220,
         render: (_, line, index) => (
           <Select
+            loading={accountsLoading}
             aria-label={`${t('pr.col.budget')} #${line.lineNumber}`}
             value={line.budgetAccountId || undefined}
             onChange={(v) =>
@@ -305,6 +313,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
             <Form.Item label={t('pr.field.fiscalPeriod')} required>
               <Select
                 value={fiscalPeriodId || undefined}
+                loading={periods.length === 0}
                 onChange={setFiscalPeriodId}
                 options={periods.map((p) => ({
                   value: p.id,

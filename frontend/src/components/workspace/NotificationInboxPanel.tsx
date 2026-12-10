@@ -31,7 +31,7 @@ export function NotificationInboxPanel() {
         page: 1,
         limit: 20,
       });
-      setRows(res.data);
+      setRows(res.data ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load inbox');
     } finally {
@@ -42,7 +42,7 @@ export function NotificationInboxPanel() {
   useEffect(() => {
     if (!session?.token) return;
     void listNotificationInbox({ page: 1, limit: 20 })
-      .then((res) => setRows(res.data))
+      .then((res) => setRows(res.data ?? []))
       .catch(() => {
         /* badge optional */
       });

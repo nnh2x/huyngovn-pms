@@ -254,51 +254,6 @@
   border-top: 1px solid var(--color-border);
 }
 
-.ws-master {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.ws-master__content {
-  min-width: 0;
-}
-
-.ws-master__nav {
-  position: sticky;
-  top: 16px;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 8px;
-}
-
-.ws-master__nav .ant-menu {
-  border-inline-end: none !important;
-}
-
-@media (max-width: 900px) {
-  .ws-master {
-    grid-template-columns: 1fr;
-  }
-
-  .ws-master__nav {
-    position: static;
-  }
-
-  .ws-master__nav .ant-menu {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .ws-master__nav .ant-menu-item {
-    width: auto !important;
-    margin-inline: 0 !important;
-  }
-}
-
 .dash-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

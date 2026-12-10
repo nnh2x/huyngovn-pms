@@ -98,7 +98,9 @@ export function BuyerCreateGrnPage() {
   }
 
   if (loading) {
-    return <LoadingSkeleton rows={6} />;
+    return (
+      <LoadingSkeleton variant="form" formFields={2} formColumns={1} showActions />
+    );
   }
 
   return (

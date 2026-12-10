@@ -180,7 +180,9 @@ export function BuyerSupplierInvoiceDetailPage() {
   );
 
   if (loading) {
-    return <LoadingSkeleton rows={10} />;
+    return (
+      <LoadingSkeleton variant="detail" back={false} summaryItems={3} tableRows={4} tableColumns={5} sections={2} />
+    );
   }
 
   if (error && !invoice) {

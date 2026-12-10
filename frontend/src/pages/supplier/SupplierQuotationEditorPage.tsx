@@ -195,7 +195,16 @@ export function SupplierQuotationEditorPage() {
   );
 
   if (loading) {
-    return <LoadingSkeleton rows={10} />;
+    return (
+      <LoadingSkeleton
+        variant="form"
+        formFields={3}
+        formColumns={3}
+        sections={1}
+        tableRows={4}
+        tableColumns={3}
+      />
+    );
   }
 
   const title = quote?.documentNumber ?? formCtx?.documentNumber ?? 'New quotation';

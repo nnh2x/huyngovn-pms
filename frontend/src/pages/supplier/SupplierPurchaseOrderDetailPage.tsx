@@ -155,7 +155,9 @@ export function SupplierPurchaseOrderDetailPage() {
   }
 
   if (loading) {
-    return <LoadingSkeleton rows={8} />;
+    return (
+      <LoadingSkeleton variant="detail" back={false} summaryItems={4} tableRows={4} tableColumns={5} sections={1} />
+    );
   }
 
   if (error && !po) {

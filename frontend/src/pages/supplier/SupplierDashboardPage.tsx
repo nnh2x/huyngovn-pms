@@ -4,6 +4,7 @@ import { Col, Row, Typography } from 'antd';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +17,7 @@ export function SupplierDashboardPage() {
 
   const { session } = useAuth();
   const { t } = useI18n();
+  const [loading, setLoading] = useState(true);
   const [invitations, setInvitations] = useState(0);
   const [quotations, setQuotations] = useState(0);
   const [orders, setOrders] = useState(0);
@@ -34,6 +36,8 @@ export function SupplierDashboardPage() {
         setOrders(pos.length);
       } catch {
         /* keep zeros */
+      } finally {
+        setLoading(false);
       }
     })();
   }, [
@@ -71,13 +75,23 @@ export function SupplierDashboardPage() {
         title={t('supplierDash.title')}
         description={t('supplierDash.desc')}
       />
-      <Row gutter={[16, 16]}>
-        {kpis.map((k) => (
-          <Col xs={24} sm={12} lg={8} key={k.id}>
-            <StatCard label={k.label} value={k.value} hint={k.hint} />
-          </Col>
-        ))}
-      </Row>
+      {loading ? (
+        <LoadingSkeleton
+          variant="dashboard"
+          showHeader={false}
+          tabs={0}
+          statCards={3}
+          summaryItems={0}
+        />
+      ) : (
+        <Row gutter={[16, 16]}>
+          {kpis.map((k) => (
+            <Col xs={24} sm={12} lg={8} key={k.id}>
+              <StatCard label={k.label} value={k.value} hint={k.hint} />
+            </Col>
+          ))}
+        </Row>
+      )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
         <Link to="/supplier/invitations">{t('nav.invitations')}</Link>
         {' · '}

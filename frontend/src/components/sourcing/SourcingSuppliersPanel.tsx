@@ -129,7 +129,9 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   );
 
   if (loading) {
-    return <LoadingSkeleton rows={5} />;
+    return (
+      <LoadingSkeleton variant="panel" tableRows={5} tableColumns={3} size="small" />
+    );
   }
 
   const invitedLinkIds = new Set(
