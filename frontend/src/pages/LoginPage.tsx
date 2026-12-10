@@ -11,15 +11,25 @@ import type { AuthSession } from '../types/auth';
 import { PortalRole } from '../types/enums';
 import './login.css';
 
-function tenantFromToken(accessToken: string): string | null {
+function payloadFromToken(accessToken: string): { tenantId?: string | null; role?: string } | null {
   try {
     const segment = accessToken.split('.')[1];
     if (!segment) return null;
-    const payload = JSON.parse(atob(segment)) as { tenantId?: string | null };
-    return payload.tenantId ?? null;
+    const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    return JSON.parse(atob(padded)) as { tenantId?: string | null; role?: string };
   } catch {
     return null;
   }
+}
+
+function tenantFromToken(accessToken: string): string | null {
+  return payloadFromToken(accessToken)?.tenantId ?? null;
+}
+
+function errorMessage(err: unknown): string {
+  const message = (err as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.trim() ? message : 'Auth failed';
 }
 
 export function LoginPage() {
@@ -59,7 +69,11 @@ export function LoginPage() {
             ? await loginSupplier({ email, password })
             : await login({ email, password });
       if (!res.accessToken) throw new Error('Missing access token');
-      const tid = res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
+      const tokenPayload = payloadFromToken(res.accessToken);
+      if (tokenPayload?.role && tokenPayload.role !== role) {
+        throw new Error(t('login.portalMismatch'));
+      }
+      const tid = res.tenantId ?? tokenPayload?.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
       if (!tid) throw new Error('Tenant required');
       const next: AuthSession = {
         token: res.accessToken,
@@ -71,7 +85,7 @@ export function LoginPage() {
       setSession(next);
       navigate(res.mustChangePassword ? '/change-password' : portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Auth failed');
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }

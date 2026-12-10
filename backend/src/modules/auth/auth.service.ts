@@ -33,7 +33,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly tenants: TenantsService,
-  ) {}
+  ) { }
 
   async register(dto: RegisterDto): Promise<AuthTokens> {
     if (dto.role === 'platform_admin') {
@@ -53,8 +53,8 @@ export class AuthService {
     const supplierProfile =
       dto.role === 'supplier' && dto.tenantId
         ? await this.supplierProfiles.findOne({
-            where: { tenantId: dto.tenantId },
-          })
+          where: { tenantId: dto.tenantId },
+        })
         : null;
     const user = this.users.create({
       email: dto.email.toLowerCase(),
@@ -89,6 +89,23 @@ export class AuthService {
     return user;
   }
 
+  private async authenticateForSupplier(dto: LoginDto) {
+    const user = await this.users.findOne({
+      where: { email: dto.email.toLowerCase(), role: 'supplier' },
+    });
+    const dummyHash =
+      '$2b$12$C6UzMDM.H6dfI/f/IKcEe.3ON3i6Kvu6R6JZ3Jc3WrxR8gGgP7OaK';
+    const ok = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? dummyHash,
+    );
+    if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
+    if (user.accountStatus === 'inactive') {
+      throw new ForbiddenException('Account is inactive');
+    }
+    return user;
+  }
+
   async login(dto: LoginDto): Promise<AuthTokens> {
     const user = await this.authenticate(dto);
     return this.issueTokens(user);
@@ -96,7 +113,7 @@ export class AuthService {
 
   /** Supplier-portal login: same credentials, supplier accounts only. */
   async loginSupplier(dto: LoginDto): Promise<AuthTokens> {
-    const user = await this.authenticate(dto);
+    const user = await this.authenticateForSupplier(dto);
     if (user.role !== 'supplier') {
       throw new UnauthorizedException('Supplier account required');
     }
