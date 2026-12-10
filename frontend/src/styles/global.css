@@ -24,7 +24,6 @@ body {
      components share one typographic scale. */
   font-size: 14px;
   line-height: 1.5;
-  letter-spacing: -0.006em;
   color: var(--color-ink);
   background: var(--color-canvas);
   -webkit-font-smoothing: antialiased;
@@ -61,6 +60,7 @@ p {
 
 a {
   color: var(--color-primary);
+  text-underline-offset: 0.18em;
 }
 
 /* Antd-owned navigation links keep the component's own text color —
@@ -80,9 +80,20 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+.ant-btn:focus-visible,
+.ant-select-selector:focus-visible,
+.ant-picker:focus-visible,
+.ant-input-affix-wrapper:focus-visible,
+.ant-checkbox-input:focus-visible + .ant-checkbox-inner,
+.ant-radio-input:focus-visible + .ant-radio-inner {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+::selection {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
 }
 
 code {
@@ -98,6 +109,11 @@ table,
 
 .muted {
   color: var(--color-ink-subtle);
+}
+
+/* Themed browser surfaces (craft floor): selection tint from the brand. */
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
 .error-text {

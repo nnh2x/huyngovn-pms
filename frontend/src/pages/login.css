@@ -112,6 +112,12 @@
   text-overflow: ellipsis;
 }
 
+.login-portal-switch--supplier .ant-segmented-item-selected {
+  color: #ffffff;
+  background: #0369a1;
+  box-shadow: none;
+}
+
 .login-form {
   display: grid;
   gap: 0.25rem;

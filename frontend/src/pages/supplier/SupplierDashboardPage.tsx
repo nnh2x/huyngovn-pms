@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Col, Row, Typography } from 'antd';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
 import { useAuth } from '../../context/AuthContext';
@@ -21,31 +22,36 @@ export function SupplierDashboardPage() {
   const [invitations, setInvitations] = useState(0);
   const [quotations, setQuotations] = useState(0);
   const [orders, setOrders] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!session?.token) return;
-    void (async () => {
-      try {
-        const [inv, quotes, pos] = await Promise.all([
-          listSupplierInvitationInbox(),
-          listMySupplierQuotations(),
-          listMyPurchaseOrders(),
-        ]);
-        setInvitations(inv.filter((r) => r.status === 'pending').length);
-        setQuotations(quotes.length);
-        setOrders(pos.length);
-      } catch {
-        /* keep zeros */
-      } finally {
-        setLoading(false);
-      }
-    })();
+    setLoading(true);
+    setError(null);
+    try {
+      const [inv, quotes, pos] = await Promise.all([
+        listSupplierInvitationInbox(),
+        listMySupplierQuotations(),
+        listMyPurchaseOrders(),
+      ]);
+      setInvitations(inv.filter((r) => r.status === 'pending').length);
+      setQuotations(quotes.length);
+      setOrders(pos.length);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Dashboard failed');
+    } finally {
+      setLoading(false);
+    }
   }, [
     session?.token,
     listSupplierInvitationInbox,
     listMySupplierQuotations,
     listMyPurchaseOrders,
   ]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const kpis = [
     {
@@ -75,7 +81,9 @@ export function SupplierDashboardPage() {
         title={t('supplierDash.title')}
         description={t('supplierDash.desc')}
       />
-      {loading ? (
+      {error ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : loading ? (
         <LoadingSkeleton
           variant="dashboard"
           showHeader={false}

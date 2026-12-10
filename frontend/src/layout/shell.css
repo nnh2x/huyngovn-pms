@@ -274,6 +274,30 @@
   flex: none;
 }
 
+.app-brand--buyer .app-brand__mark {
+  background: #176b5b;
+}
+
+.app-brand--supplier .app-brand__mark {
+  background: #0369a1;
+}
+
+.app-brand--buyer .app-brand__workspace {
+  color: #8cc5a8;
+}
+
+.app-brand--supplier .app-brand__workspace {
+  color: #7dd3fc;
+}
+
+.app-shell-sider--light .app-brand--buyer .app-brand__workspace {
+  color: #176b5b;
+}
+
+.app-shell-sider--light .app-brand--supplier .app-brand__workspace {
+  color: #075985;
+}
+
 .app-brand--antd {
   display: flex;
   align-items: center;

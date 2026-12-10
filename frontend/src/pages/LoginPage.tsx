@@ -105,6 +105,7 @@ export function LoginPage() {
         </div>
         <LanguageSwitch block />
         <Segmented
+          className={`login-portal-switch login-portal-switch--${portal}`}
           block
           value={portal}
           onChange={(v) => setPortal(v as PortalRole)}

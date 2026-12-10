@@ -9,11 +9,13 @@ export type PageHeaderCrumb = { title: string; href?: string };
  * Page heading — port of react-antd-admin's PageContainer header:
  * [back] Title + secondary description on the left, actions (extra)
  * on the right, wrap on small screens, no divider/kicker bar.
- * PMS extensions kept: `kicker` (portal context), `breadcrumb`,
- * `status` (next to title) and `meta` (under description).
+ * PMS extensions kept: `breadcrumb`, `status` (next to title) and
+ * `meta` (under description). The legacy `kicker` prop is accepted for
+ * API compatibility but no longer rendered — the template heading
+ * carries its own weight and portal context lives in the app header
+ * breadcrumb.
  */
 export function PageHeader({
-  kicker,
   title,
   description,
   actions,
@@ -58,7 +60,6 @@ export function PageHeader({
               ))}
             </Typography.Text>
           ) : null}
-          {kicker ? <span className="page-header__kicker">{kicker}</span> : null}
           <div className="page-header__title-row">
             <Typography.Title level={3} className="page-header__title">
               {title}

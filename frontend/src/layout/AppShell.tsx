@@ -39,9 +39,17 @@ function resolveSelectedKey(pathname: string, paths: string[]): string {
   return pathname;
 }
 
-function Brand({ collapsed, workspaceTag }: { collapsed?: boolean; workspaceTag: string }) {
+function Brand({
+  collapsed,
+  portal,
+  workspaceTag,
+}: {
+  collapsed?: boolean;
+  portal: 'buyer' | 'supplier';
+  workspaceTag: string;
+}) {
   return (
-    <div className="app-brand app-brand--antd">
+    <div className={`app-brand app-brand--antd app-brand--${portal}`}>
       <span className="app-brand__mark" aria-hidden="true">P</span>
       {!collapsed ? (
         <div className="app-brand__text">
@@ -108,6 +116,7 @@ export function AppShell({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const portal = session?.portal ?? 'buyer';
+  const shellRootClass = `app-shell-root app-shell-root--${portal}`;
   const homePath = portal === 'buyer' ? '/buyer/dashboard' : '/supplier/dashboard';
   const workspaceTag =
     portal === 'buyer' ? t('shell.buyerWorkspace') : t('shell.supplierWorkspace');
@@ -370,17 +379,17 @@ export function AppShell({
 
   if (isMaximize) {
     shell = (
-      <Layout className="app-shell-root app-shell-root--column">
+      <Layout className={`${shellRootClass} app-shell-root--column`}>
         <Layout className="app-shell-column">{contentColumn}</Layout>
       </Layout>
     );
   } else if (isTop) {
     shell = (
-      <Layout className="app-shell-root app-shell-root--column">
+      <Layout className={`${shellRootClass} app-shell-root--column`}>
         <Layout className="app-shell-column">
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
-              <Brand workspaceTag={workspaceTag} />
+              <Brand portal={portal} workspaceTag={workspaceTag} />
               {horizontalGroupMenu('top')}
             </span>
           </GlobalHeader>
@@ -390,9 +399,9 @@ export function AppShell({
     );
   } else if (isTwoColumn) {
     shell = (
-      <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
+      <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
         <div className={`app-rail app-rail--${effectiveSidebarTheme}`}>
-          <Brand collapsed workspaceTag={workspaceTag} />
+          <Brand collapsed portal={portal} workspaceTag={workspaceTag} />
           <nav className="app-rail__groups" aria-label={workspaceTag}>
             {groups.map((group) => (
               <button
@@ -429,11 +438,11 @@ export function AppShell({
     );
   } else if (isMixed) {
     shell = (
-      <Layout className="app-shell-root app-shell-root--column">
+      <Layout className={`${shellRootClass} app-shell-root--column`}>
         <Layout className="app-shell-column">
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
-              <Brand workspaceTag={workspaceTag} />
+              <Brand portal={portal} workspaceTag={workspaceTag} />
               {horizontalGroupMenu('mixed')}
             </span>
           </GlobalHeader>
@@ -453,9 +462,9 @@ export function AppShell({
   } else {
     /* side (default) */
     shell = (
-      <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
+      <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
         <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
-          <Brand collapsed={collapsed} workspaceTag={workspaceTag} />
+          <Brand collapsed={collapsed} portal={portal} workspaceTag={workspaceTag} />
           <Menu
             theme={effectiveSidebarTheme}
             mode="inline"
