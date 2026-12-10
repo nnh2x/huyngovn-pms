@@ -28,6 +28,7 @@ export type PurchaseRequisitionLine = {
   budgetAccountId: string;
   itemMasterId: string | null;
   neededByDate: string | null;
+  description?: string | null;
 };
 
 export type PurchaseRequisitionDetail = {

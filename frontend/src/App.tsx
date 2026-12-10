@@ -24,6 +24,7 @@ function lazyNamed<T extends Record<string, ComponentType<any>>, K extends keyof
 }
 
 const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
 const BuyerDashboardPage = lazyNamed(
   () => import('./pages/buyer/BuyerDashboardPage'),
   'BuyerDashboardPage',
@@ -290,6 +291,7 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/:tenantId/login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
+          <Route path="change-password" element={<ChangePasswordPage />} />
           <Route element={<AppShell health={health} meta={meta} />}>
             <Route index element={<Navigate to="buyer/dashboard" replace />} />
             <Route path="buyer" element={<PortalGate portal="buyer" />}>
@@ -379,6 +381,7 @@ function AppRoutes() {
                   <Route path="approvals" element={<MasterDataApprovalWorkflowsPanel />} />
                   <Route path="employees" element={<MasterDataEmployeesPanel />} />
                   <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
+                  <Route path="suppliers/:id" element={<MasterDataSuppliersPanel />} />
                 </Route>
                 <Route path="budget" element={<BuyerBudgetPage />} />
                 <Route path="reports" element={<BuyerReportsPage />} />

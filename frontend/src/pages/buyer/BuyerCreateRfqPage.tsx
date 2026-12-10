@@ -5,12 +5,14 @@ import {
   Button,
   Card,
   Checkbox,
+  DatePicker,
   Divider,
   Form,
   Input,
   Space,
   Typography,
 } from 'antd';
+import dayjs from 'dayjs';
 import type { TableColumnsType } from 'antd';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
@@ -365,10 +367,13 @@ export function BuyerCreateRfqPage({
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Form.Item>
             <Form.Item label={t('rfq.field.deadline')} required>
-              <Input
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+              <DatePicker
+                showTime={{ format: 'HH:mm' }}
+                format="YYYY-MM-DD HH:mm"
+                placeholder={t('rfq.field.deadline')}
+                style={{ width: '100%' }}
+                value={deadline ? dayjs(deadline) : null}
+                onChange={(d) => setDeadline(d ? d.format('YYYY-MM-DDTHH:mm') : '')}
               />
             </Form.Item>
           </div>

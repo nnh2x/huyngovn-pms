@@ -14,6 +14,8 @@ import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-ev
 import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { User } from '../../database/entities/user.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseOrdersModule } from '../purchase-orders/purchase-orders.module';
 import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
@@ -41,6 +43,8 @@ import { SourcingEventsService } from './sourcing-events.service';
       SupplierQuotation,
       SupplierQuotationLine,
       SupplierQuotationEvaluationScore,
+      User,
+      EmployeeProfile,
     ]),
     CommonServicesModule,
     PurchaseOrdersModule,

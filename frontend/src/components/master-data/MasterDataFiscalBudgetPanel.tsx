@@ -1,7 +1,8 @@
 import { useBudgetAccountsApi } from '../../api/budget-accounts';
 import { useFiscalApi } from '../../api/fiscal';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Form, Input, Select } from 'antd';
+import { App as AntApp, Button, DatePicker, Form, Input, Select } from 'antd';
+import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useToken, MasterPanel, DataTable, MiniForm } from './shared';
 
@@ -120,10 +121,22 @@ export function MasterDataFiscalBudgetPanel() {
           <Input placeholder="FY2026" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required style={{ minWidth: 120 }} />
         </Form.Item>
         <Form.Item label="Start" required style={{ marginBottom: 0 }}>
-          <Input type="date" value={fyStart} onChange={(e) => setFyStart(e.target.value)} required />
+          <DatePicker
+            format="YYYY-MM-DD"
+            placeholder="Start"
+            style={{ minWidth: 160 }}
+            value={fyStart ? dayjs(fyStart) : null}
+            onChange={(d) => setFyStart(d ? d.format('YYYY-MM-DD') : '')}
+          />
         </Form.Item>
         <Form.Item label="End" required style={{ marginBottom: 0 }}>
-          <Input type="date" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} required />
+          <DatePicker
+            format="YYYY-MM-DD"
+            placeholder="End"
+            style={{ minWidth: 160 }}
+            value={fyEnd ? dayjs(fyEnd) : null}
+            onChange={(d) => setFyEnd(d ? d.format('YYYY-MM-DD') : '')}
+          />
         </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Create fiscal year</Button>
       </MiniForm>

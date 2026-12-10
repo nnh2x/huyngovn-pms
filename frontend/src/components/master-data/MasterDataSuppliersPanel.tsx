@@ -2,8 +2,9 @@ import { useBuyerSuppliersApi, type BuyerSupplierLink } from '../../api/buyer-su
 import { useBuyerSupplierDirectoryApi, type BuyerSupplierDirectoryEntry } from '../../api/buyer-supplier-directory';
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App as AntApp, Button, Card, Drawer, Form, Input, Select, Space, Typography } from 'antd';
+import { App as AntApp, Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory } from '../../types/item';
 import { formatDate } from '../../utils/format';
@@ -16,16 +17,18 @@ import { PageHeader } from '../ui/PageHeader';
 import { useToken, SectionTitle } from './shared';
 
 type SupplierTableRow =
-  | (BuyerSupplierLink & { rowType: 'link' })
+  | (BuyerSupplierLink & Omit<Partial<BuyerSupplierDirectoryEntry>, 'status'> & { rowType: 'link'; directoryProfileId?: string; directoryStatus?: string })
   | (BuyerSupplierDirectoryEntry & { rowType: 'directory' });
 
 export function MasterDataSuppliersPanel() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
-  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry } = useBuyerSupplierDirectoryApi();
+  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry, approveBuyerSupplierDirectoryEntry, reissueInitialSupplierPassword } = useBuyerSupplierDirectoryApi();
   const { listItemCategories } = useItemCategoriesApi();
 
   const token = useToken();
   const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const { id: detailId } = useParams();
   const { message } = AntApp.useApp();
   const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
   const [directoryEntries, setDirectoryEntries] = useState<BuyerSupplierDirectoryEntry[]>([]);
@@ -81,9 +84,14 @@ export function MasterDataSuppliersPanel() {
   }, [token, listItemCategories]);
 
   const filtered = useMemo(() => {
+    const directoryByTaxId = new Map(directoryEntries.map((entry) => [entry.taxId, entry]));
+    const linkedTaxIds = new Set(rows.map((row) => row.taxId).filter(Boolean));
     const allRows: SupplierTableRow[] = [
-      ...rows.map((row) => ({ ...row, rowType: 'link' as const })),
-      ...directoryEntries.map((row) => ({ ...row, rowType: 'directory' as const })),
+      ...rows.map((row) => {
+        const profile = directoryByTaxId.get(row.taxId ?? '');
+        return { ...profile, ...row, rowType: 'link' as const, directoryProfileId: profile?.id, directoryStatus: profile?.status };
+      }),
+      ...directoryEntries.filter((row) => !linkedTaxIds.has(row.taxId)).map((row) => ({ ...row, rowType: 'directory' as const })),
     ];
     const q = search.trim().toLowerCase();
     if (!q) return allRows;
@@ -93,6 +101,7 @@ export function MasterDataSuppliersPanel() {
         row.taxId,
         row.rowType === 'link' ? row.supplierTenantId : '',
         row.categories.join(' '),
+        row.contactEmail,
       ]
         .filter(Boolean)
         .join(' ')
@@ -100,6 +109,56 @@ export function MasterDataSuppliersPanel() {
       return haystack.includes(q);
     });
   }, [rows, directoryEntries, search]);
+
+  function showInitialCredentials(credentials: { supplierEmail: string; initialPassword: string }): void {
+    Modal.success({
+      title: t('suppliers.credentialsTitle'),
+      content: <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Typography.Text type="secondary">{t('suppliers.credentialsWarning')}</Typography.Text>
+        <Descriptions bordered size="small" column={1}>
+          <Descriptions.Item label={t('suppliers.supplierEmail')}>
+            <Typography.Text copyable>{credentials.supplierEmail}</Typography.Text>
+          </Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.initialPassword')}>
+            <Typography.Text copyable>{credentials.initialPassword}</Typography.Text>
+          </Descriptions.Item>
+        </Descriptions>
+      </Space>,
+      okText: 'OK',
+      width: 520,
+      centered: true,
+    });
+  }
+
+  function approveSupplier(row: BuyerSupplierDirectoryEntry): void {
+    confirmDialog({
+      title: t('suppliers.approveConfirmTitle'),
+      content: t('suppliers.approveConfirmDesc'),
+      okText: t('suppliers.approve'),
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        const credentials = await approveBuyerSupplierDirectoryEntry(row.id);
+        showInitialCredentials(credentials);
+        await load();
+      },
+    });
+  }
+
+  function reissuePassword(row: SupplierTableRow): void {
+    const id = row.rowType === 'directory' ? row.id : row.directoryProfileId;
+    if (!id) return;
+    confirmDialog({
+      title: t('suppliers.reissuePasswordTitle'),
+      content: t('suppliers.reissuePasswordDesc'),
+      okText: t('suppliers.reissuePassword'),
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        const credentials = await reissueInitialSupplierPassword(id);
+        showInitialCredentials(credentials);
+        await load();
+      },
+    });
+  }
 
   function openCreate(): void {
     setEditing(null);
@@ -224,12 +283,12 @@ export function MasterDataSuppliersPanel() {
     {
       title: t('suppliers.legalAddress'),
       key: 'address',
-      render: (_, row) => row.rowType === 'directory' ? row.legalAddress : '—',
+      render: (_, row) => row.legalAddress || '—',
     },
     {
       title: t('suppliers.bankDetails'),
       key: 'bank',
-      render: (_, row) => row.rowType === 'directory' && row.bankName
+      render: (_, row) => row.bankName
         ? `${row.bankName} · ${row.bankAccountNumber} · ${row.bankAccountName}`
         : '—',
     },
@@ -256,12 +315,12 @@ export function MasterDataSuppliersPanel() {
     {
       title: '',
       key: 'actions',
-      width: 96,
-        render: (_, row) => row.rowType === 'link' ? (
-        <Button type="link" size="small" onClick={() => openEdit(row)}>
-          {t('suppliers.edit')}
-        </Button>
-        ) : null,
+      width: 230,
+      render: (_, row) => <Space size="small">
+        <Button type="link" size="small" onClick={() => navigate(`/buyer/master/suppliers/${row.rowType === 'link' ? row.directoryProfileId ?? row.id : row.id}`)}>{t('suppliers.viewDetails')}</Button>
+        {row.rowType === 'link' ? <Button type="link" size="small" onClick={() => openEdit(row)}>{t('suppliers.edit')}</Button> : row.status === 'draft' ? <Button type="link" size="small" onClick={() => approveSupplier(row)}>{t('suppliers.approve')}</Button> : null}
+        {row.initialPasswordPending ? <Button type="link" size="small" onClick={() => reissuePassword(row)}>{t('suppliers.reissuePassword')}</Button> : null}
+      </Space>,
     },
   ];
   const categoryOptions = categories
@@ -273,6 +332,41 @@ export function MasterDataSuppliersPanel() {
       label: `${category.code} · ${category.name}`,
       disabled: category.status !== 'active',
     }));
+
+  const viewing = detailId
+    ? filtered.find((row) => row.id === detailId || (row.rowType === 'link' && row.directoryProfileId === detailId))
+    : null;
+
+  if (detailId) {
+    return viewing ? <div className="ws-list">
+      <PageHeader
+        kicker={t('kicker.suppliers')}
+        title={viewing.legalName || t('suppliers.viewDetails')}
+        description={t('suppliers.viewDetails')}
+        actions={<Button onClick={() => navigate('/buyer/master/suppliers')}>{t('common.back')}</Button>}
+      />
+      <Card variant="borderless">
+        <Descriptions bordered column={1} size="small">
+          <Descriptions.Item label={t('suppliers.col.tax')}>{viewing.taxId || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.legalAddress')}>{viewing.legalAddress || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.contactName')}>{viewing.contactName || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.contactEmail')}>{viewing.contactEmail || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.contactPhone')}>{viewing.contactPhone || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.bankName')}>{viewing.bankName || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.bankAccountNumber')}>{viewing.bankAccountNumber || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.bankAccountName')}>{viewing.bankAccountName || '—'}</Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.field.categories')}>
+            {viewing.categories.map((categoryId) => categories.find((category) => [category.id, category.code, category.name].includes(categoryId))?.name ?? categoryId).join(', ') || '—'}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('pr.col.status')}><StatusTag status={viewing.rowType === 'link' ? viewing.directoryStatus ?? viewing.status : viewing.status} /></Descriptions.Item>
+          <Descriptions.Item label={t('suppliers.col.updated')}>{formatDate(viewing.updatedAt, locale)}</Descriptions.Item>
+        </Descriptions>
+      </Card>
+    </div> : <div className="ws-list">
+      <PageHeader title={t('suppliers.viewDetails')} actions={<Button onClick={() => navigate('/buyer/master/suppliers')}>{t('common.back')}</Button>} />
+      <Card variant="borderless"><Typography.Text type="secondary">{loading ? t('common.loading') : t('suppliers.empty')}</Typography.Text></Card>
+    </div>;
+  }
 
   return (
     <div className="ws-list">

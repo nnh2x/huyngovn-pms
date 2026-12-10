@@ -148,6 +148,7 @@ export function BuyerPurchaseOrderDetailPage() {
 
   function confirmCancel(): void {
     Modal.confirm({
+      centered: true,
       title: 'Cancel this purchase order?',
       content: 'This releases open budget commitment.',
       okText: 'Cancel PO',

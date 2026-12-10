@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
+  Avatar,
   Button,
   Card,
   Descriptions,
@@ -15,13 +16,18 @@ import type { TableColumnsType, TabsProps } from 'antd';
 import {
   useSourcingEventsApi,
 } from '../../api/sourcing-events';
+import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
+import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
+import { useItemsApi } from '../../api/items';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import type { ItemMaster } from '../../types/item';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
+import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
 import type {
   QuotationComparison,
   SourcingAward,
@@ -38,6 +44,9 @@ type TabKey = SourcingEventTab;
 
 export function BuyerSourcingEventDetailPage() {
   const { getSourcingEvent, getQuotationComparison, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+  const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
+  const { listBudgetAccounts } = useBudgetAccountsApi();
+  const { listItems } = useItemsApi();
 
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -55,6 +64,11 @@ export function BuyerSourcingEventDetailPage() {
   const [loading, setLoading] = useState(true);
   const [openBusy, setOpenBusy] = useState(false);
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
+  /** Linked PR details + lookup tables used to enrich the Overview tab
+   * (source PR, budget account, item name per line). */
+  const [prDetails, setPrDetails] = useState<Record<string, PurchaseRequisitionDetail>>({});
+  const [budgetById, setBudgetById] = useState<Record<string, BudgetAccount>>({});
+  const [itemById, setItemById] = useState<Record<string, ItemMaster>>({});
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -74,6 +88,32 @@ export function BuyerSourcingEventDetailPage() {
       const pos = await listPurchaseOrdersForSourcingEvent(id,
       ).catch(() => []);
       setEventPos(pos);
+
+      // Enrichment fetches (best-effort): distinct linked PRs, budget
+      // account directory and item catalog for line-level display.
+      const prIds = [
+        ...new Set(
+          ev.lines
+            .map((l) => l.purchaseRequisitionId)
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ];
+      const [prList, budgets, items] = await Promise.all([
+        Promise.all(
+          prIds.map((prId) =>
+            getPurchaseRequisition(prId)
+              .then((detail) => [prId, detail] as const)
+              .catch(() => null),
+          ),
+        ),
+        listBudgetAccounts().catch(() => []),
+        listItems().catch(() => []),
+      ]);
+      setPrDetails(
+        Object.fromEntries(prList.filter(Boolean).map((e) => [e![0], e![1]])),
+      );
+      setBudgetById(Object.fromEntries(budgets.map((b) => [b.id, b])));
+      setItemById(Object.fromEntries(items.map((i) => [i.id, i])));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
       setEvent(null);
@@ -108,48 +148,183 @@ export function BuyerSourcingEventDetailPage() {
     }
   }
 
+  const prLineById = useMemo(() => {
+    const map = new Map<string, PurchaseRequisitionDetail['lines'][number]>();
+    for (const detail of Object.values(prDetails)) {
+      for (const line of detail.lines) map.set(line.id, line);
+    }
+    return map;
+  }, [prDetails]);
+
+  const linkedPrs = useMemo(
+    () =>
+      [...new Set(event?.lines.map((l) => l.purchaseRequisitionId).filter(Boolean) as string[])].map(
+        (prId) => ({ id: prId, detail: prDetails[prId] }),
+      ),
+    [event, prDetails],
+  );
+
+  const money = (v: string | null | undefined) =>
+    v == null ? '—' : formatMoney(v, 'VND', locale);
+
   const eventLineColumns: TableColumnsType<SourcingEventDetail['lines'][number]> =
     useMemo(
       () => [
-        { title: '#', dataIndex: 'lineNumber', width: 56 },
-        { title: 'Description', dataIndex: 'description' },
-        { title: 'Amount', dataIndex: 'amount', align: 'right' },
+        {
+          title: '#',
+          key: 'index',
+          width: 48,
+          align: 'center',
+          render: (_, __, index) => index + 1,
+        },
+        {
+          title: t('sourcingDetail.col.pr'),
+          key: 'pr',
+          width: 150,
+          render: (_, record) => {
+            const pr = record.purchaseRequisitionId
+              ? prDetails[record.purchaseRequisitionId]
+              : undefined;
+            if (!record.purchaseRequisitionId) return '—';
+            return pr ? (
+              <Link to={`/buyer/purchase-requisitions/${pr.id}`}>{pr.documentNumber}</Link>
+            ) : (
+              <Typography.Text type="secondary">
+                {record.purchaseRequisitionId.slice(0, 8)}…
+              </Typography.Text>
+            );
+          },
+        },
+        {
+          title: t('sourcingDetail.col.description'),
+          key: 'description',
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            return prLine?.description || record.description || '—';
+          },
+        },
+        {
+          title: t('sourcingDetail.col.item'),
+          key: 'item',
+          width: 190,
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
+            return item ? `${item.itemCode} · ${item.name}` : '—';
+          },
+        },
+        {
+          title: t('sourcingDetail.col.qty'),
+          key: 'quantity',
+          width: 100,
+          align: 'right',
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            return prLine?.quantity ?? '—';
+          },
+        },
+        {
+          title: t('sourcingDetail.col.unitPrice'),
+          key: 'unitPrice',
+          width: 140,
+          align: 'right',
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            return money(prLine?.unitPrice);
+          },
+        },
+        {
+          title: t('sourcingDetail.col.budget'),
+          key: 'budget',
+          width: 200,
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            const budget = prLine?.budgetAccountId
+              ? budgetById[prLine.budgetAccountId]
+              : undefined;
+            if (budget) return `${budget.code} · ${budget.name}`;
+            return prLine?.budgetAccountId
+              ? `${prLine.budgetAccountId.slice(0, 8)}…`
+              : '—';
+          },
+        },
+        {
+          title: t('sourcingDetail.col.neededBy'),
+          key: 'neededBy',
+          width: 130,
+          render: (_, record) => {
+            const prLine = record.purchaseRequisitionLineId
+              ? prLineById.get(record.purchaseRequisitionLineId)
+              : undefined;
+            return prLine?.neededByDate ? formatDate(prLine.neededByDate, locale) : '—';
+          },
+        },
+        {
+          title: t('sourcingDetail.col.amount'),
+          dataIndex: 'amount',
+          width: 150,
+          align: 'right',
+          render: (v: string) => (
+            <Typography.Text strong>{money(v)}</Typography.Text>
+          ),
+        },
       ],
-      [],
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [prDetails, prLineById, budgetById, itemById, t, locale],
     );
 
   const quoteColumns: TableColumnsType<
     NonNullable<QuotationComparison>['quotations'][number]
   > = useMemo(
     () => [
-      { title: 'Quote', dataIndex: 'documentNumber' },
-      { title: 'Total', dataIndex: 'totalAmount', align: 'right' },
+      { title: t('sourcingDetail.col.quote'), dataIndex: 'documentNumber' },
       {
-        title: 'Price rank',
+        title: t('common.total'),
+        dataIndex: 'totalAmount',
+        align: 'right',
+        render: (v: string) => money(v),
+      },
+      {
+        title: t('sourcingDetail.col.priceRank'),
         dataIndex: 'priceRank',
         render: (v) => v ?? '—',
       },
       {
-        title: 'Supplier',
+        title: t('sourcingDetail.col.supplier'),
         dataIndex: 'supplierTenantId',
         render: (v: string) => getSupplierLabel(v),
       },
     ],
-    [getSupplierLabel],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getSupplierLabel, t, locale],
   );
 
   const evalColumns: TableColumnsType<SourcingEvaluationResult> = useMemo(
     () => [
       {
-        title: 'Rank',
+        title: t('sourcingDetail.col.rank'),
         key: 'rank',
         width: 72,
         render: (_, __, index) => index + 1,
       },
-      { title: 'Quote', dataIndex: 'documentNumber' },
-      { title: 'Weighted score', dataIndex: 'weightedTotal', align: 'right' },
+      { title: t('sourcingDetail.col.quote'), dataIndex: 'documentNumber' },
+      {
+        title: t('sourcingDetail.col.score'),
+        dataIndex: 'weightedTotal',
+        align: 'right',
+      },
     ],
-    [],
+    [t],
   );
 
   if (loading) {
@@ -162,7 +337,7 @@ export function BuyerSourcingEventDetailPage() {
     return (
       <Result
         status="error"
-        title="Could not load sourcing event"
+        title={t('sourcingDetail.loadFailed')}
         subTitle={error ?? 'Not found'}
         extra={
           <Link to="/buyer/rfq">
@@ -173,25 +348,170 @@ export function BuyerSourcingEventDetailPage() {
     );
   }
 
+  const linkedPrColumns: TableColumnsType<{ id: string; detail?: PurchaseRequisitionDetail }> = [
+    {
+      title: t('sourcingDetail.documentNumber'),
+      key: 'documentNumber',
+      width: 160,
+      render: (_, record) =>
+        record.detail ? (
+          <Link to={`/buyer/purchase-requisitions/${record.detail.id}`}>
+            {record.detail.documentNumber}
+          </Link>
+        ) : (
+          <Typography.Text type="secondary">{record.id.slice(0, 8)}…</Typography.Text>
+        ),
+    },
+    {
+      title: t('pr.field.title'),
+      key: 'title',
+      render: (_, record) => record.detail?.title || '—',
+    },
+    {
+      title: t('common.status'),
+      key: 'status',
+      width: 150,
+      render: (_, record) =>
+        record.detail ? <StatusTag status={record.detail.status} /> : '—',
+    },
+    {
+      title: t('sourcingDetail.col.revision'),
+      key: 'revision',
+      width: 110,
+      align: 'center',
+      render: (_, record) =>
+        record.detail ? `v${record.detail.revisionNumber}` : '—',
+    },
+    {
+      title: t('common.total'),
+      key: 'total',
+      width: 170,
+      align: 'right',
+      render: (_, record) =>
+        record.detail
+          ? money(
+              record.detail.lines
+                .reduce((sum, l) => sum + Number(l.amount || 0), 0)
+                .toFixed(2),
+            )
+          : '—',
+    },
+    {
+      title: t('common.created'),
+      key: 'createdAt',
+      width: 180,
+      render: (_, record) =>
+        record.detail?.createdAt ? formatDate(record.detail.createdAt, locale, true) : '—',
+    },
+  ];
+
   const overviewPanel = (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Card title="Event summary" size="small" variant="borderless">
-        <Descriptions column={{ xs: 1, md: 2 }} size="small">
-          <Descriptions.Item label="Type">
+      <Card title={t('sourcingDetail.summary')} size="small" variant="borderless">
+        <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small" bordered>
+          <Descriptions.Item label={t('sourcingDetail.documentNumber')}>
+            {event.documentNumber}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('sourcingDetail.type')}>
             {event.eventType.toUpperCase()}
           </Descriptions.Item>
-          <Descriptions.Item label="Status">
+          <Descriptions.Item label={t('common.status')}>
             <StatusTag status={event.status} />
           </Descriptions.Item>
-          <Descriptions.Item label="Response deadline">
+          <Descriptions.Item label={t('pr.field.title')}>
+            {event.title || '—'}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('rfq.field.deadline')}>
             {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>
-          <Descriptions.Item label="Total">
-            {formatMoney(event.totalAmount, 'VND', locale)}
+          <Descriptions.Item label={t('sourcingDetail.openedAt')}>
+            {event.quotationsOpenedAt
+              ? formatDate(event.quotationsOpenedAt, locale, true)
+              : '—'}
           </Descriptions.Item>
+          <Descriptions.Item label={t('common.total')}>
+            <Typography.Text strong>{money(event.totalAmount)}</Typography.Text>
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.created')}>
+            {formatDate(event.createdAt, locale, true)}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.updated')}>
+            {formatDate(event.updatedAt, locale, true)}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('sourcingDetail.createdBy')} span={3}>
+            {event.createdBy ? (
+              <Space size="small">
+                <Avatar
+                  size="small"
+                  style={{ background: 'var(--color-primary)' }}
+                >
+                  {(event.createdBy.name ?? event.createdBy.email)
+                    .slice(0, 1)
+                    .toUpperCase()}
+                </Avatar>
+                <span>
+                  <Typography.Text strong>
+                    {event.createdBy.name ?? event.createdBy.email}
+                  </Typography.Text>
+                  {event.createdBy.name ? (
+                    <Typography.Text type="secondary">
+                      {' '}
+                      · {event.createdBy.email}
+                    </Typography.Text>
+                  ) : null}
+                  {event.createdBy.jobTitle ? (
+                    <Typography.Text type="secondary">
+                      {' '}
+                      · {event.createdBy.jobTitle}
+                    </Typography.Text>
+                  ) : null}
+                </span>
+              </Space>
+            ) : event.createdByUserId ? (
+              <Typography.Text
+                copyable={{ text: event.createdByUserId }}
+                title={event.createdByUserId}
+              >
+                {event.createdByUserId.slice(0, 8)}…
+              </Typography.Text>
+            ) : (
+              '—'
+            )}
+          </Descriptions.Item>
+          {event.sourcingCriteria ? (
+            <Descriptions.Item
+              label={t('sourcingDetail.sourcingCriteria')}
+              span={3}
+            >
+              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>
+                {event.sourcingCriteria}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+          ) : null}
+          {event.evaluationCriteria ? (
+            <Descriptions.Item label={t('rfq.field.criteria')} span={3}>
+              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>
+                {event.evaluationCriteria}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+          ) : null}
         </Descriptions>
       </Card>
-      <Card title="Lines" variant="borderless">
+
+      {linkedPrs.length > 0 ? (
+        <Card title={t('sourcingDetail.linkedPrs')} variant="borderless">
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            columns={linkedPrColumns}
+            dataSource={linkedPrs}
+            scroll={{ x: 'max-content' }}
+          />
+        </Card>
+      ) : null}
+
+      <Card title={t('sourcingDetail.lines')} variant="borderless">
         <Table
           rowKey="id"
           size="middle"
@@ -199,20 +519,55 @@ export function BuyerSourcingEventDetailPage() {
           columns={eventLineColumns}
           dataSource={event.lines}
           scroll={{ x: 'max-content' }}
+          summary={() => (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={8} align="right">
+                <Typography.Text strong>{t('common.total')}</Typography.Text>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={1} align="right">
+                <Typography.Text strong>{money(event.totalAmount)}</Typography.Text>
+              </Table.Summary.Cell>
+            </Table.Summary.Row>
+          )}
         />
       </Card>
       {eventPos.length > 0 ? (
-        <Card title="Purchase orders from this event" variant="borderless">
-          <Space direction="vertical">
-            {eventPos.map((po) => (
-              <Space key={po.id}>
-                <Link to={`/buyer/purchase-orders/${po.id}`}>
-                  {po.documentNumber}
-                </Link>
-                <StatusTag status={po.status} />
-              </Space>
-            ))}
-          </Space>
+        <Card title={t('sourcingDetail.posFromEvent')} variant="borderless">
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            columns={[
+              {
+                title: t('po.col.number'),
+                dataIndex: 'documentNumber',
+                render: (v: string, po: PurchaseOrderListItem) => (
+                  <Link to={`/buyer/purchase-orders/${po.id}`}>{v}</Link>
+                ),
+              },
+              {
+                title: t('common.status'),
+                dataIndex: 'status',
+                width: 160,
+                render: (v: string) => <StatusTag status={v} />,
+              },
+              {
+                title: t('common.total'),
+                dataIndex: 'totalAmount',
+                width: 180,
+                align: 'right',
+                render: (v: string) => money(v),
+              },
+              {
+                title: t('po.col.ack'),
+                dataIndex: 'supplierConfirmationStatus',
+                width: 180,
+                render: (v: string) => <StatusTag status={v} />,
+              },
+            ]}
+            dataSource={eventPos}
+          />
         </Card>
       ) : null}
     </Space>
@@ -222,7 +577,7 @@ export function BuyerSourcingEventDetailPage() {
     <Card variant="borderless">
       {!comparison?.quotationsOpenedAt ? (
         <Typography.Text type="secondary">
-          Quotations not opened yet — comparison available after opening.
+          {t('sourcingDetail.quotesNotOpened')}
         </Typography.Text>
       ) : (
         <Table
@@ -240,7 +595,7 @@ export function BuyerSourcingEventDetailPage() {
   const evaluationPanel = (
     <Card variant="borderless">
       {results.length === 0 ? (
-        <Typography.Text type="secondary">No scored quotations yet.</Typography.Text>
+        <Typography.Text type="secondary">{t('sourcingDetail.noScored')}</Typography.Text>
       ) : (
         <Table
           rowKey="quotationId"
@@ -255,10 +610,10 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const tabItems: TabsProps['items'] = [
-    { key: SourcingEventTab.Overview, label: 'Overview', children: overviewPanel },
+    { key: SourcingEventTab.Overview, label: t('dash.tab.overview'), children: overviewPanel },
     {
       key: SourcingEventTab.Suppliers,
-      label: 'Suppliers',
+      label: t('sourcingDetail.tab.suppliers'),
       children:
         session?.token != null ? (
           <SourcingSuppliersPanel
@@ -268,11 +623,11 @@ export function BuyerSourcingEventDetailPage() {
           />
         ) : null,
     },
-    { key: SourcingEventTab.Quotes, label: 'Quote comparison', children: quotesPanel },
-    { key: SourcingEventTab.Evaluation, label: 'Evaluation', children: evaluationPanel },
+    { key: SourcingEventTab.Quotes, label: t('sourcingDetail.tab.quotes'), children: quotesPanel },
+    { key: SourcingEventTab.Evaluation, label: t('sourcingDetail.tab.evaluation'), children: evaluationPanel },
     {
       key: SourcingEventTab.Award,
-      label: 'Award',
+      label: t('sourcingDetail.tab.award'),
       children:
         session?.token != null ? (
           <SourcingAwardPanel
@@ -294,11 +649,12 @@ export function BuyerSourcingEventDetailPage() {
         kicker={event.eventType === 'rfp' ? t('kicker.rfp') : t('kicker.rfq')}
         title={event.documentNumber}
         description={event.title}
+        status={<StatusTag status={event.status} />}
         actions={
           <Space wrap>
             {!event.quotationsOpenedAt ? (
               <Button type="primary" loading={openBusy} onClick={() => void openQuotations()}>
-                Open quotations
+                {t('sourcingDetail.openQuotations')}
               </Button>
             ) : null}
             <Link to={`/buyer/${event.eventType}`}>

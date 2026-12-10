@@ -20,6 +20,8 @@ import { SourcingEventAttachment } from '../../database/entities/sourcing-event-
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
+import { User } from '../../database/entities/user.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
@@ -50,6 +52,10 @@ export class SourcingEventsService {
     private readonly prLines: Repository<PurchaseRequisitionLine>,
     @InjectRepository(StoredDocument)
     private readonly storedDocuments: Repository<StoredDocument>,
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
+    @InjectRepository(EmployeeProfile)
+    private readonly employeeProfiles: Repository<EmployeeProfile>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -60,6 +66,30 @@ export class SourcingEventsService {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
+  }
+
+  /**
+   * Display summary for a user id (creator attribution): email/role from
+   * `users`, full name/job title from the linked employee profile when
+   * one exists. Only non-sensitive fields are selected.
+   */
+  private async resolveUserSummary(userId: string) {
+    const account = await this.users.findOne({
+      where: { id: userId },
+      select: ['id', 'email', 'role'],
+    });
+    if (!account) return null;
+    const profile = await this.employeeProfiles.findOne({
+      where: { userId },
+      select: ['fullName', 'jobTitle'],
+    });
+    return {
+      id: account.id,
+      email: account.email,
+      role: account.role,
+      name: profile?.fullName ?? null,
+      jobTitle: profile?.jobTitle ?? null,
+    };
   }
 
   async create(dto: CreateSourcingEventDto, user: RequestUser) {
@@ -304,11 +334,14 @@ export class SourcingEventsService {
       '0.00',
     );
 
+    const createdBy = await this.resolveUserSummary(event.createdByUserId);
+
     return {
       ...event,
       lines,
       attachments,
       totalAmount,
+      createdBy,
     };
   }
 
@@ -383,7 +416,8 @@ export class SourcingEventsService {
 
     return lines
       .map((line) => {
-        const already = sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
+        const already =
+          sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
         const remaining = remainingLineAmount(line.amount, already);
         return {
           purchaseRequisitionId: line.purchaseRequisitionId,

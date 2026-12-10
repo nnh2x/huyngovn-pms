@@ -1,6 +1,7 @@
 import { useEmployeesApi } from '../../api/employees';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Form, Input, Select } from 'antd';
+import { App as AntApp, Button, DatePicker, Form, Input, Select } from 'antd';
+import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
@@ -186,10 +187,28 @@ export function MasterDataEmployeesPanel() {
           <Select value={delegateId} onChange={setDelegateId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: u.email }))} />
         </Form.Item>
         <Form.Item label="Start" required style={{ marginBottom: 0 }}>
-          <Input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
+          <DatePicker
+            showTime={{ format: 'HH:mm' }}
+            format="YYYY-MM-DD HH:mm"
+            placeholder="Start"
+            style={{ minWidth: 210 }}
+            value={delegationStart ? dayjs(delegationStart) : null}
+            onChange={(d) =>
+              setDelegationStart(d ? d.format('YYYY-MM-DDTHH:mm') : '')
+            }
+          />
         </Form.Item>
         <Form.Item label="End" required style={{ marginBottom: 0 }}>
-          <Input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
+          <DatePicker
+            showTime={{ format: 'HH:mm' }}
+            format="YYYY-MM-DD HH:mm"
+            placeholder="End"
+            style={{ minWidth: 210 }}
+            value={delegationEnd ? dayjs(delegationEnd) : null}
+            onChange={(d) =>
+              setDelegationEnd(d ? d.format('YYYY-MM-DDTHH:mm') : '')
+            }
+          />
         </Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add delegation</Button>
       </MiniForm>

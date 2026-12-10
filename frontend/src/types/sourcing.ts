@@ -85,14 +85,30 @@ export type EligiblePrLine = {
 
 export type SourcingEventLine = {
   id: string;
-  lineNumber: number;
-  description: string;
+  /** Backend entity fields (spread by the API). lineNumber/description
+   * live on the source PR line, not the event line. */
+  purchaseRequisitionId?: string;
+  purchaseRequisitionLineId?: string;
+  lineNumber?: number;
+  description?: string | null;
   amount: string;
+  createdAt?: string;
 };
 
 export type SourcingEventDetail = SourcingEventListItem & {
   lines: SourcingEventLine[];
   totalAmount: string;
+  createdByUserId?: string;
+  /** User summary joined by the backend from `users` (+ employee profile). */
+  createdBy?: {
+    id: string;
+    email: string;
+    role: string;
+    name: string | null;
+    jobTitle: string | null;
+  } | null;
+  sourcingCriteria?: string | null;
+  evaluationCriteria?: string | null;
 };
 
 export type ComparisonLineCell = {

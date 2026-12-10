@@ -37,6 +37,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (session) {
+    if (session.mustChangePassword) return <Navigate to="/change-password" replace />;
     const home =
       session.portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard';
     return <Navigate to={home} replace />;
@@ -63,9 +64,10 @@ export function LoginPage() {
         tenantId: tid,
         email,
         portal,
+        mustChangePassword: res.mustChangePassword ?? false,
       };
       setSession(next);
-      navigate(portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard');
+      navigate(res.mustChangePassword ? '/change-password' : portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Auth failed');
     } finally {

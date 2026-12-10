@@ -97,6 +97,7 @@ export function GlobalSearch() {
         <kbd>Ctrl K</kbd>
       </button>
       <Modal
+        centered
         open={open}
         onCancel={() => setOpen(false)}
         footer={null}
