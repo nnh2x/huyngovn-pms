@@ -9,6 +9,10 @@ const approvalInstancesApi = baseApi.injectEndpoints({
       query: () => ({ url: '/approval-instances/tasks/inbox' }),
       providesTags: [{ type: 'ApprovalInstance', id: 'INBOX' }],
     }),
+    listApprovalHistory: build.query<ApprovalTask[], void>({
+      query: () => ({ url: '/approval-instances/tasks/history' }),
+      providesTags: [{ type: 'ApprovalInstance', id: 'HISTORY' }],
+    }),
     getApprovalInstance: build.query<ApprovalInstance, string>({
       query: (id) => ({ url: `/approval-instances/${id}` }),
       providesTags: (_result, _error, id) => [{ type: 'ApprovalInstance', id }],
@@ -59,6 +63,10 @@ export function useApprovalInstancesApi() {
       listApprovalInbox: () =>
         settle(
           dispatch(approvalInstancesApi.endpoints.listApprovalInbox.initiate()),
+        ),
+      listApprovalHistory: () =>
+        settle(
+          dispatch(approvalInstancesApi.endpoints.listApprovalHistory.initiate()),
         ),
       getApprovalInstance: (id: string) =>
         settle(

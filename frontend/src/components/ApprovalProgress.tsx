@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Flex, Tag, Typography } from 'antd';
+import { Card, Tag } from 'antd';
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { useApprovalInstancesApi } from '../api/approval-instances';
 import { useEmployeesApi } from '../api/employees';
 import { useAuth } from '../context/AuthContext';
@@ -7,8 +8,18 @@ import { useI18n } from '../i18n/LocaleProvider';
 import type { ApprovalInstance } from '../types/approval';
 import { StatusTag } from './layout/StatusTag';
 import { ErrorState } from './ui/ErrorState';
+import { ApprovalStepsTree } from './approval/ApprovalStepsTree';
 
-export function ApprovalProgress({ documentType, documentId }: { documentType: string; documentId: string }) {
+export function ApprovalProgress({
+  documentType,
+  documentId,
+  defaultCollapsed = false,
+}: {
+  documentType: string;
+  documentId: string;
+  /** Start with the progress tree folded (dropdown-style). */
+  defaultCollapsed?: boolean;
+}) {
   const { listApprovalInstancesForDocument, getApprovalInstance } = useApprovalInstancesApi();
   const { listEmployeeDirectoryUsers } = useEmployeesApi();
   const { session } = useAuth();
@@ -16,6 +27,7 @@ export function ApprovalProgress({ documentType, documentId }: { documentType: s
   const [detail, setDetail] = useState<ApprovalInstance | null>(null);
   const [approverEmails, setApproverEmails] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -40,26 +52,55 @@ export function ApprovalProgress({ documentType, documentId }: { documentType: s
 
   const levels = [...new Set(detail.tasks.map((task) => task.stepIndex))].sort((a, b) => a - b);
   return (
-    <Card title={t('approvals.progressTitle')} variant="borderless">
-      <Flex vertical gap="small">
-        {levels.map((level) => (
-          <Card
-            key={level}
-            size="small"
-            title={`${t('workflows.level')} ${level}`}
-            extra={level === detail.currentStepIndex && detail.status === 'in_progress' ? <Tag color="processing">{t('approvals.currentLevel')}</Tag> : null}
-          >
-            <Flex vertical gap="small">
-              {detail.tasks.filter((task) => task.stepIndex === level).map((task) => (
-                <Flex key={task.id} justify="space-between" align="center" gap="small" wrap="wrap">
-                  <Typography.Text>{approverEmails.get(task.approverUserId ?? '') ?? task.approverRole}</Typography.Text>
-                  <StatusTag status={task.status} />
-                </Flex>
-              ))}
-            </Flex>
-          </Card>
-        ))}
-      </Flex>
+    <Card
+      title={
+        <span
+          role="button"
+          tabIndex={0}
+          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          onClick={() => setCollapsed((v) => !v)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setCollapsed((v) => !v);
+            }
+          }}
+        >
+          {collapsed ? (
+            <RightOutlined style={{ fontSize: 10 }} />
+          ) : (
+            <DownOutlined style={{ fontSize: 10 }} />
+          )}
+          {t('approvals.progressTitle')}
+        </span>
+      }
+      variant="borderless"
+    >
+      {!collapsed ? (
+      <ApprovalStepsTree
+        levels={levels.map((level) => ({
+          level,
+          status:
+            detail.status === 'approved' || level < detail.currentStepIndex
+              ? ('finish' as const)
+              : level === detail.currentStepIndex && detail.status === 'in_progress'
+                ? ('process' as const)
+                : ('wait' as const),
+          extra:
+            level === detail.currentStepIndex && detail.status === 'in_progress' ? (
+              <Tag color="processing">{t('approvals.currentLevel')}</Tag>
+            ) : undefined,
+          approvers: detail.tasks
+            .filter((task) => task.stepIndex === level)
+            .map((task) => ({
+              key: task.id,
+              label: approverEmails.get(task.approverUserId ?? '') ?? task.approverRole,
+              extra: <StatusTag status={task.status} />,
+            })),
+        }))}
+      />
+      ) : null}
     </Card>
   );
+
 }

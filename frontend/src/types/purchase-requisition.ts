@@ -58,6 +58,7 @@ export type PurchaseRequisitionDetail = {
   baseCurrency: string;
   title: string | null;
   orgUnitId: string | null;
+  requireDelivery?: boolean;
   deliveryLocationId?: string | null;
   neededByDate: string | null;
   expiresAt: string | null;

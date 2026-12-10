@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -165,7 +166,14 @@ export class CreatePurchaseRequisitionDto {
 
   @ApiPropertyOptional({
     description:
-      'Specified delivery warehouse/location (required when a delivery point is specified).',
+      'Flag: this PR requires delivery at specified points. Allocations on the lines carry the per-point quantities; delivery fees are recorded later at quotation time, not as separate PR lines.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requireDelivery?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Legacy single delivery warehouse/location at header level.',
   })
   @IsOptional()
   @IsUUID()

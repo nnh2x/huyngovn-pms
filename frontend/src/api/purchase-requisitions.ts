@@ -26,6 +26,7 @@ export type CreatePurchaseRequisitionBody = {
   orgUnitId: string;
   requestedByUserId?: string;
   quotationCurrencies?: string[];
+  requireDelivery?: boolean;
   deliveryLocationId?: string;
   neededByDate?: string;
   expiresAt?: string;

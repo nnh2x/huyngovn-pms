@@ -29,6 +29,15 @@ export const loginRequest = createAsyncThunk(
   },
 );
 
+export const supplierLoginRequest = createAsyncThunk(
+  "auth/supplierLogin",
+  async (body: LoginBody, { signal }) => {
+    return (
+      await http.post<AuthTokenResult>("/auth/supplier/login", body, { signal })
+    ).data;
+  },
+);
+
 export const registerRequest = createAsyncThunk(
   "auth/register",
   async (body: RegisterBody, { signal }) => {
@@ -43,6 +52,8 @@ export function useAuthApi() {
   return useMemo(
     () => ({
       login: (body: LoginBody) => dispatch(loginRequest(body)).unwrap(),
+      loginSupplier: (body: LoginBody) =>
+        dispatch(supplierLoginRequest(body)).unwrap(),
       register: (body: RegisterBody) =>
         dispatch(registerRequest(body)).unwrap(),
       changePassword: (body: {

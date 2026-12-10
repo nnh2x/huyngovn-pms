@@ -12,6 +12,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Nested mini-table inside an outer table cell (PR delivery points):
+   keep it visually a plain table — no sticky header from the outer
+   table rules, and no hover repaint from either table hiding cells. */
+.pr-delivery-mini-table .ant-table-thead > tr > th {
+  position: static;
+}
+.pr-delivery-mini-table .ant-table {
+  table-layout: fixed;
+  width: 100% !important;
+}
+.pr-delivery-mini-table,
+.pr-delivery-mini-table .ant-table,
+.pr-delivery-mini-table .ant-table-container,
+.pr-delivery-mini-table .ant-table-content {
+  margin: 0 !important;
+  transform: none !important;
+}
+.pr-delivery-mini-table .ant-table-content {
+  overflow: visible !important;
+}
+.pr-delivery-mini-table .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.pr-delivery-mini-table .ant-table-tbody > tr:hover > td,
+.pr-delivery-mini-table .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: transparent !important;
+}
+.pr-delivery-mini-table .ant-table-cell {
+  color: var(--color-ink);
+}
+
 .ant-table-tbody > tr > td {
   font-size: 14px;
 }

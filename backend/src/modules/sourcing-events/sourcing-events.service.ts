@@ -389,9 +389,12 @@ export class SourcingEventsService {
       .addSelect('item.item_code', 'itemCode')
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
-      .andWhere('pr.status = :status', { status: 'approved' });
-    // Delivery-charge lines are quotable: suppliers price the
-    // delivery per point, using the line's delivery_location_id.
+      .andWhere('pr.status = :status', { status: 'approved' })
+      // Delivery-charge lines are not separate sourcing lines: delivery
+      // is flagged on the PR and split per point on the goods lines'
+      // allocations; fees are recorded on those allocations when the
+      // quotation is captured.
+      .andWhere("line.line_type != 'delivery'");
 
     if (purchaseRequisitionId) {
       qb.andWhere('pr.id = :purchaseRequisitionId', { purchaseRequisitionId });

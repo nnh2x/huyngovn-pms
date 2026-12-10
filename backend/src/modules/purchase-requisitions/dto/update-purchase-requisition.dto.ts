@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdatePurchaseRequisitionDto {
   @ApiPropertyOptional({ example: 'VND' })
@@ -35,4 +42,11 @@ export class UpdatePurchaseRequisitionDto {
   @IsString()
   @MaxLength(4000)
   notes?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Flag: delivery at specified points is required.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requireDelivery?: boolean;
 }

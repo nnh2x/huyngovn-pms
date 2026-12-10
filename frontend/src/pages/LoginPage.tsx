@@ -23,7 +23,7 @@ function tenantFromToken(accessToken: string): string | null {
 }
 
 export function LoginPage() {
-  const { login, register } = useAuthApi();
+  const { login, loginSupplier, register } = useAuthApi();
   const { session, setSession } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -55,7 +55,9 @@ export function LoginPage() {
       const res =
         mode === 'register'
           ? await register({ email, password, role, tenantId })
-          : await login({ email, password });
+          : portal === 'supplier'
+            ? await loginSupplier({ email, password })
+            : await login({ email, password });
       if (!res.accessToken) throw new Error('Missing access token');
       const tid = res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
       if (!tid) throw new Error('Tenant required');

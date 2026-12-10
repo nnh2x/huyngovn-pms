@@ -4,6 +4,7 @@ import {
   App as AntApp,
   Button,
   Card,
+  Collapse,
   Descriptions,
   Result,
   Space,
@@ -102,60 +103,119 @@ export function BuyerPurchaseRequisitionDetailPage() {
             return <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>;
           }
           const item = catalog.find((i) => i.id === line.itemMasterId);
-          if (item) return `${item.itemCode} — ${item.name}`;
+          if (item) return `${item.itemCode} \u2014 ${item.name}`;
           if (line.itemMasterId) return `#${line.itemMasterId.slice(0, 8)}`;
-          return '—';
+          return '\u2014';
         },
       },
-      { title: t('pr.col.qty'), dataIndex: 'quantity', render: (v) => v ?? '—' },
+      {
+        title: t('pr.col.qty'),
+        dataIndex: 'quantity',
+        render: (v) => {
+          if (v == null) return '\u2014';
+          const n = Number(v);
+          return Number.isFinite(n) ? String(Math.trunc(n)) : String(v);
+        },
+      },
       {
         title: t('pr.field.deliveryPoint'),
         key: 'deliveryAllocations',
-        width: 240,
+        width: 340,
         render: (_, line) => {
-          if (line.lineType === 'delivery') {
-            if (!line.deliveryLocationId) return '—';
-            // Snapshot saved at PR creation wins over live master data.
-            const snapLabel = [line.deliveryLocationCode, line.deliveryLocationName]
-              .filter(Boolean)
-              .join(' · ');
-            if (snapLabel || line.deliveryAddress) {
-              return `${snapLabel}${line.deliveryAddress ? ` — ${line.deliveryAddress}` : ''}`;
+          const resolveLocation = (
+            locId: string | null | undefined,
+            snapCode?: string | null,
+            snapName?: string | null,
+            snapAddress?: string | null,
+          ) => {
+            const snapLabel = [snapCode, snapName].filter(Boolean).join(' \u00b7 ');
+            if (snapLabel || snapAddress) {
+              return { label: snapLabel, address: snapAddress ?? '' };
             }
-            const loc = deliveryLocations.find((l) => l.id === line.deliveryLocationId);
-            if (!loc) return `${line.deliveryLocationId.slice(0, 8)}…`;
-            const address = [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
-              .filter(Boolean)
-              .join(', ');
-            return `${[loc.code, loc.name].filter(Boolean).join(' · ')}${address ? ` — ${address}` : ''}`;
+            const loc = locId ? deliveryLocations.find((l) => l.id === locId) : undefined;
+            if (!loc) {
+              return { label: locId ? `${locId.slice(0, 8)}\u2026` : '\u2014', address: '' };
+            }
+            return {
+              label: [loc.code, loc.name].filter(Boolean).join(' \u00b7 '),
+              address: [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+                .filter(Boolean)
+                .join(', '),
+            };
+          };
+          const pointCell = (label: string, address: string) => (
+            <span>
+              <Typography.Text strong style={{ fontSize: 12 }}>
+                {label}
+              </Typography.Text>
+              {address ? (
+                <>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    {address}
+                  </Typography.Text>
+                </>
+              ) : null}
+            </span>
+          );
+          if (line.lineType === 'delivery') {
+            if (!line.deliveryLocationId) return '\u2014';
+            const { label, address } = resolveLocation(
+              line.deliveryLocationId,
+              line.deliveryLocationCode,
+              line.deliveryLocationName,
+              line.deliveryAddress,
+            );
+            return pointCell(label, address);
           }
           if (line.deliveryAllocations?.length) {
-            return line.deliveryAllocations
-              .map((a) => {
-                const loc = deliveryLocations.find((l) => l.id === a.deliveryLocationId);
-                const snapLabel = [a.deliveryLocationCode, a.deliveryLocationName]
-                  .filter(Boolean)
-                  .join(' · ');
-                const label = snapLabel || (loc
-                  ? [loc.code, loc.name].filter(Boolean).join(' · ')
-                  : `${a.deliveryLocationId.slice(0, 8)}…`);
-                const fee = Number(a.deliveryFeeAmount ?? 0) > 0
-                  ? ` · ${formatMoney(String(a.deliveryFeeAmount), pr?.currency ?? 'VND', locale)}`
-                  : '';
-                const snapAddress = a.deliveryAddress
-                  ? ` — ${a.deliveryAddress}`
-                  : '';
-                return `${label} × ${a.quantity}${fee}${snapAddress}`;
-              })
-              .join(', ');
+            return (
+              <Table
+                className="pr-delivery-mini-table"
+                size="small"
+                bordered
+                tableLayout="fixed"
+                style={{ width: '100%' }}
+                pagination={false}
+                rowKey="key"
+                columns={[
+                  {
+                    title: t('pr.field.deliveryPoint'),
+                    key: 'point',
+                    width: 200,
+                    render: (_, row) => pointCell(row.label, row.address),
+                  },
+                  {
+                    title: t('pr.col.qty'),
+                    key: 'quantity',
+                    align: 'right',
+                    width: 56,
+                    render: (_, row) => row.quantity,
+                  },
+                ]}
+                dataSource={line.deliveryAllocations.map((a) => {
+                  const { label, address } = resolveLocation(
+                    a.deliveryLocationId,
+                    a.deliveryLocationCode,
+                    a.deliveryLocationName,
+                    a.deliveryAddress,
+                  );
+                  const qty = Number(a.quantity);
+                  return {
+                    key: a.deliveryLocationId,
+                    label,
+                    address,
+                    quantity: Number.isFinite(qty) ? String(qty) : a.quantity,
+                  };
+                })}
+              />
+            );
           }
           if (pr?.deliveryLocationId) {
-            const loc = deliveryLocations.find((l) => l.id === pr.deliveryLocationId);
-            return loc
-              ? [loc.code, loc.name].filter(Boolean).join(' · ')
-              : `${pr.deliveryLocationId.slice(0, 8)}…`;
+            const { label, address } = resolveLocation(pr.deliveryLocationId, null, null, null);
+            return pointCell(label, address);
           }
-          return '—';
+          return '\u2014';
         },
       },
       {
@@ -171,7 +231,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
         render: (v) => formatMoney(String(v), pr?.currency ?? 'VND', locale),
       },
     ],
-    [catalog, t, locale, pr?.currency],
+    [catalog, t, locale, pr?.currency, pr?.deliveryLocationId, deliveryLocations],
   );
 
   async function submit(): Promise<void> {
@@ -271,7 +331,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
                       ? [loc.code, loc.name].filter(Boolean).join(' · ')
                       : `${pr.deliveryLocationId.slice(0, 8)}…`;
                   })()
-                : '—'}
+                : pr.requireDelivery ||
+                    pr.lines.some((l) => l.deliveryAllocations?.length)
+                  ? t('pr.field.deliveryAtSpecifiedPoint')
+                  : '—'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.field.expiresAt')}>
               {formatDate(pr.expiresAt, locale)}
@@ -295,7 +358,13 @@ export function BuyerPurchaseRequisitionDetailPage() {
           </Descriptions>
         </Card>
         {pr.quotationExchangeRates && pr.quotationExchangeRates.length > 0 ? (
-        <Card title={t('pr.detail.quotationRates')} size="small" variant="borderless">
+        <Collapse
+          defaultActiveKey={[]}
+          items={[
+            {
+              key: 'rates',
+              label: t('pr.detail.quotationRates'),
+              children: (
           <Table
             rowKey="currency"
             size="small"
@@ -326,7 +395,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
               },
             ]}
           />
-        </Card>
+              ),
+            },
+          ]}
+        />
         ) : null}
         </>
       }
@@ -344,7 +416,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       }
     >
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
-      <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} />
+      <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} defaultCollapsed />
       <Card title={t('pr.lineItems')} variant="borderless">
         <EnterpriseTable<LineRow>
           rowKey="id"

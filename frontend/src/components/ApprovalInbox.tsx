@@ -28,7 +28,6 @@ import { formatDate, formatMoney } from '../utils/format';
 import { FilterBar } from './layout/FilterBar';
 import { StatusTag } from './layout/StatusTag';
 import { confirmDialog } from './ui/ConfirmDialog';
-import { EmptyState } from './ui/EmptyState';
 import { EnterpriseTable } from './ui/EnterpriseTable';
 import { ErrorState } from './ui/ErrorState';
 import { LoadingSkeleton } from './ui/LoadingSkeleton';
@@ -76,11 +75,12 @@ export function ApprovalInbox({
 }: Props) {
   const {
     listApprovalInbox,
+    listApprovalHistory,
     getApprovalInstance,
     listApprovalInstanceEvents,
     actOnApprovalTask,
   } = useApprovalInstancesApi();
-  const { listEmployeeDirectoryUsers } = useEmployeesApi();
+  const { listEmployeeDirectoryUsers, listEmployeeProfiles } = useEmployeesApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { getPurchaseOrder } = usePurchaseOrdersApi();
   const { message } = AntApp.useApp();
@@ -88,7 +88,10 @@ export function ApprovalInbox({
   const { token } = session;
 
   const [inbox, setInbox] = useState<ApprovalTask[]>([]);
+  const [historyTasks, setHistoryTasks] = useState<ApprovalTask[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [approverEmails, setApproverEmails] = useState<Map<string, string>>(new Map());
+  const [actorLabels, setActorLabels] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -105,12 +108,25 @@ export function ApprovalInbox({
     setLoading(true);
     setError(null);
     try {
-      const [rows, users] = await Promise.all([
+      const [rows, users, profiles] = await Promise.all([
         listApprovalInbox(),
         listEmployeeDirectoryUsers(),
+        listEmployeeProfiles().catch(() => []),
       ]);
       setInbox(rows);
       setApproverEmails(new Map(users.map((user) => [user.id, user.email])));
+      const profileByUserId = new Map(profiles.map((profile) => [profile.userId, profile]));
+      setActorLabels(
+        new Map(
+          users.map((user) => {
+            const profile = profileByUserId.get(user.id);
+            return [
+              user.id,
+              profile?.fullName ? `${profile.fullName} \u00b7 ${user.email}` : user.email,
+            ] as const;
+          }),
+        ),
+      );
       if (rows.length === 0) {
         setSelectedTaskId(null);
         setDetail(null);
@@ -122,18 +138,44 @@ export function ApprovalInbox({
     } finally {
       setLoading(false);
     }
-  }, [token, listApprovalInbox, listEmployeeDirectoryUsers]);
+  }, [token, listApprovalInbox, listEmployeeDirectoryUsers, listEmployeeProfiles]);
 
   useEffect(() => {
     void loadInbox();
   }, [loadInbox]);
+
+  useEffect(() => {
+    if (activeTab !== ApprovalInboxTab.History || historyLoaded || !token) return;
+    let cancelled = false;
+    void listApprovalHistory()
+      .then((rows) => {
+        if (!cancelled) {
+          setHistoryTasks(rows);
+          setHistoryLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, historyLoaded, token, listApprovalHistory]);
 
   const filteredInbox = useMemo(() => {
     let rows = inbox;
     if (activeTab === ApprovalInboxTab.Delegated) {
       rows = rows.filter((item) => item.delegatedToRole);
     } else if (activeTab === ApprovalInboxTab.History) {
-      return [];
+      const q = search.trim().toLowerCase();
+      if (!q) return historyTasks;
+      return historyTasks.filter(
+        (item) =>
+          item.approverRole.toLowerCase().includes(q) ||
+          item.status.toLowerCase().includes(q) ||
+          item.instanceId.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q),
+      );
     }
     const q = search.trim().toLowerCase();
     if (!q) return rows;
@@ -144,7 +186,7 @@ export function ApprovalInbox({
         item.instanceId.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q),
     );
-  }, [inbox, activeTab, search, approverEmails]);
+  }, [inbox, historyTasks, activeTab, search, approverEmails]);
 
   const kpis = useMemo(
     () => [
@@ -165,11 +207,11 @@ export function ApprovalInbox({
       },
       {
         label: t('approvals.kpi.completed'),
-        value: '—',
+        value: historyLoaded ? String(historyTasks.length) : '\u2014',
         hint: t('approvals.kpi.completedHint'),
       },
     ],
-    [inbox, t],
+    [inbox, historyTasks, historyLoaded, t],
   );
 
   async function openTask(task: ApprovalTask): Promise<void> {
@@ -223,6 +265,7 @@ export function ApprovalInbox({
       setDetail(null);
       setDocNumber(null);
       setEvents([]);
+      setHistoryLoaded(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
     } finally {
@@ -358,15 +401,12 @@ export function ApprovalInbox({
               placeholder={t('pr.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              disabled={activeTab === ApprovalInboxTab.History}
               style={{ minWidth: 240, maxWidth: 360 }}
             />
             <Button onClick={() => void loadInbox()}>{t('common.refresh')}</Button>
           </FilterBar>
 
-          {activeTab === ApprovalInboxTab.History ? (
-            <EmptyState title={t('approvals.historyEmpty')} />
-          ) : (
+          {(
             <EnterpriseTable<ApprovalTask>
               rowKey="id"
               loading={loading}
@@ -375,7 +415,11 @@ export function ApprovalInbox({
               rowClassName={(row) =>
                 selectedTaskId === row.id ? 'ant-table-row-selected' : ''
               }
-              emptyText={t('approvals.empty')}
+              emptyText={
+                activeTab === ApprovalInboxTab.History
+                  ? t('approvals.historyEmpty')
+                  : t('approvals.empty')
+              }
               pagination={false}
             />
           )}
@@ -442,8 +486,13 @@ export function ApprovalInbox({
                     key: ev.id,
                     children: (
                       <>
-                        <Typography.Text strong>{ev.actionType}</Typography.Text>
-                        {ev.comment ? ` — ${ev.comment}` : ''}
+                        <Typography.Text strong>
+                          {actorLabels.get(ev.actorUserId) ??
+                            approverEmails.get(ev.actorUserId) ??
+                            `${ev.actorUserId.slice(0, 8)}\u2026`}
+                        </Typography.Text>
+                        <Typography.Text>{` \u2014 ${ev.actionType}`}</Typography.Text>
+                        {ev.comment ? ` \u2014 ${ev.comment}` : ''}
                         <br />
                         <Typography.Text type="secondary">
                           {formatDate(ev.createdAt, locale, true)}

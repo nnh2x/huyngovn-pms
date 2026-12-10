@@ -8,6 +8,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
+import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import {
   SourcingEventSupplierInvitation,
   type SourcingSupplierInvitationStatus,
@@ -67,8 +68,9 @@ export class SourcingEventInvitationsService {
     user: RequestUser,
   ) {
     const tenantId = this.requireBuyerTenant(user);
-    const linkIds = [...new Set(dto.buyerSupplierRelationshipIds)];
-    if (linkIds.length !== dto.buyerSupplierRelationshipIds.length) {
+    const rawLinkIds = dto.buyerSupplierRelationshipIds ?? [];
+    const linkIds = [...new Set(rawLinkIds)];
+    if (linkIds.length !== rawLinkIds.length) {
       throw new BadRequestException('Duplicate buyer supplier relationship');
     }
 
@@ -90,9 +92,15 @@ export class SourcingEventInvitationsService {
       return existingBatch;
     }
 
-    const links = await this.links.find({
-      where: { id: In(linkIds), buyerTenantId: tenantId },
-    });
+    if (linkIds.length === 0 && !dto.supplierProfileIds?.length) {
+      throw new BadRequestException('Select at least one supplier to invite');
+    }
+
+    const links = linkIds.length
+      ? await this.links.find({
+          where: { id: In(linkIds), buyerTenantId: tenantId },
+        })
+      : [];
     if (links.length !== linkIds.length) {
       throw new BadRequestException('Buyer supplier relationship not found');
     }
@@ -104,21 +112,79 @@ export class SourcingEventInvitationsService {
       }
     }
 
-    const already = await this.invitations.find({
-      where: {
-        tenantId,
-        sourcingEventId,
-        buyerSupplierRelationshipId: In(linkIds),
-      },
-    });
-    if (already.length > 0) {
-      throw new ConflictException('Supplier already invited to this event');
+    // Approved directory suppliers without a link yet: resolve their
+    // profiles here; the link is created (active) in the transaction.
+    const profileIds = [...new Set(dto.supplierProfileIds ?? [])];
+    const profiles = profileIds.length
+      ? await this.dataSource.getRepository(SupplierProfile).find({
+          where: { id: In(profileIds) },
+          relations: { categoryRows: true },
+        })
+      : [];
+    if (profiles.length !== profileIds.length) {
+      throw new BadRequestException('Approved supplier profile not found');
+    }
+    for (const profile of profiles) {
+      if (profile.status !== 'approved') {
+        throw new BadRequestException(
+          'Supplier profile must be approved before inviting',
+        );
+      }
+      if (!profile.tenantId) {
+        throw new BadRequestException(
+          'Supplier has no account yet; approve its directory entry first',
+        );
+      }
     }
 
     const created = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(SourcingEventSupplierInvitation);
+      const linkRepo = manager.getRepository(BuyerSupplierRelationship);
+      const allLinks = [...links];
+      for (const profile of profiles) {
+        let link = allLinks.find(
+          (row) => row.supplierTenantId === profile.tenantId,
+        );
+        if (!link) {
+          if (profile.buyerTenantId !== tenantId) {
+            throw new BadRequestException(
+              'Approved supplier profile not found for this buyer',
+            );
+          }
+          link = await linkRepo.save(
+            linkRepo.create({
+              buyerTenantId: tenantId,
+              supplierTenantId: profile.tenantId!,
+              supplierProfileId: profile.id,
+              status: 'active',
+              categories: (profile.categoryRows ?? []).map(
+                (row) => row.categoryId,
+              ),
+            }),
+          );
+          allLinks.push(link);
+        } else if (link.status !== 'active') {
+          throw new BadRequestException(
+            'Supplier relationship must be active to invite',
+          );
+        }
+      }
+
+      const already = await manager
+        .getRepository(SourcingEventSupplierInvitation)
+        .find({
+          where: {
+            tenantId,
+            sourcingEventId,
+            buyerSupplierRelationshipId: In(allLinks.map((l) => l.id)),
+          },
+        });
+      if (already.length > 0) {
+        throw new ConflictException('Supplier already invited to this event');
+      }
+
       const rows: SourcingEventSupplierInvitation[] = [];
-      for (const link of links) {
+      for (const link of allLinks) {
         const row = await repo.save(
           repo.create({
             tenantId,

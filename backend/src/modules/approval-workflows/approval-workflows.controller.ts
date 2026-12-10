@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -13,6 +14,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { ApprovalWorkflowsService } from './approval-workflows.service';
 import { CreateApprovalWorkflowDto } from './dto/create-approval-workflow.dto';
 import { MatchApprovalWorkflowDto } from './dto/match-approval-workflow.dto';
+import { UpdateApprovalWorkflowDto } from './dto/update-approval-workflow.dto';
 
 @ApiTags('approval-workflows')
 @ApiBearerAuth()
@@ -42,6 +44,16 @@ export class ApprovalWorkflowsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.match(dto, user);
+  }
+
+  @Patch(':id')
+  @Roles('buyer', 'platform_admin')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateApprovalWorkflowDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.update(id, dto, user);
   }
 
   @Get(':id')

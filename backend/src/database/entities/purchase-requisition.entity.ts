@@ -143,6 +143,15 @@ export class PurchaseRequisition {
   deliveryLocationId!: string | null;
 
   @Column({
+    comment:
+      'Cờ yêu cầu giao hàng tại điểm chỉ định: true khi PR yêu cầu giao theo từng điểm giao trên các dòng (phân bổ nằm trên dòng hàng; phí giao ghi nhận ở giai đoạn báo giá theo phân bổ, không tạo dòng phí riêng trên PR).',
+    name: 'require_delivery',
+    type: 'boolean',
+    default: false,
+  })
+  requireDelivery!: boolean;
+
+  @Column({
     comment: 'Ngày bên yêu cầu cần nhận hàng hoặc hoàn tất dịch vụ.',
     name: 'needed_by_date',
     type: 'date',

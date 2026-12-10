@@ -12,6 +12,7 @@ import {
   useBuyerSuppliersApi,
   type BuyerSupplierLink,
 } from '../../api/buyer-suppliers';
+import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { SourcingEventInvitation } from '../../types/sourcing';
@@ -31,10 +32,16 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } =
     useSourcingInvitationsApi();
   const { listBuyerSuppliers } = useBuyerSuppliersApi();
+  const { listBuyerSupplierDirectory } = useBuyerSupplierDirectoryApi();
   const { message } = AntApp.useApp();
   const { t, locale } = useI18n();
 
   const [links, setLinks] = useState<BuyerSupplierLink[]>([]);
+  // Invite candidates: active links plus approved directory suppliers
+  // without a link yet (keyed "link:<id>" / "profile:<id>").
+  const [candidates, setCandidates] = useState<
+    { key: string; linkId?: string; profileId?: string; name: string; taxId?: string }[]
+  >([]);
   const [invites, setInvites] = useState<SourcingEventInvitation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -43,20 +50,62 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [supplierLinks, eventInvites] = await Promise.all([
+      const [supplierLinks, eventInvites, directory] = await Promise.all([
         listBuyerSuppliers(),
         listSourcingEventInvitations(eventId),
+        listBuyerSupplierDirectory().catch(() => []),
       ]);
-      setLinks(supplierLinks.filter((l) => l.status === 'active'));
+      const activeLinks = supplierLinks.filter((l) => l.status === 'active');
+      setLinks(activeLinks);
       setInvites(eventInvites);
-      const already = new Set(
+      const linkedProfileIds = new Set(
+        activeLinks.map((l) => l.supplierProfileId).filter(Boolean),
+      );
+      const allCandidates: {
+        key: string;
+        linkId?: string;
+        profileId?: string;
+        name: string;
+        taxId?: string;
+      }[] = [
+        ...activeLinks.map((link) => ({
+          key: `link:${link.id}`,
+          linkId: link.id,
+          profileId: link.supplierProfileId,
+          name: formatSupplierName(link, link.supplierTenantId),
+          taxId: link.taxId,
+        })),
+        ...directory
+          .filter(
+            (entry) =>
+              entry.status === 'approved' && !linkedProfileIds.has(entry.id),
+          )
+          .map((entry) => ({
+            key: `profile:${entry.id}`,
+            profileId: entry.id,
+            name: entry.legalName,
+            taxId: entry.taxId,
+          })),
+      ];
+      setCandidates(allCandidates);
+      const linkById = new Map(activeLinks.map((l) => [l.id, l]));
+      const invitedLinkIds = new Set(
         eventInvites.map((i) => i.buyerSupplierRelationshipId),
+      );
+      const invitedProfileIds = new Set(
+        eventInvites
+          .map((i) => linkById.get(i.buyerSupplierRelationshipId)?.supplierProfileId)
+          .filter(Boolean) as string[],
       );
       setSelected(
         new Set(
-          supplierLinks
-            .filter((l) => l.status === 'active' && !already.has(l.id))
-            .map((l) => l.id),
+          allCandidates
+            .filter(
+              (c) =>
+                !(c.linkId && invitedLinkIds.has(c.linkId)) &&
+                !(c.profileId && invitedProfileIds.has(c.profileId)),
+            )
+            .map((c) => c.key),
         ),
       );
     } catch (err) {
@@ -64,7 +113,7 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [token, eventId, onError, listBuyerSuppliers, listSourcingEventInvitations]);
+  }, [token, eventId, onError, listBuyerSuppliers, listBuyerSupplierDirectory, listSourcingEventInvitations]);
 
   useEffect(() => {
     void load();
@@ -86,14 +135,19 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   }
 
   async function sendInvites(): Promise<void> {
-    const ids = [...selected];
-    if (ids.length === 0) {
-      onError('Select at least one supplier link.');
+    const linkIds = [...selected]
+      .filter((k) => k.startsWith('link:'))
+      .map((k) => k.slice(5));
+    const profileIds = [...selected]
+      .filter((k) => k.startsWith('profile:'))
+      .map((k) => k.slice(8));
+    if (linkIds.length + profileIds.length === 0) {
+      onError('Select at least one supplier.');
       return;
     }
     setBusy(true);
     try {
-      await inviteSuppliersToSourcingEvent(eventId, ids);
+      await inviteSuppliersToSourcingEvent(eventId, linkIds, profileIds);
       message.success(t('common.saved'));
       await load();
     } catch (err) {
@@ -137,7 +191,20 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
   const invitedLinkIds = new Set(
     invites.map((i) => i.buyerSupplierRelationshipId),
   );
-  const pendingLinks = links.filter((l) => !invitedLinkIds.has(l.id));
+  const invitedProfileIds = new Set(
+    invites
+      .map(
+        (i) =>
+          links.find((l) => l.id === i.buyerSupplierRelationshipId)
+            ?.supplierProfileId,
+      )
+      .filter(Boolean) as string[],
+  );
+  const pendingLinks = candidates.filter(
+    (c) =>
+      !(c.linkId && invitedLinkIds.has(c.linkId)) &&
+      !(c.profileId && invitedProfileIds.has(c.profileId)),
+  );
 
   return (
     <Card variant="borderless">
@@ -161,18 +228,18 @@ export function SourcingSuppliersPanel({ token, eventId, onError }: Props) {
       </Typography.Title>
       {pendingLinks.length === 0 ? (
         <Typography.Text type="secondary">
-          All active supplier links already invited.
+          All approved suppliers already invited.
         </Typography.Text>
       ) : (
         <>
           <Flex vertical gap="small">
             {pendingLinks.map((link) => (
               <Checkbox
-                key={link.id}
-                checked={selected.has(link.id)}
-                onChange={() => toggle(link.id)}
+                key={link.key}
+                checked={selected.has(link.key)}
+                onChange={() => toggle(link.key)}
               >
-                {formatSupplierName(link, link.supplierTenantId)}
+                {link.name}
                 {link.taxId ? (
                   <Typography.Text type="secondary"> · {link.taxId}</Typography.Text>
                 ) : null}

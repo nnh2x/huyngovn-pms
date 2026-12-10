@@ -17,7 +17,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
 import { useFiscalApi, type FiscalPeriod } from '../../api/fiscal';
@@ -33,6 +33,7 @@ import { useBudgetReportsApi, type BudgetReportRow } from '../../api/budget-repo
 import { useApprovalWorkflowsApi, type ApprovalWorkflowDetail } from '../../api/approval-workflows';
 import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { ApprovalStepsTree } from '../../components/approval/ApprovalStepsTree';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -41,8 +42,6 @@ import { formatMoney } from '../../utils/format';
 
 type LineDraft = {
   lineNumber: number;
-  /** For derived delivery-fee lines: which allocation (in `lines`) owns the fee. */
-  feeSource?: { lineIndex: number; allocIndex: number };
   lineType: 'goods' | 'service' | 'delivery';
   deliveryLocationId?: string;
   allocations: { deliveryLocationId: string; quantity: string; deliveryFee: string }[];
@@ -127,6 +126,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const [requireDeliveryPoint, setRequireDeliveryPoint] = useState(false);
   const [approvalPreview, setApprovalPreview] = useState<ApprovalWorkflowDetail | null>(null);
   const [approvalPreviewLoading, setApprovalPreviewLoading] = useState(false);
+  const [approvalPreviewCollapsed, setApprovalPreviewCollapsed] = useState(false);
   const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
   const [budgetRows, setBudgetRows] = useState<BudgetReportRow[]>([]);
   const [expiresAt, setExpiresAt] = useState('');
@@ -478,49 +478,17 @@ export function BuyerCreatePurchaseRequisitionPage() {
     );
   }
 
-  // One delivery-charge line per allocation (item x delivery point):
-  // derived from the goods lines' allocations, always listed last in
-  // the table, with the fee entered on the allocation itself. The fee
-  // line inherits the source goods line's budget account.
-  const deliveryFeeLines = useMemo<LineDraft[]>(() => {
-    if (!requireDeliveryPoint || requisitionType !== 'goods') return [];
-    const result: LineDraft[] = [];
-    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-      const l = lines[lineIndex]!;
-      if (l.lineType === 'delivery') continue;
-      for (let allocIndex = 0; allocIndex < l.allocations.length; allocIndex++) {
-        const a = l.allocations[allocIndex]!;
-        // A fee line is generated only once its delivery point is picked.
-        if (!a.deliveryLocationId) continue;
-        const loc = deliveryLocations.find((row) => row.id === a.deliveryLocationId);
-        const locLabel = loc
-          ? [loc.code, loc.name].filter(Boolean).join(' \u00b7 ')
-          : '\u2014';
-        result.push({
-          lineNumber: 0,
-          feeSource: { lineIndex, allocIndex },
-          lineType: 'delivery',
-          deliveryLocationId: a.deliveryLocationId,
-          allocations: [],
-          budgetAccountId: l.budgetAccountId,
-          itemMasterId: '',
-          quantity: '1',
-          unitPrice: a.deliveryFee || '',
-          amount: computeLineAmount('1', a.deliveryFee || ''),
-          description: `${t('pr.field.deliveryFeeAtPoint')} ${locLabel}`,
-          neededByDate: l.neededByDate,
-        });
-      }
-    }
-    return result;
-  }, [lines, requireDeliveryPoint, requisitionType, deliveryLocations, t]);
-
+  // Delivery is handled on the item lines themselves: the header
+  // checkbox flags the PR as requiring delivery at specified points
+  // and each line carries its per-point allocations. No separate
+  // delivery-fee lines are generated — fees are recorded later, at
+  // quotation time, on those allocations.
   const displayLines = useMemo(
     () =>
-      [...lines.filter((l) => l.lineType !== 'delivery'), ...deliveryFeeLines].map(
-        (l, i) => ({ ...l, lineNumber: i + 1 }),
-      ),
-    [lines, deliveryFeeLines],
+      lines
+        .filter((l) => l.lineType !== 'delivery')
+        .map((l, i) => ({ ...l, lineNumber: i + 1 })),
+    [lines],
   );
 
   // Approval-flow preview: once a department is picked, resolve the
@@ -653,6 +621,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         orgUnitId,
         requestedByUserId: requesterId || undefined,
         quotationCurrencies,
+        requireDelivery: requireDeliveryPoint && requisitionType === 'goods',
         neededByDate: lines.map((line) => line.neededByDate).filter(Boolean).sort()[0],
         expiresAt: expiresAt || undefined,
         title: title.trim() || undefined,
@@ -706,11 +675,6 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const linesTotalAmount = useMemo(
     () => displayLines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
     [displayLines],
-  );
-  const deliveryTotal = useMemo(
-    () =>
-      deliveryFeeLines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
-    [deliveryFeeLines],
   );
 
   const itemSummary = useMemo(() => {
@@ -908,17 +872,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
               return Number.isFinite(parsed) ? parsed : 0;
             }}
             value={Number(line.unitPrice) || undefined}
-            onChange={(value) => {
-              if (line.lineType === 'delivery' && line.feeSource) {
-                // The fee is entered on its own generated line; write it
-                // back to the owning allocation (item x delivery point).
-                updateAllocation(line.feeSource.lineIndex, line.feeSource.allocIndex, {
-                  deliveryFee: value?.toString() ?? '',
-                });
-                return;
-              }
-              setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: value?.toString() ?? '', amount: computeLineAmount(row.quantity, value?.toString() ?? '') } : row));
-            }}
+            onChange={(value) => setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: value?.toString() ?? '', amount: computeLineAmount(row.quantity, value?.toString() ?? '') } : row))}
             aria-label={`${t('sourcingDetail.col.unitPrice')} #${line.lineNumber}`}
             style={{ width: '100%' }}
           />
@@ -1157,55 +1111,77 @@ export function BuyerCreatePurchaseRequisitionPage() {
               }}
             >
               <Flex justify="space-between" align="center" gap="small" wrap="wrap">
-                <Typography.Text strong>{t('approvals.previewTitle')}</Typography.Text>
-                {approvalPreviewLoading ? (
-                  <Typography.Text type="secondary">{t('common.loading')}</Typography.Text>
-                ) : null}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => setApprovalPreviewCollapsed((v) => !v)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setApprovalPreviewCollapsed((v) => !v);
+                    }
+                  }}
+                >
+                  {approvalPreviewCollapsed ? (
+                    <RightOutlined style={{ fontSize: 10 }} />
+                  ) : (
+                    <DownOutlined style={{ fontSize: 10 }} />
+                  )}
+                  <Typography.Text strong>{t('approvals.previewTitle')}</Typography.Text>
+                </span>
+                <Space size="small">
+                  {approvalPreviewLoading ? (
+                    <Typography.Text type="secondary">{t('common.loading')}</Typography.Text>
+                  ) : null}
+                  <Link to="/buyer/master/approvals">{t('workflows.editTitle')}</Link>
+                </Space>
               </Flex>
-              {approvalPreview ? (
+              {!approvalPreviewCollapsed && approvalPreview ? (
                 <>
                   <Flex gap="small" align="center" wrap="wrap" style={{ marginTop: 8 }}>
                     <Typography.Text strong>{approvalPreview.name}</Typography.Text>
-                    <Tag>v{approvalPreview.version}</Tag>
                     {approvalPreview.minAmount || approvalPreview.maxAmount ? (
                       <Typography.Text type="secondary">
-                        {approvalPreview.minAmount
+                        {/* {approvalPreview.minAmount
                           ? `${t('workflows.minAmount')}: ${formatMoney(approvalPreview.minAmount, baseCurrency, locale)}`
-                          : ''}
-                        {approvalPreview.minAmount && approvalPreview.maxAmount ? ' · ' : ''}
-                        {approvalPreview.maxAmount
+                          : ''} */}
+                        {/* {approvalPreview.minAmount && approvalPreview.maxAmount ? ' · ' : ''} */}
+                        {/* {approvalPreview.maxAmount
                           ? `${t('workflows.maxAmount')}: ${formatMoney(approvalPreview.maxAmount, baseCurrency, locale)}`
-                          : ''}
+                          : ''} */}
                       </Typography.Text>
                     ) : null}
                   </Flex>
-                  <Flex vertical gap={4} style={{ marginTop: 8 }}>
-                    {[...approvalPreview.steps]
-                      .sort((a, b) => a.stepIndex - b.stepIndex)
-                      .map((step, i) => {
-                        const approver = step.approverUserId
-                          ? profiles.find((row) => row.userId === step.approverUserId)
-                          : undefined;
-                        return (
-                          <Flex key={`${step.stepIndex}-${i}`} gap="small" align="center">
-                            <Tag color="processing">
-                              {t('workflows.level')} {step.stepIndex}
-                            </Tag>
-                            <Typography.Text>
-                              {approver
-                                ? `${approver.fullName} \u00b7 ${approver.email}`
-                                : step.approverRole}
-                            </Typography.Text>
-                          </Flex>
-                        );
-                      })}
-                  </Flex>
+                  <div style={{ marginTop: 8 }}>
+                    <ApprovalStepsTree
+                      levels={[...new Set(approvalPreview.steps.map((step) => step.stepIndex))]
+                        .sort((a, b) => a - b)
+                        .map((stepIndex) => ({
+                          level: stepIndex,
+                          approvers: approvalPreview.steps
+                            .filter((step) => step.stepIndex === stepIndex)
+                            .map((step, i) => {
+                              const approver = step.approverUserId
+                                ? profiles.find((row) => row.userId === step.approverUserId)
+                                : undefined;
+                              return {
+                                key: `${stepIndex}-${step.approverUserId ?? step.approverRole}-${i}`,
+                                label: approver
+                                  ? approver.fullName
+                                  : step.approverRole,
+                                sublabel: approver ? approver.email : null,
+                              };
+                            }),
+                        }))}
+                    />
+                  </div>
                 </>
-              ) : approvalPreviewLoading ? null : (
+              ) : !approvalPreviewCollapsed && !approvalPreviewLoading ? (
                 <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
                   {t('workflows.noMatch')}
                 </Typography.Text>
-              )}
+              ) : null}
             </div>
           ) : null}
           {quotationCurrencies.length > 0 ? (
@@ -1299,11 +1275,6 @@ export function BuyerCreatePurchaseRequisitionPage() {
               </Table.Summary.Row>
             )}
           />
-          {deliveryTotal > 0 ? (
-            <Typography.Text strong style={{ display: 'block', marginTop: 12 }}>
-              {t('pr.linesSummary.delivery')}: {formatMoney(deliveryTotal.toFixed(2), currency, locale)}
-            </Typography.Text>
-          ) : null}
           {itemSummary.length > 0 ? (
             <div style={{ marginTop: 16 }}>
               <Typography.Text strong>{t('pr.linesSummary')}</Typography.Text>

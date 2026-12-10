@@ -30,6 +30,12 @@ export class AuthController {
   }
 
   @Public()
+  @Post('supplier/login')
+  loginSupplier(@Body() dto: LoginDto) {
+    return this.auth.loginSupplier(dto);
+  }
+
+  @Public()
   @Post('refresh')
   refresh(@Body() dto: RefreshDto) {
     return this.auth.refresh(dto.refreshToken);

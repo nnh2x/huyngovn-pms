@@ -213,12 +213,16 @@ export class PurchaseRequisitionsService {
 
     if (
       dto.requisitionType !== 'goods' &&
-      dto.lines.some((l) => l.deliveryAllocations?.length)
+      (dto.requireDelivery ||
+        dto.lines.some((l) => l.deliveryAllocations?.length))
     ) {
       throw new BadRequestException(
         'Delivery allocations apply only to goods requisitions',
       );
     }
+    const requireDelivery =
+      dto.requireDelivery ??
+      dto.lines.some((l) => l.deliveryAllocations?.length);
 
     await this.assertLineBudgetAccounts(
       dto.lines,
@@ -288,6 +292,7 @@ export class PurchaseRequisitionsService {
         title: dto.title?.trim() ?? null,
         orgUnitId: dto.orgUnitId ?? null,
         deliveryLocationId: dto.deliveryLocationId ?? null,
+        requireDelivery,
         neededByDate: dto.neededByDate ?? null,
         expiresAt: dto.expiresAt ?? null,
         notes: dto.notes?.trim() ?? null,
@@ -554,6 +559,8 @@ export class PurchaseRequisitionsService {
       await this.assertOrgUnit(dto.orgUnitId, tenantId);
     }
     if (dto.title !== undefined) pr.title = dto.title?.trim() ?? null;
+    if (dto.requireDelivery !== undefined)
+      pr.requireDelivery = dto.requireDelivery;
     if (dto.orgUnitId !== undefined) pr.orgUnitId = dto.orgUnitId;
     if (dto.neededByDate !== undefined) pr.neededByDate = dto.neededByDate;
     if (dto.expiresAt !== undefined) pr.expiresAt = dto.expiresAt;

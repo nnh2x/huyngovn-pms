@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
-  ArrayMinSize,
   IsArray,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -12,10 +12,21 @@ export class InviteSourcingSuppliersDto {
     type: [String],
     description: 'Active buyer–supplier link IDs',
   })
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
   @IsUUID('4', { each: true })
-  buyerSupplierRelationshipIds!: string[];
+  buyerSupplierRelationshipIds?: string[];
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Approved supplier directory profile IDs to invite (a buyer–supplier link is created on the fly when none exists yet).',
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  supplierProfileIds?: string[];
 
   @ApiProperty()
   @IsString()

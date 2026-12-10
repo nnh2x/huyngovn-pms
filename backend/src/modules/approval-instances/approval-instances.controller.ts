@@ -43,6 +43,12 @@ export class ApprovalInstancesController {
     return this.service.inbox(user);
   }
 
+  @Get('tasks/history')
+  @Roles('buyer', 'platform_admin')
+  history(@CurrentUser() user: RequestUser) {
+    return this.service.history(user);
+  }
+
   @Post('tasks/:taskId/approve')
   @Roles('buyer', 'platform_admin')
   approveTask(

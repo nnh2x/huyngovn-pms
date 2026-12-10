@@ -72,7 +72,7 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthTokens> {
+  private async authenticate(dto: LoginDto) {
     const user = await this.users.findOne({
       where: { email: dto.email.toLowerCase() },
     });
@@ -85,6 +85,20 @@ export class AuthService {
     if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
     if (user.accountStatus === 'inactive') {
       throw new ForbiddenException('Account is inactive');
+    }
+    return user;
+  }
+
+  async login(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.authenticate(dto);
+    return this.issueTokens(user);
+  }
+
+  /** Supplier-portal login: same credentials, supplier accounts only. */
+  async loginSupplier(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.authenticate(dto);
+    if (user.role !== 'supplier') {
+      throw new UnauthorizedException('Supplier account required');
     }
     return this.issueTokens(user);
   }

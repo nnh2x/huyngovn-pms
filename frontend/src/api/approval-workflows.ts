@@ -37,6 +37,16 @@ type CreateApprovalWorkflowBody = {
   maxAmount?: string;
 };
 
+type UpdateApprovalWorkflowBody = {
+  documentType?: ApprovalDocumentType;
+  name?: string;
+  orgUnitId?: string | null;
+  costCenterId?: string | null;
+  minAmount?: string | null;
+  maxAmount?: string | null;
+  steps?: { stepIndex: number; approverRole: string; approverUserId?: string }[];
+};
+
 type MatchApprovalWorkflowBody = {
   documentType: ApprovalDocumentType;
   amount: string;
@@ -77,6 +87,20 @@ const approvalWorkflowsApi = baseApi.injectEndpoints({
         method: 'POST',
       }),
       invalidatesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+    }),
+    updateApprovalWorkflow: build.mutation<
+      ApprovalWorkflowDetail,
+      { id: string; body: UpdateApprovalWorkflowBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/approval-workflows/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'ApprovalWorkflow', id: 'LIST' },
+        { type: 'ApprovalWorkflow', id },
+      ],
     }),
     matchApprovalWorkflow: build.mutation<
       ApprovalWorkflowDetail | null,
@@ -125,6 +149,12 @@ export function useApprovalWorkflowsApi() {
         settle(
           dispatch(
             approvalWorkflowsApi.endpoints.newVersionApprovalWorkflow.initiate(id),
+          ),
+        ),
+      updateApprovalWorkflow: (id: string, body: UpdateApprovalWorkflowBody) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.updateApprovalWorkflow.initiate({ id, body }),
           ),
         ),
       matchApprovalWorkflow: (body: MatchApprovalWorkflowBody) =>
