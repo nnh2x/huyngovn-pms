@@ -192,6 +192,35 @@ export function BuyerCreateRfqPage({
       },
       { title: '#', dataIndex: 'lineNumber', width: 56 },
       {
+        title: t('rfq.col.item'),
+        key: 'item',
+        width: 320,
+        render: (_, line) =>
+          line.itemCode ? (
+            <span>
+              <strong>{line.itemCode}</strong>
+              {line.itemName ? ` · ${line.itemName}` : ''}
+            </span>
+          ) : (
+            (line.description ?? '—')
+          ),
+      },
+      {
+        title: t('rfq.col.qty'),
+        dataIndex: 'quantity',
+        align: 'right',
+        width: 100,
+        render: (v: string | null) => v ?? '—',
+      },
+      {
+        title: t('rfq.col.unitPrice'),
+        dataIndex: 'unitPrice',
+        align: 'right',
+        width: 140,
+        render: (v: string | null) =>
+          v ? formatMoney(v, 'VND', locale) : '—',
+      },
+      {
         title: t('rfq.col.lineAmount'),
         dataIndex: 'lineAmount',
         align: 'right',
@@ -295,11 +324,23 @@ export function BuyerCreateRfqPage({
                     setLines([]);
                   }
                 }}
-                options={approvedPrs.map((pr) => ({
-                  value: pr.id,
-                  label: pr.documentNumber,
-                  description: `${formatMoney(pr.totalAmount, 'VND', locale)} · ${formatDate(pr.updatedAt, locale)}`,
-                }))}
+                options={approvedPrs.map((pr) => {
+                  const firstItem = pr.items?.[0];
+                  const itemSummary = firstItem
+                    ? `${firstItem.itemCode} ${firstItem.name}${pr.items && pr.items.length > 1 ? ` +${pr.items.length - 1}` : ''}`
+                    : null;
+                  return {
+                    value: pr.id,
+                    label: pr.documentNumber,
+                    description: [
+                      itemSummary,
+                      formatMoney(pr.totalAmount, 'VND', locale),
+                      formatDate(pr.updatedAt, locale),
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  };
+                })}
               />
             </Form.Item>
             <Button

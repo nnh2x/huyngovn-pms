@@ -10,6 +10,8 @@ export type PurchaseRequisitionListItem = {
   updatedAt: string;
   totalAmount: string;
   budgetStatus: PrListBudgetStatus;
+  /** Distinct catalog items on the PR lines (code + name), in line order. */
+  items?: { itemCode: string; name: string }[];
 };
 
 export type Paginated<T> = {

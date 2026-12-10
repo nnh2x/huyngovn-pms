@@ -84,6 +84,8 @@ export type PurchaseRequisitionListItem = {
   updatedAt: Date;
   totalAmount: string;
   budgetStatus: PrListBudgetStatus;
+  /** Distinct catalog items on the PR lines, in line order (code + name). */
+  items: { itemCode: string; name: string }[];
 };
 
 @Injectable()
@@ -257,6 +259,42 @@ export class PurchaseRequisitionsService {
       .groupBy('res.purchaseRequisitionId')
       .getRawMany<{ prId: string; activeCount: string; totalCount: string }>();
 
+    const itemRows = await this.lines
+      .createQueryBuilder('line')
+      .innerJoin(
+        ItemMaster,
+        'item',
+        'item.id = line.itemMasterId AND item.tenantId = :tenantId',
+        { tenantId },
+      )
+      .select('line.purchaseRequisitionId', 'prId')
+      .addSelect('line.itemMasterId', 'itemMasterId')
+      .addSelect('item.itemCode', 'itemCode')
+      .addSelect('item.name', 'itemName')
+      .where('line.purchaseRequisitionId IN (:...ids)', { ids })
+      .orderBy('line.lineNumber', 'ASC')
+      .getRawMany<{
+        prId: string;
+        itemMasterId: string;
+        itemCode: string;
+        itemName: string;
+      }>();
+
+    const itemsByPr = new Map<string, { itemCode: string; name: string }[]>();
+    const seenItemByPr = new Map<string, Set<string>>();
+    for (const row of itemRows) {
+      let seen = seenItemByPr.get(row.prId);
+      if (!seen) {
+        seen = new Set();
+        seenItemByPr.set(row.prId, seen);
+      }
+      if (seen.has(row.itemMasterId)) continue;
+      seen.add(row.itemMasterId);
+      const items = itemsByPr.get(row.prId) ?? [];
+      items.push({ itemCode: row.itemCode, name: row.itemName });
+      itemsByPr.set(row.prId, items);
+    }
+
     const totalByPr = new Map(
       lineTotals.map((row) => [row.prId, asMoney(row.totalAmount ?? '0')]),
     );
@@ -286,6 +324,7 @@ export class PurchaseRequisitionsService {
           stats.active,
           stats.total,
         ),
+        items: itemsByPr.get(pr.id) ?? [],
       };
     });
 

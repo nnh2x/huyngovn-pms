@@ -14,6 +14,9 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       colorInfo: palette.colorPrimary,
       colorText: palette.colorText,
       colorTextSecondary: palette.colorTextSecondary,
+      // Darker than antd defaults (which fall below WCAG AA on light surfaces)
+      colorTextDescription: dark ? '#9FB0C3' : '#5B6B82',
+      colorTextPlaceholder: dark ? '#93A5BB' : '#5B6B82',
       colorBgLayout: palette.colorBgLayout,
       colorBgContainer: palette.colorBgContainer,
       colorBorder: palette.colorBorder,
@@ -21,7 +24,7 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       borderRadius: 8,
       borderRadiusSM: 6,
       borderRadiusLG: 8,
-      fontFamily: "Inter, 'IBM Plex Sans', system-ui, sans-serif",
+      fontFamily: "'IBM Plex Sans', Inter, system-ui, sans-serif",
       fontSize: 14,
       controlHeight: 36,
       lineHeight: 1.5,
@@ -32,7 +35,7 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       Layout: {
         siderBg: palette.sidebarBg,
         headerBg: palette.colorBgContainer,
-        headerHeight: 64,
+        headerHeight: 56,
         triggerBg: palette.sidebarNavActive,
         bodyBg: palette.colorBgLayout,
       },

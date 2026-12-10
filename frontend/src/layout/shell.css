@@ -44,9 +44,9 @@
 }
 
 .app-brand__workspace {
-  font-size: 0.58rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--sidebar-text-muted);
 }
 
@@ -149,6 +149,12 @@
   position: sticky;
   top: 0;
   align-self: flex-start;
+  /* Subtle navy depth: primary-tinted at the top, sidebar navy below. */
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary) 16%, var(--sidebar-bg)) 0%,
+    var(--sidebar-bg) 55%
+  );
 }
 
 .app-shell-root.is-resizing,
@@ -336,6 +342,14 @@
 
 .app-shell-menu:hover {
   scrollbar-color: color-mix(in srgb, var(--color-on-primary) 45%, transparent) transparent;
+}
+
+.app-shell-menu .ant-menu-item-group-title {
+  padding-top: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .app-shell-main::-webkit-scrollbar,

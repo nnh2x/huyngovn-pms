@@ -73,6 +73,11 @@ export type EligiblePrLine = {
   purchaseRequisitionId: string;
   purchaseRequisitionLineId: string;
   lineNumber: number;
+  itemCode?: string | null;
+  itemName?: string | null;
+  description?: string | null;
+  quantity?: string | null;
+  unitPrice?: string | null;
   lineAmount: string;
   sourcedAmount: string;
   remainingAmount: string;

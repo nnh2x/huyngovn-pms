@@ -83,7 +83,7 @@
 .ui-badge--withdrawn,
 .ui-badge--declined {
   background: var(--color-neutral-bg);
-  color: var(--color-ink-muted);
+  color: var(--color-neutral-text);
 }
 
 .ui-stat {

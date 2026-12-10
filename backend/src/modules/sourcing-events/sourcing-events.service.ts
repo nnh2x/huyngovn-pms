@@ -13,6 +13,7 @@ import {
   isPositiveMoney,
   parseMoney,
 } from '../../common/money';
+import { ItemMaster } from '../../database/entities/item-master.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
 import { SourcingEventAttachment } from '../../database/entities/sourcing-event-attachment.entity';
@@ -320,6 +321,21 @@ export class SourcingEventsService {
         'pr',
         'pr.id = line.purchase_requisition_id',
       )
+      .leftJoin(
+        ItemMaster,
+        'item',
+        'item.id = line.item_master_id AND item.tenant_id = :itemTenantId',
+        { itemTenantId: tenantId },
+      )
+      .select('line.purchase_requisition_id', 'purchaseRequisitionId')
+      .addSelect('line.id', 'purchaseRequisitionLineId')
+      .addSelect('line.line_number', 'lineNumber')
+      .addSelect('line.amount', 'amount')
+      .addSelect('line.quantity', 'quantity')
+      .addSelect('line.unit_price', 'unitPrice')
+      .addSelect('line.description', 'description')
+      .addSelect('item.item_code', 'itemCode')
+      .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
       .andWhere('pr.status = :status', { status: 'approved' });
 
@@ -330,11 +346,21 @@ export class SourcingEventsService {
     const lines = await qb
       .orderBy('pr.document_number', 'ASC')
       .addOrderBy('line.line_number', 'ASC')
-      .getMany();
+      .getRawMany<{
+        purchaseRequisitionId: string;
+        purchaseRequisitionLineId: string;
+        lineNumber: number;
+        amount: string;
+        quantity: string | null;
+        unitPrice: string | null;
+        description: string | null;
+        itemCode: string | null;
+        itemName: string | null;
+      }>();
 
     if (lines.length === 0) return [];
 
-    const lineIds = lines.map((l) => l.id);
+    const lineIds = lines.map((l) => l.purchaseRequisitionLineId);
     const sourcedRows: SourcedTotalRow[] = await this.eventLines
       .createQueryBuilder('sel')
       .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
@@ -357,12 +383,17 @@ export class SourcingEventsService {
 
     return lines
       .map((line) => {
-        const already = sourcedByLine.get(line.id) ?? '0.00';
+        const already = sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
         const remaining = remainingLineAmount(line.amount, already);
         return {
           purchaseRequisitionId: line.purchaseRequisitionId,
-          purchaseRequisitionLineId: line.id,
+          purchaseRequisitionLineId: line.purchaseRequisitionLineId,
           lineNumber: line.lineNumber,
+          itemCode: line.itemCode,
+          itemName: line.itemName,
+          description: line.description,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice ? asMoney(line.unitPrice) : null,
           lineAmount: asMoney(line.amount),
           sourcedAmount: already,
           remainingAmount: remaining,
