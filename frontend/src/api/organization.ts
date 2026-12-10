@@ -13,6 +13,18 @@ export type OrgUnit = {
   status: string;
 };
 
+export type OrgMembership = {
+  id: string;
+  orgUnitId: string;
+  userId: string;
+  managerUserId: string | null;
+  email: string | null;
+  role: string | null;
+  accountStatus: string | null;
+  fullName: string | null;
+  employeeCode: string | null;
+};
+
 type OrgListParams = { page?: number; limit?: number };
 type CreateOrgUnitBody = {
   type: OrgUnitType;
@@ -36,6 +48,12 @@ const organizationApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/organization/units', method: 'POST', body }),
       invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
     }),
+    listMemberships: build.query<OrgMembership[], string | undefined>({
+      query: (orgUnitId) => ({
+        url: withQuery('/organization/memberships', { orgUnitId }),
+      }),
+      providesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -47,6 +65,8 @@ export function useOrganizationApi() {
         settle(dispatch(organizationApi.endpoints.listOrgUnits.initiate(params))),
       createOrgUnit: (body: CreateOrgUnitBody) =>
         settle(dispatch(organizationApi.endpoints.createOrgUnit.initiate(body))),
+      listMemberships: (orgUnitId?: string) =>
+        settle(dispatch(organizationApi.endpoints.listMemberships.initiate(orgUnitId))),
     }),
     [dispatch],
   );

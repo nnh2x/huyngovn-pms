@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class ApprovalWorkflowStepDto {
   @ApiProperty({
@@ -15,4 +23,12 @@ export class ApprovalWorkflowStepDto {
   @IsNotEmpty()
   @MaxLength(64)
   approverRole!: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Specific user assigned to approve this step.',
+  })
+  @IsOptional()
+  @IsUUID()
+  approverUserId?: string;
 }

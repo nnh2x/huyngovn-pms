@@ -5,7 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
 import { In, Repository } from 'typeorm';
 import { ApprovalDelegation } from '../../database/entities/approval-delegation.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
@@ -14,6 +16,7 @@ import { AuditService } from '../common-services/audit.service';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateDelegationDto } from './dto/create-delegation.dto';
+import type { CreateDirectoryUserDto } from './dto/create-directory-user.dto';
 import type { UpsertEmployeeProfileDto } from './dto/upsert-employee-profile.dto';
 
 export type EmployeeProfileListItem = {
@@ -55,6 +58,7 @@ export class EmployeesService {
     private readonly delegations: Repository<ApprovalDelegation>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audit: AuditService,
+    private readonly config: ConfigService,
   ) {}
 
   private requireTenant(user: RequestUser): string {
@@ -97,6 +101,49 @@ export class EmployeesService {
       role: u.role,
       accountStatus: u.accountStatus,
     }));
+  }
+
+  /**
+   * Create a brand-new buyer login account inside the actor's tenant so
+   * an employee profile can be created for someone who has no account
+   * yet (instead of only picking from existing directory users).
+   */
+  async createDirectoryUser(
+    dto: CreateDirectoryUserDto,
+    actor: RequestUser,
+  ): Promise<TenantDirectoryUser> {
+    const tenantId = this.requireTenant(actor);
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.users.findOne({ where: { email } });
+    if (existing) throw new ConflictException('Email already exists');
+
+    const rounds = this.config.get('auth.bcryptRounds', { infer: true });
+    const passwordHash = await bcrypt.hash(dto.password, rounds);
+    const saved = await this.users.save(
+      this.users.create({
+        email,
+        passwordHash,
+        role: 'buyer',
+        accountStatus: 'active',
+        mustChangePassword: true,
+        tenantId,
+        supplierPortalRole: null,
+      }),
+    );
+    await this.audit.log({
+      tenantId,
+      actorUserId: actor.sub,
+      action: 'user.directory_created',
+      resourceType: 'user',
+      resourceId: saved.id,
+      metadata: { email: saved.email, role: saved.role },
+    });
+    return {
+      id: saved.id,
+      email: saved.email,
+      role: saved.role,
+      accountStatus: saved.accountStatus,
+    };
   }
 
   async upsertProfile(dto: UpsertEmployeeProfileDto, user: RequestUser) {

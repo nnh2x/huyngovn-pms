@@ -18,6 +18,7 @@ import type { TableColumnsType } from 'antd';
 import { useDeliveryLocationsApi } from '../../api/delivery-locations';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -267,6 +268,7 @@ export function BuyerPurchaseOrderDetailPage() {
       ) : null}
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <ApprovalProgress documentType="purchase_order" documentId={po.id} />
         <div
           style={{
             display: 'grid',

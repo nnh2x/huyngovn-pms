@@ -5,12 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { compareMoney, parseMoney } from '../../common/money';
 import { ApprovalWorkflowDefinition } from '../../database/entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from '../../database/entities/approval-workflow-step.entity';
 import { CostCenter } from '../../database/entities/cost-center.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
+import { User } from '../../database/entities/user.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -33,6 +34,8 @@ export class ApprovalWorkflowsService {
     private readonly orgUnits: Repository<OrgUnit>,
     @InjectRepository(CostCenter)
     private readonly costCenters: Repository<CostCenter>,
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
@@ -51,6 +54,39 @@ export class ApprovalWorkflowsService {
     const tenantId = this.requireTenant(user);
     await this.assertReferences(tenantId, dto.orgUnitId, dto.costCenterId);
     this.validateAmountRange(dto.minAmount, dto.maxAmount);
+    const assignments = dto.steps.filter((step) => step.approverUserId);
+    const assignmentKeys = assignments.map(
+      (step) => `${step.stepIndex}:${step.approverUserId}`,
+    );
+    if (new Set(assignmentKeys).size !== assignmentKeys.length) {
+      throw new BadRequestException(
+        'An approver cannot appear twice in the same level',
+      );
+    }
+    const approverIds = [
+      ...new Set(assignments.map((step) => step.approverUserId!)),
+    ];
+    if (approverIds.length) {
+      const approvers = await this.users.find({
+        where: { id: In(approverIds), tenantId, accountStatus: 'active' },
+      });
+      if (
+        approvers.length !== approverIds.length ||
+        approvers.some((approver) => approver.role !== 'buyer')
+      ) {
+        throw new BadRequestException(
+          'Approvers must be active buyer users in this tenant',
+        );
+      }
+    }
+    const stepIndices = [
+      ...new Set(dto.steps.map((step) => step.stepIndex)),
+    ].sort((a, b) => a - b);
+    if (stepIndices.some((stepIndex, index) => stepIndex !== index + 1)) {
+      throw new BadRequestException(
+        'Workflow steps must be numbered from 1 to N',
+      );
+    }
 
     const saved = await this.dataSource.transaction(async (manager) => {
       const defRepo = manager.getRepository(ApprovalWorkflowDefinition);
@@ -92,6 +128,7 @@ export class ApprovalWorkflowsService {
           definitionId: def.id,
           stepIndex: step.stepIndex,
           approverRole: step.approverRole.trim(),
+          approverUserId: step.approverUserId ?? null,
         }),
       );
       const createdSteps = await stepRepo.save(stepRows);
@@ -193,6 +230,7 @@ export class ApprovalWorkflowsService {
       steps: source.steps.map((s) => ({
         stepIndex: s.stepIndex,
         approverRole: s.approverRole,
+        approverUserId: s.approverUserId ?? undefined,
       })),
     };
     return this.create(dto, user);

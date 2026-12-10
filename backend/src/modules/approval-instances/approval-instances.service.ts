@@ -86,6 +86,7 @@ export class ApprovalInstancesService {
       workflow.steps.map((s) => ({
         stepIndex: s.stepIndex,
         approverRole: s.approverRole,
+        approverUserId: s.approverUserId,
       })),
     );
 
@@ -118,6 +119,7 @@ export class ApprovalInstancesService {
             instanceId: instance.id,
             stepIndex: row.stepIndex,
             approverRole: row.approverRole,
+            approverUserId: row.approverUserId ?? null,
             status: row.status,
           }),
         ),
@@ -172,9 +174,13 @@ export class ApprovalInstancesService {
       .createQueryBuilder('task')
       .where('task.tenantId = :tenantId', { tenantId })
       .andWhere('task.status = :status', { status: 'pending' })
-      .andWhere('(task.approverRole = :role OR task.delegatedToRole = :role)', {
-        role: user.role,
-      })
+      .andWhere(
+        '(task.approverUserId = :userId OR (task.approverUserId IS NULL AND task.approverRole = :role) OR task.delegatedToRole = :role)',
+        {
+          userId: user.sub,
+          role: user.role,
+        },
+      )
       .orderBy('task.createdAt', 'ASC')
       .getMany();
   }

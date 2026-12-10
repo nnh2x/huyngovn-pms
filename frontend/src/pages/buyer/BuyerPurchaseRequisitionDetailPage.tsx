@@ -13,6 +13,7 @@ import type { TableColumnsType } from 'antd';
 import { useItemsApi } from '../../api/items';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { StatusTag } from '../../components/layout/StatusTag';
+import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -208,6 +209,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
       }
     >
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+      <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} />
       <Card title={t('pr.lineItems')} variant="borderless">
         <EnterpriseTable<LineRow>
           rowKey="id"

@@ -12,6 +12,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateDelegationDto } from './dto/create-delegation.dto';
+import { CreateDirectoryUserDto } from './dto/create-directory-user.dto';
 import { UpsertEmployeeProfileDto } from './dto/upsert-employee-profile.dto';
 import { EmployeesService } from './employees.service';
 
@@ -31,6 +32,15 @@ export class EmployeesController {
   @Roles('platform_admin', 'buyer')
   listDirectoryUsers(@CurrentUser() user: RequestUser) {
     return this.employees.listDirectoryUsers(user);
+  }
+
+  @Post('directory-users')
+  @Roles('platform_admin', 'buyer')
+  createDirectoryUser(
+    @Body() dto: CreateDirectoryUserDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.employees.createDirectoryUser(dto, user);
   }
 
   @Post('profiles')

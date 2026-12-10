@@ -49,6 +49,15 @@ export class OrganizationController {
     return this.org.updateParent(id, parentId ?? null, user);
   }
 
+  @Get('memberships')
+  @Roles('platform_admin', 'buyer')
+  listMemberships(
+    @CurrentUser() user: RequestUser,
+    @Query('orgUnitId') orgUnitId?: string,
+  ) {
+    return this.org.listMemberships(user, orgUnitId);
+  }
+
   @Post('memberships')
   @Roles('platform_admin', 'buyer')
   assign(@Body() dto: AssignEmployeeDto, @CurrentUser() user: RequestUser) {

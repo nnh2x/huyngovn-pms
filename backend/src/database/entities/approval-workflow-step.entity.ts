@@ -55,6 +55,15 @@ export class ApprovalWorkflowStep {
   })
   approverRole!: string;
 
+  @Column({
+    comment:
+      'Người dùng được chỉ định duyệt bước này; null nghĩa là duyệt theo vai trò.',
+    name: 'approver_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  approverUserId!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo bước trong quy trình phê duyệt.',
     name: 'created_at',

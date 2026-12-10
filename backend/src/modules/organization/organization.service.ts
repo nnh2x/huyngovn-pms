@@ -5,13 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   PaginationQueryDto,
   paginationSkipTake,
   toPaginatedResult,
 } from '../../common/dto/pagination-query.dto';
 import { EmployeeOrgMembership } from '../../database/entities/employee-org-membership.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { AuditService } from '../common-services/audit.service';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -26,6 +27,8 @@ export class OrganizationService {
     @InjectRepository(OrgUnit) private readonly units: Repository<OrgUnit>,
     @InjectRepository(EmployeeOrgMembership)
     private readonly memberships: Repository<EmployeeOrgMembership>,
+    @InjectRepository(EmployeeProfile)
+    private readonly employeeProfiles: Repository<EmployeeProfile>,
     private readonly audit: AuditService,
   ) {}
 
@@ -150,6 +153,46 @@ export class OrganizationService {
       resourceId: saved.id,
     });
     return saved;
+  }
+
+  /**
+   * Members of one org unit (or every membership when unfiltered), each
+   * joined with the account email/role and employee-profile name/code.
+   * Used to pick approvers from a department's own personnel.
+   */
+  async listMemberships(user: RequestUser, orgUnitId?: string) {
+    const tenantId = this.tenantIdFor(user);
+    assertTenantAccess(tenantId, user);
+    if (orgUnitId) {
+      const unit = await this.requireUnit(orgUnitId);
+      assertTenantAccess(unit.tenantId, user);
+    }
+    const rows = await this.memberships.find({
+      where: {
+        tenantId,
+        ...(orgUnitId ? { orgUnitId } : {}),
+      },
+      relations: { user: true },
+      order: { createdAt: 'ASC' },
+    });
+    if (rows.length === 0) return [];
+    const userIds = [...new Set(rows.map((r) => r.userId))];
+    const profiles = await this.employeeProfiles.find({
+      where: { userId: In(userIds) },
+      select: ['userId', 'fullName', 'employeeCode'],
+    });
+    const profileByUserId = new Map(profiles.map((p) => [p.userId, p]));
+    return rows.map((r) => ({
+      id: r.id,
+      orgUnitId: r.orgUnitId,
+      userId: r.userId,
+      managerUserId: r.managerUserId,
+      email: r.user?.email ?? null,
+      role: r.user?.role ?? null,
+      accountStatus: r.user?.accountStatus ?? null,
+      fullName: profileByUserId.get(r.userId)?.fullName ?? null,
+      employeeCode: profileByUserId.get(r.userId)?.employeeCode ?? null,
+    }));
   }
 
   private async requireUnit(id: string): Promise<OrgUnit> {

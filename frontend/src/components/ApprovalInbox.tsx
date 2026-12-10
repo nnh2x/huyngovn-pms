@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useApprovalInstancesApi } from '../api/approval-instances';
+import { useEmployeesApi } from '../api/employees';
 import { usePurchaseOrdersApi } from '../api/purchase-orders';
 import { usePurchaseRequisitionsApi } from '../api/purchase-requisitions';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -79,6 +80,7 @@ export function ApprovalInbox({
     listApprovalInstanceEvents,
     actOnApprovalTask,
   } = useApprovalInstancesApi();
+  const { listEmployeeDirectoryUsers } = useEmployeesApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { getPurchaseOrder } = usePurchaseOrdersApi();
   const { message } = AntApp.useApp();
@@ -86,6 +88,7 @@ export function ApprovalInbox({
   const { token } = session;
 
   const [inbox, setInbox] = useState<ApprovalTask[]>([]);
+  const [approverEmails, setApproverEmails] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -102,8 +105,12 @@ export function ApprovalInbox({
     setLoading(true);
     setError(null);
     try {
-      const rows = await listApprovalInbox();
+      const [rows, users] = await Promise.all([
+        listApprovalInbox(),
+        listEmployeeDirectoryUsers(),
+      ]);
       setInbox(rows);
+      setApproverEmails(new Map(users.map((user) => [user.id, user.email])));
       if (rows.length === 0) {
         setSelectedTaskId(null);
         setDetail(null);
@@ -115,7 +122,7 @@ export function ApprovalInbox({
     } finally {
       setLoading(false);
     }
-  }, [token, listApprovalInbox]);
+  }, [token, listApprovalInbox, listEmployeeDirectoryUsers]);
 
   useEffect(() => {
     void loadInbox();
@@ -133,10 +140,11 @@ export function ApprovalInbox({
     return rows.filter(
       (item) =>
         item.approverRole.toLowerCase().includes(q) ||
+        (item.approverUserId ? approverEmails.get(item.approverUserId)?.toLowerCase().includes(q) : false) ||
         item.instanceId.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q),
     );
-  }, [inbox, activeTab, search]);
+  }, [inbox, activeTab, search, approverEmails]);
 
   const kpis = useMemo(
     () => [
@@ -270,7 +278,7 @@ export function ApprovalInbox({
       key: 'task',
       render: (_, task) => (
         <Button type="link" onClick={() => void openTask(task)}>
-          #{task.stepIndex} · {task.approverRole}
+          #{task.stepIndex} · {approverEmails.get(task.approverUserId ?? '') ?? task.approverRole}
         </Button>
       ),
     },
@@ -387,7 +395,7 @@ export function ApprovalInbox({
               <Space wrap aria-label="Workflow steps">
                 {detail.tasks.map((taskItem) => (
                   <Tag key={taskItem.id}>
-                    {String(taskItem.stepIndex).padStart(2, '0')} · {taskItem.approverRole}{' '}
+                    {String(taskItem.stepIndex).padStart(2, '0')} · {approverEmails.get(taskItem.approverUserId ?? '') ?? taskItem.approverRole}{' '}
                     <StatusTag status={taskItem.status} />
                   </Tag>
                 ))}

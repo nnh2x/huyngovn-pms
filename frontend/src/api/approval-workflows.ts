@@ -24,13 +24,13 @@ export type { ApprovalDocumentType };
 const DOC_TYPES = APPROVAL_DOCUMENT_TYPE_VALUES;
 
 export type ApprovalWorkflowDetail = ApprovalWorkflowRow & {
-  steps: { stepIndex: number; approverRole: string }[];
+  steps: { stepIndex: number; approverRole: string; approverUserId?: string | null }[];
 };
 
 type CreateApprovalWorkflowBody = {
   documentType: ApprovalDocumentType;
   name: string;
-  steps: { stepIndex: number; approverRole: string }[];
+  steps: { stepIndex: number; approverRole: string; approverUserId?: string }[];
   orgUnitId?: string;
   costCenterId?: string;
   minAmount?: string;

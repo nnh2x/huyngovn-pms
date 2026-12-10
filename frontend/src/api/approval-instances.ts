@@ -13,6 +13,15 @@ const approvalInstancesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/approval-instances/${id}` }),
       providesTags: (_result, _error, id) => [{ type: 'ApprovalInstance', id }],
     }),
+    listApprovalInstancesForDocument: build.query<ApprovalInstance[], { documentType: string; documentId: string }>({
+      query: ({ documentType, documentId }) => ({
+        url: '/approval-instances',
+        params: { documentType, documentId },
+      }),
+      providesTags: (_result, _error, arg) => [
+        { type: 'ApprovalInstance', id: `${arg.documentType}:${arg.documentId}` },
+      ],
+    }),
     listApprovalInstanceEvents: build.query<ApprovalEvent[], string>({
       query: (id) => ({ url: `/approval-instances/${id}/events` }),
       providesTags: (_result, _error, id) => [
@@ -55,6 +64,8 @@ export function useApprovalInstancesApi() {
         settle(
           dispatch(approvalInstancesApi.endpoints.getApprovalInstance.initiate(id)),
         ),
+      listApprovalInstancesForDocument: (documentType: string, documentId: string) =>
+        settle(dispatch(approvalInstancesApi.endpoints.listApprovalInstancesForDocument.initiate({ documentType, documentId }))),
       listApprovalInstanceEvents: (id: string) =>
         settle(
           dispatch(
