@@ -74,6 +74,17 @@ export class PurchaseRequisitionLineDeliveryAllocation {
   })
   quantity!: string;
 
+  @Column({
+    comment:
+      'Phí giao hàng cho phần số lượng này tại điểm giao (mỗi phân bổ item × điểm giao sinh một dòng phí giao hàng riêng trên PR).',
+    name: 'delivery_fee_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: '0.00',
+  })
+  deliveryFeeAmount!: string;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo phân bổ giao hàng.',
     name: 'created_at',

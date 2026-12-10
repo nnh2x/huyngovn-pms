@@ -34,10 +34,11 @@ export type CreatePurchaseRequisitionBody = {
   lines: {
     lineNumber: number;
     lineType?: 'goods' | 'service' | 'delivery';
-    deliveryAllocations?: { deliveryLocationId: string; quantity: string }[];
+    deliveryAllocations?: { deliveryLocationId: string; quantity: number; deliveryFeeAmount?: number }[];
     budgetAccountId: string;
-    amount: string;
-    quantity?: string;
+    amount: number;
+    quantity?: number;
+    unitPrice?: number;
     description?: string;
     itemMasterId?: string;
     neededByDate?: string;

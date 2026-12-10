@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -15,15 +15,35 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+/**
+ * Clients may send numeric fields as real JSON numbers; normalize them
+ * to the decimal-string form the validators and money helpers expect.
+ */
+function numericString({ value }: TransformFnParams): unknown {
+  return typeof value === 'number' ? String(value) : value;
+}
+
 export class DeliveryAllocationInputDto {
   @ApiProperty()
   @IsUUID()
   deliveryLocationId!: string;
 
-  @ApiProperty({ example: '10' })
+  @ApiProperty({ example: 10 })
+  @Transform(numericString)
   @IsString()
   @Matches(/^\d+$/)
   quantity!: string;
+
+  @ApiPropertyOptional({
+    example: 50000,
+    description:
+      'Delivery fee for this allocation (item x delivery point). Each allocation generates its own delivery-charge line.',
+  })
+  @IsOptional()
+  @Transform(numericString)
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/)
+  deliveryFeeAmount?: string;
 }
 
 export class PurchaseRequisitionLineInputDto {
@@ -45,7 +65,8 @@ export class PurchaseRequisitionLineInputDto {
   @IsUUID()
   budgetAccountId!: string;
 
-  @ApiProperty({ example: '1200.50' })
+  @ApiProperty({ example: 1200.5 })
+  @Transform(numericString)
   @IsString()
   @Matches(/^\d+(\.\d{1,2})?$/)
   amount!: string;
@@ -69,14 +90,16 @@ export class PurchaseRequisitionLineInputDto {
   @IsUUID()
   itemMasterId?: string;
 
-  @ApiPropertyOptional({ example: '10.0000' })
+  @ApiPropertyOptional({ example: 10 })
   @IsOptional()
+  @Transform(numericString)
   @IsString()
   @Matches(/^\d+(\.\d{1,4})?$/)
   quantity?: string;
 
-  @ApiPropertyOptional({ example: '25.00' })
+  @ApiPropertyOptional({ example: 25.5 })
   @IsOptional()
+  @Transform(numericString)
   @IsString()
   @Matches(/^\d+(\.\d{1,2})?$/)
   unitPrice?: string;

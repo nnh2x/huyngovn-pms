@@ -522,6 +522,7 @@ export class PurchaseRequisitionsService {
         line.deliveryAllocations?.map((a) => ({
           deliveryLocationId: a.deliveryLocationId,
           quantity: String(a.quantity),
+          deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
         })) ?? null,
     }));
     const reservations = await this.reservations.find({
@@ -1016,13 +1017,15 @@ export class PurchaseRequisitionsService {
   ): Promise<void> {
     const resRepo = manager.getRepository(PrBudgetReservation);
     for (const line of lineRows) {
+      const convertedAmount = this.convertToBase(line.amount, rate);
+      if (compareMoney(convertedAmount, '0.00') === 0) continue;
       await resRepo.save(
         resRepo.create({
           tenantId,
           purchaseRequisitionId: pr.id,
           purchaseRequisitionLineId: line.id,
           budgetAccountId: line.budgetAccountId,
-          amount: this.convertToBase(line.amount, rate),
+          amount: convertedAmount,
           status: 'active',
           lineVersion: pr.lineVersion,
           releaseReason: null,
@@ -1187,6 +1190,7 @@ export class PurchaseRequisitionsService {
               purchaseRequisitionLineId: savedLine.id,
               deliveryLocationId: a.deliveryLocationId,
               quantity: a.quantity,
+              deliveryFeeAmount: a.deliveryFeeAmount ?? '0.00',
             }),
           ),
         );
@@ -1234,11 +1238,6 @@ export class PurchaseRequisitionsService {
     lines: LineInput[],
     tenantId?: string,
   ): Promise<void> {
-    if (lines.filter((l) => l.lineType === 'delivery').length > 1) {
-      throw new BadRequestException(
-        'Only one delivery charge line is allowed per purchase requisition',
-      );
-    }
     const seen = new Set<number>();
     for (const line of lines) {
       if (seen.has(line.lineNumber)) {
@@ -1292,7 +1291,9 @@ export class PurchaseRequisitionsService {
         }
       }
       const amount = resolveLineAmount(line);
-      if (!isPositiveMoney(amount)) {
+      // Delivery-charge lines may carry a zero amount when the delivery
+      // fee cannot be priced yet at PR creation.
+      if (line.lineType !== 'delivery' && !isPositiveMoney(amount)) {
         throw new BadRequestException('Line amount must be positive');
       }
     }

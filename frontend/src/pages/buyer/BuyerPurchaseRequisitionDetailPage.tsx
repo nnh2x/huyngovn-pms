@@ -121,7 +121,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
                 const label = loc
                   ? [loc.code, loc.name].filter(Boolean).join(' · ')
                   : `${a.deliveryLocationId.slice(0, 8)}…`;
-                return `${label} × ${a.quantity}`;
+                const fee = Number(a.deliveryFeeAmount ?? 0) > 0
+                  ? ` · ${formatMoney(String(a.deliveryFeeAmount), pr?.currency ?? 'VND', locale)}`
+                  : '';
+                return `${label} × ${a.quantity}${fee}`;
               })
               .join(', ');
           }
