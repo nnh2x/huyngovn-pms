@@ -64,3 +64,10 @@ export function asMoney(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '0.00';
   return parseMoney(value);
 }
+
+export function multiplyMoneyByRate(amount: string, rate: string): string {
+  if (!/^\d+(\.\d{1,10})?$/.test(rate)) throw new Error('Invalid exchange rate');
+  const [whole, fraction = ''] = rate.split('.');
+  const scaledRate = BigInt(whole!) * 10_000_000_000n + BigInt((fraction + '0000000000').slice(0, 10));
+  return centsToMoney((moneyToCents(amount) * scaledRate + 5_000_000_000n) / 10_000_000_000n);
+}

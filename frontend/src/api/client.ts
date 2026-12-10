@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios';
+import { notifyRequestError } from '../utils/notify';
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -30,6 +31,15 @@ http.interceptors.response.use(
     const message = Array.isArray(raw)
       ? raw.join(', ')
       : raw || error.message || 'Request failed';
+    const status = error.response?.status;
+    // Server/network failures are surfaced globally as an Ant Design
+    // notification; 4xx business errors stay with the calling form.
+    if (
+      error.code !== 'ERR_CANCELED' &&
+      (status === undefined || status >= 500)
+    ) {
+      notifyRequestError(status, message);
+    }
     return Promise.reject(new Error(message));
   },
 );

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -127,6 +128,27 @@ export class DeliveryLocationsService {
       resourceId: saved.id,
     });
     return saved;
+  }
+
+  async remove(id: string, user: RequestUser) {
+    const location = await this.requireLocation(id);
+    assertTenantAccess(location.tenantId, user);
+    try {
+      await this.locations.delete({ id });
+    } catch {
+      throw new BadRequestException(
+        'Delivery location is in use and cannot be deleted',
+      );
+    }
+    await this.audit.log({
+      tenantId: location.tenantId,
+      actorUserId: user.sub,
+      action: 'delivery_location.deleted',
+      resourceType: 'delivery_location',
+      resourceId: id,
+      metadata: { code: location.code },
+    });
+    return { id, deleted: true };
   }
 
   private async requireLocation(id: string): Promise<DeliveryLocation> {

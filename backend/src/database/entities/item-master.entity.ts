@@ -5,8 +5,10 @@ import {
   Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
+import { ItemMasterCategory } from './item-master-category.entity';
 
 export type ItemMasterType = 'goods' | 'service';
 export type ItemMasterStatus = 'active' | 'inactive';
@@ -14,6 +16,8 @@ export type ItemMasterStatus = 'active' | 'inactive';
 @Entity({ name: 'item_masters' })
 @Index(['tenantId', 'itemCode'], { unique: true })
 export class ItemMaster {
+  @OneToMany(() => ItemMasterCategory, (row) => row.item)
+  categoryRows!: ItemMasterCategory[];
   @PrimaryGeneratedColumn('uuid', {
     comment: 'Định danh duy nhất của hàng hóa trong danh mục chuẩn.',
   })
@@ -59,6 +63,8 @@ export class ItemMaster {
     nullable: true,
   })
   categoryId!: string | null;
+
+  categoryIds?: string[];
 
   @Column({
     comment: 'Mã đơn vị tính mặc định của hàng hóa.',

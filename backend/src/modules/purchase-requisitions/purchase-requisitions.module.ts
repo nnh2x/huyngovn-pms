@@ -9,9 +9,13 @@ import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
+import { Currency } from '../../database/entities/currency.entity';
+import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
+import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseRequisitionsController } from './purchase-requisitions.controller';
@@ -22,6 +26,7 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
     TypeOrmModule.forFeature([
       PurchaseRequisition,
       PurchaseRequisitionLine,
+      PurchaseRequisitionLineDeliveryAllocation,
       PurchaseRequisitionAttachment,
       PrBudgetReservation,
       BudgetAccount,
@@ -32,6 +37,9 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
       OrgUnit,
       ItemMaster,
       StoredDocument,
+      Currency,
+      CurrencyExchangeRate,
+      ProcurementConfig,
     ]),
     CommonServicesModule,
     ApprovalInstancesModule,

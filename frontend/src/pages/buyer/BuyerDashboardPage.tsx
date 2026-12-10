@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Col, Empty, List, Row, Typography } from 'antd';
+import {
+  CarOutlined,
+  ClockCircleOutlined,
+  FileTextOutlined,
+  ShoppingCartOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
 import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -53,6 +60,8 @@ export function BuyerDashboardPage() {
           label: t('dash.kpi.openPr'),
           value: String(dash.purchaseRequisitions.total),
           hint: t('dash.kpi.openPrHint'),
+          icon: <FileTextOutlined />,
+          tone: 'primary' as const,
         },
         {
           label: t('dash.kpi.pending'),
@@ -60,21 +69,43 @@ export function BuyerDashboardPage() {
             dash.purchaseRequisitions.countsByStatus.pending_approval ?? 0,
           ),
           hint: t('dash.kpi.pendingHint'),
+          icon: <ClockCircleOutlined />,
+          tone: 'warning' as const,
         },
         {
           label: t('dash.kpi.po'),
           value: String(dash.purchaseOrders.total),
           hint: formatMoney(dash.purchaseOrders.issuedTotalAmount, 'VND', locale),
+          icon: <ShoppingCartOutlined />,
+          tone: 'success' as const,
         },
         {
           label: t('dash.kpi.ship'),
           value: String(dash.delivery.openShipments),
           hint: `${dash.delivery.lateByPlannedShipDate} ${t('dash.kpi.late')}`,
+          icon: <CarOutlined />,
+          tone: 'primary' as const,
         },
       ]
     : error
-      ? [{ label: t('nav.overview'), value: '—', hint: error }]
-      : [{ label: t('nav.overview'), value: '…', hint: t('common.loading') }];
+      ? [
+          {
+            label: t('nav.overview'),
+            value: '—',
+            hint: error,
+            icon: <WarningOutlined />,
+            tone: 'danger' as const,
+          },
+        ]
+      : [
+          {
+            label: t('nav.overview'),
+            value: '…',
+            hint: t('common.loading'),
+            icon: <ClockCircleOutlined />,
+            tone: 'neutral' as const,
+          },
+        ];
 
   const pipeline = dash
     ? [
@@ -120,7 +151,13 @@ export function BuyerDashboardPage() {
       <Row gutter={[16, 16]}>
         {kpis.map((k) => (
           <Col xs={24} sm={12} lg={6} key={k.label}>
-            <StatCard label={k.label} value={k.value} hint={k.hint} />
+            <StatCard
+              label={k.label}
+              value={k.value}
+              hint={k.hint}
+              icon={k.icon}
+              tone={k.tone}
+            />
           </Col>
         ))}
       </Row>

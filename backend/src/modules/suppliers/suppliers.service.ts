@@ -132,6 +132,8 @@ export class SuppliersService {
 
   async submit(user: RequestUser): Promise<SupplierProfile> {
     const profile = await this.getEditableProfile(user);
+    if (!profile.tenantId)
+      throw new NotFoundException('Supplier profile not found');
     profile.status = 'pending_review';
     profile.rejectionReason = null;
     await this.profiles.save(profile);
@@ -153,6 +155,8 @@ export class SuppliersService {
       throw new ForbiddenException();
     }
     const profile = await this.requireProfile(profileId);
+    if (!profile.tenantId)
+      throw new NotFoundException('Supplier profile not found');
     assertTenantAccess(profile.tenantId, user);
     if (profile.status !== 'pending_review') {
       throw new BadRequestException('Profile is not pending review');
@@ -178,6 +182,8 @@ export class SuppliersService {
       throw new ForbiddenException();
     }
     const profile = await this.requireProfile(profileId);
+    if (!profile.tenantId)
+      throw new NotFoundException('Supplier profile not found');
     assertTenantAccess(profile.tenantId, user);
     profile.status = 'rejected';
     profile.rejectionReason = reason.trim();

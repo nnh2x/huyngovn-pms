@@ -7,9 +7,16 @@
     <title>PMS — Enterprise Procurement</title>
     <script>
       try {
-        var t = localStorage.getItem('procura-theme');
-        if (t === 'dark' || t === 'ink') document.documentElement.dataset.theme = 'dark';
-        else if (t) document.documentElement.dataset.theme = 'light';
+        var mode = null;
+        var prefsRaw = localStorage.getItem('procura-preferences');
+        if (prefsRaw) mode = JSON.parse(prefsRaw).themeMode;
+        if (!mode) mode = localStorage.getItem('procura-theme');
+        var dark =
+          mode === 'dark' ||
+          mode === 'ink' ||
+          ((!mode || mode === 'auto') &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         var lang = localStorage.getItem('procura-locale');
         if (lang === 'vi' || lang === 'en') document.documentElement.lang = lang;
       } catch (e) {}

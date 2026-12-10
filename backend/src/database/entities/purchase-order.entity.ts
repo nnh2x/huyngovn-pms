@@ -86,6 +86,45 @@ export class PurchaseOrder {
   currency!: string;
 
   @Column({
+    comment:
+      'Tiền tệ cơ sở dùng để quy đổi và báo cáo (thường là VND) cho đơn mua hàng.',
+    name: 'base_currency',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
+  baseCurrency!: string;
+
+  @Column({
+    comment:
+      'Tỷ giá quy đổi từ tiền tệ giao dịch sang tiền tệ cơ sở áp dụng cho đơn này (1 khi trùng tiền tệ); nhân tổng tiền tệ giao dịch ra giá trị tương đương tiền tệ cơ sở.',
+    name: 'exchange_rate',
+    type: 'decimal',
+    precision: 20,
+    scale: 10,
+    default: '1',
+  })
+  exchangeRate!: string;
+
+  @Column({
+    comment: 'Ngày hiệu lực của tỷ giá quy đổi đã áp dụng cho đơn mua hàng.',
+    name: 'exchange_rate_date',
+    type: 'date',
+    nullable: true,
+  })
+  exchangeRateDate!: string | null;
+
+  @Column({
+    comment:
+      'Nguồn cung cấp tỷ giá đã áp dụng (ví dụ nhập tay, cùng tiền tệ, hoặc tên hệ thống tỷ giá).',
+    name: 'exchange_rate_source',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  exchangeRateSource!: string | null;
+
+  @Column({
     comment: 'Tổng giá trị tiền của đơn mua hàng.',
     name: 'total_amount',
     type: 'decimal',

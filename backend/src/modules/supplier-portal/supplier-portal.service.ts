@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import type { AppConfiguration } from '../../config/configuration';
 import { User } from '../../database/entities/user.entity';
+import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { canSupplierPortalManageTeam } from './supplier-portal-permissions';
 import type { CreateTeamMemberDto } from './dto/create-team-member.dto';
@@ -22,6 +23,8 @@ import type { SupplierPortalRole } from '../auth/supplier-portal.types';
 export class SupplierPortalService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(SupplierProfile)
+    private readonly supplierProfiles: Repository<SupplierProfile>,
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly tenants: TenantsService,
     private readonly audit: AuditService,
@@ -42,12 +45,17 @@ export class SupplierPortalService {
 
     const rounds = this.config.get('auth.bcryptRounds', { infer: true });
     const passwordHash = await bcrypt.hash(dto.password, rounds);
+    const supplierProfile = await this.supplierProfiles.findOne({
+      where: { tenantId: actor.tenantId },
+      select: ['id'],
+    });
     const user = this.users.create({
       email: dto.email.toLowerCase(),
       passwordHash,
       role: 'supplier',
       accountStatus: 'active',
       tenantId: actor.tenantId,
+      supplierProfileId: supplierProfile?.id ?? null,
       supplierPortalRole: dto.portalRole,
     });
     await this.users.save(user);

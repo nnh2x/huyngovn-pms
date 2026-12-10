@@ -16,6 +16,7 @@ export function confirmDialog({
   onOk: () => void | Promise<void>;
 }): void {
   Modal.confirm({
+    centered: true,
     title,
     content,
     okText,

@@ -45,6 +45,66 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   DATABASE_URL?: string;
+
+  @IsOptional()
+  @IsIn([
+    'grok',
+    'openai',
+    'anthropic',
+    'gemini',
+    'openrouter',
+    'nvidia',
+    'custom',
+  ])
+  AI_PROVIDER?: string;
+
+  @IsOptional()
+  @IsString()
+  AI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  AI_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  AI_BASE_URL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  AI_TIMEOUT_MS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  AI_MAX_TOKENS?: number;
+
+  @IsOptional()
+  @IsString()
+  AI_TEMPERATURE?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  AI_AGENT_MAX_STEPS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  AI_AGENT_MAX_TOOL_CALLS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  AI_AGENT_TIMEOUT_MS?: number;
 }
 
 export function validateEnv(

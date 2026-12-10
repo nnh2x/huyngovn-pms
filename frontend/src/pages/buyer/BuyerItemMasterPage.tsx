@@ -3,32 +3,33 @@ import {
   App as AntApp,
   Button,
   Card,
+  Drawer,
+  Flex,
   Form,
   Input,
   Select,
+  Space,
 } from 'antd';
+import { AppstoreOutlined, DeleteOutlined, EditOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useItemsApi } from '../../api/items';
 import { useUnitsOfMeasureApi } from '../../api/units-of-measure';
 import { Badge } from '../../components/ui/Badge';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { TabStrip } from '../../components/ui/TabStrip';
+import { MasterToolbar } from '../../components/master-data/shared';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
 import { ItemMasterTab, ItemType } from '../../types/enums';
 
-const TABS: { id: ItemMasterTab; label: string }[] = [
-  { id: ItemMasterTab.Items, label: 'Items' },
-  { id: ItemMasterTab.Categories, label: 'Categories' },
-];
-
 export function BuyerItemMasterPage() {
-  const { listItemCategories, createItemCategory } = useItemCategoriesApi();
+  const { listItemCategories, createItemCategory, updateItemCategory, deleteItemCategory } = useItemCategoriesApi();
   const { listUnitsOfMeasure } = useUnitsOfMeasureApi();
-  const { listItems, createItem, updateItem } = useItemsApi();
+  const { listItems, createItem, updateItem, deleteItem } = useItemsApi();
 
   const { session } = useAuth();
   const { t } = useI18n();
@@ -41,14 +42,27 @@ export function BuyerItemMasterPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  const [itemDrawerOpen, setItemDrawerOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ItemMaster | null>(null);
   const [itemCode, setItemCode] = useState('');
   const [itemName, setItemName] = useState('');
   const [itemType, setItemType] = useState<ItemType>(ItemType.Goods);
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [uom, setUom] = useState('EA');
 
+  const [catDrawerOpen, setCatDrawerOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<ItemCategory | null>(null);
   const [catCode, setCatCode] = useState('');
   const [catName, setCatName] = useState('');
+  const [catParentId, setCatParentId] = useState<string | undefined>(undefined);
+
+  const tabs = useMemo(
+    () => [
+      { id: ItemMasterTab.Items, label: t('nav.items'), icon: <AppstoreOutlined /> },
+      { id: ItemMasterTab.Categories, label: t('itemsCatalog.categories'), icon: <TagsOutlined /> },
+    ],
+    [t],
+  );
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -74,59 +88,164 @@ export function BuyerItemMasterPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token]);
+  }, [session?.token, listItems, listItemCategories, listUnitsOfMeasure]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function onCreateItem(e: FormEvent): Promise<void> {
+  function resetItemForm() {
+    setEditingItem(null);
+    setItemCode('');
+    setItemName('');
+    setItemType(ItemType.Goods);
+    setCategoryIds([]);
+  }
+
+  function openCreateItem() {
+    resetItemForm();
+    setItemDrawerOpen(true);
+  }
+
+  function openEditItem(row: ItemMaster) {
+    setEditingItem(row);
+    setItemCode(row.itemCode);
+    setItemName(row.name);
+    setItemType(row.itemType);
+    setCategoryIds(row.categoryIds ?? (row.categoryId ? [row.categoryId] : []));
+    setUom(row.defaultUomCode ?? (uomOptions[0]?.code ?? 'EA'));
+    setItemDrawerOpen(true);
+  }
+
+  function closeItemDrawer() {
+    setItemDrawerOpen(false);
+    resetItemForm();
+  }
+
+  async function submitItem(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!session?.token) return;
     setBusy(true);
     setError(null);
     try {
-      await createItem({
-        itemCode: itemCode.trim(),
-        name: itemName.trim(),
-        itemType,
-        categoryId: categoryId || undefined,
-        defaultUomCode: uom.trim() || undefined,
-      });
-      setItemCode('');
-      setItemName('');
-      message.success(t('common.createdSuccess'));
+      if (editingItem) {
+        await updateItem(editingItem.id, {
+          name: itemName.trim(),
+          itemType,
+          categoryIds,
+          categoryId: categoryIds[0] ?? null,
+          defaultUomCode: uom.trim() || null,
+        });
+        message.success(t('common.updatedSuccess'));
+      } else {
+        await createItem({
+          itemCode: itemCode.trim(),
+          name: itemName.trim(),
+          itemType,
+          categoryIds,
+          categoryId: categoryIds[0] || undefined,
+          defaultUomCode: uom.trim() || undefined,
+        });
+        message.success(t('common.createdSuccess'));
+      }
+      closeItemDrawer();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create item failed');
+      setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setBusy(false);
     }
   }
 
-  async function onCreateCategory(e: FormEvent): Promise<void> {
+  function removeItem(row: ItemMaster) {
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${row.itemCode} · ${row.name} — ${t('master.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteItem(row.id);
+        message.success(t('master.deletedSuccess'));
+        await load();
+      },
+    });
+  }
+
+  function resetCategoryForm() {
+    setEditingCategory(null);
+    setCatCode('');
+    setCatName('');
+    setCatParentId(undefined);
+  }
+
+  function openCreateCategory() {
+    resetCategoryForm();
+    setCatDrawerOpen(true);
+  }
+
+  function openEditCategory(row: ItemCategory) {
+    setEditingCategory(row);
+    setCatCode(row.code);
+    setCatName(row.name);
+    setCatParentId(row.parentId ?? undefined);
+    setCatDrawerOpen(true);
+  }
+
+  function closeCategoryDrawer() {
+    setCatDrawerOpen(false);
+    resetCategoryForm();
+  }
+
+  async function submitCategory(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!session?.token) return;
     setBusy(true);
     setError(null);
     try {
-      await createItemCategory({
-        code: catCode.trim(),
-        name: catName.trim(),
-      });
-      setCatCode('');
-      setCatName('');
-      message.success(t('common.createdSuccess'));
+      if (editingCategory) {
+        await updateItemCategory(editingCategory.id, {
+          name: catName.trim(),
+          parentId: catParentId ?? null,
+        });
+        message.success(t('common.updatedSuccess'));
+      } else {
+        await createItemCategory({
+          code: catCode.trim(),
+          name: catName.trim(),
+          parentId: catParentId,
+        });
+        message.success(t('common.createdSuccess'));
+      }
+      closeCategoryDrawer();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create category failed');
+      setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setBusy(false);
     }
+  }
+
+  function removeCategory(row: ItemCategory) {
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${row.code} · ${row.name} — ${t('master.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteItemCategory(row.id);
+        message.success(t('master.deletedSuccess'));
+        await load();
+      },
+    });
   }
 
   const categoryName = useCallback(
-    (id: string | null) => categories.find((c) => c.id === id)?.name ?? '—',
+    (id: string | null, ids?: string[]) => {
+      const allIds = ids?.length ? ids : id ? [id] : [];
+      return allIds.map((categoryId) => categories.find((c) => c.id === categoryId)?.name ?? '—').join(', ') || '—';
+    },
     [categories],
   );
 
@@ -148,64 +267,120 @@ export function BuyerItemMasterPage() {
   const itemColumns: TableColumnsType<ItemMaster> = useMemo(
     () => [
       {
-        title: 'Code',
+        title: t('master.field.code'),
         dataIndex: 'itemCode',
         key: 'itemCode',
         render: (code: string) => <strong>{code}</strong>,
       },
-      { title: 'Name', dataIndex: 'name', key: 'name' },
-      { title: 'Type', dataIndex: 'itemType', key: 'itemType' },
+      { title: t('master.field.name'), dataIndex: 'name', key: 'name' },
       {
-        title: 'Category',
-        key: 'category',
-        render: (_, row) => categoryName(row.categoryId),
+        title: t('itemsCatalog.type'),
+        dataIndex: 'itemType',
+        key: 'itemType',
+        render: (v: string) =>
+          v === ItemType.Service ? t('itemsCatalog.service') : t('itemsCatalog.goods'),
       },
       {
-        title: 'UOM',
+        title: t('itemsCatalog.category'),
+        key: 'category',
+        render: (_, row) => categoryName(row.categoryId, row.categoryIds),
+      },
+      {
+        title: t('nav.uom'),
         dataIndex: 'defaultUomCode',
         key: 'uom',
         render: (code: string | null) => code ?? '—',
       },
       {
-        title: 'Status',
+        title: t('pr.col.status'),
         key: 'status',
         render: (_, row) => <Badge status={row.status} />,
       },
       {
-        title: '',
+        title: t('common.actions'),
         key: 'actions',
+        width: 280,
+        align: 'right',
         render: (_, row) => (
-          <Button type="default" disabled={busy} onClick={() => void toggleItemStatus(row)}>
-            {row.status === 'active' ? 'Inactivate' : 'Activate'}
-          </Button>
+          <Space size="small" wrap>
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              disabled={busy}
+              onClick={() => openEditItem(row)}
+            >
+              {t('common.edit')}
+            </Button>
+            <Button size="small" disabled={busy} onClick={() => void toggleItemStatus(row)}>
+              {row.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
+            </Button>
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              disabled={busy}
+              onClick={() => removeItem(row)}
+            >
+              {t('suppliers.delete')}
+            </Button>
+          </Space>
         ),
       },
     ],
-    [busy, categoryName],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [busy, categoryName, t],
   );
 
   const categoryColumns: TableColumnsType<ItemCategory> = useMemo(
     () => [
       {
-        title: 'Code',
+        title: t('master.field.code'),
         dataIndex: 'code',
         key: 'code',
         render: (code: string) => <strong>{code}</strong>,
       },
-      { title: 'Name', dataIndex: 'name', key: 'name' },
+      { title: t('master.field.name'), dataIndex: 'name', key: 'name' },
       {
-        title: 'Status',
+        title: t('pr.col.status'),
         key: 'status',
         render: (_, row) => <Badge status={row.status} />,
       },
+      {
+        title: t('common.actions'),
+        key: 'actions',
+        width: 200,
+        align: 'right',
+        render: (_, row) => (
+          <Space size="small">
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              disabled={busy}
+              onClick={() => openEditCategory(row)}
+            >
+              {t('common.edit')}
+            </Button>
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              disabled={busy}
+              onClick={() => removeCategory(row)}
+            >
+              {t('suppliers.delete')}
+            </Button>
+          </Space>
+        ),
+      },
     ],
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [busy, t],
   );
 
   return (
     <>
       <TabStrip
-        tabs={[...TABS]}
+        tabs={tabs}
         activeId={tab}
         onChange={(id) => setTab(id as ItemMasterTab)}
       />
@@ -217,100 +392,131 @@ export function BuyerItemMasterPage() {
         />
       ) : null}
       {tab === ItemMasterTab.Items ? (
-        <>
-          <Card title="Catalog" variant="borderless">
-            <EnterpriseTable<ItemMaster>
-              columns={itemColumns}
-              dataSource={items}
-              rowKey="id"
-              pagination={false}
-              size="small"
-              loading={loading}
-              emptyText={t('common.empty')}
-            />
-          </Card>
-
-          <Card title="New item" variant="borderless" style={{ marginTop: 16 }}>
-            <form onSubmit={(ev) => void onCreateItem(ev)}>
-              <Form layout="vertical" component={false}>
-                <Form.Item label="Item code" required>
-                  <Input value={itemCode} onChange={(e) => setItemCode(e.target.value)} />
-                </Form.Item>
-                <Form.Item label="Name" required>
-                  <Input value={itemName} onChange={(e) => setItemName(e.target.value)} />
-                </Form.Item>
-                <Form.Item label="Type">
-                  <Select
-                    value={itemType}
-                    onChange={(v) => setItemType(v)}
-                    options={[
-                      { value: ItemType.Goods, label: 'Goods' },
-                      { value: ItemType.Service, label: 'Service' },
-                    ]}
-                  />
-                </Form.Item>
-                <Form.Item label="Category">
-                  <Select
-                    allowClear
-                    value={categoryId || undefined}
-                    onChange={(v) => setCategoryId(v ?? '')}
-                    placeholder="— None —"
-                    options={categories.map((c) => ({
-                      value: c.id,
-                      label: `${c.code} — ${c.name}`,
-                    }))}
-                  />
-                </Form.Item>
-                <Form.Item label="Default UOM">
-                  <Select
-                    value={uom}
-                    onChange={setUom}
-                    options={uomOptions.map((opt) => ({
-                      value: opt.code,
-                      label: `${opt.code} — ${opt.name}`,
-                    }))}
-                  />
-                </Form.Item>
-                <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
-                  {busy ? 'Saving…' : 'Create item'}
-                </Button>
-              </Form>
-            </form>
-          </Card>
-        </>
+        <Card title={t('itemsCatalog.catalog')} variant="borderless">
+          <MasterToolbar count={items.length} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} />
+          <EnterpriseTable<ItemMaster>
+            columns={itemColumns}
+            dataSource={items}
+            rowKey="id"
+            pagination={false}
+            size="small"
+            loading={loading}
+            emptyText={t('common.empty')}
+          />
+        </Card>
       ) : null}
 
       {tab === ItemMasterTab.Categories ? (
-        <>
-          <Card title="Categories" variant="borderless">
-            <EnterpriseTable<ItemCategory>
-              columns={categoryColumns}
-              dataSource={categories}
-              rowKey="id"
-              pagination={false}
-              size="small"
-              loading={loading}
-              emptyText={t('common.empty')}
-            />
-          </Card>
-
-          <Card title="New category" variant="borderless" style={{ marginTop: 16 }}>
-            <form onSubmit={(ev) => void onCreateCategory(ev)}>
-              <Form layout="vertical" component={false}>
-                <Form.Item label="Code" required>
-                  <Input value={catCode} onChange={(e) => setCatCode(e.target.value)} />
-                </Form.Item>
-                <Form.Item label="Name" required>
-                  <Input value={catName} onChange={(e) => setCatName(e.target.value)} />
-                </Form.Item>
-                <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
-                  {busy ? 'Saving…' : 'Create category'}
-                </Button>
-              </Form>
-            </form>
-          </Card>
-        </>
+        <Card title={t('itemsCatalog.categories')} variant="borderless">
+          <MasterToolbar count={categories.length} onCreate={openCreateCategory} createLabel={t('itemsCatalog.addCategory')} />
+          <EnterpriseTable<ItemCategory>
+            columns={categoryColumns}
+            dataSource={categories}
+            rowKey="id"
+            pagination={false}
+            size="small"
+            loading={loading}
+            emptyText={t('common.empty')}
+          />
+        </Card>
       ) : null}
+
+      <Drawer
+        title={editingItem ? t('itemsCatalog.editItem') : t('itemsCatalog.addItem')}
+        open={itemDrawerOpen}
+        onClose={closeItemDrawer}
+        width={480}
+      >
+        <form onSubmit={(ev) => void submitItem(ev)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('master.field.code')} required>
+              <Input value={itemCode} onChange={(e) => setItemCode(e.target.value)} required disabled={editingItem != null} />
+            </Form.Item>
+            <Form.Item label={t('master.field.name')} required>
+              <Input value={itemName} onChange={(e) => setItemName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('itemsCatalog.type')}>
+              <Select
+                value={itemType}
+                onChange={setItemType}
+                options={[
+                  { value: ItemType.Goods, label: t('itemsCatalog.goods') },
+                  { value: ItemType.Service, label: t('itemsCatalog.service') },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label={t('itemsCatalog.category')}>
+              <Select
+                allowClear
+                mode="multiple"
+                value={categoryIds}
+                onChange={setCategoryIds}
+                placeholder="—"
+                options={categories.map((c) => ({
+                  value: c.id,
+                  label: `${c.code} — ${c.name}`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item label={t('nav.uom')}>
+              <Select
+                value={uom}
+                onChange={setUom}
+                options={uomOptions.map((opt) => ({
+                  value: opt.code,
+                  label: `${opt.code} — ${opt.name}`,
+                }))}
+              />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeItemDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy} icon={<PlusOutlined />}>
+              {editingItem ? t('common.save') : t('itemsCatalog.addItem')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
+
+      <Drawer
+        title={editingCategory ? t('itemsCatalog.editCategory') : t('itemsCatalog.addCategory')}
+        open={catDrawerOpen}
+        onClose={closeCategoryDrawer}
+        width={420}
+      >
+        <form onSubmit={(ev) => void submitCategory(ev)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('master.field.code')} required>
+              <Input value={catCode} onChange={(e) => setCatCode(e.target.value)} required disabled={editingCategory != null} />
+            </Form.Item>
+            <Form.Item label={t('master.field.name')} required>
+              <Input value={catName} onChange={(e) => setCatName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('employees.parentUnit')}>
+              <Select
+                value={catParentId}
+                onChange={setCatParentId}
+                allowClear
+                placeholder={t('employees.parentUnit')}
+                style={{ width: '100%' }}
+                options={categories
+                  .filter((c) => c.id !== editingCategory?.id)
+                  .map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))}
+              />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeCategoryDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy} icon={<PlusOutlined />}>
+              {editingCategory ? t('common.save') : t('itemsCatalog.addCategory')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
     </>
   );
 }

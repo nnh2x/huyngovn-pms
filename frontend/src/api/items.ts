@@ -8,6 +8,7 @@ type CreateItemBody = {
   name: string;
   itemType?: 'goods' | 'service';
   categoryId?: string;
+  categoryIds?: string[];
   defaultUomCode?: string;
   nonCatalogRequest?: boolean;
 };
@@ -16,6 +17,7 @@ type UpdateItemBody = {
   name?: string;
   itemType?: 'goods' | 'service';
   categoryId?: string | null;
+  categoryIds?: string[];
   defaultUomCode?: string | null;
   status?: 'active' | 'inactive';
 };
@@ -34,6 +36,10 @@ const itemsApi = baseApi.injectEndpoints({
       query: ({ id, body }) => ({ url: `/items/${id}`, method: 'PATCH', body }),
       invalidatesTags: [{ type: 'Item', id: 'LIST' }],
     }),
+    deleteItem: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/items/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -46,6 +52,8 @@ export function useItemsApi() {
         settle(dispatch(itemsApi.endpoints.createItem.initiate(body))),
       updateItem: (id: string, body: UpdateItemBody) =>
         settle(dispatch(itemsApi.endpoints.updateItem.initiate({ id, body }))),
+      deleteItem: (id: string) =>
+        settle(dispatch(itemsApi.endpoints.deleteItem.initiate(id))),
     }),
     [dispatch],
   );

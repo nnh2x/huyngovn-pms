@@ -10,6 +10,10 @@ import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
 import { InAppNotification } from './entities/in-app-notification.entity';
+import { AiConversation } from './entities/ai-conversation.entity';
+import { AiMessage } from './entities/ai-message.entity';
+import { AiAgentRun } from './entities/ai-agent-run.entity';
+import { AiToolExecution } from './entities/ai-tool-execution.entity';
 import { StoredDocument } from './entities/stored-document.entity';
 import { CompanyProfile } from './entities/company-profile.entity';
 import { CompanyBankAccount } from './entities/company-bank-account.entity';
@@ -18,15 +22,18 @@ import { EmployeeOrgMembership } from './entities/employee-org-membership.entity
 import { EmployeeProfile } from './entities/employee-profile.entity';
 import { ApprovalDelegation } from './entities/approval-delegation.entity';
 import { SupplierProfile } from './entities/supplier-profile.entity';
+import { SupplierProfileCategory } from './entities/supplier-profile-category.entity';
 import { SupplierContact } from './entities/supplier-contact.entity';
 import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { SupplierDocumentLink } from './entities/supplier-document-link.entity';
 import { BuyerSupplierRelationship } from './entities/buyer-supplier-relationship.entity';
-import { BuyerSupplierDirectoryEntry } from './entities/buyer-supplier-directory-entry.entity';
 import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
+import { ItemMasterCategory } from './entities/item-master-category.entity';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
+import { Currency } from './entities/currency.entity';
+import { CurrencyExchangeRate } from './entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './entities/delivery-location.entity';
 import { ProcurementConfig } from './entities/procurement-config.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
@@ -40,6 +47,7 @@ import { BudgetAdjustmentRequest } from './entities/budget-adjustment-request.en
 import { PrBudgetReservation } from './entities/pr-budget-reservation.entity';
 import { PurchaseRequisitionAttachment } from './entities/purchase-requisition-attachment.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from './entities/purchase-requisition-line-delivery-allocation.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PoBudgetCommitment } from './entities/po-budget-commitment.entity';
 import { BudgetConsumption } from './entities/budget-consumption.entity';
@@ -80,6 +88,11 @@ import { SupplierInvoice } from './entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './entities/purchase-order-confirmation-event.entity';
 import { SupplierQuotation } from './entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity';
+import { SupplierQuotationLineDeliveryFee } from './entities/supplier-quotation-line-delivery-fee.entity';
+import { SupplierQuotationNegotiation } from './entities/supplier-quotation-negotiation.entity';
+import { SupplierQuotationNegotiationDeliveryFee } from './entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from './entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from './entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
 import { SupplierQuotationClarification } from './entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './entities/supplier-quotation-version.entity';
@@ -115,6 +128,10 @@ export const AppDataSource = new DataSource({
     NumberSequence,
     OutboxMessage,
     InAppNotification,
+    AiConversation,
+    AiMessage,
+    AiAgentRun,
+    AiToolExecution,
     StoredDocument,
     CompanyProfile,
     CompanyBankAccount,
@@ -123,15 +140,18 @@ export const AppDataSource = new DataSource({
     EmployeeProfile,
     ApprovalDelegation,
     SupplierProfile,
+    SupplierProfileCategory,
     SupplierContact,
     SupplierBankAccount,
     SupplierDocumentLink,
     BuyerSupplierRelationship,
-    BuyerSupplierDirectoryEntry,
     ItemCategory,
     ItemMaster,
+    ItemMasterCategory,
     UnitOfMeasure,
     UomConversion,
+    Currency,
+    CurrencyExchangeRate,
     DeliveryLocation,
     ProcurementConfig,
     FiscalYear,
@@ -146,6 +166,7 @@ export const AppDataSource = new DataSource({
     PurchaseRequisition,
     PurchaseRequisitionAttachment,
     PurchaseRequisitionLine,
+    PurchaseRequisitionLineDeliveryAllocation,
     PrBudgetReservation,
     PoBudgetCommitment,
     BudgetConsumption,
@@ -187,6 +208,11 @@ export const AppDataSource = new DataSource({
     InvoiceMatchRunLine,
     SupplierQuotation,
     SupplierQuotationLine,
+    SupplierQuotationLineDeliveryFee,
+    SupplierQuotationNegotiation,
+    SupplierQuotationNegotiationDeliveryFee,
+    SupplierQuotationNegotiationResponse,
+    SupplierQuotationNegotiationResponseDeliveryFee,
     SupplierQuotationAttachment,
     SupplierQuotationClarification,
     SupplierQuotationVersion,

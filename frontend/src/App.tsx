@@ -24,6 +24,7 @@ function lazyNamed<T extends Record<string, ComponentType<any>>, K extends keyof
 }
 
 const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
 const BuyerDashboardPage = lazyNamed(
   () => import('./pages/buyer/BuyerDashboardPage'),
   'BuyerDashboardPage',
@@ -105,6 +106,10 @@ const MasterDataUomPanel = lazyNamed(
   () => import('./components/master-data/MasterDataUomPanel'),
   'MasterDataUomPanel',
 );
+const MasterDataCurrenciesPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataCurrenciesPanel'),
+  'MasterDataCurrenciesPanel',
+);
 const MasterDataLocationsPanel = lazyNamed(
   () => import('./components/master-data/MasterDataLocationsPanel'),
   'MasterDataLocationsPanel',
@@ -136,6 +141,10 @@ const MasterDataApprovalWorkflowsPanel = lazyNamed(
 const MasterDataEmployeesPanel = lazyNamed(
   () => import('./components/master-data/MasterDataEmployeesPanel'),
   'MasterDataEmployeesPanel',
+);
+const MasterDataEmployeeDelegationsPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataEmployeeDelegationsPanel'),
+  'MasterDataEmployeeDelegationsPanel',
 );
 const MasterDataSuppliersPanel = lazyNamed(
   () => import('./components/master-data/MasterDataSuppliersPanel'),
@@ -290,6 +299,7 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/:tenantId/login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
+          <Route path="change-password" element={<ChangePasswordPage />} />
           <Route element={<AppShell health={health} meta={meta} />}>
             <Route index element={<Navigate to="buyer/dashboard" replace />} />
             <Route path="buyer" element={<PortalGate portal="buyer" />}>
@@ -370,6 +380,7 @@ function AppRoutes() {
                   <Route index element={<Navigate to="items" replace />} />
                   <Route path="items" element={<BuyerItemMasterPage />} />
                   <Route path="uom" element={<MasterDataUomPanel />} />
+                  <Route path="currencies" element={<MasterDataCurrenciesPanel />} />
                   <Route path="locations" element={<MasterDataLocationsPanel />} />
                   <Route path="cost-centers" element={<MasterDataCostCentersPanel />} />
                   <Route path="organization" element={<MasterDataOrgPanel />} />
@@ -378,7 +389,9 @@ function AppRoutes() {
                   <Route path="procurement" element={<MasterDataProcurementConfigPanel />} />
                   <Route path="approvals" element={<MasterDataApprovalWorkflowsPanel />} />
                   <Route path="employees" element={<MasterDataEmployeesPanel />} />
+                  <Route path="employee-delegations" element={<MasterDataEmployeeDelegationsPanel />} />
                   <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
+                  <Route path="suppliers/:id" element={<MasterDataSuppliersPanel />} />
                 </Route>
                 <Route path="budget" element={<BuyerBudgetPage />} />
                 <Route path="reports" element={<BuyerReportsPage />} />

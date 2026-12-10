@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { asMoney } from '../../common/money';
+import { asMoney, multiplyMoneyByRate } from '../../common/money';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
 import { PurchaseOrderIssuedVersionLine } from '../../database/entities/purchase-order-issued-version-line.entity';
 import { PurchaseOrderIssuedVersion } from '../../database/entities/purchase-order-issued-version.entity';
@@ -108,7 +108,7 @@ export class PurchaseOrderLifecycleService {
     const instancePayload: CreateApprovalInstanceDto = {
       documentType: 'purchase_order',
       documentId: order.id,
-      amount: asMoney(order.totalAmount),
+      amount: multiplyMoneyByRate(order.totalAmount, order.exchangeRate),
       idempotencyKey: `po:${order.id}:approval:${dto.idempotencyKey}`,
     };
     const instance = await this.approval.create(instancePayload, user);

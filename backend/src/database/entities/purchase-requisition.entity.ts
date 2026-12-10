@@ -55,6 +55,62 @@ export class PurchaseRequisition {
   status!: PurchaseRequisitionStatus;
 
   @Column({
+    comment:
+      'Loại yêu cầu mua hàng: hàng hóa (goods), dịch vụ (service) hoặc hỗn hợp cả hai (mixed).',
+    name: 'requisition_type',
+    type: 'varchar',
+    length: 16,
+    default: 'goods',
+  })
+  requisitionType!: 'goods' | 'service' | 'mixed';
+
+  @Column({
+    comment:
+      'Mã tiền tệ giao dịch chính của yêu cầu (giá trị trên các dòng tính theo tiền tệ này; là phần tử đầu tiên của quotation_currencies).',
+    name: 'currency',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
+  currency!: string;
+
+  @Column({
+    comment:
+      'Danh sách tiền tệ chấp nhận báo giá cho yêu cầu này (nhà cung cấp được báo giá bằng bất kỳ tiền tệ nào trong danh sách); phần tử đầu tiên là tiền tệ chính của yêu cầu.',
+    name: 'quotation_currencies',
+    type: 'simple-json',
+    nullable: true,
+  })
+  quotationCurrencies!: string[] | null;
+
+  @Column({
+    comment:
+      'Snapshot tỷ giá quy đổi từ từng tiền tệ chấp nhận báo giá sang tiền tệ cơ sở tại thời điểm tạo yêu cầu (mảng [{currency, baseCurrency, rate, rateDate, source}]); rate null khi chưa có tỷ giá trong danh mục. Chỉ để đối chiếu báo giá, không dùng quy đổi ngân sách.',
+    name: 'quotation_exchange_rates',
+    type: 'simple-json',
+    nullable: true,
+  })
+  quotationExchangeRates!:
+    | {
+        currency: string;
+        baseCurrency: string;
+        rate: string | null;
+        rateDate: string | null;
+        source: string | null;
+      }[]
+    | null;
+
+  @Column({
+    comment:
+      'Tiền tệ cơ sở dùng để quy đổi và báo cáo (thường là VND) cho yêu cầu.',
+    name: 'base_currency',
+    type: 'varchar',
+    length: 3,
+    default: 'VND',
+  })
+  baseCurrency!: string;
+
+  @Column({
     comment: 'Định danh kỳ tài chính của yêu cầu mua hàng.',
     name: 'fiscal_period_id',
     type: 'uuid',
@@ -78,12 +134,39 @@ export class PurchaseRequisition {
   orgUnitId!: string | null;
 
   @Column({
+    comment:
+      'Kho giao được chỉ định khi yêu cầu giao hàng tại điểm chỉ định; trống khi không yêu cầu giao tại điểm chỉ định.',
+    name: 'delivery_location_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  deliveryLocationId!: string | null;
+
+  @Column({
+    comment:
+      'Cờ yêu cầu giao hàng tại điểm chỉ định: true khi PR yêu cầu giao theo từng điểm giao trên các dòng (phân bổ nằm trên dòng hàng; phí giao ghi nhận ở giai đoạn báo giá theo phân bổ, không tạo dòng phí riêng trên PR).',
+    name: 'require_delivery',
+    type: 'boolean',
+    default: false,
+  })
+  requireDelivery!: boolean;
+
+  @Column({
     comment: 'Ngày bên yêu cầu cần nhận hàng hoặc hoàn tất dịch vụ.',
     name: 'needed_by_date',
     type: 'date',
     nullable: true,
   })
   neededByDate!: string | null;
+
+  @Column({
+    comment:
+      'Ngày hết hạn hiệu lực của yêu cầu; quá ngày này yêu cầu không còn được xử lý tiếp.',
+    name: 'expires_at',
+    type: 'date',
+    nullable: true,
+  })
+  expiresAt!: string | null;
 
   @Column({
     comment: 'Ghi chú chung của yêu cầu mua hàng.',

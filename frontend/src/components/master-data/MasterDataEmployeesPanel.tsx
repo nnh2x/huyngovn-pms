@@ -1,28 +1,50 @@
 import { useEmployeesApi } from '../../api/employees';
+import { useOrganizationApi, type OrgMembership, type OrgUnit } from '../../api/organization';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Form, Input, Select } from 'antd';
+import { Alert, App as AntApp, Button, Drawer, Flex, Form, Input, Segmented, Select, Space, Typography } from 'antd';
+import { ApartmentOutlined, PlusOutlined } from '@ant-design/icons';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
-import { useToken, MasterPanel, DataTable, MiniForm, SectionTitle } from './shared';
+import { OrgUnitType } from '../../types/enums';
+import { useToken, MasterPanel, DataTable } from './shared';
 
+/**
+ * Employees master data — template pattern: toolbar actions on top,
+ * create forms in Drawers (employee profile / department) instead of
+ * inline forms under the table.
+ */
 export function MasterDataEmployeesPanel() {
-  const { listEmployeeProfiles, listEmployeeDirectoryUsers, upsertEmployeeProfile, listApprovalDelegations, createApprovalDelegation, setEmployeeAccountStatus } = useEmployeesApi();
+  const { listEmployeeProfiles, listEmployeeDirectoryUsers, createDirectoryUser, upsertEmployeeProfile, setEmployeeAccountStatus } = useEmployeesApi();
+  const { listOrgUnits, createOrgUnit, assignMembership, listMemberships, removeMembership } = useOrganizationApi();
 
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
+  const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [userId, setUserId] = useState('');
+  const [userMode, setUserMode] = useState<'new' | 'existing'>('new');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [employeeDeptId, setEmployeeDeptId] = useState<string | undefined>(undefined);
   const [employeeCode, setEmployeeCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [jobTitle, setJobTitle] = useState('');
-  const [delegations, setDelegations] = useState<Awaited<ReturnType<typeof listApprovalDelegations>>>([]);
-  const [delegatorId, setDelegatorId] = useState('');
-  const [delegateId, setDelegateId] = useState('');
-  const [delegationStart, setDelegationStart] = useState('');
-  const [delegationEnd, setDelegationEnd] = useState('');
+  const [deptType, setDeptType] = useState<OrgUnitType>(OrgUnitType.Department);
+  const [deptCode, setDeptCode] = useState('');
+  const [deptName, setDeptName] = useState('');
+  const [deptParentId, setDeptParentId] = useState<string | undefined>(undefined);
+  const [employeeDrawerOpen, setEmployeeDrawerOpen] = useState(false);
+  /** Employee being edited (null = create mode). The login account
+   * itself (email/role) is not editable here — only the profile fields
+   * and department membership are. */
+  const [editing, setEditing] = useState<{ userId: string; email: string } | null>(null);
+  const [membershipByUserId, setMembershipByUserId] = useState<
+    Record<string, { id: string; orgUnitId: string }>
+  >({});
+  const [departmentDrawerOpen, setDepartmentDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -31,18 +53,24 @@ export function MasterDataEmployeesPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [profiles, directory, deleg] = await Promise.all([
+      const [profiles, directory, units, memberships] = await Promise.all([
         listEmployeeProfiles(),
         listEmployeeDirectoryUsers(),
-        listApprovalDelegations(),
+        listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
+        listMemberships().catch(() => [] as OrgMembership[]),
       ]);
       setRows(profiles);
       setUsers(directory);
-      setDelegations(deleg);
+      setOrgUnits(units.data);
+      setMembershipByUserId(
+        Object.fromEntries(
+          memberships.map((m) => [m.userId, { id: m.id, orgUnitId: m.orgUnitId }]),
+        ),
+      );
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, listEmployeeProfiles, listEmployeeDirectoryUsers, listOrgUnits, listMemberships]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -50,25 +78,87 @@ export function MasterDataEmployeesPanel() {
 
   useEffect(() => {
     if (!userId && users[0]) setUserId(users[0].id);
-    if (!delegatorId && users[0]) setDelegatorId(users[0].id);
-    if (!delegateId && users[1]) setDelegateId(users[1].id);
-  }, [users, userId, delegatorId, delegateId]);
+  }, [users, userId]);
 
-  async function submit(e: FormEvent): Promise<void> {
+  function resetEmployeeForm() {
+    setEditing(null);
+    setEmployeeCode('');
+    setFullName('');
+    setJobTitle('');
+    setNewEmail('');
+    setNewPassword('');
+    setEmployeeDeptId(undefined);
+    setUserMode('new');
+  }
+
+  function closeEmployeeDrawer() {
+    setEmployeeDrawerOpen(false);
+    resetEmployeeForm();
+  }
+
+  function openEditEmployee(row: (typeof rows)[number]) {
+    setEditing({ userId: row.userId, email: row.email });
+    setEmployeeCode(row.employeeCode);
+    setFullName(row.fullName);
+    setJobTitle(row.jobTitle ?? '');
+    setEmployeeDeptId(membershipByUserId[row.userId]?.orgUnitId);
+    setEmployeeDrawerOpen(true);
+  }
+
+  async function submitEmployee(e: FormEvent): Promise<void> {
     e.preventDefault();
-    if (!token || !userId) return;
+    if (!token) return;
+    if (!editing && userMode === 'existing' && !userId) return;
     setBusy(true);
     try {
+      let targetUserId = editing?.userId ?? userId;
+      if (!editing && userMode === 'new') {
+        const created = await createDirectoryUser({
+          email: newEmail.trim(),
+          password: newPassword,
+        });
+        targetUserId = created.id;
+      }
       await upsertEmployeeProfile({
-        userId,
-        employeeCode: employeeCode.trim(),
+        userId: targetUserId,
+        employeeCode: employeeCode.trim() || undefined,
         fullName: fullName.trim(),
         jobTitle: jobTitle.trim() || undefined,
       });
-      setEmployeeCode('');
-      setFullName('');
-      setJobTitle('');
+      if (employeeDeptId) {
+        await assignMembership({ orgUnitId: employeeDeptId, userId: targetUserId });
+      } else if (editing) {
+        // Department cleared while editing -> unassign the membership.
+        const existing = membershipByUserId[targetUserId];
+        if (existing) await removeMembership(existing.id);
+      }
+      closeEmployeeDrawer();
       message.success(t('common.saved'));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitDepartment(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    try {
+      await createOrgUnit({
+        type: deptType,
+        code: deptCode.trim(),
+        name: deptName.trim(),
+        parentId: deptParentId,
+      });
+      setDeptCode('');
+      setDeptName('');
+      setDeptParentId(undefined);
+      setDeptType(OrgUnitType.Department);
+      setDepartmentDrawerOpen(false);
+      message.success(t('common.createdSuccess'));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -94,8 +184,36 @@ export function MasterDataEmployeesPanel() {
 
   return (
     <MasterPanel title={t('master.employees')} error={error}>
+      <Flex justify="space-between" align="center" wrap="wrap" gap="small" style={{ marginBottom: 16 }}>
+        <Typography.Text type="secondary">
+          {rows.length} {t('common.records')}
+        </Typography.Text>
+        <Space wrap>
+          <Button icon={<ApartmentOutlined />} onClick={() => setDepartmentDrawerOpen(true)}>
+            {t('employees.addDepartment')}
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(null);
+              setEmployeeDrawerOpen(true);
+            }}
+          >
+            {t('employees.addEmployee')}
+          </Button>
+        </Space>
+      </Flex>
+
       <DataTable
-        headers={['Code', 'Name', 'Email', 'Job title', 'Account', '']}
+        headers={[
+          t('master.field.code'),
+          t('master.field.name'),
+          'Email',
+          t('master.field.jobTitle'),
+          t('employees.account'),
+          '',
+        ]}
         loading={loading}
         rows={rows.map((r) => [
           r.employeeCode,
@@ -103,96 +221,186 @@ export function MasterDataEmployeesPanel() {
           r.email,
           r.jobTitle ?? '—',
           <Badge key={`${r.id}-st`} status={r.accountStatus} />,
-          <Button
-            key={`${r.id}-btn`}
-            type="default"
-            danger={r.accountStatus === 'active'}
-            disabled={busy}
-            onClick={() => {
-              if (r.accountStatus === 'active') {
-                confirmDialog({
-                  title: 'Deactivate employee account?',
-                  content: `${r.fullName} (${r.email})`,
-                  okText: 'Deactivate',
-                  cancelText: t('common.cancel'),
-                  danger: true,
-                  onOk: () => toggleStatus(r.userId, r.accountStatus),
-                });
-              } else {
-                void toggleStatus(r.userId, r.accountStatus);
-              }
-            }}
-          >
-            {r.accountStatus === 'active' ? 'Deactivate' : 'Activate'}
-          </Button>,
+          <Space key={`${r.id}-actions`} size="small">
+            <Button
+              size="small"
+              disabled={busy}
+              onClick={() => openEditEmployee(r)}
+            >
+              {t('common.edit')}
+            </Button>
+            <Button
+              size="small"
+              type="default"
+              danger={r.accountStatus === 'active'}
+              disabled={busy}
+              onClick={() => {
+                if (r.accountStatus === 'active') {
+                  confirmDialog({
+                    title: t('employees.deactivateTitle'),
+                    content: `${r.fullName} (${r.email})`,
+                    okText: t('employees.deactivate'),
+                    cancelText: t('common.cancel'),
+                    danger: true,
+                    onOk: () => toggleStatus(r.userId, r.accountStatus),
+                  });
+                } else {
+                  void toggleStatus(r.userId, r.accountStatus);
+                }
+              }}
+            >
+              {r.accountStatus === 'active' ? t('employees.deactivate') : t('employees.activate')}
+            </Button>
+          </Space>,
         ])}
       />
-      <MiniForm onSubmit={submit} busy={busy}>
-        <Form.Item label="User" style={{ marginBottom: 0 }}>
-          <Select value={userId} onChange={setUserId} style={{ minWidth: 220 }} options={users.map((u) => ({ value: u.id, label: `${u.email} (${u.role})` }))} />
-        </Form.Item>
-        <Form.Item label={t('master.field.employeeCode')} required style={{ marginBottom: 0 }}>
-          <Input value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} required style={{ minWidth: 140 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.fullName')} required style={{ marginBottom: 0 }}>
-          <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required style={{ minWidth: 160 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.jobTitle')} style={{ marginBottom: 0 }}>
-          <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} style={{ minWidth: 140 }} />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Save profile</Button>
-      </MiniForm>
-      <SectionTitle>Approval delegations</SectionTitle>
-      <DataTable
-        headers={['Delegator', 'Delegate', 'Start', 'End', 'Scope']}
-        loading={loading}
-        rows={delegations.map((d) => [
-          d.delegatorEmail,
-          d.delegateEmail,
-          d.startsAt.slice(0, 10),
-          d.endsAt.slice(0, 10),
-          d.scope,
-        ])}
-      />
-      <MiniForm
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!token || !delegatorId || !delegateId || !delegationStart || !delegationEnd) return;
-          setBusy(true);
-          try {
-            await createApprovalDelegation({
-              delegatorUserId: delegatorId,
-              delegateUserId: delegateId,
-              startsAt: new Date(delegationStart).toISOString(),
-              endsAt: new Date(delegationEnd).toISOString(),
-              scope: 'approval',
-            });
-            setDelegationStart('');
-            setDelegationEnd('');
-            message.success(t('common.createdSuccess'));
-            await load();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Delegation failed');
-          } finally {
-            setBusy(false);
-          }
-        }}
-        busy={busy}
+
+      <Drawer
+        title={editing ? t('employees.editEmployee') : t('master.createEmployeeProfile')}
+        open={employeeDrawerOpen}
+        onClose={closeEmployeeDrawer}
+        width={420}
       >
-        <Form.Item label="Delegator" style={{ marginBottom: 0 }}>
-          <Select value={delegatorId} onChange={setDelegatorId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: u.email }))} />
-        </Form.Item>
-        <Form.Item label="Delegate" style={{ marginBottom: 0 }}>
-          <Select value={delegateId} onChange={setDelegateId} style={{ minWidth: 200 }} options={users.map((u) => ({ value: u.id, label: u.email }))} />
-        </Form.Item>
-        <Form.Item label="Start" required style={{ marginBottom: 0 }}>
-          <Input type="datetime-local" value={delegationStart} onChange={(e) => setDelegationStart(e.target.value)} required />
-        </Form.Item>
-        <Form.Item label="End" required style={{ marginBottom: 0 }}>
-          <Input type="datetime-local" value={delegationEnd} onChange={(e) => setDelegationEnd(e.target.value)} required />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add delegation</Button>
-      </MiniForm>
+        <form onSubmit={(e) => void submitEmployee(e)}>
+          <Form layout="vertical" component={false}>
+            {editing ? (
+              <Form.Item label={t('employees.user')}>
+                <Input value={editing.email} disabled />
+              </Form.Item>
+            ) : (
+              <>
+                <Form.Item label={t('employees.user')}>
+                  <Segmented
+                    block
+                    value={userMode}
+                    onChange={(v) => setUserMode(v as 'new' | 'existing')}
+                    options={[
+                      { value: 'new', label: t('employees.userNew') },
+                      { value: 'existing', label: t('employees.userExisting') },
+                    ]}
+                  />
+                </Form.Item>
+                {userMode === 'new' ? (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message={t('employees.newUserHint')}
+                  style={{ marginBottom: 16 }}
+                />
+                <Form.Item label={t('login.email')} required>
+                  <Input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    required
+                    autoComplete="off"
+                  />
+                </Form.Item>
+                <Form.Item label={t('login.password')} required>
+                  <Input.Password
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    autoComplete="new-password"
+                  />
+                </Form.Item>
+              </>
+            ) : (
+              <Form.Item label={t('employees.user')} required>
+                <Select
+                  value={userId}
+                  onChange={setUserId}
+                  style={{ width: '100%' }}
+                  options={users.map((u) => ({ value: u.id, label: `${u.email} (${u.role})` }))}
+                />
+              </Form.Item>
+                )}
+              </>
+            )}
+            <Form.Item label={t('employees.department')}>
+              <Select
+                value={employeeDeptId}
+                onChange={setEmployeeDeptId}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t('employees.selectDepartment')}
+                style={{ width: '100%' }}
+                options={orgUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
+              />
+            </Form.Item>
+            <Form.Item label={t('master.field.employeeCode')}>
+              <Input
+                value={employeeCode}
+                onChange={(e) => setEmployeeCode(e.target.value)}
+                placeholder={t('employees.employeeCodeAuto')}
+              />
+            </Form.Item>
+            <Form.Item label={t('master.field.fullName')} required>
+              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.jobTitle')}>
+              <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeEmployeeDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
+              {editing ? t('common.save') : t('master.createEmployee')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
+
+      <Drawer
+        title={t('employees.addDepartment')}
+        open={departmentDrawerOpen}
+        onClose={() => setDepartmentDrawerOpen(false)}
+        width={420}
+      >
+        <form onSubmit={(e) => void submitDepartment(e)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('employees.department')} required>
+              <Select
+                value={deptType}
+                onChange={(v) => setDeptType(v as OrgUnitType)}
+                style={{ width: '100%' }}
+                options={[
+                  { value: OrgUnitType.Department, label: t('employees.department') },
+                  { value: OrgUnitType.Branch, label: t('employees.branch') },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label={t('master.field.code')} required>
+              <Input value={deptCode} onChange={(e) => setDeptCode(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.name')} required>
+              <Input value={deptName} onChange={(e) => setDeptName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('employees.parentUnit')}>
+              <Select
+                value={deptParentId}
+                onChange={setDeptParentId}
+                allowClear
+                placeholder={t('employees.parentUnit')}
+                style={{ width: '100%' }}
+                options={orgUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
+              />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={() => setDepartmentDrawerOpen(false)} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
+              {t('employees.createDepartment')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
     </MasterPanel>
   );
 }

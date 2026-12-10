@@ -20,6 +20,10 @@ import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
 import { OutboxMessage } from './database/entities/outbox-message.entity';
 import { InAppNotification } from './database/entities/in-app-notification.entity';
+import { AiConversation } from './database/entities/ai-conversation.entity';
+import { AiMessage } from './database/entities/ai-message.entity';
+import { AiAgentRun } from './database/entities/ai-agent-run.entity';
+import { AiToolExecution } from './database/entities/ai-tool-execution.entity';
 import { StoredDocument } from './database/entities/stored-document.entity';
 import { CompanyProfile } from './database/entities/company-profile.entity';
 import { CompanyBankAccount } from './database/entities/company-bank-account.entity';
@@ -28,6 +32,7 @@ import { EmployeeOrgMembership } from './database/entities/employee-org-membersh
 import { EmployeeProfile } from './database/entities/employee-profile.entity';
 import { ApprovalDelegation } from './database/entities/approval-delegation.entity';
 import { SupplierProfile } from './database/entities/supplier-profile.entity';
+import { SupplierProfileCategory } from './database/entities/supplier-profile-category.entity';
 import { SupplierContact } from './database/entities/supplier-contact.entity';
 import { SupplierBankAccount } from './database/entities/supplier-bank-account.entity';
 import { SupplierDocumentLink } from './database/entities/supplier-document-link.entity';
@@ -36,6 +41,8 @@ import { ItemCategory } from './database/entities/item-category.entity';
 import { ItemMaster } from './database/entities/item-master.entity';
 import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
 import { UomConversion } from './database/entities/uom-conversion.entity';
+import { Currency } from './database/entities/currency.entity';
+import { CurrencyExchangeRate } from './database/entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './database/entities/delivery-location.entity';
 import { ProcurementConfig } from './database/entities/procurement-config.entity';
 import { FiscalYear } from './database/entities/fiscal-year.entity';
@@ -59,10 +66,12 @@ import { TenantsModule } from './modules/tenants/tenants.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/roles.guard';
 import { SupplierPortalGuard } from './modules/auth/supplier-portal.guard';
+import { PasswordChangeGuard } from './modules/auth/password-change.guard';
 import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.module';
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
 import { ItemsModule } from './modules/items/items.module';
 import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
+import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
@@ -102,6 +111,11 @@ import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.
 import { SupplierQuotationsModule } from './modules/supplier-quotations/supplier-quotations.module';
 import { SupplierQuotation } from './database/entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from './database/entities/supplier-quotation-line.entity';
+import { SupplierQuotationLineDeliveryFee } from './database/entities/supplier-quotation-line-delivery-fee.entity';
+import { SupplierQuotationNegotiation } from './database/entities/supplier-quotation-negotiation.entity';
+import { SupplierQuotationNegotiationDeliveryFee } from './database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from './database/entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from './database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { SupplierQuotationClarification } from './database/entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './database/entities/supplier-quotation-version.entity';
 import { SupplierQuotationVersionLine } from './database/entities/supplier-quotation-version-line.entity';
@@ -181,6 +195,10 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               NumberSequence,
               OutboxMessage,
               InAppNotification,
+    AiConversation,
+    AiMessage,
+    AiAgentRun,
+    AiToolExecution,
               StoredDocument,
               CompanyProfile,
               CompanyBankAccount,
@@ -189,6 +207,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               EmployeeProfile,
               ApprovalDelegation,
               SupplierProfile,
+              SupplierProfileCategory,
               SupplierContact,
               SupplierBankAccount,
               SupplierDocumentLink,
@@ -197,6 +216,8 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               ItemMaster,
               UnitOfMeasure,
               UomConversion,
+              Currency,
+              CurrencyExchangeRate,
               DeliveryLocation,
               ProcurementConfig,
               FiscalYear,
@@ -252,6 +273,11 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
               SupplierQuotationLine,
+              SupplierQuotationLineDeliveryFee,
+              SupplierQuotationNegotiation,
+              SupplierQuotationNegotiationDeliveryFee,
+              SupplierQuotationNegotiationResponse,
+              SupplierQuotationNegotiationResponseDeliveryFee,
               SupplierQuotationClarification,
               SupplierQuotationVersion,
               SupplierQuotationVersionLine,
@@ -302,6 +328,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     ItemCategoriesModule,
     ItemsModule,
     UnitsOfMeasureModule,
+    CurrenciesModule,
     DeliveryLocationsModule,
     ProcurementConfigModule,
     FiscalModule,
@@ -328,6 +355,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PasswordChangeGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: SupplierPortalGuard },
   ],

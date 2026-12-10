@@ -11,8 +11,11 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
+import { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import { CreateQuotationClarificationDto } from './dto/create-quotation-clarification.dto';
 import { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
+import { NegotiateSupplierQuotationDto } from './dto/negotiate-supplier-quotation.dto';
+import { RespondNegotiationDto } from './dto/respond-negotiation.dto';
 import { SubmitSupplierQuotationDto } from './dto/submit-supplier-quotation.dto';
 import { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation.dto';
 import { SupplierQuotationsService } from './supplier-quotations.service';
@@ -27,6 +30,45 @@ export class SupplierQuotationsController {
   @Roles('supplier')
   listMine(@CurrentUser() user: RequestUser) {
     return this.service.listMine(user);
+  }
+
+  @Get('by-event/:eventId')
+  @Roles('buyer', 'platform_admin')
+  listByEvent(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.listByEvent(eventId, user);
+  }
+
+  @Post(':id/negotiate')
+  @Roles('buyer', 'platform_admin')
+  negotiate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: NegotiateSupplierQuotationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.negotiate(id, dto, user);
+  }
+
+  @Post(':id/negotiation-response')
+  @Roles('supplier')
+  respondNegotiation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RespondNegotiationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.respondNegotiation(id, dto, user);
+  }
+
+  @Post(':id/buyer-decision')
+  @Roles('buyer', 'platform_admin')
+  buyerDecision(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: BuyerQuotationDecisionDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.buyerDecision(id, dto, user);
   }
 
   @Post()

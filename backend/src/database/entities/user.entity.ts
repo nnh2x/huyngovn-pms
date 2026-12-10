@@ -42,6 +42,15 @@ export class User {
   passwordHash!: string;
 
   @Column({
+    comment:
+      'Yêu cầu người dùng đổi mật khẩu khởi tạo trước khi dùng hệ thống.',
+    name: 'must_change_password',
+    type: 'boolean',
+    default: false,
+  })
+  mustChangePassword!: boolean;
+
+  @Column({
     comment: 'Vai trò phân quyền của người dùng trong hệ thống.',
     type: 'varchar',
     length: 32,
@@ -67,7 +76,7 @@ export class User {
   })
   supplierPortalRole!: SupplierPortalRole | null;
 
-  @Index()
+  @Index('IDX_users_supplier_profile_id')
   @Column({
     comment: 'Tenant sở hữu và phân vùng dữ liệu của người dùng.',
     name: 'tenant_id',
@@ -75,6 +84,15 @@ export class User {
     nullable: true,
   })
   tenantId!: string | null;
+
+  @Index()
+  @Column({
+    comment: 'Hồ sơ nhà cung cấp mà tài khoản người dùng đại diện trực tiếp.',
+    name: 'supplier_profile_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  supplierProfileId!: string | null;
 
   @ManyToOne(() => Tenant, (tenant) => tenant.users, { nullable: true })
   @JoinColumn({ name: 'tenant_id' })

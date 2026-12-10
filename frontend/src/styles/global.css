@@ -20,8 +20,10 @@ body {
   overflow: hidden;
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 15px;
-  line-height: 1.55;
+  /* Match the Antd token fontSize (14) so custom pages and Antd
+     components share one typographic scale. */
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--color-ink);
   background: var(--color-canvas);
   -webkit-font-smoothing: antialiased;
@@ -58,15 +60,40 @@ p {
 
 a {
   color: var(--color-primary);
+  text-underline-offset: 0.18em;
+}
+
+/* Antd-owned navigation links keep the component's own text color —
+   the blanket `a` rule above must not paint menu/breadcrumb links in
+   the primary color. */
+.app-shell-menu .ant-menu-item a,
+.app-shell-menu .ant-menu-submenu-title a,
+.ant-breadcrumb a {
+  color: inherit;
+}
+
+.ant-breadcrumb a:hover {
+  color: var(--color-primary);
 }
 
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+.ant-btn:focus-visible,
+.ant-select-selector:focus-visible,
+.ant-picker:focus-visible,
+.ant-input-affix-wrapper:focus-visible,
+.ant-checkbox-input:focus-visible + .ant-checkbox-inner,
+.ant-radio-input:focus-visible + .ant-radio-inner {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+::selection {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
 }
 
 code {
@@ -74,8 +101,19 @@ code {
   font-size: 0.88em;
 }
 
+/* Tabular figures in data tables so amounts/quantities align. */
+table,
+.ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+
 .muted {
   color: var(--color-ink-subtle);
+}
+
+/* Themed browser surfaces (craft floor): selection tint from the brand. */
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
 .error-text {

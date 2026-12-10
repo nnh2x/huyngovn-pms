@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ListNotificationInboxQueryDto } from './dto/list-notification-inbox-query.dto';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { NotificationsService } from './notifications.service';
@@ -24,7 +24,7 @@ export class NotificationsController {
   @Roles('buyer', 'platform_admin', 'supplier')
   listInbox(
     @CurrentUser() user: RequestUser,
-    @Query() query: PaginationQueryDto,
+    @Query() query: ListNotificationInboxQueryDto,
   ) {
     return this.notifications.listInbox(user, query);
   }

@@ -5,16 +5,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
+import type { UpdateFiscalYearDto } from './dto/update-fiscal-year.dto';
 import { assertFiscalPeriodOpenForDate } from './fiscal-period-lock';
-import { generateMonthlyPeriods } from './generate-monthly-periods';
+import { generateQuarterlyPeriods } from './generate-quarterly-periods';
 
 @Injectable()
 export class FiscalService {
@@ -23,6 +25,10 @@ export class FiscalService {
     private readonly years: Repository<FiscalYear>,
     @InjectRepository(FiscalPeriod)
     private readonly periods: Repository<FiscalPeriod>,
+    @InjectRepository(BudgetAccount)
+    private readonly budgetAccounts: Repository<BudgetAccount>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}
 
@@ -50,7 +56,7 @@ export class FiscalService {
     });
     const saved = await this.years.save(year);
     await this.periods.save(
-      generateMonthlyPeriods(saved.id, saved.code, saved.startsOn).map((p) =>
+      generateQuarterlyPeriods(saved.id, saved.code, saved.startsOn).map((p) =>
         this.periods.create(p),
       ),
     );
@@ -82,6 +88,86 @@ export class FiscalService {
       where: { id },
       relations: { periods: true },
     });
+  }
+
+  async updateYear(
+    id: string,
+    dto: UpdateFiscalYearDto,
+    user: RequestUser,
+  ): Promise<FiscalYear> {
+    const year = await this.requireYear(id);
+    assertTenantAccess(year.tenantId, user);
+
+    const nextStartsOn = dto.startsOn ?? year.startsOn;
+    const nextEndsOn = dto.endsOn ?? year.endsOn;
+    if (nextEndsOn < nextStartsOn) {
+      throw new BadRequestException('endsOn must be on or after startsOn');
+    }
+    const datesChanged =
+      nextStartsOn !== year.startsOn || nextEndsOn !== year.endsOn;
+    if (datesChanged) {
+      const periodCount = await this.periods.count({
+        where: { fiscalYearId: year.id },
+      });
+      if (periodCount > 0) {
+        throw new BadRequestException(
+          'Fiscal year dates are locked once periods exist',
+        );
+      }
+    }
+    if (dto.code && dto.code.trim() !== year.code) {
+      const dup = await this.years.findOne({
+        where: { tenantId: year.tenantId, code: dto.code.trim() },
+      });
+      if (dup) throw new ConflictException('Fiscal year code exists');
+      year.code = dto.code.trim();
+    }
+    year.startsOn = nextStartsOn;
+    year.endsOn = nextEndsOn;
+    const saved = await this.years.save(year);
+    await this.audit.log({
+      tenantId: year.tenantId,
+      actorUserId: user.sub,
+      action: 'fiscal_year.updated',
+      resourceType: 'fiscal_year',
+      resourceId: saved.id,
+    });
+    return this.getYear(saved.id, user);
+  }
+
+  async deleteYear(id: string, user: RequestUser) {
+    const year = await this.requireYear(id);
+    assertTenantAccess(year.tenantId, user);
+    const periods = await this.periods.find({
+      where: { fiscalYearId: year.id },
+      select: ['id'],
+    });
+    const periodIds = periods.map((p) => p.id);
+    const accountCount = periodIds.length
+      ? await this.budgetAccounts.count({
+          where: { fiscalPeriodId: In(periodIds) },
+        })
+      : 0;
+    if (accountCount > 0) {
+      throw new BadRequestException(
+        'Fiscal year has budget accounts and cannot be deleted',
+      );
+    }
+    await this.dataSource.transaction(async (manager) => {
+      if (periodIds.length) {
+        await manager.delete(FiscalPeriod, { fiscalYearId: year.id });
+      }
+      await manager.delete(FiscalYear, { id });
+    });
+    await this.audit.log({
+      tenantId: year.tenantId,
+      actorUserId: user.sub,
+      action: 'fiscal_year.deleted',
+      resourceType: 'fiscal_year',
+      resourceId: id,
+      metadata: { code: year.code },
+    });
+    return { id, deleted: true };
   }
 
   async closePeriod(

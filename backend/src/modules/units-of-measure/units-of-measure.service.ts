@@ -100,6 +100,44 @@ export class UnitsOfMeasureService {
     return saved;
   }
 
+  async deleteUnit(id: string, user: RequestUser) {
+    const unit = await this.requireUnit(id);
+    assertTenantAccess(unit.tenantId, user);
+    const usedByConversion = await this.conversions.count({
+      where: [{ fromUomId: id }, { toUomId: id }],
+    });
+    if (usedByConversion > 0) {
+      throw new BadRequestException(
+        'Unit is used by conversions and cannot be deleted',
+      );
+    }
+    await this.units.delete({ id });
+    await this.audit.log({
+      tenantId: unit.tenantId,
+      actorUserId: user.sub,
+      action: 'unit_of_measure.deleted',
+      resourceType: 'unit_of_measure',
+      resourceId: id,
+      metadata: { code: unit.code },
+    });
+    return { id, deleted: true };
+  }
+
+  async deleteConversion(id: string, user: RequestUser) {
+    const conversion = await this.conversions.findOne({ where: { id } });
+    if (!conversion) throw new NotFoundException('Conversion not found');
+    assertTenantAccess(conversion.tenantId, user);
+    await this.conversions.delete({ id });
+    await this.audit.log({
+      tenantId: conversion.tenantId,
+      actorUserId: user.sub,
+      action: 'uom_conversion.deleted',
+      resourceType: 'uom_conversion',
+      resourceId: id,
+    });
+    return { id, deleted: true };
+  }
+
   async listConversions(user: RequestUser): Promise<UomConversion[]> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);

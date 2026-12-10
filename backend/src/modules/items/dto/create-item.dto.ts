@@ -4,6 +4,8 @@ import {
   IsIn,
   IsNumber,
   IsObject,
+  ArrayMaxSize,
+  IsArray,
   IsOptional,
   IsString,
   IsUUID,
@@ -32,6 +34,13 @@ export class CreateItemDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(32)
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
 
   @ApiPropertyOptional({ example: 'EA' })
   @IsOptional()

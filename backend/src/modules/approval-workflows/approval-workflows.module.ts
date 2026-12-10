@@ -4,6 +4,7 @@ import { ApprovalWorkflowDefinition } from '../../database/entities/approval-wor
 import { ApprovalWorkflowStep } from '../../database/entities/approval-workflow-step.entity';
 import { CostCenter } from '../../database/entities/cost-center.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
+import { User } from '../../database/entities/user.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { ApprovalWorkflowsController } from './approval-workflows.controller';
 import { ApprovalWorkflowsService } from './approval-workflows.service';
@@ -15,6 +16,7 @@ import { ApprovalWorkflowsService } from './approval-workflows.service';
       ApprovalWorkflowStep,
       OrgUnit,
       CostCenter,
+      User,
     ]),
     CommonServicesModule,
   ],

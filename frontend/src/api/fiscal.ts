@@ -4,16 +4,20 @@ import { useAppDispatch } from '../store/hooks';
 
 export type FiscalPeriod = {
   id: string;
-  periodNumber: number;
+  code?: string;
+  granularity?: string;
+  periodIndex: number;
   status: 'open' | 'closed';
-  startDate: string;
-  endDate: string;
+  startsOn: string;
+  endsOn: string;
 };
 
 export type FiscalYear = {
   id: string;
   code: string;
   name: string;
+  startsOn: string;
+  endsOn: string;
   periods: FiscalPeriod[];
 };
 
@@ -29,6 +33,17 @@ const fiscalApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/fiscal/years', method: 'POST', body }),
       invalidatesTags: [{ type: 'FiscalYear', id: 'LIST' }],
     }),
+    updateFiscalYear: build.mutation<
+      FiscalYear,
+      { id: string; body: { code?: string; startsOn?: string; endsOn?: string } }
+    >({
+      query: ({ id, body }) => ({ url: `/fiscal/years/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'FiscalYear', id: 'LIST' }],
+    }),
+    deleteFiscalYear: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/fiscal/years/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'FiscalYear', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -40,6 +55,13 @@ export function useFiscalApi() {
         settle(dispatch(fiscalApi.endpoints.listFiscalYears.initiate())),
       createFiscalYear: (body: CreateFiscalYearBody) =>
         settle(dispatch(fiscalApi.endpoints.createFiscalYear.initiate(body))),
+      updateFiscalYear: (
+        id: string,
+        body: { code?: string; startsOn?: string; endsOn?: string },
+      ) =>
+        settle(dispatch(fiscalApi.endpoints.updateFiscalYear.initiate({ id, body }))),
+      deleteFiscalYear: (id: string) =>
+        settle(dispatch(fiscalApi.endpoints.deleteFiscalYear.initiate(id))),
     }),
     [dispatch],
   );

@@ -3,6 +3,7 @@ export type ApprovalTask = {
   instanceId: string;
   stepIndex: number;
   approverRole: string;
+  approverUserId?: string | null;
   delegatedToRole?: string | null;
   status: string;
   comment?: string | null;

@@ -12,8 +12,16 @@ export type ApprovalTaskStatus =
   'waiting' | 'pending' | 'approved' | 'rejected' | 'skipped';
 
 @Entity({ name: 'approval_instance_tasks' })
-@Index(['instanceId', 'stepIndex', 'approverRole'], { unique: true })
+@Index(['instanceId', 'stepIndex', 'approverRole'], {
+  unique: true,
+  where: '"approver_user_id" IS NULL',
+})
+@Index(['instanceId', 'stepIndex', 'approverUserId'], {
+  unique: true,
+  where: '"approver_user_id" IS NOT NULL',
+})
 @Index(['tenantId', 'approverRole', 'status'])
+@Index(['tenantId', 'approverUserId', 'status'])
 export class ApprovalInstanceTask {
   @PrimaryGeneratedColumn('uuid', {
     comment: 'Định danh duy nhất của nhiệm vụ phê duyệt.',
@@ -48,6 +56,15 @@ export class ApprovalInstanceTask {
     length: 64,
   })
   approverRole!: string;
+
+  @Column({
+    comment:
+      'Người dùng được giao nhiệm vụ duyệt cụ thể; null nghĩa là duyệt theo vai trò.',
+    name: 'approver_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  approverUserId!: string | null;
 
   @Column({
     comment: 'Vai trò nhận xử lý nhiệm vụ sau khi áp dụng ủy quyền phê duyệt.',

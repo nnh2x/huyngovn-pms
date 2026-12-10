@@ -23,6 +23,14 @@ const PR_STATUSES: PurchaseRequisitionStatus[] = [
 ];
 
 export class ListPurchaseRequisitionsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Platform admins only: limit the list to one tenant. Omit to list PRs across all tenants.',
+  })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
   @ApiPropertyOptional({ enum: PR_STATUSES })
   @IsOptional()
   @IsEnum(PR_STATUSES)

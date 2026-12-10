@@ -6,8 +6,19 @@ export type DeliveryLocationListItem = {
   id: string;
   code?: string;
   name: string;
+  addressLine1?: string;
+  addressLine2?: string | null;
   city?: string;
+  postalCode?: string | null;
+  country?: string;
   status: string;
+};
+
+type UpdateDeliveryLocationBody = {
+  name?: string;
+  addressLine1?: string;
+  city?: string;
+  country?: string;
 };
 
 type CreateDeliveryLocationBody = {
@@ -27,6 +38,27 @@ const deliveryLocationsApi = baseApi.injectEndpoints({
     listActiveDeliveryLocations: build.query<DeliveryLocationListItem[], void>({
       query: () => ({ url: '/delivery-locations/active' }),
       providesTags: [{ type: 'DeliveryLocation', id: 'ACTIVE' }],
+    }),
+    updateDeliveryLocation: build.mutation<
+      DeliveryLocationListItem,
+      { id: string; body: UpdateDeliveryLocationBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/delivery-locations/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [
+        { type: 'DeliveryLocation', id: 'LIST' },
+        { type: 'DeliveryLocation', id: 'ACTIVE' },
+      ],
+    }),
+    deleteDeliveryLocation: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/delivery-locations/${id}`, method: 'DELETE' }),
+      invalidatesTags: [
+        { type: 'DeliveryLocation', id: 'LIST' },
+        { type: 'DeliveryLocation', id: 'ACTIVE' },
+      ],
     }),
     createDeliveryLocation: build.mutation<
       DeliveryLocationListItem,
@@ -62,6 +94,16 @@ export function useDeliveryLocationsApi() {
           dispatch(
             deliveryLocationsApi.endpoints.createDeliveryLocation.initiate(body),
           ),
+        ),
+      updateDeliveryLocation: (id: string, body: UpdateDeliveryLocationBody) =>
+        settle(
+          dispatch(
+            deliveryLocationsApi.endpoints.updateDeliveryLocation.initiate({ id, body }),
+          ),
+        ),
+      deleteDeliveryLocation: (id: string) =>
+        settle(
+          dispatch(deliveryLocationsApi.endpoints.deleteDeliveryLocation.initiate(id)),
         ),
     }),
     [dispatch],

@@ -13,10 +13,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import type { AppConfiguration } from '../../config/configuration';
 import { RefreshSession } from '../../database/entities/refresh-session.entity';
+import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { User } from '../../database/entities/user.entity';
 import type { AuthTokens, JwtPayload, UserRole } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { RequestUser } from './jwt.strategy';
 import { TenantsService } from '../tenants/tenants.service';
 
 @Injectable()
@@ -25,10 +28,12 @@ export class AuthService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(RefreshSession)
     private readonly sessions: Repository<RefreshSession>,
+    @InjectRepository(SupplierProfile)
+    private readonly supplierProfiles: Repository<SupplierProfile>,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly tenants: TenantsService,
-  ) {}
+  ) { }
 
   async register(dto: RegisterDto): Promise<AuthTokens> {
     if (dto.role === 'platform_admin') {
@@ -45,12 +50,19 @@ export class AuthService {
 
     const rounds = this.config.get('auth.bcryptRounds', { infer: true });
     const passwordHash = await bcrypt.hash(dto.password, rounds);
+    const supplierProfile =
+      dto.role === 'supplier' && dto.tenantId
+        ? await this.supplierProfiles.findOne({
+          where: { tenantId: dto.tenantId },
+        })
+        : null;
     const user = this.users.create({
       email: dto.email.toLowerCase(),
       passwordHash,
       role: dto.role,
       accountStatus: 'active',
       tenantId: dto.tenantId ?? null,
+      supplierProfileId: supplierProfile?.id ?? null,
       supplierPortalRole: dto.role === 'supplier' ? 'admin' : null,
     });
     await this.users.save(user);
@@ -60,7 +72,7 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthTokens> {
+  private async authenticate(dto: LoginDto) {
     const user = await this.users.findOne({
       where: { email: dto.email.toLowerCase() },
     });
@@ -73,6 +85,37 @@ export class AuthService {
     if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
     if (user.accountStatus === 'inactive') {
       throw new ForbiddenException('Account is inactive');
+    }
+    return user;
+  }
+
+  private async authenticateForSupplier(dto: LoginDto) {
+    const user = await this.users.findOne({
+      where: { email: dto.email.toLowerCase(), role: 'supplier' },
+    });
+    const dummyHash =
+      '$2b$12$C6UzMDM.H6dfI/f/IKcEe.3ON3i6Kvu6R6JZ3Jc3WrxR8gGgP7OaK';
+    const ok = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? dummyHash,
+    );
+    if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
+    if (user.accountStatus === 'inactive') {
+      throw new ForbiddenException('Account is inactive');
+    }
+    return user;
+  }
+
+  async login(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.authenticate(dto);
+    return this.issueTokens(user);
+  }
+
+  /** Supplier-portal login: same credentials, supplier accounts only. */
+  async loginSupplier(dto: LoginDto): Promise<AuthTokens> {
+    const user = await this.authenticateForSupplier(dto);
+    if (user.role !== 'supplier') {
+      throw new UnauthorizedException('Supplier account required');
     }
     return this.issueTokens(user);
   }
@@ -103,6 +146,36 @@ export class AuthService {
         throw new UnauthorizedException('Invalid refresh token');
       }
       return this.issueTokens(session.user, manager);
+    });
+  }
+
+  async changePassword(
+    dto: ChangePasswordDto,
+    actor: RequestUser,
+  ): Promise<AuthTokens> {
+    const user = await this.users.findOne({ where: { id: actor.sub } });
+    if (
+      !user ||
+      !(await bcrypt.compare(dto.currentPassword, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await bcrypt.hash(
+      dto.newPassword,
+      this.config.get('auth.bcryptRounds', { infer: true }),
+    );
+    return this.sessions.manager.transaction(async (manager) => {
+      await manager.update(User, user.id, {
+        passwordHash,
+        mustChangePassword: false,
+      });
+      await manager.update(
+        RefreshSession,
+        { userId: user.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+      const updated = await manager.findOneByOrFail(User, { id: user.id });
+      return this.issueTokens(updated, manager);
     });
   }
 
@@ -147,6 +220,7 @@ export class AuthService {
       role: user.role,
       tenantId: user.tenantId,
       supplierPortalRole: user.supplierPortalRole,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
@@ -185,6 +259,7 @@ export class AuthService {
       accessToken,
       refreshToken,
       expiresIn: accessTtl,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 

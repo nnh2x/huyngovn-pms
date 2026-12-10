@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -15,6 +16,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AssignEmployeeDto } from './dto/assign-employee.dto';
 import { CreateOrgUnitDto } from './dto/create-org-unit.dto';
+import { UpdateOrgUnitDto } from './dto/update-org-unit.dto';
 import { OrganizationService } from './organization.service';
 
 @ApiTags('organization')
@@ -39,6 +41,25 @@ export class OrganizationController {
     return this.org.listUnits(user, query, tenantId);
   }
 
+  @Patch('units/:id')
+  @Roles('platform_admin', 'buyer')
+  updateUnit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateOrgUnitDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.org.updateUnit(id, dto, user);
+  }
+
+  @Delete('units/:id')
+  @Roles('platform_admin', 'buyer')
+  deleteUnit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.org.deleteUnit(id, user);
+  }
+
   @Patch('units/:id/parent')
   @Roles('platform_admin', 'buyer')
   updateParent(
@@ -47,6 +68,24 @@ export class OrganizationController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.org.updateParent(id, parentId ?? null, user);
+  }
+
+  @Get('memberships')
+  @Roles('platform_admin', 'buyer')
+  listMemberships(
+    @CurrentUser() user: RequestUser,
+    @Query('orgUnitId') orgUnitId?: string,
+  ) {
+    return this.org.listMemberships(user, orgUnitId);
+  }
+
+  @Delete('memberships/:id')
+  @Roles('platform_admin', 'buyer')
+  removeMembership(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.org.removeMembership(id, user);
   }
 
   @Post('memberships')

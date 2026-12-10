@@ -5,12 +5,14 @@ import {
   Button,
   Card,
   Checkbox,
+  DatePicker,
   Divider,
   Form,
   Input,
   Space,
   Typography,
 } from 'antd';
+import dayjs from 'dayjs';
 import type { TableColumnsType } from 'antd';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
@@ -206,6 +208,31 @@ export function BuyerCreateRfqPage({
           ),
       },
       {
+        title: t('pr.field.deliveryPoint'),
+        key: 'deliveryLocation',
+        width: 280,
+        render: (_, line) =>
+          line.deliveryLocation ? (
+            <span>
+              <strong>
+                {[line.deliveryLocation.code, line.deliveryLocation.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </strong>
+              {line.deliveryLocation.address ? (
+                <>
+                  <br />
+                  <Typography.Text type="secondary">
+                    {line.deliveryLocation.address}
+                  </Typography.Text>
+                </>
+              ) : null}
+            </span>
+          ) : (
+            '—'
+          ),
+      },
+      {
         title: t('rfq.col.qty'),
         dataIndex: 'quantity',
         align: 'right',
@@ -365,10 +392,13 @@ export function BuyerCreateRfqPage({
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Form.Item>
             <Form.Item label={t('rfq.field.deadline')} required>
-              <Input
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+              <DatePicker
+                showTime={{ format: 'HH:mm' }}
+                format="YYYY-MM-DD HH:mm"
+                placeholder={t('rfq.field.deadline')}
+                style={{ width: '100%' }}
+                value={deadline ? dayjs(deadline) : null}
+                onChange={(d) => setDeadline(d ? d.format('YYYY-MM-DDTHH:mm') : '')}
               />
             </Form.Item>
           </div>

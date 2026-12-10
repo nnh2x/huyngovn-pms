@@ -12,11 +12,18 @@ function tenantFromToken(accessToken: string): string | null {
   try {
     const segment = accessToken.split('.')[1];
     if (!segment) return null;
-    const payload = JSON.parse(atob(segment)) as { tenantId?: string | null };
+    const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const payload = JSON.parse(atob(padded)) as { tenantId?: string | null };
     return payload.tenantId ?? null;
   } catch {
     return null;
   }
+}
+
+function errorMessage(err: unknown): string {
+  const message = (err as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.trim() ? message : 'Auth failed';
 }
 
 export function AuthPanel({ onSession }: Props) {
@@ -45,7 +52,7 @@ export function AuthPanel({ onSession }: Props) {
       if (!tid) throw new Error('Tenant required for buyer session');
       onSession({ token: res.accessToken, tenantId: tid, email });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Auth failed');
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }

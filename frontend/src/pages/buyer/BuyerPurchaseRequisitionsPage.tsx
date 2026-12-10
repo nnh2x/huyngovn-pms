@@ -91,6 +91,7 @@ export function BuyerPurchaseRequisitionsPage() {
     setError(null);
     try {
       const res = await listPurchaseRequisitions({
+        tenantId: session.tenantId ?? undefined,
         page,
         limit: pageSize,
         q: q.trim() || undefined,
@@ -109,6 +110,7 @@ export function BuyerPurchaseRequisitionsPage() {
     }
   }, [
     session?.token,
+    session?.tenantId,
     page,
     pageSize,
     q,
@@ -125,6 +127,7 @@ export function BuyerPurchaseRequisitionsPage() {
     setError(null);
     try {
       const res = await listPurchaseRequisitions({
+        tenantId: session.tenantId ?? undefined,
         page: 1,
         limit: 500,
         q: q.trim() || undefined,

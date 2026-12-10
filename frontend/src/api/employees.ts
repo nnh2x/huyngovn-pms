@@ -32,9 +32,15 @@ export type ApprovalDelegationRow = {
   scope: string;
 };
 
+type CreateDirectoryUserBody = {
+  email: string;
+  password: string;
+};
+
 type UpsertEmployeeBody = {
   userId: string;
-  employeeCode: string;
+  /** Omit to let the backend auto-generate (NV-000001, ...). */
+  employeeCode?: string;
   fullName: string;
   jobTitle?: string;
   reportsToUserId?: string;
@@ -58,6 +64,10 @@ const employeesApi = baseApi.injectEndpoints({
       query: () => ({ url: '/employees/directory-users' }),
       providesTags: [{ type: 'Employee', id: 'DIRECTORY' }],
     }),
+    createDirectoryUser: build.mutation<TenantDirectoryUser, CreateDirectoryUserBody>({
+      query: (body) => ({ url: '/employees/directory-users', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Employee', id: 'DIRECTORY' }],
+    }),
     upsertEmployeeProfile: build.mutation<unknown, UpsertEmployeeBody>({
       query: (body) => ({ url: '/employees/profiles', method: 'POST', body }),
       invalidatesTags: [{ type: 'Employee', id: 'LIST' }],
@@ -68,6 +78,30 @@ const employeesApi = baseApi.injectEndpoints({
     }),
     createApprovalDelegation: build.mutation<unknown, CreateDelegationBody>({
       query: (body) => ({ url: '/employees/delegations', method: 'POST', body }),
+      invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    updateApprovalDelegation: build.mutation<
+      unknown,
+      {
+        id: string;
+        body: {
+          delegatorUserId?: string;
+          delegateUserId?: string;
+          startsAt?: string;
+          endsAt?: string;
+          scope?: string;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/employees/delegations/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    deleteApprovalDelegation: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/employees/delegations/${id}`, method: 'DELETE' }),
       invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
     }),
     setEmployeeAccountStatus: build.mutation<
@@ -96,6 +130,8 @@ export function useEmployeesApi() {
         settle(
           dispatch(employeesApi.endpoints.listEmployeeDirectoryUsers.initiate()),
         ),
+      createDirectoryUser: (body: CreateDirectoryUserBody) =>
+        settle(dispatch(employeesApi.endpoints.createDirectoryUser.initiate(body))),
       upsertEmployeeProfile: (body: UpsertEmployeeBody) =>
         settle(dispatch(employeesApi.endpoints.upsertEmployeeProfile.initiate(body))),
       listApprovalDelegations: () =>
@@ -105,6 +141,25 @@ export function useEmployeesApi() {
       createApprovalDelegation: (body: CreateDelegationBody) =>
         settle(
           dispatch(employeesApi.endpoints.createApprovalDelegation.initiate(body)),
+        ),
+      updateApprovalDelegation: (
+        id: string,
+        body: {
+          delegatorUserId?: string;
+          delegateUserId?: string;
+          startsAt?: string;
+          endsAt?: string;
+          scope?: string;
+        },
+      ) =>
+        settle(
+          dispatch(
+            employeesApi.endpoints.updateApprovalDelegation.initiate({ id, body }),
+          ),
+        ),
+      deleteApprovalDelegation: (id: string) =>
+        settle(
+          dispatch(employeesApi.endpoints.deleteApprovalDelegation.initiate(id)),
         ),
       setEmployeeAccountStatus: (
         userId: string,

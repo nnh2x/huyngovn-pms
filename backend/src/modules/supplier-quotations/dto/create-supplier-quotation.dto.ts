@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -12,6 +12,25 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+
+function numericString({ value }: TransformFnParams): unknown {
+  return typeof value === 'number' ? String(value) : value;
+}
+
+export class SupplierQuotationDeliveryFeeDto {
+  @ApiProperty()
+  @IsUUID()
+  deliveryLocationId!: string;
+
+  @ApiProperty({
+    example: '50000.00',
+    description:
+      'Delivery fee quoted for this allocation (item x delivery point).',
+  })
+  @Transform(numericString)
+  @IsString()
+  feeAmount!: string;
+}
 
 export class CreateSupplierQuotationLineDto {
   @ApiProperty()
@@ -36,6 +55,17 @@ export class CreateSupplierQuotationLineDto {
   @IsOptional()
   @IsString()
   lineTotal?: string;
+
+  @ApiPropertyOptional({
+    type: [SupplierQuotationDeliveryFeeDto],
+    description:
+      'Per-delivery-point shipping fees for this line, entered when the PR requires delivery at specified points.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SupplierQuotationDeliveryFeeDto)
+  deliveryFees?: SupplierQuotationDeliveryFeeDto[];
 }
 
 export class CreateSupplierQuotationDto {

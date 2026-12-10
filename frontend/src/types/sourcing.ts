@@ -38,10 +38,100 @@ export type SupplierQuotationListItem = {
   id: string;
   documentNumber: string;
   sourcingEventId: string;
-  status: 'draft' | 'submitted' | 'withdrawn';
+  supplierTenantId?: string;
+  sourcingEventSupplierInvitationId?: string;
+  status: 'draft' | 'submitted' | 'withdrawn' | 'closed';
   totalAmount: string;
   revisionNumber: number;
+  submittedAt?: string | null;
   updatedAt: string;
+  /** Buyer deal decision on the submitted revision (null = not decided yet). */
+  buyerDecision?: 'accepted' | 'rejected' | null;
+  buyerDecisionNote?: string | null;
+  buyerDecisionAt?: string | null;
+  buyerDecisionByUserId?: string | null;
+  /** Derived: 'negotiating' while a buyer negotiation round awaits
+   * the supplier's revised resubmission for the current revision. */
+  negotiationStatus?: 'none' | 'negotiating' | 'negotiated' | null;
+  latestNegotiationAt?: string | null;
+};
+
+export type SupplierQuotationsByEvent = {
+  sourcingEventId: string;
+  quotationsOpenedAt: string | null;
+  quotations: SupplierQuotationDetail[];
+};
+
+export type DeliveryLocationRef = {
+  id: string;
+  code: string | null;
+  name: string | null;
+  address: string;
+};
+
+export type AllocationLocationRef = DeliveryLocationRef & {
+  quantity: string;
+  deliveryFeeAmount: string;
+};
+
+export type NegotiationDeliveryFeeTargetInfo = {
+  deliveryLocationId: string;
+  code: string | null;
+  name: string | null;
+  address: string;
+  quantity: string;
+  currentFeeAmount: string | null;
+  targetFeeAmount: string;
+};
+
+/** Latest buyer negotiation round for one quoted line (target unit
+ * price and/or target delivery fees), attached by the backend to
+ * each quotation line detail. */
+export type QuotationLatestNegotiation = {
+  id: string;
+  sourcingEventLineId: string;
+  targetUnitPrice: string | null;
+  currentUnitPrice?: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: NegotiationDeliveryFeeTargetInfo[];
+  supplierResponse?: NegotiationResponseInfo | null;
+};
+
+export type NegotiationResponseInfo = {
+  id: string;
+  acceptedTarget: boolean;
+  counterUnitPrice: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: {
+    deliveryLocationId: string;
+    code: string | null;
+    name: string | null;
+    address: string;
+    quantity: string;
+    targetFeeAmount: string | null;
+    counterFeeAmount: string | null;
+  }[];
+};
+
+/** One recorded buyer negotiation round plus the supplier response
+ * (when already given) — the negotiation history shown on both
+ * portals, oldest first. */
+export type QuotationNegotiationHistoryEntry = {
+  id: string;
+  /** Backend-assigned round within this quotation + event line (1..n). */
+  roundNumber?: number | null;
+  sourcingEventLineId: string;
+  targetUnitPrice: string | null;
+  currentUnitPrice?: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: NegotiationDeliveryFeeTargetInfo[];
+  supplierResponse: NegotiationResponseInfo | null;
 };
 
 export type SupplierQuotationLineDetail = {
@@ -51,6 +141,19 @@ export type SupplierQuotationLineDetail = {
   taxAmount: string;
   lineTotal: string;
   quantity: string | null;
+  description?: string | null;
+  lineType?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: AllocationLocationRef[];
+  deliveryFees?: {
+    deliveryLocationId: string;
+    code: string | null;
+    name: string | null;
+    address: string;
+    quantity: string;
+    feeAmount: string;
+  }[];
+  latestNegotiation?: QuotationLatestNegotiation | null;
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
@@ -58,6 +161,7 @@ export type SupplierQuotationDetail = SupplierQuotationListItem & {
   validityDate: string;
   leadTimeDays: number | null;
   lines: SupplierQuotationLineDetail[];
+  negotiationHistory?: QuotationNegotiationHistoryEntry[];
 };
 
 export type QuoteFormContext = {
@@ -66,7 +170,15 @@ export type QuoteFormContext = {
   documentNumber: string;
   title: string;
   responseDeadline: string;
-  lines: { id: string; lineNumber: number; amount: string }[];
+  lines: {
+    id: string;
+    lineNumber: number;
+    amount: string;
+    description?: string | null;
+    lineType?: string | null;
+    deliveryLocation?: DeliveryLocationRef | null;
+    deliveryLocations?: AllocationLocationRef[];
+  }[];
 };
 
 export type EligiblePrLine = {
@@ -78,6 +190,8 @@ export type EligiblePrLine = {
   description?: string | null;
   quantity?: string | null;
   unitPrice?: string | null;
+  lineType?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
   lineAmount: string;
   sourcedAmount: string;
   remainingAmount: string;
@@ -85,14 +199,30 @@ export type EligiblePrLine = {
 
 export type SourcingEventLine = {
   id: string;
-  lineNumber: number;
-  description: string;
+  /** Backend entity fields (spread by the API). lineNumber/description
+   * live on the source PR line, not the event line. */
+  purchaseRequisitionId?: string;
+  purchaseRequisitionLineId?: string;
+  lineNumber?: number;
+  description?: string | null;
   amount: string;
+  createdAt?: string;
 };
 
 export type SourcingEventDetail = SourcingEventListItem & {
   lines: SourcingEventLine[];
   totalAmount: string;
+  createdByUserId?: string;
+  /** User summary joined by the backend from `users` (+ employee profile). */
+  createdBy?: {
+    id: string;
+    email: string;
+    role: string;
+    name: string | null;
+    jobTitle: string | null;
+  } | null;
+  sourcingCriteria?: string | null;
+  evaluationCriteria?: string | null;
 };
 
 export type ComparisonLineCell = {
@@ -126,6 +256,44 @@ export type QuotationComparison = {
   comparableTotals: boolean;
   lines: ComparisonMatrixLine[];
   quotations: QuotationComparisonRow[];
+};
+
+export type PriceTrendPoint = {
+  at: string;
+  kind: 'quoted' | 'target' | 'accepted' | 'counter';
+  /** Explicit negotiation round assigned by the backend
+   * (0 = initial quote, 1..n = negotiation rounds of this
+   * quotation + event line). Null/absent = the backend did not
+   * assign this point to a round; clients must not invent one. */
+  roundNumber?: number | null;
+  negotiationId?: string | null;
+  responseId?: string | null;
+  note?: string | null;
+  unitPrice: string;
+  shippingCost?: string;
+  totalCost?: string;
+  versionNumber?: number;
+};
+
+export type PriceTrendSeries = {
+  quotationId: string;
+  documentNumber: string;
+  supplierTenantId: string;
+  currency: string;
+  buyerDecision?: string | null;
+  status?: string;
+  points: PriceTrendPoint[];
+};
+
+export type PriceTrend = {
+  sourcingEventId: string;
+  sourcingEventLineId: string | null;
+  quantity?: string | null;
+  /** True when each point's totalCost includes this event line's
+   * delivery fees (unit × demanded qty + line shipping, counted once). */
+  totalIncludesShipping?: boolean;
+  quotationsOpenedAt: string | null;
+  series: PriceTrendSeries[];
 };
 
 export type SourcingEvaluationResult = {

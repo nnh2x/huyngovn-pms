@@ -133,6 +133,35 @@ export class ItemCategoriesService {
     return saved;
   }
 
+  async remove(id: string, user: RequestUser) {
+    const category = await this.requireCategory(id);
+    assertTenantAccess(category.tenantId, user);
+    const children = await this.categories.count({
+      where: { tenantId: category.tenantId, parentId: id },
+    });
+    if (children > 0) {
+      throw new BadRequestException(
+        'Category has child categories and cannot be deleted',
+      );
+    }
+    try {
+      await this.categories.delete({ id });
+    } catch {
+      throw new BadRequestException(
+        'Category is in use by items and cannot be deleted',
+      );
+    }
+    await this.audit.log({
+      tenantId: category.tenantId,
+      actorUserId: user.sub,
+      action: 'item_category.deleted',
+      resourceType: 'item_category',
+      resourceId: id,
+      metadata: { code: category.code },
+    });
+    return { id, deleted: true };
+  }
+
   private async requireCategory(id: string): Promise<ItemCategory> {
     const category = await this.categories.findOne({ where: { id } });
     if (!category) throw new NotFoundException('Item category not found');

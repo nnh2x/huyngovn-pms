@@ -195,23 +195,41 @@ export function EnterpriseTable<RecordType extends object>({
   // growing the page. Measure the wrapper and hand antd the exact
   // scroll.y (wrapper = toolbar + header + body + pagination). Outside
   // fill pages (detail cards, inline tables) behaviour is unchanged.
+  //
+  // IMPORTANT: `loading` must be a dependency. While the initial load is
+  // pending this component returns the skeleton instead of the table, so
+  // the wrapper does not exist yet and the effect bails out. Without
+  // re-running when loading flips to false, bodyY stays undefined
+  // forever: antd renders no `.ant-table-body` scroll region at all and
+  // the full table height spills over the pagination with no internal
+  // scrolling ("table doesn't scroll" bug).
   const [bodyY, setBodyY] = useState<number | undefined>(undefined);
   const explicitY = props.scroll?.y;
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || explicitY != null || !el.closest('.ws-list--fill')) return;
+    const marginOf = (node: Element | null, prop: 'marginTop' | 'marginBottom') => {
+      if (!node) return 0;
+      const value = parseFloat(getComputedStyle(node)[prop]);
+      return Number.isFinite(value) ? value : 0;
+    };
     const measure = () => {
+      if (el.clientHeight === 0) return;
       const toolbarEl = el.querySelector('.enterprise-table__toolbar');
       const selectionEl = el.querySelector('.enterprise-table__selection-bar');
       const toolbarHeight =
-        (toolbarEl ? toolbarEl.clientHeight + 8 : 0) +
-        (selectionEl ? selectionEl.clientHeight + 8 : 0);
+        (toolbarEl ? toolbarEl.clientHeight + marginOf(toolbarEl, 'marginBottom') : 0) +
+        (selectionEl
+          ? selectionEl.clientHeight + marginOf(selectionEl, 'marginBottom')
+          : 0);
       const headerHeight =
         el.querySelector('.ant-table-header')?.clientHeight ??
         el.querySelector('.ant-table-thead')?.clientHeight ??
         40;
       const pager = el.querySelector('.ant-pagination');
-      const pagerHeight = pager ? pager.clientHeight + 16 : 0;
+      const pagerHeight = pager
+        ? pager.clientHeight + marginOf(pager, 'marginTop') + marginOf(pager, 'marginBottom')
+        : 0;
       const next = Math.max(
         120,
         el.clientHeight - toolbarHeight - headerHeight - pagerHeight,
@@ -235,7 +253,10 @@ export function EnterpriseTable<RecordType extends object>({
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [explicitY, toolbarVisible, selectedCount > 0]);
+    // `loading` re-runs the effect after the skeleton swaps to the real
+    // table (see comment above); hasRows covers data arriving without a
+    // loading toggle.
+  }, [explicitY, toolbarVisible, selectedCount > 0, loading, Boolean(dataSource?.length)]);
 
   // --- Column resize ----------------------------------------------------
   // Stable cell component closing over setWidths; the column identity

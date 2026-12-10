@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
-import { createAsyncThunk } from '@reduxjs/toolkit';
-import { http } from './client';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { createAsyncThunk } from "@reduxjs/toolkit";
+import { http } from "./client";
+import { useAppDispatch } from "../store/hooks";
 
 export type AuthTokenResult = {
   accessToken: string;
   tenantId?: string;
+  mustChangePassword?: boolean;
 };
 
 export type LoginBody = {
@@ -21,16 +22,28 @@ export type RegisterBody = {
 };
 
 export const loginRequest = createAsyncThunk(
-  'auth/login',
+  "auth/login",
   async (body: LoginBody, { signal }) => {
-    return (await http.post<AuthTokenResult>('/auth/login', body, { signal })).data;
+    return (await http.post<AuthTokenResult>("/auth/login", body, { signal }))
+      .data;
+  },
+);
+
+export const supplierLoginRequest = createAsyncThunk(
+  "auth/supplierLogin",
+  async (body: LoginBody, { signal }) => {
+    return (
+      await http.post<AuthTokenResult>("/auth/supplier/login", body, { signal })
+    ).data;
   },
 );
 
 export const registerRequest = createAsyncThunk(
-  'auth/register',
+  "auth/register",
   async (body: RegisterBody, { signal }) => {
-    return (await http.post<AuthTokenResult>('/auth/register', body, { signal })).data;
+    return (
+      await http.post<AuthTokenResult>("/auth/register", body, { signal })
+    ).data;
   },
 );
 
@@ -39,7 +52,17 @@ export function useAuthApi() {
   return useMemo(
     () => ({
       login: (body: LoginBody) => dispatch(loginRequest(body)).unwrap(),
-      register: (body: RegisterBody) => dispatch(registerRequest(body)).unwrap(),
+      loginSupplier: (body: LoginBody) =>
+        dispatch(supplierLoginRequest(body)).unwrap(),
+      register: (body: RegisterBody) =>
+        dispatch(registerRequest(body)).unwrap(),
+      changePassword: (body: {
+        currentPassword: string;
+        newPassword: string;
+      }) =>
+        http
+          .post<AuthTokenResult>("/auth/change-password", body)
+          .then((response) => response.data),
     }),
     [dispatch],
   );

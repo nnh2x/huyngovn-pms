@@ -10,6 +10,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   addMoney,
   asMoney,
+  multiplyMoneyByRate,
   compareMoney,
   isPositiveMoney,
   parseMoney,
@@ -133,7 +134,7 @@ export class PoBudgetCommitmentsService {
         amountsByPrLine.get(row.purchaseRequisitionLineId) ?? '0.00';
       amountsByPrLine.set(
         row.purchaseRequisitionLineId,
-        addMoney(prior, asMoney(row.lineTotal)),
+        addMoney(prior, multiplyMoneyByRate(row.lineTotal, order.exchangeRate)),
       );
     }
 

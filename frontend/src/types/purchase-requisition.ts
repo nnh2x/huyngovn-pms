@@ -4,6 +4,7 @@ export type PurchaseRequisitionListItem = {
   id: string;
   documentNumber: string;
   status: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
   fiscalPeriodId: string;
   createdByUserId: string;
   createdAt: string;
@@ -22,21 +23,45 @@ export type Paginated<T> = {
 export type PurchaseRequisitionLine = {
   id: string;
   lineNumber: number;
+  lineType?: 'goods' | 'service' | 'delivery';
+  deliveryLocationId?: string | null;
+  deliveryLocationCode?: string | null;
+  deliveryLocationName?: string | null;
+  deliveryAddress?: string | null;
+  deliveryAllocations?: { deliveryLocationId: string; quantity: string; deliveryFeeAmount?: string; deliveryLocationCode?: string | null; deliveryLocationName?: string | null; deliveryAddress?: string | null }[] | null;
   amount: string;
   quantity: string | null;
   unitPrice: string | null;
   budgetAccountId: string;
   itemMasterId: string | null;
   neededByDate: string | null;
+  description?: string | null;
+};
+
+export type QuotationExchangeRate = {
+  currency: string;
+  baseCurrency: string;
+  rate: string | null;
+  rateDate: string | null;
+  source: string | null;
 };
 
 export type PurchaseRequisitionDetail = {
   id: string;
   documentNumber: string;
   status: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
+  createdByUserId: string;
+  currency: string;
+  quotationCurrencies?: string[] | null;
+  quotationExchangeRates?: QuotationExchangeRate[] | null;
+  baseCurrency: string;
   title: string | null;
   orgUnitId: string | null;
+  requireDelivery?: boolean;
+  deliveryLocationId?: string | null;
   neededByDate: string | null;
+  expiresAt: string | null;
   notes: string | null;
   approvalStatus: string;
   revisionNumber: number;

@@ -13,12 +13,14 @@ import { CostCenter } from '../../database/entities/cost-center.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
 import { ItemCategory } from '../../database/entities/item-category.entity';
+import { OrgUnit } from '../../database/entities/org-unit.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateBudgetAccountDto } from './dto/create-budget-account.dto';
 import type { ResolveBudgetPolicyDto } from './dto/resolve-budget-policy.dto';
 import type { UpdateBudgetAccountPolicyDto } from './dto/update-budget-account-policy.dto';
+import type { UpdateBudgetAccountDto } from './dto/update-budget-account.dto';
 import {
   resolveBudgetPolicy,
   type ResolvedBudgetPolicy,
@@ -39,6 +41,8 @@ export class BudgetAccountsService {
     private readonly costCenters: Repository<CostCenter>,
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
+    @InjectRepository(OrgUnit)
+    private readonly orgUnits: Repository<OrgUnit>,
     private readonly audit: AuditService,
   ) {}
 
@@ -60,6 +64,7 @@ export class BudgetAccountsService {
       tenantId: user.tenantId,
       fiscalPeriodId: dto.fiscalPeriodId,
       costCenterId: dto.costCenterId ?? null,
+      orgUnitId: dto.orgUnitId ?? null,
       itemCategoryId: dto.itemCategoryId ?? null,
       code: dto.code.trim(),
       name: dto.name.trim(),
@@ -155,6 +160,109 @@ export class BudgetAccountsService {
     return saved;
   }
 
+  async updateAccount(
+    id: string,
+    dto: UpdateBudgetAccountDto,
+    user: RequestUser,
+  ): Promise<BudgetAccount> {
+    const account = await this.requireAccount(id);
+    assertTenantAccess(account.tenantId, user);
+    if (account.status !== 'active') {
+      throw new BadRequestException('Cannot update inactive budget account');
+    }
+    if (dto.code && dto.code.trim() !== account.code) {
+      const dup = await this.accounts.findOne({
+        where: { tenantId: account.tenantId, code: dto.code.trim() },
+      });
+      if (dup) throw new ConflictException('Budget account code exists');
+      account.code = dto.code.trim();
+    }
+    if (dto.name !== undefined) account.name = dto.name.trim();
+    if (dto.orgUnitId !== undefined) {
+      if (dto.orgUnitId) {
+        const unit = await this.orgUnits.findOne({
+          where: { id: dto.orgUnitId, tenantId: account.tenantId },
+        });
+        if (!unit) throw new BadRequestException('Org unit not found');
+      }
+      account.orgUnitId = dto.orgUnitId ?? null;
+    }
+    if (dto.costCenterId !== undefined) {
+      if (dto.costCenterId) {
+        const cc = await this.costCenters.findOne({
+          where: { id: dto.costCenterId, tenantId: account.tenantId },
+        });
+        if (!cc) throw new BadRequestException('Cost center not found');
+      }
+      account.costCenterId = dto.costCenterId ?? null;
+    }
+
+    const policyChanged =
+      (dto.approvalThresholdAmount !== undefined &&
+        dto.approvalThresholdAmount !== account.approvalThresholdAmount) ||
+      (dto.overspendPolicy !== undefined &&
+        dto.overspendPolicy !== account.overspendPolicy);
+    if (policyChanged) {
+      const nextVersion = account.policyVersion + 1;
+      account.approvalThresholdAmount =
+        dto.approvalThresholdAmount ?? account.approvalThresholdAmount;
+      account.overspendPolicy = dto.overspendPolicy ?? account.overspendPolicy;
+      account.policyVersion = nextVersion;
+      const saved = await this.accounts.save(account);
+      await this.revisions.save(
+        this.revisions.create({
+          tenantId: account.tenantId,
+          budgetAccountId: account.id,
+          version: nextVersion,
+          approvalThresholdAmount: account.approvalThresholdAmount,
+          overspendPolicy: account.overspendPolicy,
+          createdByUserId: user.sub,
+        }),
+      );
+      await this.audit.log({
+        tenantId: account.tenantId,
+        actorUserId: user.sub,
+        action: 'budget_account.policy_updated',
+        resourceType: 'budget_account',
+        resourceId: saved.id,
+        metadata: { policyVersion: nextVersion },
+      });
+      return saved;
+    }
+
+    const saved = await this.accounts.save(account);
+    await this.audit.log({
+      tenantId: account.tenantId,
+      actorUserId: user.sub,
+      action: 'budget_account.updated',
+      resourceType: 'budget_account',
+      resourceId: saved.id,
+    });
+    return saved;
+  }
+
+  async deleteAccount(id: string, user: RequestUser) {
+    const account = await this.requireAccount(id);
+    assertTenantAccess(account.tenantId, user);
+    await this.revisions.delete({ budgetAccountId: id });
+    try {
+      await this.accounts.delete({ id });
+    } catch {
+      throw new BadRequestException(
+        'Budget account is in use and cannot be deleted',
+      );
+    }
+    await this.audit.log({
+      tenantId: account.tenantId,
+      actorUserId: user.sub,
+      action: 'budget_account.deleted',
+      resourceType: 'budget_account',
+      resourceId: id,
+      metadata: { code: account.code },
+    });
+    return { id, deleted: true };
+  }
+
   async resolve(
     dto: ResolveBudgetPolicyDto,
     user: RequestUser,
@@ -200,6 +308,13 @@ export class BudgetAccountsService {
         where: { id: dto.costCenterId, tenantId },
       });
       if (!cc) throw new BadRequestException('Cost center not found');
+    }
+
+    if (dto.orgUnitId) {
+      const unit = await this.orgUnits.findOne({
+        where: { id: dto.orgUnitId, tenantId },
+      });
+      if (!unit) throw new BadRequestException('Org unit not found');
     }
 
     if (dto.itemCategoryId) {

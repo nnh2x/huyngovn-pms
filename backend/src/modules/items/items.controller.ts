@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -59,5 +60,14 @@ export class ItemsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.items.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles('buyer', 'platform_admin')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.items.remove(id, user);
   }
 }

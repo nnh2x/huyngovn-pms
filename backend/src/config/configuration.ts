@@ -25,19 +25,41 @@ export type AppConfiguration = {
     uploadDir: string;
   };
   ai: {
-    provider: 'grok' | 'openai';
+    provider:
+      | 'grok'
+      | 'openai'
+      | 'anthropic'
+      | 'gemini'
+      | 'openrouter'
+      | 'nvidia'
+      | 'custom';
     apiKey: string;
     model: string;
     baseUrl: string;
     timeoutMs: number;
     maxTokens: number;
     temperature: number;
+    agent: {
+      maxSteps: number;
+      maxToolCalls: number;
+      timeoutMs: number;
+      temperature: number;
+    };
   };
 };
 
+const AI_PROVIDERS = [
+  'grok',
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'nvidia',
+  'custom',
+] as const;
 const aiProvider = process.env.AI_PROVIDER ?? 'grok';
-if (aiProvider !== 'grok' && aiProvider !== 'openai') {
-  throw new Error('AI_PROVIDER must be either "grok" or "openai"');
+if (!(AI_PROVIDERS as readonly string[]).includes(aiProvider)) {
+  throw new Error(`AI_PROVIDER must be one of: ${AI_PROVIDERS.join(', ')}`);
 }
 
 const positiveNumber = (
@@ -82,7 +104,7 @@ export default (): AppConfiguration => ({
     uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
   },
   ai: {
-    provider: aiProvider,
+    provider: aiProvider as (typeof AI_PROVIDERS)[number],
     apiKey: process.env.AI_API_KEY ?? '',
     model: process.env.AI_MODEL ?? 'grok-3',
     baseUrl: process.env.AI_BASE_URL ?? 'https://api.x.ai/v1',
@@ -93,5 +115,23 @@ export default (): AppConfiguration => ({
     ),
     maxTokens: positiveNumber(process.env.AI_MAX_TOKENS, 4096, 'AI_MAX_TOKENS'),
     temperature: Number(process.env.AI_TEMPERATURE ?? 0.7),
+    agent: {
+      maxSteps: positiveNumber(
+        process.env.AI_AGENT_MAX_STEPS,
+        6,
+        'AI_AGENT_MAX_STEPS',
+      ),
+      maxToolCalls: positiveNumber(
+        process.env.AI_AGENT_MAX_TOOL_CALLS,
+        12,
+        'AI_AGENT_MAX_TOOL_CALLS',
+      ),
+      timeoutMs: positiveNumber(
+        process.env.AI_AGENT_TIMEOUT_MS,
+        180_000,
+        'AI_AGENT_TIMEOUT_MS',
+      ),
+      temperature: Number(process.env.AI_AGENT_TEMPERATURE ?? 0.2),
+    },
   },
 });

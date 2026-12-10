@@ -1,17 +1,19 @@
 import { theme as antdAlgorithms, type ThemeConfig } from 'antd';
 import type { Palette } from './palettes';
 
-export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
+export function antdTheme(palette: Palette, motionEnabled = true, borderRadius = 6): ThemeConfig {
   const dark = palette.id === 'dark';
   return {
     algorithm: dark ? antdAlgorithms.darkAlgorithm : antdAlgorithms.defaultAlgorithm,
     token: {
       colorPrimary: palette.colorPrimary,
       colorPrimaryHover: palette.colorPrimaryHover,
-      colorError: '#DC2626',
-      colorWarning: '#D97706',
-      colorSuccess: '#23815F',
+      colorError: dark ? '#F87171' : '#B42318',
+      colorWarning: dark ? '#FBBF24' : '#8A5A06',
+      colorSuccess: dark ? '#34D399' : '#17765A',
       colorInfo: palette.colorPrimary,
+      colorLink: palette.colorPrimary,
+      colorLinkHover: palette.colorPrimaryHover,
       colorText: palette.colorText,
       colorTextSecondary: palette.colorTextSecondary,
       // Darker than antd defaults (which fall below WCAG AA on light surfaces)
@@ -23,15 +25,20 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       colorBgContainer: palette.colorBgContainer,
       colorBorder: palette.colorBorder,
       colorBorderSecondary: palette.colorBorder,
-      borderRadius: 5,
-      borderRadiusSM: 4,
-      borderRadiusLG: 8,
+      borderRadius,
+      borderRadiusSM: Math.max(2, borderRadius - 2),
+      borderRadiusLG: borderRadius + 2,
       fontFamily: "'IBM Plex Sans', Inter, system-ui, sans-serif",
       fontSize: 14,
       controlHeight: 36,
       controlHeightSM: 32,
       controlHeightLG: 40,
       lineHeight: 1.5,
+      fontFamilyCode: "'SFMono-Regular', Consolas, 'Liberation Mono', monospace",
+      fontSizeHeading1: 30,
+      fontSizeHeading2: 24,
+      fontSizeHeading3: 20,
+      fontSizeHeading4: 16,
       wireframe: false,
       motion: motionEnabled,
     },
@@ -67,13 +74,33 @@ export function antdTheme(palette: Palette, motionEnabled = true): ThemeConfig {
       },
       Card: {
         headerBg: 'transparent',
+        borderRadiusLG: borderRadius + 2,
+        paddingLG: 18,
+        paddingSM: 14,
       },
       Button: {
         fontWeight: 600,
         primaryShadow: 'none',
         defaultShadow: 'none',
-        borderRadius: 6,
+        borderRadius: Math.max(2, borderRadius),
         controlHeight: 36,
+      },
+      Tabs: {
+        horizontalItemGutter: 12,
+      },
+      Input: {
+        activeBorderColor: palette.colorPrimary,
+        hoverBorderColor: palette.colorPrimaryHover,
+      },
+      Select: {
+        optionSelectedBg: dark ? '#263630' : '#EAF3EF',
+        optionActiveBg: dark ? '#202D27' : '#F3F7F4',
+      },
+      Form: {
+        labelColor: palette.colorText,
+        labelFontSize: 13,
+        itemMarginBottom: 16,
+        verticalLabelPadding: '0 0 4px',
       },
       Breadcrumb: {
         fontSize: 13,

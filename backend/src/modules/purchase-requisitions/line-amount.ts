@@ -41,7 +41,8 @@ function centsFromParts(qty: string, unitPrice: string): string {
   const [qWhole, qFrac = ''] = qty.split('.');
   const qDigits = qFrac.padEnd(4, '0').slice(0, 4);
   const qtyScaled = BigInt(qWhole + qDigits);
-  const priceCents = BigInt(unitPrice.replace('.', ''));
+  const [pWhole, pFrac = ''] = unitPrice.split('.');
+  const priceCents = BigInt(pWhole + pFrac.padEnd(2, '0').slice(0, 2));
   const product = (qtyScaled * priceCents) / 10000n;
   const whole = product / 100n;
   const frac = (product % 100n).toString().padStart(2, '0');

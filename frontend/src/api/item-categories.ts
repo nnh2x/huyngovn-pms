@@ -15,6 +15,17 @@ const itemCategoriesApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/item-categories', method: 'POST', body }),
       invalidatesTags: [{ type: 'ItemCategory', id: 'LIST' }],
     }),
+    updateItemCategory: build.mutation<
+      ItemCategory,
+      { id: string; body: { name?: string; status?: string; parentId?: string | null } }
+    >({
+      query: ({ id, body }) => ({ url: `/item-categories/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'ItemCategory', id: 'LIST' }],
+    }),
+    deleteItemCategory: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/item-categories/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'ItemCategory', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -28,6 +39,15 @@ export function useItemCategoriesApi() {
         settle(
           dispatch(itemCategoriesApi.endpoints.createItemCategory.initiate(body)),
         ),
+      updateItemCategory: (
+        id: string,
+        body: { name?: string; status?: string; parentId?: string | null },
+      ) =>
+        settle(
+          dispatch(itemCategoriesApi.endpoints.updateItemCategory.initiate({ id, body })),
+        ),
+      deleteItemCategory: (id: string) =>
+        settle(dispatch(itemCategoriesApi.endpoints.deleteItemCategory.initiate(id))),
     }),
     [dispatch],
   );

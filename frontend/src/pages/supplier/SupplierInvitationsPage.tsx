@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { App as AntApp, Button, Card, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { confirmDialog } from '../../components/ui/ConfirmDialog';
@@ -20,11 +21,15 @@ export function SupplierInvitationsPage() {
     acceptSourcingInvitation,
     declineSourcingInvitation,
   } = useSourcingInvitationsApi();
+  const { listMySupplierQuotations } = useSupplierQuotationsApi();
   const { message } = AntApp.useApp();
 
   const { session } = useAuth();
   const { t, locale } = useI18n();
   const [rows, setRows] = useState<SourcingInvitationInboxItem[]>([]);
+  const [activeQuoteByInvitation, setActiveQuoteByInvitation] = useState<
+    Record<string, { id: string; status: string }>
+  >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -34,15 +39,30 @@ export function SupplierInvitationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await listSupplierInvitationInbox();
+      const [data, mine] = await Promise.all([
+        listSupplierInvitationInbox(),
+        listMySupplierQuotations().catch(() => []),
+      ]);
       setRows(data);
+      const byInvitation: Record<string, { id: string; status: string }> = {};
+      for (const q of mine) {
+        const invId = q.sourcingEventSupplierInvitationId;
+        if (
+          invId &&
+          (q.status === 'draft' || q.status === 'submitted') &&
+          !byInvitation[invId]
+        ) {
+          byInvitation[invId] = { id: q.id, status: q.status };
+        }
+      }
+      setActiveQuoteByInvitation(byInvitation);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load inbox');
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [session?.token, session?.tenantId, listSupplierInvitationInbox]);
+  }, [session?.token, session?.tenantId, listSupplierInvitationInbox, listMySupplierQuotations]);
 
   useEffect(() => {
     void load();
@@ -127,6 +147,18 @@ export function SupplierInvitationsPage() {
           );
         }
         if (row.status === 'accepted') {
+          const active = activeQuoteByInvitation[row.id];
+          if (active) {
+            return (
+              <Link to={`/supplier/quotations/${active.id}`}>
+                <Button type="primary">
+                  {active.status === 'draft'
+                    ? t('supplier.inv.continueQuote')
+                    : t('common.open')}
+                </Button>
+              </Link>
+            );
+          }
           return (
             <Link to={`/supplier/quotations/new?invitationId=${row.id}`}>
               <Button type="primary">{t('supplier.inv.createQuote')}</Button>

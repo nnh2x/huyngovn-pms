@@ -71,7 +71,9 @@ export class ApprovalInstanceActionsService {
 
   private canActOnTask(task: ApprovalInstanceTask, user: RequestUser): boolean {
     return (
-      task.approverRole === user.role || task.delegatedToRole === user.role
+      task.approverUserId === user.sub ||
+      (!task.approverUserId && task.approverRole === user.role) ||
+      task.delegatedToRole === user.role
     );
   }
 
@@ -110,20 +112,10 @@ export class ApprovalInstanceActionsService {
     user: RequestUser,
   ): Promise<ApprovalInstanceDetail> {
     return this.runTaskAction(taskId, dto, user, 'reject', (ctx) => {
-      ctx.task.status = 'rejected';
+      ctx.task.status = 'pending';
       ctx.task.decidedByUserId = user.sub;
       ctx.task.decidedAt = new Date();
       ctx.task.comment = dto.comment ?? null;
-      for (const peer of ctx.allTasks) {
-        if (
-          peer.id !== ctx.task.id &&
-          (peer.status === 'pending' || peer.status === 'waiting')
-        ) {
-          peer.status = 'skipped';
-        }
-      }
-      ctx.instance.status = 'rejected';
-      ctx.instance.completedAt = new Date();
     });
   }
 

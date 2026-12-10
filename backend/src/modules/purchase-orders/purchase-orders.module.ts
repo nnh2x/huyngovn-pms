@@ -46,6 +46,8 @@ import { PurchaseOrderCancellationService } from './purchase-order-cancellation.
 import { PoChangeHistoryService } from './po-change-history.service';
 import { BudgetRelease } from '../../database/entities/budget-release.entity';
 import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
+import { Currency } from '../../database/entities/currency.entity';
+import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
 
 @Module({
   imports: [
@@ -78,6 +80,8 @@ import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment
       PaymentRequest,
       PoBudgetCommitment,
       BudgetRelease,
+      Currency,
+      CurrencyExchangeRate,
     ]),
     CommonServicesModule,
     PoBudgetCommitmentsModule,

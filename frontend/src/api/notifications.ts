@@ -12,7 +12,7 @@ export type InAppNotification = {
   createdAt: string;
 };
 
-type PageParams = { page?: number; limit?: number };
+type PageParams = { page?: number; limit?: number; search?: string };
 
 const notificationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

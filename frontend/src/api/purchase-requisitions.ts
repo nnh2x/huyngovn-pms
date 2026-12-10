@@ -8,6 +8,7 @@ import { baseApi, settle, withQuery } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
 export type ListPrParams = {
+  tenantId?: string;
   page?: number;
   limit?: number;
   status?: string;
@@ -20,14 +21,29 @@ export type ListPrParams = {
 
 export type CreatePurchaseRequisitionBody = {
   fiscalPeriodId: string;
+  currency?: string;
+  requisitionType: 'goods' | 'service' | 'mixed';
+  orgUnitId: string;
+  requestedByUserId?: string;
+  quotationCurrencies?: string[];
+  requireDelivery?: boolean;
+  deliveryLocationId?: string;
+  neededByDate?: string;
+  expiresAt?: string;
   title?: string;
   notes?: string;
   lines: {
     lineNumber: number;
+    lineType?: 'goods' | 'service' | 'delivery';
+    deliveryLocationId?: string;
+    deliveryAllocations?: { deliveryLocationId: string; quantity: number; deliveryFeeAmount?: number }[];
     budgetAccountId: string;
-    amount: string;
+    amount: number;
+    quantity?: number;
+    unitPrice?: number;
     description?: string;
     itemMasterId?: string;
+    neededByDate?: string;
   }[];
 };
 

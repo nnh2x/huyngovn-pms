@@ -86,6 +86,7 @@ export class ApprovalInstancesService {
       workflow.steps.map((s) => ({
         stepIndex: s.stepIndex,
         approverRole: s.approverRole,
+        approverUserId: s.approverUserId,
       })),
     );
 
@@ -118,6 +119,7 @@ export class ApprovalInstancesService {
             instanceId: instance.id,
             stepIndex: row.stepIndex,
             approverRole: row.approverRole,
+            approverUserId: row.approverUserId ?? null,
             status: row.status,
           }),
         ),
@@ -167,15 +169,36 @@ export class ApprovalInstancesService {
   }
 
   async inbox(user: RequestUser): Promise<ApprovalInstanceTask[]> {
+    return this.tasksForUser(user, true);
+  }
+
+  /** Completed tasks (approved/rejected/returned/…) assigned to the user. */
+  async history(user: RequestUser): Promise<ApprovalInstanceTask[]> {
+    return this.tasksForUser(user, false);
+  }
+
+  private async tasksForUser(
+    user: RequestUser,
+    pendingOnly: boolean,
+  ): Promise<ApprovalInstanceTask[]> {
     const tenantId = this.requireTenant(user);
-    return this.tasks
+    const qb = this.tasks
       .createQueryBuilder('task')
       .where('task.tenantId = :tenantId', { tenantId })
-      .andWhere('task.status = :status', { status: 'pending' })
-      .andWhere('(task.approverRole = :role OR task.delegatedToRole = :role)', {
-        role: user.role,
-      })
-      .orderBy('task.createdAt', 'ASC')
-      .getMany();
+      .andWhere(
+        '(task.approverUserId = :userId OR (task.approverUserId IS NULL AND task.approverRole = :role) OR task.delegatedToRole = :role)',
+        {
+          userId: user.sub,
+          role: user.role,
+        },
+      );
+    if (pendingOnly) {
+      qb.andWhere('task.status = :status', { status: 'pending' })
+        .orderBy('task.createdAt', 'ASC');
+    } else {
+      qb.andWhere('task.status != :status', { status: 'pending' })
+        .orderBy('task.createdAt', 'DESC');
+    }
+    return qb.getMany();
   }
 }

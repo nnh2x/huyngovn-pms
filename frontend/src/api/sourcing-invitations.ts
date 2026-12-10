@@ -47,13 +47,18 @@ const sourcingInvitationsApi = baseApi.injectEndpoints({
     }),
     inviteSuppliersToSourcingEvent: build.mutation<
       SourcingEventInvitation[],
-      { sourcingEventId: string; buyerSupplierRelationshipIds: string[] }
+      {
+        sourcingEventId: string;
+        buyerSupplierRelationshipIds: string[];
+        supplierProfileIds?: string[];
+      }
     >({
-      query: ({ sourcingEventId, buyerSupplierRelationshipIds }) => ({
+      query: ({ sourcingEventId, buyerSupplierRelationshipIds, supplierProfileIds }) => ({
         url: `/sourcing-events/${sourcingEventId}/supplier-invitations`,
         method: 'POST',
         body: {
           buyerSupplierRelationshipIds,
+          supplierProfileIds,
           idempotencyKey: crypto.randomUUID(),
         },
       }),
@@ -110,12 +115,15 @@ export function useSourcingInvitationsApi() {
       inviteSuppliersToSourcingEvent: (
         sourcingEventId: string,
         buyerSupplierRelationshipIds: string[],
+        supplierProfileIds: string[] = [],
       ) =>
         settle(
           dispatch(
-            sourcingInvitationsApi.endpoints.inviteSuppliersToSourcingEvent.initiate(
-              { sourcingEventId, buyerSupplierRelationshipIds },
-            ),
+            sourcingInvitationsApi.endpoints.inviteSuppliersToSourcingEvent.initiate({
+              sourcingEventId,
+              buyerSupplierRelationshipIds,
+              supplierProfileIds,
+            }),
           ),
         ),
     }),

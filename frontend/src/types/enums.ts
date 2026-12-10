@@ -25,6 +25,41 @@ export const ThemeId = {
 export type ThemeId = (typeof ThemeId)[keyof typeof ThemeId];
 export const THEME_ID_VALUES = Object.values(ThemeId);
 
+export const ThemeMode = {
+  Light: 'light',
+  Dark: 'dark',
+  Auto: 'auto',
+} as const;
+export type ThemeMode = (typeof ThemeMode)[keyof typeof ThemeMode];
+export const THEME_MODE_VALUES = Object.values(ThemeMode);
+
+export const NavigationStyle = {
+  Side: 'side',
+  Top: 'top',
+  TwoColumn: 'two-column',
+  Mixed: 'mixed',
+} as const;
+export type NavigationStyle = (typeof NavigationStyle)[keyof typeof NavigationStyle];
+export const NAVIGATION_STYLE_VALUES = Object.values(NavigationStyle);
+
+export const TabbarStyle = {
+  Chrome: 'chrome',
+  Card: 'card',
+  Plain: 'plain',
+  Brisk: 'brisk',
+} as const;
+export type TabbarStyle = (typeof TabbarStyle)[keyof typeof TabbarStyle];
+export const TABBAR_STYLE_VALUES = Object.values(TabbarStyle);
+
+export const TransitionName = {
+  FadeSlide: 'fade-slide',
+  Fade: 'fade',
+  FadeUp: 'fade-up',
+  FadeDown: 'fade-down',
+} as const;
+export type TransitionName = (typeof TransitionName)[keyof typeof TransitionName];
+export const TRANSITION_NAME_VALUES = Object.values(TransitionName);
+
 export const PurchaseRequisitionStatus = {
   Draft: 'draft',
   PendingApproval: 'pending_approval',
@@ -128,6 +163,8 @@ export const ITEM_MASTER_TAB_VALUES = Object.values(ItemMasterTab);
 export const SourcingEventTab = {
   Overview: 'overview',
   Suppliers: 'suppliers',
+  SupplierQuotes: 'supplier-quotes',
+  NegotiationHistory: 'negotiation-history',
   Quotes: 'quotes',
   Evaluation: 'evaluation',
   Award: 'award',

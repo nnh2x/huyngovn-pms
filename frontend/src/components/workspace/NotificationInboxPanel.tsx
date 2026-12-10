@@ -3,7 +3,8 @@ import {
   type InAppNotification,
 } from '../../api/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, List, Space, Typography } from 'antd';
+import type { UIEvent } from 'react';
+import { Alert, Badge, Button, Input, List, Space, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 
@@ -19,25 +20,41 @@ export function NotificationInboxPanel() {
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const loadingRef = useRef(false);
+  const requestRef = useRef(0);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const unread = rows.filter((r) => !r.readAt).length;
 
-  const load = useCallback(async () => {
-    if (!session?.token) return;
+  const load = useCallback(async (nextPage = 1, append = false, term = search) => {
+    if (!session?.token || (append && loadingRef.current)) return;
+    const requestId = ++requestRef.current;
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     try {
       const res = await listNotificationInbox({
-        page: 1,
+        page: nextPage,
         limit: 20,
+        search: term.trim() || undefined,
       });
-      setRows(res.data ?? []);
+      if (requestId !== requestRef.current) return;
+      setRows((prev) => append ? [...prev, ...(res.data ?? [])] : (res.data ?? []));
+      setPage(res.meta.page);
+      setTotalPages(res.meta.totalPages);
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       setError(err instanceof Error ? err.message : 'Could not load inbox');
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
-  }, [session?.token]);
+  }, [session?.token, search, listNotificationInbox]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -50,8 +67,16 @@ export function NotificationInboxPanel() {
 
   useEffect(() => {
     if (!open) return;
-    void load();
-  }, [open, load]);
+    const timer = window.setTimeout(() => void load(1, false, search), 250);
+    return () => window.clearTimeout(timer);
+  }, [open, search, load]);
+
+  function onListScroll(event: UIEvent<HTMLDivElement>): void {
+    const el = event.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 48 && !loadingRef.current && page < totalPages) {
+      void load(page + 1, true);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -120,7 +145,7 @@ export function NotificationInboxPanel() {
                   Sync outbox
                 </Button>
               ) : null}
-              <Button size="small" loading={loading} onClick={() => void load()}>
+              <Button size="small" loading={loading} onClick={() => void load(1, false)}>
                 Refresh
               </Button>
             </Space>
@@ -133,6 +158,18 @@ export function NotificationInboxPanel() {
               style={{ marginBottom: 8 }}
             />
           ) : null}
+          <Input.Search
+            allowClear
+            value={search}
+            placeholder="Search notifications"
+            aria-label="Search notifications"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            style={{ marginBottom: 8 }}
+          />
+          <div ref={listRef} onScroll={onListScroll} style={{ maxHeight: 420, overflowY: 'auto' }}>
           <List
             loading={loading && rows.length === 0}
             locale={{ emptyText: 'No notifications yet.' }}
@@ -170,6 +207,8 @@ export function NotificationInboxPanel() {
               </List.Item>
             )}
           />
+          {loading && rows.length > 0 ? <Typography.Text type="secondary">Loading more…</Typography.Text> : null}
+          </div>
         </div>
       ) : null}
     </div>

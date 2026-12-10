@@ -38,6 +38,63 @@ export function rankByTotalAmountAsc(
   return ranks;
 }
 
+/**
+ * Negotiation rounds are numbered by the backend per quotation +
+ * event line, in negotiation creation order (1..n). The first
+ * submitted quotation version is round 0 (initial quote). Later
+ * versions (revised resubmissions) belong to the latest negotiation
+ * whose response (or creation, when unanswered) precedes the
+ * submission. Clients must display these explicit round numbers
+ * instead of inventing rounds from timestamps or event counts.
+ */
+export type TrendNegotiationRef = {
+  id: string;
+  createdAt: Date | string;
+  responseCreatedAt?: Date | string | null;
+};
+
+function refTime(v: Date | string): number {
+  return v instanceof Date ? v.getTime() : new Date(v).getTime();
+}
+
+export function negotiationRoundsInOrder(
+  negotiations: TrendNegotiationRef[],
+): Map<string, number> {
+  const sorted = [...negotiations].sort(
+    (a, b) => refTime(a.createdAt) - refTime(b.createdAt),
+  );
+  const rounds = new Map<string, number>();
+  sorted.forEach((neg, i) => rounds.set(neg.id, i + 1));
+  return rounds;
+}
+
+export function roundForSubmission(
+  negotiations: TrendNegotiationRef[],
+  submittedAt: Date | string,
+  isFirstSubmission: boolean,
+): { roundNumber: number | null; negotiationId: string | null } {
+  const at = refTime(submittedAt);
+  const rounds = negotiationRoundsInOrder(negotiations);
+  let match: TrendNegotiationRef | null = null;
+  let matchAt = -Infinity;
+  for (const neg of negotiations) {
+    const effective = refTime(neg.responseCreatedAt ?? neg.createdAt);
+    if (effective <= at && effective >= matchAt) {
+      match = neg;
+      matchAt = effective;
+    }
+  }
+  if (match) {
+    return {
+      roundNumber: rounds.get(match.id) ?? null,
+      negotiationId: match.id,
+    };
+  }
+  return isFirstSubmission
+    ? { roundNumber: 0, negotiationId: null }
+    : { roundNumber: null, negotiationId: null };
+}
+
 export function allSameCurrency(currencies: string[]): boolean {
   if (currencies.length === 0) return true;
   const first = currencies[0];

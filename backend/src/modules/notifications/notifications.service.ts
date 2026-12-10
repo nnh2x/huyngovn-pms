@@ -16,7 +16,7 @@ import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { OutboxService } from '../common-services/outbox.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
-import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import type { ListNotificationInboxQueryDto } from './dto/list-notification-inbox-query.dto';
 
 @Injectable()
 export class NotificationsService {
@@ -104,7 +104,7 @@ export class NotificationsService {
 
   async listInbox(
     user: RequestUser,
-    query: PaginationQueryDto,
+    query: ListNotificationInboxQueryDto,
   ): Promise<PaginatedResult<InAppNotification>> {
     const tenantId = this.requireTenant(user);
     const { skip, take, page, limit } = paginationSkipTake(query);
@@ -115,6 +115,11 @@ export class NotificationsService {
         uid: user.sub,
       })
       .orderBy('n.createdAt', 'DESC');
+    const search = query.search?.trim();
+    if (search) {
+      const pattern = `%${search}%`;
+      qb.andWhere('(LOWER(n.title) LIKE LOWER(:search) OR LOWER(n.body) LIKE LOWER(:search) OR LOWER(n.event_type) LIKE LOWER(:search))', { search: pattern });
+    }
     const [data, total] = await qb.skip(skip).take(take).getManyAndCount();
     return toPaginatedResult(data, total, page, limit);
   }

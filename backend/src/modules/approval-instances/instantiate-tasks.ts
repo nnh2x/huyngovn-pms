@@ -3,6 +3,7 @@ import type { ApprovalTaskStatus } from '../../database/entities/approval-instan
 export type WorkflowStepSnapshot = {
   stepIndex: number;
   approverRole: string;
+  approverUserId?: string | null;
 };
 
 export type InstantiatedTask = WorkflowStepSnapshot & {

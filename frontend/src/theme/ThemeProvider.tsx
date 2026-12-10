@@ -1,24 +1,38 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { useI18n } from '../i18n/LocaleProvider';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { setPreference } from '../store/preferencesSlice';
 import { antdTheme } from './antd-theme';
-import { normalizeTheme, PALETTES, THEME_STORAGE_KEY, type ThemeId } from './palettes';
+import {
+  paletteFor,
+  resolveTheme,
+  type ThemeId,
+  type ThemeMode,
+} from './palettes';
 
 type ThemeContextValue = {
+  /** Resolved concrete theme (`auto` already applied). */
   themeId: ThemeId;
+  /** Back-compat: setting a concrete id switches the mode to it. */
   setThemeId: (id: ThemeId) => void;
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
+  isDark: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function readStoredTheme(): ThemeId {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    return normalizeTheme(stored);
-  } catch {
-    /* private mode */
-  }
-  return 'light';
+/** True when white text is readable on the given hex background. */
+function isReadableOn(hex: string): boolean {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return true;
+  const value = parseInt(match[1], 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.62;
 }
 
 function readPrefersReducedMotion(): boolean {
@@ -29,37 +43,96 @@ function readPrefersReducedMotion(): boolean {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeId] = useState<ThemeId>(readStoredTheme);
+  const dispatch = useAppDispatch();
+  const { themeMode, builtinTheme, themeRadius, colorBlindMode, colorGrayMode } =
+    useAppSelector((state) => state.preferences);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(
     readPrefersReducedMotion,
   );
+  const [systemDark, setSystemDark] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches,
+  );
   const { antdLocale } = useI18n();
-  const palette = PALETTES[themeId];
+
+  useEffect(() => {
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = () => setPrefersReducedMotion(motionQuery.matches);
+    motionQuery.addEventListener('change', onMotionChange);
+
+    const schemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    schemeQuery.addEventListener('change', onSchemeChange);
+
+    return () => {
+      motionQuery.removeEventListener('change', onMotionChange);
+      schemeQuery.removeEventListener('change', onSchemeChange);
+    };
+  }, []);
+
+  const themeId: ThemeId = useMemo(
+    () => (themeMode === 'auto' ? (systemDark ? 'dark' : 'light') : resolveTheme(themeMode)),
+    [themeMode, systemDark],
+  );
+  const palette = paletteFor(builtinTheme, themeId);
   const theme = useMemo(
-    () => antdTheme(palette, !prefersReducedMotion),
-    [palette, prefersReducedMotion],
+    () => antdTheme(palette, !prefersReducedMotion, themeRadius),
+    [palette, prefersReducedMotion, themeRadius],
   );
 
   useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setPrefersReducedMotion(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
     document.documentElement.dataset.theme = themeId;
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, themeId);
-    } catch {
-      /* ignore */
-    }
-  }, [themeId]);
+    document.documentElement.classList.toggle('color-blind-mode', colorBlindMode);
+    document.documentElement.classList.toggle('gray-mode', colorGrayMode);
 
-  const value = useMemo(() => ({ themeId, setThemeId }), [themeId]);
+    // Sync the active palette into the CSS-token layer (tokens.css) so
+    // custom-CSS surfaces and Antd components share ONE brand color.
+    // Before this, custom CSS used the harbor blues while Antd used the
+    // procura teal — the two primaries clashed across the same screen.
+    const root = document.documentElement.style;
+    root.setProperty('--color-primary', palette.colorPrimary);
+    root.setProperty('--color-primary-hover', palette.colorPrimaryHover);
+    root.setProperty('--sidebar-bg', palette.sidebarBg);
+    root.setProperty('--sidebar-nav-active', palette.sidebarNavActive);
+    root.setProperty('--sidebar-accent', palette.sidebarAccent);
+    root.setProperty('--color-ink', palette.colorText);
+    root.setProperty('--color-ink-muted', palette.colorTextSecondary);
+    root.setProperty('--color-canvas', palette.colorBgLayout);
+    root.setProperty('--color-workspace-bg', palette.colorBgLayout);
+    root.setProperty('--color-surface', palette.colorBgContainer);
+    root.setProperty('--color-surface-raised', palette.colorBgContainer);
+    root.setProperty('--color-border', palette.colorBorder);
+    root.setProperty('--color-border-strong', palette.colorBorder);
+    // Foreground on primary: dark text on bright primaries (dark-mode
+    // procura/harbor teal/sky), white on saturated ones.
+    root.setProperty('--color-on-primary', isReadableOn(palette.colorPrimary) ? '#FFFFFF' : '#0B1F1A');
+  }, [themeId, colorBlindMode, colorGrayMode, palette]);
+
+  const setThemeMode = useCallback(
+    (mode: ThemeMode) => dispatch(setPreference({ key: 'themeMode', value: mode })),
+    [dispatch],
+  );
+  const setThemeId = useCallback(
+    (id: ThemeId) => dispatch(setPreference({ key: 'themeMode', value: id })),
+    [dispatch],
+  );
+
+  const value = useMemo<ThemeContextValue>(
+    () => ({ themeId, setThemeId, themeMode, setThemeMode, isDark: themeId === 'dark' }),
+    [themeId, setThemeId, themeMode, setThemeMode],
+  );
 
   return (
     <ThemeContext.Provider value={value}>
+      {/*
+        NOTE: no <StyleProvider layer> here on purpose. Moving Antd into a
+        cascade layer made PMS's unlayered custom CSS (e.g. the global
+        `a { color: primary }` rule) win over Antd component styles,
+        turning every menu/breadcrumb link into the primary color.
+        Tailwind utilities still work on plain elements; Antd keeps its
+        previous cascade behaviour.
+      */}
       <ConfigProvider theme={theme} locale={antdLocale}>
         <AntApp>{children}</AntApp>
       </ConfigProvider>

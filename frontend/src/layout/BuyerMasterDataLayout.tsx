@@ -12,7 +12,7 @@ export function BuyerMasterDataLayout() {
   const { t } = useI18n();
   const location = useLocation();
 
-  const active = MASTER_NAV_ITEMS.find((item) => item.to === location.pathname);
+  const active = MASTER_NAV_ITEMS.find((item) => item.to === location.pathname || location.pathname.startsWith(`${item.to}/`));
 
   return (
     <div className="ws-list">

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -13,6 +14,7 @@ import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-rol
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateDirectoryEntryDto } from './dto/create-directory-entry.dto';
+import { UpdateDirectoryEntryDto } from './dto/update-directory-entry.dto';
 import { BuyerSuppliersService } from './buyer-suppliers.service';
 import { InviteSupplierDto } from './dto/invite-supplier.dto';
 import { UpdateCategoriesDto } from './dto/update-categories.dto';
@@ -37,6 +39,43 @@ export class BuyerSuppliersController {
   @Roles('buyer', 'platform_admin')
   listDirectory(@CurrentUser() user: RequestUser) {
     return this.buyerSuppliers.listDirectory(user);
+  }
+
+  @Patch('directory/:id')
+  @Roles('buyer', 'platform_admin')
+  updateDirectoryEntry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDirectoryEntryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.updateDirectoryEntry(id, dto, user);
+  }
+
+  @Delete('directory/:id')
+  @Roles('buyer', 'platform_admin')
+  deleteDirectoryEntry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.deleteDirectoryEntry(id, user);
+  }
+
+  @Post('directory/:id/approve')
+  @Roles('buyer', 'platform_admin')
+  approveDirectoryEntry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.approveDirectoryEntry(id, user);
+  }
+
+  @Post('directory/:id/initial-password')
+  @Roles('buyer', 'platform_admin')
+  reissueInitialPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.reissueInitialPassword(id, user);
   }
 
   @Post('invite')

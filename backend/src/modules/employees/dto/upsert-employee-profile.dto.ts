@@ -6,10 +6,14 @@ export class UpsertEmployeeProfileDto {
   @IsUUID()
   userId!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description:
+      'Omit to auto-generate from the tenant employee sequence (NV-000001, ...)',
+  })
+  @IsOptional()
   @IsString()
-  @Length(1, 64)
-  employeeCode!: string;
+  @Length(0, 64)
+  employeeCode?: string;
 
   @ApiProperty()
   @IsString()

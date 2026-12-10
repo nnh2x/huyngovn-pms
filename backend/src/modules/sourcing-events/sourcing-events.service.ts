@@ -13,6 +13,7 @@ import {
   isPositiveMoney,
   parseMoney,
 } from '../../common/money';
+import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
@@ -20,6 +21,8 @@ import { SourcingEventAttachment } from '../../database/entities/sourcing-event-
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
+import { User } from '../../database/entities/user.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
@@ -50,6 +53,10 @@ export class SourcingEventsService {
     private readonly prLines: Repository<PurchaseRequisitionLine>,
     @InjectRepository(StoredDocument)
     private readonly storedDocuments: Repository<StoredDocument>,
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
+    @InjectRepository(EmployeeProfile)
+    private readonly employeeProfiles: Repository<EmployeeProfile>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -60,6 +67,30 @@ export class SourcingEventsService {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
+  }
+
+  /**
+   * Display summary for a user id (creator attribution): email/role from
+   * `users`, full name/job title from the linked employee profile when
+   * one exists. Only non-sensitive fields are selected.
+   */
+  private async resolveUserSummary(userId: string) {
+    const account = await this.users.findOne({
+      where: { id: userId },
+      select: ['id', 'email', 'role'],
+    });
+    if (!account) return null;
+    const profile = await this.employeeProfiles.findOne({
+      where: { userId },
+      select: ['fullName', 'jobTitle'],
+    });
+    return {
+      id: account.id,
+      email: account.email,
+      role: account.role,
+      name: profile?.fullName ?? null,
+      jobTitle: profile?.jobTitle ?? null,
+    };
   }
 
   async create(dto: CreateSourcingEventDto, user: RequestUser) {
@@ -128,7 +159,9 @@ export class SourcingEventsService {
         .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
         .addSelect('SUM(sel.amount)', 'total')
         .where('sel.tenant_id = :tenantId', { tenantId })
-        .andWhere('se.status = :status', { status: 'draft' })
+        .andWhere('se.status IN (:...statuses)', {
+          statuses: ['draft', 'sent'],
+        })
         .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
           lineIds,
         })
@@ -304,11 +337,14 @@ export class SourcingEventsService {
       '0.00',
     );
 
+    const createdBy = await this.resolveUserSummary(event.createdByUserId);
+
     return {
       ...event,
       lines,
       attachments,
       totalAmount,
+      createdBy,
     };
   }
 
@@ -327,6 +363,12 @@ export class SourcingEventsService {
         'item.id = line.item_master_id AND item.tenant_id = :itemTenantId',
         { itemTenantId: tenantId },
       )
+      .leftJoin(
+        DeliveryLocation,
+        'loc',
+        'loc.id = line.delivery_location_id AND loc.tenant_id = :locTenantId',
+        { locTenantId: tenantId },
+      )
       .select('line.purchase_requisition_id', 'purchaseRequisitionId')
       .addSelect('line.id', 'purchaseRequisitionLineId')
       .addSelect('line.line_number', 'lineNumber')
@@ -334,10 +376,27 @@ export class SourcingEventsService {
       .addSelect('line.quantity', 'quantity')
       .addSelect('line.unit_price', 'unitPrice')
       .addSelect('line.description', 'description')
+      .addSelect('line.line_type', 'lineType')
+      .addSelect('line.delivery_location_id', 'deliveryLocationId')
+      .addSelect('loc.code', 'deliveryLocationCode')
+      .addSelect('loc.name', 'deliveryLocationName')
+      .addSelect('loc.address_line1', 'deliveryAddressLine1')
+      .addSelect('loc.address_line2', 'deliveryAddressLine2')
+      .addSelect('loc.city', 'deliveryCity')
+      .addSelect('loc.postal_code', 'deliveryPostalCode')
+      .addSelect('loc.country', 'deliveryCountry')
+      .addSelect('line.delivery_location_code', 'snapCode')
+      .addSelect('line.delivery_location_name', 'snapName')
+      .addSelect('line.delivery_address', 'snapAddress')
       .addSelect('item.item_code', 'itemCode')
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
-      .andWhere('pr.status = :status', { status: 'approved' });
+      .andWhere('pr.status = :status', { status: 'approved' })
+      // Delivery-charge lines are not separate sourcing lines: delivery
+      // is flagged on the PR and split per point on the goods lines'
+      // allocations; fees are recorded on those allocations when the
+      // quotation is captured.
+      .andWhere("line.line_type != 'delivery'");
 
     if (purchaseRequisitionId) {
       qb.andWhere('pr.id = :purchaseRequisitionId', { purchaseRequisitionId });
@@ -354,6 +413,18 @@ export class SourcingEventsService {
         quantity: string | null;
         unitPrice: string | null;
         description: string | null;
+        lineType: string | null;
+        deliveryLocationId: string | null;
+        deliveryLocationCode: string | null;
+        deliveryLocationName: string | null;
+        deliveryAddressLine1: string | null;
+        deliveryAddressLine2: string | null;
+        deliveryCity: string | null;
+        deliveryPostalCode: string | null;
+        deliveryCountry: string | null;
+        snapCode: string | null;
+        snapName: string | null;
+        snapAddress: string | null;
         itemCode: string | null;
         itemName: string | null;
       }>();
@@ -367,7 +438,7 @@ export class SourcingEventsService {
       .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
       .addSelect('SUM(sel.amount)', 'total')
       .where('sel.tenant_id = :tenantId', { tenantId })
-      .andWhere('se.status = :status', { status: 'draft' })
+      .andWhere('se.status IN (:...statuses)', { statuses: ['draft', 'sent'] })
       .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
         lineIds,
       })
@@ -383,7 +454,8 @@ export class SourcingEventsService {
 
     return lines
       .map((line) => {
-        const already = sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
+        const already =
+          sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
         const remaining = remainingLineAmount(line.amount, already);
         return {
           purchaseRequisitionId: line.purchaseRequisitionId,
@@ -392,6 +464,26 @@ export class SourcingEventsService {
           itemCode: line.itemCode,
           itemName: line.itemName,
           description: line.description,
+          lineType: line.lineType,
+          deliveryLocation: line.deliveryLocationId
+            ? {
+                id: line.deliveryLocationId,
+                // Snapshot at PR creation wins over live master data.
+                code: line.snapCode ?? line.deliveryLocationCode,
+                name: line.snapName ?? line.deliveryLocationName,
+                address:
+                  line.snapAddress ??
+                  [
+                    line.deliveryAddressLine1,
+                    line.deliveryAddressLine2,
+                    line.deliveryCity,
+                    line.deliveryPostalCode,
+                    line.deliveryCountry,
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
+              }
+            : null,
           quantity: line.quantity,
           unitPrice: line.unitPrice ? asMoney(line.unitPrice) : null,
           lineAmount: asMoney(line.amount),

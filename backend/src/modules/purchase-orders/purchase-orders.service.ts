@@ -16,6 +16,9 @@ import { SourcingEventAward } from '../../database/entities/sourcing-event-award
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { Currency } from '../../database/entities/currency.entity';
+import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
+import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
@@ -44,6 +47,12 @@ export class PurchaseOrdersService {
     private readonly quoteLines: Repository<SupplierQuotationLine>,
     @InjectRepository(DeliveryLocation)
     private readonly deliveryLocations: Repository<DeliveryLocation>,
+    @InjectRepository(Currency)
+    private readonly currencies: Repository<Currency>,
+    @InjectRepository(CurrencyExchangeRate)
+    private readonly currencyRates: Repository<CurrencyExchangeRate>,
+    @InjectRepository(ProcurementConfig)
+    private readonly procurementConfigs: Repository<ProcurementConfig>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -252,6 +261,7 @@ export class PurchaseOrdersService {
       for (const [supplierTenantId, supplierAwardLines] of bySupplier) {
         const quote = quoteById.get(supplierAwardLines[0].supplierQuotationId);
         const currency = quote?.currency ?? 'VND';
+        const rateSnapshot = await this.resolveRateSnapshot(currency, tenantId);
 
         const seq = await this.sequences.next(user, 'purchase_order', {
           tenantId,
@@ -298,6 +308,7 @@ export class PurchaseOrdersService {
             documentNumber,
             status: 'draft',
             currency,
+            ...rateSnapshot,
             totalAmount: total,
             deliveryLocationId: dto.deliveryLocationId ?? null,
             paymentTerms: dto.paymentTerms?.trim() ?? null,
@@ -352,5 +363,18 @@ export class PurchaseOrdersService {
         orders.map((o) => this.mapOrderResponse(o)),
       ),
     };
+  }
+
+  private async resolveRateSnapshot(currency: string, tenantId: string) {
+    const config = await this.procurementConfigs.findOne({ where: { tenantId } });
+    const baseCurrency = config?.settings?.defaultCurrency?.toUpperCase() ?? 'VND';
+    if (currency === baseCurrency) return { baseCurrency, exchangeRate: '1', exchangeRateDate: new Date().toISOString().slice(0, 10), exchangeRateSource: 'same_currency' };
+    const source = await this.currencies.findOne({ where: { tenantId, code: currency, status: 'active' } });
+    const base = await this.currencies.findOne({ where: { tenantId, code: baseCurrency, status: 'active' } });
+    if (!source || !base) throw new BadRequestException('Active currencies are required to create a PO');
+    const direct = await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: source.id, toCurrencyId: base.id } });
+    const reverse = direct ?? await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: base.id, toCurrencyId: source.id } });
+    if (!reverse) throw new BadRequestException(`No exchange rate available for ${currency} to ${baseCurrency}`);
+    return { baseCurrency, exchangeRate: direct ? direct.rate : (1 / Number(reverse.rate)).toFixed(10), exchangeRateDate: reverse.rateDate, exchangeRateSource: reverse.source };
   }
 }

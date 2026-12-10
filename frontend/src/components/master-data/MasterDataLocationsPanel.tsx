@@ -1,12 +1,14 @@
-import { useDeliveryLocationsApi } from '../../api/delivery-locations';
+import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Form, Input } from 'antd';
+import { App as AntApp, Drawer, Flex, Form, Input } from 'antd';
+import { Button } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
-import { useToken, MasterPanel, DataTable, MiniForm } from './shared';
+import { confirmDialog } from '../ui/ConfirmDialog';
+import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 export function MasterDataLocationsPanel() {
-  const { listDeliveryLocations, createDeliveryLocation } = useDeliveryLocationsApi();
+  const { listDeliveryLocations, createDeliveryLocation, updateDeliveryLocation, deleteDeliveryLocation } = useDeliveryLocationsApi();
 
   const token = useToken();
   const { t } = useI18n();
@@ -19,6 +21,8 @@ export function MasterDataLocationsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<DeliveryLocationListItem | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -28,29 +32,62 @@ export function MasterDataLocationsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, listDeliveryLocations]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
   }, [load]);
+
+  function resetForm() {
+    setEditing(null);
+    setCode('');
+    setName('');
+    setAddress('');
+    setCity('');
+  }
+
+  function openCreate() {
+    resetForm();
+    setDrawerOpen(true);
+  }
+
+  function openEdit(row: DeliveryLocationListItem) {
+    setEditing(row);
+    setCode(row.code ?? '');
+    setName(row.name);
+    setAddress(row.addressLine1 ?? '');
+    setCity(row.city ?? '');
+    setDrawerOpen(true);
+  }
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+    resetForm();
+  }
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!token) return;
     setBusy(true);
     try {
-      await createDeliveryLocation({
-        code: code.trim(),
-        name: name.trim(),
-        addressLine1: address.trim(),
-        city: city.trim(),
-        country: 'VN',
-      });
-      setCode('');
-      setName('');
-      setAddress('');
-      setCity('');
-      message.success(t('common.createdSuccess'));
+      if (editing) {
+        await updateDeliveryLocation(editing.id, {
+          name: name.trim(),
+          addressLine1: address.trim(),
+          city: city.trim(),
+        });
+        message.success(t('common.updatedSuccess'));
+      } else {
+        await createDeliveryLocation({
+          code: code.trim(),
+          name: name.trim(),
+          addressLine1: address.trim(),
+          city: city.trim(),
+          country: 'VN',
+        });
+        message.success(t('common.createdSuccess'));
+      }
+      closeDrawer();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -59,33 +96,79 @@ export function MasterDataLocationsPanel() {
     }
   }
 
+  function removeLocation(row: DeliveryLocationListItem) {
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${row.code ?? ''} · ${row.name} — ${t('master.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteDeliveryLocation(row.id);
+        message.success(t('master.deletedSuccess'));
+        await load();
+      },
+    });
+  }
+
   return (
     <MasterPanel title={t('master.locations')} error={error}>
+      <MasterToolbar count={rows.length} onCreate={openCreate} createLabel={t('locations.add')} />
       <DataTable
-        headers={['Code', 'Name', 'City', 'Status']}
+        headers={[
+          t('master.field.code'),
+          t('master.field.name'),
+          t('master.field.address'),
+          t('master.field.city'),
+          t('common.status'),
+          '',
+        ]}
         loading={loading}
         rows={rows.map((r) => [
           r.code ?? '—',
           r.name,
+          r.addressLine1 ?? '—',
           r.city ?? '—',
           <Badge key={r.id} status={r.status} />,
+          <RowActions
+            key={`${r.id}-actions`}
+            onEdit={() => openEdit(r)}
+            onDelete={() => removeLocation(r)}
+          />,
         ])}
       />
-      <MiniForm onSubmit={submit} busy={busy}>
-        <Form.Item label={t('master.field.code')} required style={{ marginBottom: 0 }}>
-          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 140 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.address')} required style={{ marginBottom: 0 }}>
-          <Input value={address} onChange={(e) => setAddress(e.target.value)} required style={{ minWidth: 160 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.city')} required style={{ marginBottom: 0 }}>
-          <Input value={city} onChange={(e) => setCity(e.target.value)} required style={{ minWidth: 120 }} />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Add location</Button>
-      </MiniForm>
+
+      <Drawer
+        title={editing ? t('common.edit') : t('locations.add')}
+        open={drawerOpen}
+        onClose={closeDrawer}
+        width={420}
+      >
+        <form onSubmit={(e) => void submit(e)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('master.field.code')} required>
+              <Input value={code} onChange={(e) => setCode(e.target.value)} required disabled={editing != null} />
+            </Form.Item>
+            <Form.Item label={t('master.field.name')} required>
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.address')} required>
+              <Input value={address} onChange={(e) => setAddress(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.city')} required>
+              <Input value={city} onChange={(e) => setCity(e.target.value)} required />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
+              {editing ? t('common.save') : t('locations.add')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
     </MasterPanel>
   );
 }

@@ -97,7 +97,17 @@ export function SupplierQuotationsPage() {
       title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (s: string) => <StatusTag status={s} />,
+      render: (_, row) => (
+        <StatusTag
+          status={
+            row.negotiationStatus === 'negotiating'
+              ? 'negotiating'
+              : row.negotiationStatus === 'negotiated'
+                ? 'negotiated'
+                : row.status
+          }
+        />
+      ),
     },
     {
       title: '',
