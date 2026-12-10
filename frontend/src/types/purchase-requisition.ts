@@ -28,6 +28,7 @@ export type PurchaseRequisitionLine = {
   budgetAccountId: string;
   itemMasterId: string | null;
   neededByDate: string | null;
+  expiresAt: string | null;
   description?: string | null;
 };
 
@@ -35,6 +36,11 @@ export type PurchaseRequisitionDetail = {
   id: string;
   documentNumber: string;
   status: string;
+  currency: string;
+  baseCurrency: string;
+  exchangeRate: string;
+  exchangeRateDate: string | null;
+  exchangeRateSource: string | null;
   title: string | null;
   orgUnitId: string | null;
   neededByDate: string | null;

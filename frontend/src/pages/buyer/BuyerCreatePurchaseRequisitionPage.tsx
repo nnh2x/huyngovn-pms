@@ -8,12 +8,17 @@ import {
   Input,
   Select,
   Space,
+  Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useBudgetAccountsApi } from '../../api/budget-accounts';
 import { useFiscalApi, type FiscalPeriod } from '../../api/fiscal';
 import { useItemsApi } from '../../api/items';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
+import { useCurrenciesApi, type Currency } from '../../api/currencies';
+import { useProcurementConfigApi } from '../../api/procurement-config';
+import { useOrganizationApi, type OrgUnit } from '../../api/organization';
+import { useBudgetReportsApi, type BudgetReportRow } from '../../api/budget-reports';
 import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -27,6 +32,7 @@ type LineDraft = {
   itemMasterId: string;
   amount: string;
   description: string;
+  neededByDate: string;
 };
 
 export function BuyerCreatePurchaseRequisitionPage() {
@@ -35,6 +41,10 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listFiscalYears } = useFiscalApi();
   const { listItems } = useItemsApi();
+  const { list: listCurrencies } = useCurrenciesApi();
+  const { getProcurementConfig } = useProcurementConfigApi();
+  const { listOrgUnits } = useOrganizationApi();
+  const { getBudgetReportSummary } = useBudgetReportsApi();
   const { message } = AntApp.useApp();
 
   const { session } = useAuth();
@@ -45,6 +55,14 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const [accounts, setAccounts] = useState<{ id: string; label: string }[]>([]);
   const [catalogItems, setCatalogItems] = useState<ItemMaster[]>([]);
   const [title, setTitle] = useState('');
+  const [currencies, setCurrencies] = useState<Currency[]>([]);
+  const [currency, setCurrency] = useState('VND');
+  const [baseCurrency, setBaseCurrency] = useState('VND');
+  const [exchangeRate, setExchangeRate] = useState<number | null>(1);
+  const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
+  const [orgUnitId, setOrgUnitId] = useState('');
+  const [budgetRows, setBudgetRows] = useState<BudgetReportRow[]>([]);
+  const [expiresAt, setExpiresAt] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([
     {
       lineNumber: 1,
@@ -52,6 +70,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
       itemMasterId: '',
       amount: '1000.00',
       description: 'Line 1',
+      neededByDate: '',
     },
   ]);
   const [alsoSubmit, setAlsoSubmit] = useState(false);
@@ -67,6 +86,38 @@ export function BuyerCreatePurchaseRequisitionPage() {
       .catch(() => setCatalogItems([]))
       .finally(() => setOptionsLoading(false));
   }, [session?.token, listItems]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void Promise.all([listCurrencies({ page: 1, limit: 200 }), getProcurementConfig(), listOrgUnits({ page: 1, limit: 200 })])
+      .then(([result, config, orgResult]) => {
+        const active = result.data.filter((row) => row.status === 'active');
+        setCurrencies(active);
+        const base = config.defaultCurrency || 'VND';
+        setBaseCurrency(base);
+        setCurrency(active.some((row) => row.code === base) ? base : active[0]?.code ?? base);
+        const departments = orgResult.data.filter((unit) => unit.type === 'department' && unit.status === 'active');
+        setOrgUnits(departments);
+        if (departments[0]) setOrgUnitId(departments[0].id);
+      })
+      .catch(() => setCurrencies([]));
+  }, [session?.token, listCurrencies, getProcurementConfig, listOrgUnits]);
+
+  useEffect(() => {
+    if (!session?.token || !currency || !baseCurrency) return;
+    const selected = currencies.find((row) => row.code === currency);
+    const base = currencies.find((row) => row.code === baseCurrency);
+    if (currency === baseCurrency) { setExchangeRate(1); return; }
+    if (!selected || !base) { setExchangeRate(null); return; }
+    setExchangeRate(null);
+    void listRates({ currencyId: selected.id, page: 1, limit: 200 })
+      .then(({ data }) => {
+        const direct = data.find((row) => row.fromCurrencyId === selected.id && row.toCurrencyId === base.id);
+        const inverse = data.find((row) => row.fromCurrencyId === base.id && row.toCurrencyId === selected.id);
+        setExchangeRate(direct ? Number(direct.rate) : inverse ? 1 / Number(inverse.rate) : null);
+      })
+      .catch(() => setExchangeRate(null));
+  }, [session?.token, currency, baseCurrency, currencies, listRates]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -89,7 +140,11 @@ export function BuyerCreatePurchaseRequisitionPage() {
     setAccountsLoading(true);
     void (async () => {
       try {
-        const rows = await listBudgetAccounts(fiscalPeriodId);
+        const [rows, report] = await Promise.all([
+          listBudgetAccounts(fiscalPeriodId),
+          getBudgetReportSummary({ fiscalPeriodId }),
+        ]);
+        setBudgetRows(report);
         setAccounts(
           rows.map((a) => ({
             id: a.id,
@@ -110,7 +165,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         setAccountsLoading(false);
       }
     })();
-  }, [session?.token, fiscalPeriodId, listBudgetAccounts]);
+  }, [session?.token, fiscalPeriodId, listBudgetAccounts, getBudgetReportSummary]);
 
   function addLine(): void {
     setLines((prev) => [
@@ -121,6 +176,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         itemMasterId: '',
         amount: '500.00',
         description: `Line ${prev.length + 1}`,
+        neededByDate: '',
       },
     ]);
   }
@@ -135,12 +191,16 @@ export function BuyerCreatePurchaseRequisitionPage() {
 
   function onItemPick(index: number, itemId: string): void {
     const item = catalogItems.find((i) => i.id === itemId);
+    const categoryAccount = item?.categoryId
+      ? accounts.find((account) => budgetRows.find((row) => row.budgetAccountId === account.id)?.itemCategoryId === item.categoryId)
+      : undefined;
     setLines((prev) =>
       prev.map((l, i) =>
         i === index
           ? {
               ...l,
               itemMasterId: itemId,
+              budgetAccountId: categoryAccount?.id ?? l.budgetAccountId,
               description: item ? `${item.itemCode} — ${item.name}` : l.description,
             }
           : l,
@@ -148,8 +208,26 @@ export function BuyerCreatePurchaseRequisitionPage() {
     );
   }
 
+  function budgetCheck(line: LineDraft): string | null {
+    if (!line.itemMasterId || !line.budgetAccountId) return null;
+    const budget = budgetRows.find((row) => row.budgetAccountId === line.budgetAccountId);
+    if (!budget) return 'Chưa có dữ liệu ngân sách cho tài khoản này.';
+    if (exchangeRate === null) return `Chưa có tỷ giá ${currency} → ${baseCurrency}; chưa thể kiểm tra số dư quy đổi.`;
+    const requested = lines
+      .filter((row) => row.budgetAccountId === line.budgetAccountId)
+      .reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * exchangeRate;
+    const available = Number(budget.availability.availableAmount);
+    return requested > available
+      ? `Vượt ngân sách còn ${available.toLocaleString()} ${baseCurrency} (đang yêu cầu ~${requested.toLocaleString()} ${baseCurrency}).`
+      : `Còn ${available.toLocaleString()} ${baseCurrency} trước yêu cầu này.`;
+  }
+
   async function onSubmit(): Promise<void> {
-    if (!session?.token || !fiscalPeriodId) return;
+    if (!session?.token || !fiscalPeriodId || !orgUnitId) return;
+    if (expiresAt && lines.some((line) => line.neededByDate && expiresAt < line.neededByDate)) {
+      setError('Ngày hết hạn phải sau ngày cần nhận hàng.');
+      return;
+    }
     if (lines.some((l) => !l.budgetAccountId || !l.amount)) {
       setError('Each line needs a budget account and amount.');
       return;
@@ -159,6 +237,10 @@ export function BuyerCreatePurchaseRequisitionPage() {
     try {
       let pr = await createPurchaseRequisition({
         fiscalPeriodId,
+        currency,
+        orgUnitId,
+        neededByDate: lines.map((line) => line.neededByDate).filter(Boolean).sort()[0],
+        expiresAt: expiresAt || undefined,
         title: title.trim() || undefined,
         lines: lines.map((l) => ({
           lineNumber: l.lineNumber,
@@ -250,6 +332,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
               )
             }
           />
+          {budgetCheck(line) ? <Typography.Text type="secondary">{budgetCheck(line)}</Typography.Text> : null}
         ),
       },
       {
@@ -321,12 +404,33 @@ export function BuyerCreatePurchaseRequisitionPage() {
                 }))}
               />
             </Form.Item>
+            <Form.Item label="Phòng ban yêu cầu" required>
+              <Select showSearch optionFilterProp="label" value={orgUnitId || undefined} onChange={setOrgUnitId} options={orgUnits.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} placeholder="Chọn phòng ban để định tuyến phê duyệt" />
+            </Form.Item>
+            <Form.Item label="Người yêu cầu">
+              <Input value={session?.email ?? ''} readOnly />
+            </Form.Item>
+            <Form.Item label="Ngày tạo yêu cầu">
+              <Input value={new Date().toLocaleDateString(locale)} readOnly />
+            </Form.Item>
+            <Form.Item label="Hạn cần nhận hàng">
+              <Input type="date" value={lines.find((line) => line.neededByDate)?.neededByDate ?? ''} onChange={(event) => setLines((current) => current.map((line) => ({ ...line, neededByDate: event.target.value })))} />
+            </Form.Item>
+            <Form.Item label="Ngày hết hạn yêu cầu">
+              <Input type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+            </Form.Item>
             <Form.Item label={t('pr.field.title')}>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('pr.field.optional')}
               />
+            </Form.Item>
+            <Form.Item label="Currency" required>
+              <Select showSearch optionFilterProp="label" value={currency} onChange={setCurrency} options={[{ value: currency, label: currency }, ...currencies.filter((row) => row.code !== currency).map((row) => ({ value: row.code, label: `${row.code} · ${row.name}` }))]} />
+            </Form.Item>
+            <Form.Item label="Tỷ giá quy đổi ngân sách">
+              <Input readOnly value={exchangeRate === null ? 'Chưa có tỷ giá' : `1 ${currency} = ${exchangeRate.toLocaleString(locale, { maximumSignificantDigits: 10 })} ${baseCurrency}`} />
             </Form.Item>
           </div>
         </FormSection>

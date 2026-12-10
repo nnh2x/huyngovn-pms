@@ -1,7 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 export class UpdatePurchaseRequisitionDto {
+  @ApiPropertyOptional({ example: 'VND' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -17,6 +23,12 @@ export class UpdatePurchaseRequisitionDto {
   @IsOptional()
   @IsString()
   neededByDate?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  expiresAt?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

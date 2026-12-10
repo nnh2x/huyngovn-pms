@@ -12,6 +12,7 @@ import {
   asMoney,
   compareMoney,
   isPositiveMoney,
+  multiplyMoneyByRate,
   parseMoney,
   subMoney,
 } from '../../common/money';
@@ -39,6 +40,9 @@ import { ItemMaster } from '../../database/entities/item-master.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
+import { Currency } from '../../database/entities/currency.entity';
+import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
+import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import { ApprovalInstancesService } from '../approval-instances/approval-instances.service';
 import type { CreateApprovalInstanceDto } from '../approval-instances/dto/create-approval-instance.dto';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
@@ -116,6 +120,12 @@ export class PurchaseRequisitionsService {
     private readonly orgUnits: Repository<OrgUnit>,
     @InjectRepository(ItemMaster)
     private readonly items: Repository<ItemMaster>,
+    @InjectRepository(Currency)
+    private readonly currencies: Repository<Currency>,
+    @InjectRepository(CurrencyExchangeRate)
+    private readonly currencyRates: Repository<CurrencyExchangeRate>,
+    @InjectRepository(ProcurementConfig)
+    private readonly procurementConfigs: Repository<ProcurementConfig>,
   ) {}
 
   private writeLockOption():
@@ -144,6 +154,11 @@ export class PurchaseRequisitionsService {
         tenantId,
         documentNumber,
         status: 'draft',
+        currency: (dto.currency ?? 'VND').toUpperCase(),
+        baseCurrency: 'VND',
+        exchangeRate: '1',
+        exchangeRateDate: null,
+        exchangeRateSource: null,
         fiscalPeriodId: dto.fiscalPeriodId,
         submitIdempotencyKey: null,
         lineVersion: 1,
@@ -151,6 +166,7 @@ export class PurchaseRequisitionsService {
         title: dto.title?.trim() ?? null,
         orgUnitId: dto.orgUnitId ?? null,
         neededByDate: dto.neededByDate ?? null,
+        expiresAt: dto.expiresAt ?? null,
         notes: dto.notes?.trim() ?? null,
         approvalStatus: 'none',
         revisionNumber: 1,
@@ -376,7 +392,9 @@ export class PurchaseRequisitionsService {
     if (dto.title !== undefined) pr.title = dto.title?.trim() ?? null;
     if (dto.orgUnitId !== undefined) pr.orgUnitId = dto.orgUnitId;
     if (dto.neededByDate !== undefined) pr.neededByDate = dto.neededByDate;
+    if (dto.expiresAt !== undefined) pr.expiresAt = dto.expiresAt;
     if (dto.notes !== undefined) pr.notes = dto.notes?.trim() ?? null;
+    if (dto.currency !== undefined) pr.currency = dto.currency.toUpperCase();
     await this.prs.save(pr);
     return this.get(id, user);
   }
@@ -590,7 +608,13 @@ export class PurchaseRequisitionsService {
         throw new BadRequestException('Purchase requisition has no lines');
       }
 
-      const deltas = this.reserveDeltasFromLines(lineRows);
+      const { baseCurrency, rate, rateDate, rateSource } =
+        await this.resolvePrRate(pr.currency, tenantId);
+      pr.baseCurrency = baseCurrency;
+      pr.exchangeRate = rate;
+      pr.exchangeRateDate = rateDate;
+      pr.exchangeRateSource = rateSource;
+      const deltas = this.reserveDeltasFromLines(lineRows, rate);
       await this.applyReserveDeltas(
         manager,
         tenantId,
@@ -599,7 +623,7 @@ export class PurchaseRequisitionsService {
         `pr:${pr.id}:submit:${dto.idempotencyKey ?? pr.lineVersion}`,
         pr.id,
       );
-      await this.createActiveReservations(manager, pr, lineRows, tenantId);
+      await this.createActiveReservations(manager, pr, lineRows, tenantId, rate);
 
       pr.status = 'pending_approval';
       pr.submitIdempotencyKey = dto.idempotencyKey ?? null;
@@ -767,11 +791,12 @@ export class PurchaseRequisitionsService {
 
   private reserveDeltasFromLines(
     lineRows: PurchaseRequisitionLine[],
+    rate = '1',
   ): { budgetAccountId: string; delta: string }[] {
     const byAccount = new Map<string, string>();
     for (const line of lineRows) {
       const prev = byAccount.get(line.budgetAccountId) ?? '0.00';
-      byAccount.set(line.budgetAccountId, addMoney(prev, asMoney(line.amount)));
+      byAccount.set(line.budgetAccountId, addMoney(prev, this.convertToBase(line.amount, rate)));
     }
     return [...byAccount.entries()].map(([budgetAccountId, delta]) => ({
       budgetAccountId,
@@ -784,6 +809,7 @@ export class PurchaseRequisitionsService {
     pr: PurchaseRequisition,
     lineRows: PurchaseRequisitionLine[],
     tenantId: string,
+    rate = '1',
   ): Promise<void> {
     const resRepo = manager.getRepository(PrBudgetReservation);
     for (const line of lineRows) {
@@ -793,7 +819,7 @@ export class PurchaseRequisitionsService {
           purchaseRequisitionId: pr.id,
           purchaseRequisitionLineId: line.id,
           budgetAccountId: line.budgetAccountId,
-          amount: asMoney(line.amount),
+          amount: this.convertToBase(line.amount, rate),
           status: 'active',
           lineVersion: pr.lineVersion,
           releaseReason: null,
@@ -976,7 +1002,7 @@ export class PurchaseRequisitionsService {
     user: RequestUser,
     submitKey: string,
   ): Promise<void> {
-    const total = sumLineAmounts(lineRows.map((line) => line.amount));
+    const total = sumLineAmounts(lineRows.map((line) => this.convertToBase(line.amount, pr.exchangeRate)));
     const ctx = await this.resolveApprovalContext(pr, lineRows, pr.tenantId);
     const payload: CreateApprovalInstanceDto = {
       documentType: 'purchase_requisition',
@@ -989,6 +1015,26 @@ export class PurchaseRequisitionsService {
     const instance = await this.approvalInstances.create(payload, user);
     pr.approvalInstanceId = instance.id;
     pr.approvalStatus = 'pending';
+  }
+
+  private convertToBase(amount: string, rate: string): string {
+    return multiplyMoneyByRate(amount, rate);
+  }
+
+  private async resolvePrRate(currencyCode: string, tenantId: string) {
+    const config = await this.procurementConfigs.findOne({ where: { tenantId } });
+    const baseCurrency = config?.settings?.defaultCurrency?.toUpperCase() ?? 'VND';
+    if (currencyCode === baseCurrency) return { baseCurrency, rate: '1', rateDate: new Date().toISOString().slice(0, 10), rateSource: 'same_currency' };
+    const [source, base] = await Promise.all([
+      this.currencies.findOne({ where: { tenantId, code: currencyCode, status: 'active' } }),
+      this.currencies.findOne({ where: { tenantId, code: baseCurrency, status: 'active' } }),
+    ]);
+    if (!source || !base) throw new BadRequestException('Select an active tenant currency');
+    const row = await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: source.id, toCurrencyId: base.id } })
+      ?? await this.currencyRates.findOne({ where: { tenantId, fromCurrencyId: base.id, toCurrencyId: source.id } });
+    if (!row) throw new BadRequestException(`No exchange rate available for ${currencyCode} to ${baseCurrency}`);
+    const direct = row.fromCurrencyId === source.id;
+    return { baseCurrency, rate: direct ? row.rate : (1 / Number(row.rate)).toFixed(10), rateDate: row.rateDate, rateSource: row.source };
   }
 
   private async resolveApprovalContext(

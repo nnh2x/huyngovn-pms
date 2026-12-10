@@ -89,16 +89,16 @@ export function BuyerPurchaseRequisitionDetailPage() {
         title: t('pr.col.unitPrice'),
         dataIndex: 'unitPrice',
         align: 'right',
-        render: (v) => (v ? formatMoney(String(v), 'VND', locale) : '—'),
+        render: (v) => (v ? formatMoney(String(v), pr?.currency ?? 'VND', locale) : '—'),
       },
       {
         title: t('pr.col.amount'),
         dataIndex: 'amount',
         align: 'right',
-        render: (v) => formatMoney(String(v), 'VND', locale),
+        render: (v) => formatMoney(String(v), pr?.currency ?? 'VND', locale),
       },
     ],
-    [catalog, t, locale],
+    [catalog, t, locale, pr?.currency],
   );
 
   async function submit(): Promise<void> {
@@ -184,7 +184,12 @@ export function BuyerPurchaseRequisitionDetailPage() {
               {formatDate(pr.neededByDate, locale)}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.total')}>
-              {formatMoney(String(lineTotal), 'VND', locale)}
+              {formatMoney(String(lineTotal), pr.currency, locale)}
+            </Descriptions.Item>
+            <Descriptions.Item label="Base currency / rate">
+              {pr.exchangeRateDate
+                ? `${pr.baseCurrency} · ${Number(pr.exchangeRate).toLocaleString(locale)} (${pr.exchangeRateDate})`
+                : 'Rate captured when submitted'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.lineCount')}>
               {pr.lines.length}

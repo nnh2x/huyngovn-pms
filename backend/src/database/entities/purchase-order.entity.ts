@@ -85,6 +85,18 @@ export class PurchaseOrder {
   })
   currency!: string;
 
+  @Column({ name: 'base_currency', type: 'varchar', length: 3, default: 'VND' })
+  baseCurrency!: string;
+
+  @Column({ name: 'exchange_rate', type: 'decimal', precision: 20, scale: 10, default: '1' })
+  exchangeRate!: string;
+
+  @Column({ name: 'exchange_rate_date', type: 'date', nullable: true })
+  exchangeRateDate!: string | null;
+
+  @Column({ name: 'exchange_rate_source', type: 'varchar', length: 32, nullable: true })
+  exchangeRateSource!: string | null;
+
   @Column({
     comment: 'Tổng giá trị tiền của đơn mua hàng.',
     name: 'total_amount',

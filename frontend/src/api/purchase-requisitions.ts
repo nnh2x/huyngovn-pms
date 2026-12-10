@@ -20,6 +20,10 @@ export type ListPrParams = {
 
 export type CreatePurchaseRequisitionBody = {
   fiscalPeriodId: string;
+  currency?: string;
+  orgUnitId: string;
+  neededByDate?: string;
+  expiresAt?: string;
   title?: string;
   notes?: string;
   lines: {

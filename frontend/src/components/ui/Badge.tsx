@@ -7,6 +7,6 @@ export function Badge({
   status: string;
   label?: string;
 }) {
-  const text = label ?? status.replaceAll('_', ' ');
+  const text = label ?? status?.replaceAll('_', ' ');
   return <StatusTag status={status} label={text} />;
 }

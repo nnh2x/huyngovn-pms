@@ -10,6 +10,7 @@ export type BudgetAccount = {
   approvalThresholdAmount?: string;
   overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
   status?: string;
+  itemCategoryId?: string | null;
 };
 
 type CreateBudgetAccountBody = {

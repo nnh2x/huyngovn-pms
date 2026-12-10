@@ -54,6 +54,21 @@ export class PurchaseRequisition {
   })
   status!: PurchaseRequisitionStatus;
 
+  @Column({ name: 'currency', type: 'varchar', length: 3, default: 'VND' })
+  currency!: string;
+
+  @Column({ name: 'base_currency', type: 'varchar', length: 3, default: 'VND' })
+  baseCurrency!: string;
+
+  @Column({ name: 'exchange_rate', type: 'decimal', precision: 20, scale: 10, default: '1' })
+  exchangeRate!: string;
+
+  @Column({ name: 'exchange_rate_date', type: 'date', nullable: true })
+  exchangeRateDate!: string | null;
+
+  @Column({ name: 'exchange_rate_source', type: 'varchar', length: 32, nullable: true })
+  exchangeRateSource!: string | null;
+
   @Column({
     comment: 'Định danh kỳ tài chính của yêu cầu mua hàng.',
     name: 'fiscal_period_id',
@@ -84,6 +99,9 @@ export class PurchaseRequisition {
     nullable: true,
   })
   neededByDate!: string | null;
+
+  @Column({ name: 'expires_at', type: 'date', nullable: true })
+  expiresAt!: string | null;
 
   @Column({
     comment: 'Ghi chú chung của yêu cầu mua hàng.',

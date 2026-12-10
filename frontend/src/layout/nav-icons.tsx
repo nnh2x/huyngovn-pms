@@ -7,6 +7,7 @@ import {
   CalendarOutlined,
   DatabaseOutlined,
   DashboardOutlined,
+  DollarOutlined,
   EnvironmentOutlined,
   FileSearchOutlined,
   FileTextOutlined,
@@ -23,6 +24,7 @@ import {
   TeamOutlined,
   TrophyOutlined,
   UserOutlined,
+  UserSwitchOutlined,
 } from '@ant-design/icons';
 
 const ICON_BY_PATH: Record<string, ReactNode> = {
@@ -48,6 +50,8 @@ const ICON_BY_PATH: Record<string, ReactNode> = {
   '/buyer/master/approvals': <AuditOutlined />,
   '/buyer/master/employees': <UserOutlined />,
   '/buyer/master/suppliers': <TeamOutlined />,
+  '/buyer/master/currencies': <DollarOutlined />,
+  '/buyer/master/employee-delegations': <UserSwitchOutlined />,
   '/buyer/budget': <FundOutlined />,
   '/buyer/reports': <BarChartOutlined />,
   '/supplier/dashboard': <DashboardOutlined />,

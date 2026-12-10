@@ -10,7 +10,7 @@ import {
   Select,
   Space,
 } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, DeleteOutlined, EditOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useItemsApi } from '../../api/items';
@@ -58,8 +58,8 @@ export function BuyerItemMasterPage() {
 
   const tabs = useMemo(
     () => [
-      { id: ItemMasterTab.Items, label: t('nav.items') },
-      { id: ItemMasterTab.Categories, label: t('itemsCatalog.categories') },
+      { id: ItemMasterTab.Items, label: t('nav.items'), icon: <AppstoreOutlined /> },
+      { id: ItemMasterTab.Categories, label: t('itemsCatalog.categories'), icon: <TagsOutlined /> },
     ],
     [t],
   );

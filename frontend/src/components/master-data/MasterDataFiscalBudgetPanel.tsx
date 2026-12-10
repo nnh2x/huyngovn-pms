@@ -1,16 +1,24 @@
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
 import { useFiscalApi, type FiscalYear } from '../../api/fiscal';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { App as AntApp, Button, DatePicker, Drawer, Flex, Form, Input, Select } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { AccountBookOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatMoney } from '../../utils/format';
+import { TabStrip } from '../ui/TabStrip';
 import { confirmDialog } from '../ui/ConfirmDialog';
-import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
+import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 type OverspendPolicy = 'block' | 'warn' | 'allow_with_approval';
+type FiscalTab = 'years' | 'accounts';
 
+/**
+ * Fiscal master data split into two tabs (template-style TabStrip):
+ * fiscal years on one tab, budget accounts on the other — each with its
+ * own toolbar create button, edit/delete row actions and Drawer form.
+ */
 export function MasterDataFiscalBudgetPanel() {
   const { listBudgetAccounts, createBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
   const { listFiscalYears, createFiscalYear, updateFiscalYear, deleteFiscalYear } = useFiscalApi();
@@ -18,6 +26,20 @@ export function MasterDataFiscalBudgetPanel() {
   const token = useToken();
   const { t, locale } = useI18n();
   const { message } = AntApp.useApp();
+  // Tab lives in the URL (?tab=years|accounts) so links/bookmarks open
+  // the right tab, and each tab fetches its own data only when opened.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: FiscalTab = searchParams.get('tab') === 'accounts' ? 'accounts' : 'years';
+  const setTab = (next: FiscalTab) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set('tab', next);
+        return params;
+      },
+      { replace: true },
+    );
+  const yearsLoadedRef = useRef(false);
   const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>(
     [] as Awaited<ReturnType<typeof listFiscalYears>>,
   );
@@ -39,6 +61,14 @@ export function MasterDataFiscalBudgetPanel() {
   const [editingYear, setEditingYear] = useState<FiscalYear | null>(null);
   const [editingAccount, setEditingAccount] = useState<BudgetAccount | null>(null);
 
+  const tabs = useMemo(
+    () => [
+      { id: 'years' as FiscalTab, label: t('fiscal.years'), icon: <CalendarOutlined /> },
+      { id: 'accounts' as FiscalTab, label: t('fiscal.accounts'), icon: <AccountBookOutlined /> },
+    ],
+    [t],
+  );
+
   const reloadYears = useCallback(async () => {
     if (!token) return;
     setLoading(true);
@@ -52,18 +82,27 @@ export function MasterDataFiscalBudgetPanel() {
     }
   }, [token, listFiscalYears]);
 
+  // Fetch fiscal years when the Years tab opens (and once on a direct
+  // deep link into Accounts, which needs the period list).
   useEffect(() => {
-    void reloadYears().catch((e) => setError(String(e)));
-  }, [reloadYears]);
+    if (tab === 'years' || !yearsLoadedRef.current) {
+      void reloadYears()
+        .then(() => {
+          yearsLoadedRef.current = true;
+        })
+        .catch((e) => setError(String(e)));
+    }
+  }, [tab, reloadYears]);
 
+  // Budget accounts are fetched only while the Accounts tab is open.
   useEffect(() => {
-    if (!token || !periodId) return;
+    if (!token || !periodId || tab !== 'accounts') return;
     setAccountsLoading(true);
     void listBudgetAccounts(periodId)
       .then(setAccounts)
       .catch((e) => setError(String(e)))
       .finally(() => setAccountsLoading(false));
-  }, [token, periodId, listBudgetAccounts]);
+  }, [token, periodId, tab, listBudgetAccounts]);
 
   const reloadAccounts = useCallback(async () => {
     if (!token || !periodId) return;
@@ -227,58 +266,68 @@ export function MasterDataFiscalBudgetPanel() {
         : t('fiscal.policyBlock');
 
   return (
-    <MasterPanel title={t('master.fiscal')} error={error}>
-      <SectionTitle>{t('fiscal.years')}</SectionTitle>
-      <MasterToolbar count={years.length} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
-      <DataTable
-        headers={[t('master.field.yearCode'), t('fiscal.periods'), '']}
-        loading={loading}
-        rows={years.map((y) => [
-          y.code,
-          String(y.periods.length),
-          <RowActions
-            key={`${y.id}-actions`}
-            onEdit={() => openEditYear(y)}
-            onDelete={() => removeYear(y)}
-          />,
-        ])}
+    <>
+      <TabStrip
+        tabs={tabs}
+        activeId={tab}
+        onChange={(id) => setTab(id as FiscalTab)}
       />
 
-      <SectionTitle>{t('fiscal.addAccount')}</SectionTitle>
-      <Flex align="flex-end" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
-        <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
-          <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
-        </Form.Item>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          disabled={!periodId}
-          onClick={openCreateAccount}
-        >
-          {t('fiscal.addAccount')}
-        </Button>
-      </Flex>
-      <DataTable
-        headers={[
-          t('master.field.budgetCode'),
-          t('master.field.name'),
-          t('master.field.threshold'),
-          t('fiscal.policy'),
-          '',
-        ]}
-        loading={accountsLoading}
-        rows={accounts.map((a) => [
-          a.code,
-          a.name,
-          a.approvalThresholdAmount ? formatMoney(a.approvalThresholdAmount, 'VND', locale) : '—',
-          policyLabel(a.overspendPolicy),
-          <RowActions
-            key={`${a.id}-actions`}
-            onEdit={() => openEditAccount(a)}
-            onDelete={() => removeAccount(a)}
-          />,
-        ])}
-      />
+      {tab === 'years' ? (
+        <MasterPanel title={t('fiscal.years')} error={error}>
+          <MasterToolbar count={years.length} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
+          <DataTable
+            headers={[t('master.field.yearCode'), t('fiscal.periods'), '']}
+            loading={loading}
+            rows={years.map((y) => [
+              y.code,
+              String(y.periods.length),
+              <RowActions
+                key={`${y.id}-actions`}
+                onEdit={() => openEditYear(y)}
+                onDelete={() => removeYear(y)}
+              />,
+            ])}
+          />
+        </MasterPanel>
+      ) : (
+        <MasterPanel title={t('fiscal.accounts')} error={error}>
+          <Flex align="flex-end" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
+            <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
+              <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
+            </Form.Item>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={!periodId}
+              onClick={openCreateAccount}
+            >
+              {t('fiscal.addAccount')}
+            </Button>
+          </Flex>
+          <DataTable
+            headers={[
+              t('master.field.budgetCode'),
+              t('master.field.name'),
+              t('master.field.threshold'),
+              t('fiscal.policy'),
+              '',
+            ]}
+            loading={accountsLoading}
+            rows={accounts.map((a) => [
+              a.code,
+              a.name,
+              a.approvalThresholdAmount ? formatMoney(a.approvalThresholdAmount, 'VND', locale) : '—',
+              policyLabel(a.overspendPolicy),
+              <RowActions
+                key={`${a.id}-actions`}
+                onEdit={() => openEditAccount(a)}
+                onDelete={() => removeAccount(a)}
+              />,
+            ])}
+          />
+        </MasterPanel>
+      )}
 
       <Drawer
         title={editingYear ? t('fiscal.editYear') : t('fiscal.addYear')}
@@ -338,7 +387,7 @@ export function MasterDataFiscalBudgetPanel() {
             <Form.Item label={t('master.field.threshold')}>
               <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} inputMode="decimal" />
             </Form.Item>
-            <Form.Item label={t('fiscal.policyBlock')}>
+            <Form.Item label={t('fiscal.policy')}>
               <Select
                 value={policy}
                 onChange={(v) => setPolicy(v as OverspendPolicy)}
@@ -361,7 +410,6 @@ export function MasterDataFiscalBudgetPanel() {
           </Flex>
         </form>
       </Drawer>
-
-    </MasterPanel>
+    </>
   );
 }
