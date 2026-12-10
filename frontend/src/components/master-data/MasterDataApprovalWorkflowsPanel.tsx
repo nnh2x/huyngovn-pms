@@ -7,9 +7,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   Alert,
   App as AntApp,
+  Avatar,
   Button,
   Card,
   Col,
+  Descriptions,
   Divider,
   Drawer,
   Flex,
@@ -18,10 +20,10 @@ import {
   Row,
   Select,
   Space,
-  Tag,
+  Steps,
   Typography,
 } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { MessageKey } from '../../i18n/messages';
@@ -46,7 +48,7 @@ const DOC_LABEL_KEYS: Record<string, MessageKey> = {
  */
 export function MasterDataApprovalWorkflowsPanel() {
   const { listApprovalWorkflows, createApprovalWorkflow, activateApprovalWorkflow, getApprovalWorkflow, newVersionApprovalWorkflow, matchApprovalWorkflow } = useApprovalWorkflowsApi();
-  const { listEmployeeDirectoryUsers } = useEmployeesApi();
+  const { listEmployeeDirectoryUsers, listEmployeeProfiles } = useEmployeesApi();
   const { listOrgUnits, listMemberships } = useOrganizationApi();
   const { listCostCenters } = useCostCentersApi();
 
@@ -65,6 +67,9 @@ export function MasterDataApprovalWorkflowsPanel() {
   /** Member user ids of the selected department; null = global (all approvers). */
   const [deptMemberIds, setDeptMemberIds] = useState<string[] | null>(null);
   const [approvers, setApprovers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
+  const [profileByUserId, setProfileByUserId] = useState<
+    Record<string, { fullName: string; employeeCode: string; jobTitle: string | null }>
+  >({});
   const [name, setName] = useState('');
   const [documentType, setDocumentType] =
     useState<ApprovalDocumentType>(ApprovalDocumentType.PurchaseRequisition);
@@ -83,20 +88,29 @@ export function MasterDataApprovalWorkflowsPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [workflows, users, units, centers] = await Promise.all([
+      const [workflows, users, units, centers, profiles] = await Promise.all([
         listApprovalWorkflows(),
         listEmployeeDirectoryUsers(),
         listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
         listCostCenters().catch(() => [] as CostCenter[]),
+        listEmployeeProfiles().catch(() => []),
       ]);
       setRows(workflows);
       setOrgUnits(units.data);
       setCostCenters(centers);
+      setProfileByUserId(
+        Object.fromEntries(
+          profiles.map((p) => [
+            p.userId,
+            { fullName: p.fullName, employeeCode: p.employeeCode, jobTitle: p.jobTitle },
+          ]),
+        ),
+      );
       setApprovers(users.filter((user) => user.role === 'buyer' && user.accountStatus === 'active'));
     } finally {
       setLoading(false);
     }
-  }, [token, listApprovalWorkflows, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters]);
+  }, [token, listApprovalWorkflows, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters, listEmployeeProfiles]);
 
   // When a department scope is chosen, approvers narrow to that
   // department's own members; global workflows keep the full list.
@@ -593,52 +607,121 @@ export function MasterDataApprovalWorkflowsPanel() {
           setDetailId(null);
           setDetail(null);
         }}
-        width={400}
+        width={440}
       >
         {detail ? (
           <>
-            <Flex gap="small" wrap="wrap" style={{ marginBottom: 16 }}>
-              <Tag>{docLabel(detail.documentType)}</Tag>
-              <Badge status={detail.status} />
-              <Tag color="processing">
+            <Descriptions column={1} size="small" bordered style={{ marginBottom: 20 }}>
+              <Descriptions.Item label={t('workflows.documentType')}>
+                {docLabel(detail.documentType)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('workflows.scope')}>
                 {detail.orgUnitId
                   ? (() => {
                       const unit = orgUnits.find((u) => u.id === detail.orgUnitId);
                       return unit ? `${unit.code} · ${unit.name}` : t('workflows.scope');
                     })()
                   : t('workflows.scopeGlobal')}
-              </Tag>
-              {detail.costCenterId ? (
-                <Tag>
-                  {(() => {
-                    const center = costCenters.find((c) => c.id === detail.costCenterId);
-                    return center ? `${center.code} · ${center.name}` : t('nav.costCenters');
-                  })()}
-                </Tag>
-              ) : null}
+                {detail.costCenterId
+                  ? (() => {
+                      const center = costCenters.find((c) => c.id === detail.costCenterId);
+                      return center
+                        ? ` · ${t('nav.costCenters')}: ${center.code} · ${center.name}`
+                        : '';
+                    })()
+                  : ''}
+              </Descriptions.Item>
               {detail.minAmount || detail.maxAmount ? (
-                <Tag>
+                <Descriptions.Item
+                  label={`${t('workflows.minAmount')} – ${t('workflows.maxAmount')}`}
+                >
                   {detail.minAmount ? formatMoney(detail.minAmount, 'VND', locale) : '—'} –{' '}
                   {detail.maxAmount ? formatMoney(detail.maxAmount, 'VND', locale) : '∞'}
-                </Tag>
+                </Descriptions.Item>
               ) : null}
-            </Flex>
+              <Descriptions.Item label={t('common.status')}>
+                <Badge status={detail.status} />
+              </Descriptions.Item>
+            </Descriptions>
+
+            <Typography.Title level={5} style={{ marginTop: 0, marginBottom: 12 }}>
+              {t('workflows.stepsFor')}
+            </Typography.Title>
             {sortedDetailSteps.length === 0 ? (
               <Typography.Text type="secondary">{t('common.empty')}</Typography.Text>
             ) : (
-              <Flex vertical gap="small">
-                {[...new Set(sortedDetailSteps.map((step) => step.stepIndex))].map((stepIndex) => (
-                  <Card key={stepIndex} size="small" title={`${t('workflows.level')} ${stepIndex}`}>
-                    <Flex vertical gap="small">
-                      {sortedDetailSteps.filter((step) => step.stepIndex === stepIndex).map((step) => (
-                        <Typography.Text key={step.approverUserId ?? step.approverRole}>
-                          {approvers.find((approver) => approver.id === step.approverUserId)?.email ?? step.approverRole}
-                        </Typography.Text>
-                      ))}
-                    </Flex>
-                  </Card>
-                ))}
-              </Flex>
+              <Steps
+                direction="vertical"
+                size="small"
+                items={[...new Set(sortedDetailSteps.map((s) => s.stepIndex))]
+                  .sort((a, b) => a - b)
+                  .map((stepIndex) => {
+                    const levelSteps = sortedDetailSteps.filter(
+                      (s) => s.stepIndex === stepIndex,
+                    );
+                    return {
+                      status: 'process' as const,
+                      title: (
+                        <span>
+                          {`${t('workflows.level')} ${stepIndex}`}{' '}
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            ({levelSteps.length} {t('workflows.approvers')})
+                          </Typography.Text>
+                        </span>
+                      ),
+                      description: (
+                        <Flex vertical gap="small" style={{ marginTop: 6 }}>
+                          {levelSteps.map((step) => {
+                            const profile = step.approverUserId
+                              ? profileByUserId[step.approverUserId]
+                              : undefined;
+                            const email =
+                              approvers.find((a) => a.id === step.approverUserId)?.email ??
+                              null;
+                            const displayName = profile?.fullName ?? email ?? step.approverRole;
+                            return (
+                              <Flex
+                                key={step.approverUserId ?? step.approverRole}
+                                align="center"
+                                gap="small"
+                              >
+                                <Avatar
+                                  size="small"
+                                  icon={step.approverUserId ? undefined : <UserOutlined />}
+                                  style={{
+                                    background: step.approverUserId
+                                      ? 'var(--color-primary)'
+                                      : 'var(--color-ink-subtle)',
+                                    flex: 'none',
+                                  }}
+                                >
+                                  {step.approverUserId
+                                    ? displayName.slice(0, 1).toUpperCase()
+                                    : undefined}
+                                </Avatar>
+                                <Flex vertical gap={0}>
+                                  <Typography.Text strong style={{ fontSize: 13 }}>
+                                    {displayName}
+                                  </Typography.Text>
+                                  {profile?.fullName && email ? (
+                                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                      {email}
+                                      {profile.jobTitle ? ` · ${profile.jobTitle}` : ''}
+                                    </Typography.Text>
+                                  ) : step.approverRole && step.approverUserId ? (
+                                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                      {step.approverRole}
+                                    </Typography.Text>
+                                  ) : null}
+                                </Flex>
+                              </Flex>
+                            );
+                          })}
+                        </Flex>
+                      ),
+                    };
+                  })}
+              />
             )}
           </>
         ) : null}

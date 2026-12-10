@@ -1,6 +1,7 @@
 import { useAuth } from '../../context/AuthContext';
 import { type FormEvent, type ReactNode } from 'react';
-import { Card, Flex, Form, Typography } from 'antd';
+import { Button, Card, Flex, Form, Space, Typography } from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
@@ -84,6 +85,78 @@ export function MiniForm({
         </Flex>
       </Form>
     </form>
+  );
+}
+
+/**
+ * Standard master-data toolbar: record count on the left, create action
+ * (opens a Drawer) on the right. Mirrors the template PageContainer
+ * `extra` slot used across master panels.
+ */
+export function MasterToolbar({
+  count,
+  onCreate,
+  createLabel,
+  extra,
+}: {
+  count?: number;
+  onCreate?: () => void;
+  createLabel?: string;
+  extra?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <Flex
+      justify="space-between"
+      align="center"
+      wrap="wrap"
+      gap="small"
+      style={{ marginBottom: 16 }}
+    >
+      <Typography.Text type="secondary">
+        {count != null ? `${count} ${t('common.records')}` : ''}
+      </Typography.Text>
+      <Space wrap>
+        {extra}
+        {onCreate && createLabel ? (
+          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+            {createLabel}
+          </Button>
+        ) : null}
+      </Space>
+    </Flex>
+  );
+}
+
+/** Standard row actions for master-data tables: Edit / Delete (+ extras). */
+export function RowActions({
+  onEdit,
+  onDelete,
+  editLabel,
+  deleteLabel,
+  children,
+}: {
+  onEdit?: () => void;
+  onDelete?: () => void;
+  editLabel?: string;
+  deleteLabel?: string;
+  children?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <Space size="small" wrap>
+      {onEdit ? (
+        <Button size="small" icon={<EditOutlined />} onClick={onEdit}>
+          {editLabel ?? t('common.edit')}
+        </Button>
+      ) : null}
+      {onDelete ? (
+        <Button size="small" danger icon={<DeleteOutlined />} onClick={onDelete}>
+          {deleteLabel ?? t('suppliers.delete')}
+        </Button>
+      ) : null}
+      {children}
+    </Space>
   );
 }
 

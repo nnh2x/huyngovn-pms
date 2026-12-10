@@ -38,6 +38,10 @@ const companyProfileApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/company-profile', method: 'POST', body }),
       invalidatesTags: [{ type: 'CompanyProfile', id: 'ME' }],
     }),
+    deleteCompanyProfile: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/company-profile/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'CompanyProfile', id: 'ME' }],
+    }),
     updateCompanyProfile: build.mutation<
       CompanyProfile,
       { id: string; body: UpdateCompanyProfileBody }
@@ -68,7 +72,11 @@ export function useCompanyProfileApi() {
             companyProfileApi.endpoints.updateCompanyProfile.initiate({ id, body }),
           ),
         ),
+      deleteCompanyProfile: (id: string) =>
+        settle(dispatch(companyProfileApi.endpoints.deleteCompanyProfile.initiate(id))),
     }),
     [dispatch],
   );
 }
+
+export const { useGetCompanyProfileQuery } = companyProfileApi;

@@ -166,7 +166,7 @@ export function PreferencesDrawer() {
   const { t } = useI18n();
   const dispatch = useAppDispatch();
   const prefs = useAppSelector((state) => state.preferences);
-  const { session } = useAuth();
+  const { session, setSession } = useAuth();
   const [open, setOpen] = useState(false);
   const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
   const isDarkResolved = prefs.themeMode === 'dark';
@@ -181,6 +181,24 @@ export function PreferencesDrawer() {
   const handleReset = () => {
     dispatch(resetPreferences());
     dispatch(resetTabs());
+  };
+
+  /** Template's clear-and-logout: wipe every `procura-*` browser-storage
+   * key (preferences, tabs, theme, locale, table prefs, migrations) and
+   * the session, then reload to a clean login. DB data is untouched. */
+  const handleClearAndLogout = () => {
+    dispatch(resetPreferences());
+    dispatch(resetTabs());
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith('procura'))
+        .forEach((key) => localStorage.removeItem(key));
+      sessionStorage.removeItem('pms.session');
+    } catch {
+      /* storage unavailable */
+    }
+    setSession(null);
+    window.location.href = '/login';
   };
 
   const handleCopy = async () => {
@@ -230,12 +248,15 @@ export function PreferencesDrawer() {
           />
         }
         footer={
-          <div className="prefs-footer">
+          <div className="prefs-footer" style={{ flexWrap: 'wrap' }}>
             <Button icon={<CopyOutlined rotate={180} />} onPointerDown={handleCopy}>
               {t('prefs.copy')}
             </Button>
             <Button type="text" onPointerDown={handleReset}>
               {t('prefs.reset')}
+            </Button>
+            <Button type="text" danger onPointerDown={handleClearAndLogout}>
+              {t('prefs.clearAndLogout')}
             </Button>
           </div>
         }

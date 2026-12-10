@@ -34,6 +34,10 @@ const itemsApi = baseApi.injectEndpoints({
       query: ({ id, body }) => ({ url: `/items/${id}`, method: 'PATCH', body }),
       invalidatesTags: [{ type: 'Item', id: 'LIST' }],
     }),
+    deleteItem: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/items/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -46,6 +50,8 @@ export function useItemsApi() {
         settle(dispatch(itemsApi.endpoints.createItem.initiate(body))),
       updateItem: (id: string, body: UpdateItemBody) =>
         settle(dispatch(itemsApi.endpoints.updateItem.initiate({ id, body }))),
+      deleteItem: (id: string) =>
+        settle(dispatch(itemsApi.endpoints.deleteItem.initiate(id))),
     }),
     [dispatch],
   );

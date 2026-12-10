@@ -22,6 +22,17 @@ const costCentersApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/cost-centers', method: 'POST', body }),
       invalidatesTags: [{ type: 'CostCenter', id: 'LIST' }],
     }),
+    updateCostCenter: build.mutation<
+      CostCenter,
+      { id: string; body: { name?: string; status?: string; parentId?: string | null } }
+    >({
+      query: ({ id, body }) => ({ url: `/cost-centers/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'CostCenter', id: 'LIST' }],
+    }),
+    deleteCostCenter: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/cost-centers/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'CostCenter', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -33,6 +44,13 @@ export function useCostCentersApi() {
         settle(dispatch(costCentersApi.endpoints.listCostCenters.initiate())),
       createCostCenter: (body: CreateCostCenterBody) =>
         settle(dispatch(costCentersApi.endpoints.createCostCenter.initiate(body))),
+      updateCostCenter: (
+        id: string,
+        body: { name?: string; status?: string; parentId?: string | null },
+      ) =>
+        settle(dispatch(costCentersApi.endpoints.updateCostCenter.initiate({ id, body }))),
+      deleteCostCenter: (id: string) =>
+        settle(dispatch(costCentersApi.endpoints.deleteCostCenter.initiate(id))),
     }),
     [dispatch],
   );

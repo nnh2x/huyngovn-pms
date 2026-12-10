@@ -106,6 +106,10 @@ const MasterDataUomPanel = lazyNamed(
   () => import('./components/master-data/MasterDataUomPanel'),
   'MasterDataUomPanel',
 );
+const MasterDataCurrenciesPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataCurrenciesPanel'),
+  'MasterDataCurrenciesPanel',
+);
 const MasterDataLocationsPanel = lazyNamed(
   () => import('./components/master-data/MasterDataLocationsPanel'),
   'MasterDataLocationsPanel',
@@ -376,6 +380,7 @@ function AppRoutes() {
                   <Route index element={<Navigate to="items" replace />} />
                   <Route path="items" element={<BuyerItemMasterPage />} />
                   <Route path="uom" element={<MasterDataUomPanel />} />
+                  <Route path="currencies" element={<MasterDataCurrenciesPanel />} />
                   <Route path="locations" element={<MasterDataLocationsPanel />} />
                   <Route path="cost-centers" element={<MasterDataCostCentersPanel />} />
                   <Route path="organization" element={<MasterDataOrgPanel />} />

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -16,6 +17,7 @@ import { BudgetAccountsService } from './budget-accounts.service';
 import { CreateBudgetAccountDto } from './dto/create-budget-account.dto';
 import { ResolveBudgetPolicyDto } from './dto/resolve-budget-policy.dto';
 import { UpdateBudgetAccountPolicyDto } from './dto/update-budget-account-policy.dto';
+import { UpdateBudgetAccountDto } from './dto/update-budget-account.dto';
 
 @ApiTags('budget-accounts')
 @ApiBearerAuth()
@@ -57,6 +59,25 @@ export class BudgetAccountsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.budgets.listRevisions(id, user);
+  }
+
+  @Patch(':id')
+  @Roles('buyer', 'platform_admin')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBudgetAccountDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.budgets.updateAccount(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles('buyer', 'platform_admin')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.budgets.deleteAccount(id, user);
   }
 
   @Patch(':id/policy')

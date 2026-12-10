@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -69,5 +70,23 @@ export class UnitsOfMeasureController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.uom.updateUnit(id, dto, user);
+  }
+
+  @Delete('conversions/:id')
+  @Roles('buyer', 'platform_admin')
+  deleteConversion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.uom.deleteConversion(id, user);
+  }
+
+  @Delete(':id')
+  @Roles('buyer', 'platform_admin')
+  deleteUnit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.uom.deleteUnit(id, user);
   }
 }

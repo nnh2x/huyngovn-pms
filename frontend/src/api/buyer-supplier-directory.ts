@@ -62,6 +62,27 @@ const buyerSupplierDirectoryApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: "BuyerSupplier", id: "DIRECTORY" }],
     }),
+    updateBuyerSupplierDirectoryEntry: build.mutation<
+      BuyerSupplierDirectoryEntry,
+      { id: string; body: Partial<CreateBuyerSupplierDirectoryEntryBody> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/buyer-suppliers/directory/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: [{ type: "BuyerSupplier", id: "DIRECTORY" }],
+    }),
+    deleteBuyerSupplierDirectoryEntry: build.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/buyer-suppliers/directory/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: [
+        { type: "BuyerSupplier", id: "DIRECTORY" },
+        { type: "BuyerSupplier", id: "LIST" },
+      ],
+    }),
   }),
 });
 
@@ -82,6 +103,25 @@ export function useBuyerSupplierDirectoryApi() {
           dispatch(
             buyerSupplierDirectoryApi.endpoints.createBuyerSupplierDirectoryEntry.initiate(
               body,
+            ),
+          ),
+        ),
+      updateBuyerSupplierDirectoryEntry: (
+        id: string,
+        body: Partial<CreateBuyerSupplierDirectoryEntryBody>,
+      ) =>
+        settle(
+          dispatch(
+            buyerSupplierDirectoryApi.endpoints.updateBuyerSupplierDirectoryEntry.initiate(
+              { id, body },
+            ),
+          ),
+        ),
+      deleteBuyerSupplierDirectoryEntry: (id: string) =>
+        settle(
+          dispatch(
+            buyerSupplierDirectoryApi.endpoints.deleteBuyerSupplierDirectoryEntry.initiate(
+              id,
             ),
           ),
         ),

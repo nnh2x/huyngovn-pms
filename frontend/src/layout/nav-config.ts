@@ -25,6 +25,7 @@ export type NavGroup = {
 export const MASTER_NAV_ITEMS: NavItem[] = [
   { to: '/buyer/master/items', labelKey: 'nav.items', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/uom', labelKey: 'nav.uom', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/currencies', labelKey: 'nav.currencies', groupKey: 'nav.group.master', icon: '¤' },
   { to: '/buyer/master/locations', labelKey: 'nav.locations', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/cost-centers', labelKey: 'nav.costCenters', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/organization', labelKey: 'nav.organization', groupKey: 'nav.group.master', icon: '▦' },

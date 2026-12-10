@@ -37,6 +37,8 @@ import { ItemCategory } from './database/entities/item-category.entity';
 import { ItemMaster } from './database/entities/item-master.entity';
 import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
 import { UomConversion } from './database/entities/uom-conversion.entity';
+import { Currency } from './database/entities/currency.entity';
+import { CurrencyExchangeRate } from './database/entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './database/entities/delivery-location.entity';
 import { ProcurementConfig } from './database/entities/procurement-config.entity';
 import { FiscalYear } from './database/entities/fiscal-year.entity';
@@ -65,6 +67,7 @@ import { SupplierPortalModule } from './modules/supplier-portal/supplier-portal.
 import { ItemCategoriesModule } from './modules/item-categories/item-categories.module';
 import { ItemsModule } from './modules/items/items.module';
 import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
+import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
@@ -200,6 +203,8 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               ItemMaster,
               UnitOfMeasure,
               UomConversion,
+              Currency,
+              CurrencyExchangeRate,
               DeliveryLocation,
               ProcurementConfig,
               FiscalYear,
@@ -305,6 +310,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     ItemCategoriesModule,
     ItemsModule,
     UnitsOfMeasureModule,
+    CurrenciesModule,
     DeliveryLocationsModule,
     ProcurementConfigModule,
     FiscalModule,

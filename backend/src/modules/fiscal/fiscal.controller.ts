@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -12,6 +14,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateFiscalYearDto } from './dto/create-fiscal-year.dto';
+import { UpdateFiscalYearDto } from './dto/update-fiscal-year.dto';
 import { FiscalService } from './fiscal.service';
 
 @ApiTags('fiscal')
@@ -42,6 +45,25 @@ export class FiscalController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.fiscal.getYear(id, user);
+  }
+
+  @Patch('years/:id')
+  @Roles('buyer', 'platform_admin')
+  updateYear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateFiscalYearDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.fiscal.updateYear(id, dto, user);
+  }
+
+  @Delete('years/:id')
+  @Roles('buyer', 'platform_admin')
+  deleteYear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.fiscal.deleteYear(id, user);
   }
 
   @Post('periods/:id/close')

@@ -3,6 +3,7 @@ import { useBuyerSupplierDirectoryApi, type BuyerSupplierDirectoryEntry } from '
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App as AntApp, Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Typography } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -22,7 +23,7 @@ type SupplierTableRow =
 
 export function MasterDataSuppliersPanel() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
-  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry, approveBuyerSupplierDirectoryEntry, reissueInitialSupplierPassword } = useBuyerSupplierDirectoryApi();
+  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry, updateBuyerSupplierDirectoryEntry, deleteBuyerSupplierDirectoryEntry, approveBuyerSupplierDirectoryEntry, reissueInitialSupplierPassword } = useBuyerSupplierDirectoryApi();
   const { listItemCategories } = useItemCategoriesApi();
 
   const token = useToken();
@@ -37,8 +38,9 @@ export function MasterDataSuppliersPanel() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [drawer, setDrawer] = useState<'create' | 'invite' | 'edit' | null>(null);
+  const [drawer, setDrawer] = useState<'create' | 'invite' | 'edit' | 'editDirectory' | null>(null);
   const [editing, setEditing] = useState<BuyerSupplierLink | null>(null);
+  const [editingDirectory, setEditingDirectory] = useState<BuyerSupplierDirectoryEntry | null>(null);
   const [form] = Form.useForm<{
     supplierTenantId?: string;
     supplierTaxId?: string;
@@ -172,6 +174,57 @@ export function MasterDataSuppliersPanel() {
     setDrawer('invite');
   }
 
+  function openEditDirectory(row: SupplierTableRow): void {
+    const entry: BuyerSupplierDirectoryEntry = {
+      id: row.rowType === 'link' ? row.directoryProfileId ?? row.id : row.id,
+      legalName: row.legalName ?? '',
+      taxId: row.taxId ?? '',
+      legalAddress: row.legalAddress ?? '',
+      contactName: row.contactName ?? '',
+      contactEmail: row.contactEmail ?? '',
+      contactPhone: row.contactPhone ?? '',
+      bankName: row.bankName ?? null,
+      bankAccountNumber: row.bankAccountNumber ?? null,
+      bankAccountName: row.bankAccountName ?? null,
+      categories: row.categories ?? [],
+      status: (row.rowType === 'link' ? row.directoryStatus ?? row.status : row.status) as BuyerSupplierDirectoryEntry['status'],
+      initialPasswordPending: row.initialPasswordPending ?? false,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+    setEditingDirectory(entry);
+    form.setFieldsValue({
+      legalName: entry.legalName,
+      supplierTaxId: entry.taxId,
+      legalAddress: entry.legalAddress,
+      contactName: entry.contactName,
+      contactEmail: entry.contactEmail,
+      contactPhone: entry.contactPhone,
+      bankName: entry.bankName ?? undefined,
+      bankAccountNumber: entry.bankAccountNumber ?? undefined,
+      bankAccountName: entry.bankAccountName ?? undefined,
+      categories: entry.categories,
+    });
+    setDrawer('editDirectory');
+  }
+
+  function deleteDirectory(row: SupplierTableRow): void {
+    const entryId = row.rowType === 'link' ? row.directoryProfileId : row.id;
+    if (!entryId) return;
+    confirmDialog({
+      title: t('suppliers.deleteConfirmTitle'),
+      content: `${row.legalName || row.taxId || ''} — ${t('suppliers.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteBuyerSupplierDirectoryEntry(entryId);
+        message.success(t('suppliers.deletedSuccess'));
+        await load();
+      },
+    });
+  }
+
   function openEdit(row: BuyerSupplierLink): void {
     setEditing(row);
     const selectedCategories = categories
@@ -201,7 +254,7 @@ export function MasterDataSuppliersPanel() {
     const values = await form.validateFields();
     const selectedCategories = values.categories ?? [];
     const bankValues = [values.bankName, values.bankAccountNumber, values.bankAccountName];
-    if (drawer === 'create' && bankValues.some(Boolean) && bankValues.some((value) => !value?.trim())) {
+    if ((drawer === 'create' || drawer === 'editDirectory') && bankValues.some(Boolean) && bankValues.some((value) => !value?.trim())) {
       setError(t('suppliers.completeBankDetails'));
       return;
     }
@@ -216,6 +269,19 @@ export function MasterDataSuppliersPanel() {
           contactName: values.contactName?.trim() ?? '',
           contactEmail: values.contactEmail?.trim() ?? '',
           contactPhone: values.contactPhone?.trim() ?? '',
+          bankName: values.bankName?.trim() || undefined,
+          bankAccountNumber: values.bankAccountNumber?.trim() || undefined,
+          bankAccountName: values.bankAccountName?.trim() || undefined,
+          categories: selectedCategories,
+        });
+      } else if (drawer === 'editDirectory' && editingDirectory) {
+        await updateBuyerSupplierDirectoryEntry(editingDirectory.id, {
+          legalName: values.legalName?.trim(),
+          taxId: values.supplierTaxId?.trim(),
+          legalAddress: values.legalAddress?.trim(),
+          contactName: values.contactName?.trim(),
+          contactEmail: values.contactEmail?.trim(),
+          contactPhone: values.contactPhone?.trim(),
           bankName: values.bankName?.trim() || undefined,
           bankAccountNumber: values.bankAccountNumber?.trim() || undefined,
           bankAccountName: values.bankAccountName?.trim() || undefined,
@@ -315,12 +381,48 @@ export function MasterDataSuppliersPanel() {
     {
       title: '',
       key: 'actions',
-      width: 230,
-      render: (_, row) => <Space size="small">
-        <Button type="link" size="small" onClick={() => navigate(`/buyer/master/suppliers/${row.rowType === 'link' ? row.directoryProfileId ?? row.id : row.id}`)}>{t('suppliers.viewDetails')}</Button>
-        {row.rowType === 'link' ? <Button type="link" size="small" onClick={() => openEdit(row)}>{t('suppliers.edit')}</Button> : row.status === 'draft' ? <Button type="link" size="small" onClick={() => approveSupplier(row)}>{t('suppliers.approve')}</Button> : null}
-        {row.initialPasswordPending ? <Button type="link" size="small" onClick={() => reissuePassword(row)}>{t('suppliers.reissuePassword')}</Button> : null}
-      </Space>,
+      width: 330,
+      render: (_, row) => (
+        <Space size="small" wrap>
+          <Button
+            size="small"
+            onClick={() => navigate(`/buyer/master/suppliers/${row.rowType === 'link' ? row.directoryProfileId ?? row.id : row.id}`)}
+          >
+            {t('suppliers.viewDetails')}
+          </Button>
+          {row.rowType === 'link' ? (
+            <Button size="small" onClick={() => openEdit(row)}>
+              {t('suppliers.edit')}
+            </Button>
+          ) : (
+            <>
+              <Button size="small" onClick={() => openEditDirectory(row)}>
+                {t('suppliers.edit')}
+              </Button>
+              {row.status === 'draft' ? (
+                <Button size="small" type="primary" onClick={() => approveSupplier(row)}>
+                  {t('suppliers.approve')}
+                </Button>
+              ) : null}
+              {row.status === 'draft' || row.status === 'rejected' ? (
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => deleteDirectory(row)}
+                >
+                  {t('suppliers.delete')}
+                </Button>
+              ) : null}
+            </>
+          )}
+          {row.initialPasswordPending ? (
+            <Button size="small" onClick={() => reissuePassword(row)}>
+              {t('suppliers.reissuePassword')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
     },
   ];
   const categoryOptions = categories
@@ -376,7 +478,7 @@ export function MasterDataSuppliersPanel() {
         description={t('suppliers.desc')}
         actions={(
           <Space>
-            <Button type="primary" onClick={openCreate}>{t('suppliers.create')}</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('suppliers.create')}</Button>
             <Button onClick={openInvite}>{t('suppliers.linkExisting')}</Button>
           </Space>
         )}
@@ -407,12 +509,13 @@ export function MasterDataSuppliersPanel() {
       </Card>
 
       <Drawer
-        title={drawer === 'edit' ? t('suppliers.edit') : drawer === 'invite' ? t('suppliers.linkExisting') : t('suppliers.create')}
+        title={drawer === 'edit' || drawer === 'editDirectory' ? t('suppliers.edit') : drawer === 'invite' ? t('suppliers.linkExisting') : t('suppliers.create')}
         open={drawer !== null}
         onClose={closeDrawer}
         afterOpenChange={(open) => {
           if (!open) {
             setEditing(null);
+            setEditingDirectory(null);
             form.resetFields();
           }
         }}
@@ -422,7 +525,7 @@ export function MasterDataSuppliersPanel() {
           <Space>
             <Button onClick={closeDrawer}>{t('common.cancel')}</Button>
             <Button type="primary" loading={busy} onClick={() => void onSave()}>
-              {drawer === 'edit' || drawer === 'create' ? t('suppliers.save') : t('suppliers.invite')}
+              {drawer === 'edit' || drawer === 'create' || drawer === 'editDirectory' ? t('suppliers.save') : t('suppliers.invite')}
             </Button>
           </Space>
         }
@@ -441,16 +544,16 @@ export function MasterDataSuppliersPanel() {
           </Space>
         ) : null}
         <Form form={form} layout="vertical" requiredMark>
-          {drawer === 'create' ? (
+          {drawer === 'create' || drawer === 'editDirectory' ? (
             <>
               <Form.Item name="legalName" label={t('suppliers.legalName')} rules={[{ required: true }]}>
-                <Input maxLength={255} />
+                <Input maxLength={255} disabled={drawer === 'editDirectory' && editingDirectory?.status === 'approved'} />
               </Form.Item>
               <Form.Item name="supplierTaxId" label={t('suppliers.field.tax')} rules={[{ required: true ,  message:"Vui lòng nhập"  }]}>
-                <Input maxLength={64} />
+                <Input maxLength={64} disabled={drawer === 'editDirectory' && editingDirectory?.status === 'approved'} />
               </Form.Item>
               <Form.Item name="legalAddress" label={t('suppliers.legalAddress')} rules={[{ required: true , message:"Vui lòng nhập " + t('suppliers.legalAddress') }]}>
-                <Input.TextArea maxLength={512} rows={2} />
+                <Input.TextArea maxLength={512} rows={2} disabled={drawer === 'editDirectory' && editingDirectory?.status === 'approved'} />
               </Form.Item>
               <Form.Item name="contactName" label={t('suppliers.contactName')} rules={[{ required: true }]}>
                 <Input maxLength={255} />

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -20,6 +21,7 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import { assertNoOrgCycle } from './org-hierarchy';
 import type { AssignEmployeeDto } from './dto/assign-employee.dto';
 import type { CreateOrgUnitDto } from './dto/create-org-unit.dto';
+import type { UpdateOrgUnitDto } from './dto/update-org-unit.dto';
 
 @Injectable()
 export class OrganizationService {
@@ -79,6 +81,76 @@ export class OrganizationService {
     return saved;
   }
 
+  async updateUnit(id: string, dto: UpdateOrgUnitDto, user: RequestUser) {
+    const unit = await this.requireUnit(id);
+    assertTenantAccess(unit.tenantId, user);
+
+    if (dto.code && dto.code.trim() !== unit.code) {
+      const duplicate = await this.units.findOne({
+        where: { tenantId: unit.tenantId, code: dto.code.trim() },
+      });
+      if (duplicate) throw new ConflictException('Org unit code exists');
+      unit.code = dto.code.trim();
+    }
+    if (dto.name) unit.name = dto.name.trim();
+    if (dto.type) unit.type = dto.type;
+    if (dto.parentId !== undefined) {
+      const parentId = dto.parentId ?? null;
+      if (parentId) {
+        const parent = await this.units.findOne({
+          where: { id: parentId, tenantId: unit.tenantId },
+        });
+        if (!parent) throw new NotFoundException('Parent org unit not found');
+      }
+      const all = await this.units.find({
+        where: { tenantId: unit.tenantId },
+        select: ['id', 'parentId'],
+      });
+      assertNoOrgCycle(all, id, parentId);
+      unit.parentId = parentId;
+    }
+    const saved = await this.units.save(unit);
+    await this.audit.log({
+      tenantId: unit.tenantId,
+      actorUserId: user.sub,
+      action: 'org_unit.updated',
+      resourceType: 'org_unit',
+      resourceId: saved.id,
+    });
+    return saved;
+  }
+
+  async deleteUnit(id: string, user: RequestUser) {
+    const unit = await this.requireUnit(id);
+    assertTenantAccess(unit.tenantId, user);
+    const [children, members] = await Promise.all([
+      this.units.count({ where: { tenantId: unit.tenantId, parentId: id } }),
+      this.memberships.count({
+        where: { tenantId: unit.tenantId, orgUnitId: id },
+      }),
+    ]);
+    if (children > 0) {
+      throw new BadRequestException(
+        'Org unit has child units and cannot be deleted',
+      );
+    }
+    if (members > 0) {
+      throw new BadRequestException(
+        'Org unit has members and cannot be deleted',
+      );
+    }
+    await this.units.delete({ id });
+    await this.audit.log({
+      tenantId: unit.tenantId,
+      actorUserId: user.sub,
+      action: 'org_unit.deleted',
+      resourceType: 'org_unit',
+      resourceId: id,
+      metadata: { code: unit.code, name: unit.name },
+    });
+    return { id, deleted: true };
+  }
+
   async updateParent(
     id: string,
     parentId: string | null,
@@ -123,6 +195,22 @@ export class OrganizationService {
       take,
     });
     return toPaginatedResult(data, total, page, limit);
+  }
+
+  async removeMembership(id: string, user: RequestUser) {
+    const row = await this.memberships.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Membership not found');
+    assertTenantAccess(row.tenantId, user);
+    await this.memberships.delete({ id });
+    await this.audit.log({
+      tenantId: row.tenantId,
+      actorUserId: user.sub,
+      action: 'employee_org.unassigned',
+      resourceType: 'employee_org_membership',
+      resourceId: row.id,
+      metadata: { userId: row.userId, orgUnitId: row.orgUnitId },
+    });
+    return { id: row.id, deleted: true };
   }
 
   async assignEmployee(dto: AssignEmployeeDto, user: RequestUser) {

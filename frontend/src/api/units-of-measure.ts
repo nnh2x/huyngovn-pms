@@ -54,6 +54,14 @@ const unitsOfMeasureApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: 'UomConversion', id: 'LIST' }],
     }),
+    deleteUnitOfMeasure: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/units-of-measure/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+    }),
+    deleteUomConversion: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/units-of-measure/conversions/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'UomConversion', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -79,6 +87,10 @@ export function useUnitsOfMeasureApi() {
         settle(
           dispatch(unitsOfMeasureApi.endpoints.createUomConversion.initiate(body)),
         ),
+      deleteUnitOfMeasure: (id: string) =>
+        settle(dispatch(unitsOfMeasureApi.endpoints.deleteUnitOfMeasure.initiate(id))),
+      deleteUomConversion: (id: string) =>
+        settle(dispatch(unitsOfMeasureApi.endpoints.deleteUomConversion.initiate(id))),
     }),
     [dispatch],
   );

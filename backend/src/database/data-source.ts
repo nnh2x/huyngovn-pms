@@ -27,6 +27,8 @@ import { ItemCategory } from './entities/item-category.entity';
 import { ItemMaster } from './entities/item-master.entity';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
+import { Currency } from './entities/currency.entity';
+import { CurrencyExchangeRate } from './entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './entities/delivery-location.entity';
 import { ProcurementConfig } from './entities/procurement-config.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
@@ -132,6 +134,8 @@ export const AppDataSource = new DataSource({
     ItemMaster,
     UnitOfMeasure,
     UomConversion,
+    Currency,
+    CurrencyExchangeRate,
     DeliveryLocation,
     ProcurementConfig,
     FiscalYear,

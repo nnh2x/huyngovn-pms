@@ -1,12 +1,13 @@
 import { useCompanyProfileApi } from '../../api/company-profile';
 import { useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Form, Input, Typography } from 'antd';
+import { App as AntApp, Button, Col, Flex, Form, Input, Row } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
+import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel } from './shared';
 
 export function MasterDataCompanyPanel() {
-  const { getCompanyProfile, createCompanyProfile, updateCompanyProfile } = useCompanyProfileApi();
+  const { getCompanyProfile, createCompanyProfile, updateCompanyProfile, deleteCompanyProfile } = useCompanyProfileApi();
 
   const token = useToken();
   const { t } = useI18n();
@@ -35,7 +36,7 @@ export function MasterDataCompanyPanel() {
         setMissing(true);
         setProfile(null);
       });
-  }, [token]);
+  }, [token, getCompanyProfile]);
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -79,29 +80,81 @@ export function MasterDataCompanyPanel() {
     }
   }
 
+  function removeProfile() {
+    if (!profile) return;
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${profile.legalName} — ${t('company.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteCompanyProfile(profile.id);
+        setProfile(null);
+        setMissing(true);
+        setLegalName('');
+        setTaxId('');
+        setAddress('');
+        setCity('');
+        message.success(t('master.deletedSuccess'));
+      },
+    });
+  }
+
+  const fields = (
+    <>
+      <Row gutter={16}>
+        <Col xs={24} md={12}>
+          <Form.Item label={t('suppliers.legalName')} required>
+            <Input value={legalName} onChange={(e) => setLegalName(e.target.value)} required />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item label={t('suppliers.field.tax')} required>
+            <Input value={taxId} onChange={(e) => setTaxId(e.target.value)} required />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} md={16}>
+          <Form.Item label={t('suppliers.legalAddress')} required>
+            <Input value={address} onChange={(e) => setAddress(e.target.value)} required />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item label={t('master.field.city')} required>
+            <Input value={city} onChange={(e) => setCity(e.target.value)} required />
+          </Form.Item>
+        </Col>
+      </Row>
+    </>
+  );
+
   return (
     <MasterPanel title={t('master.company')} error={error}>
       {missing && !profile ? (
-        <form onSubmit={(e) => void createProfile(e)} className="form-span">
+        <form onSubmit={(e) => void createProfile(e)}>
           <Form layout="vertical" component={false}>
-            <Typography.Text type="secondary">No company profile yet — create one for this tenant.</Typography.Text>
-            <Form.Item label="Legal name" required><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
-            <Form.Item label="Tax ID" required><Input value={taxId} onChange={(e) => setTaxId(e.target.value)} /></Form.Item>
-            <Form.Item label="Address" required><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Form.Item>
-            <Form.Item label="City" required><Input value={city} onChange={(e) => setCity(e.target.value)} /></Form.Item>
-            <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>Create company profile</Button>
+            {fields}
+            <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
+              {t('company.createProfile')}
+            </Button>
           </Form>
         </form>
       ) : !profile ? (
         <LoadingSkeleton variant="form" showHeader={false} formFields={4} showActions={false} />
       ) : (
-        <form onSubmit={(e) => void save(e)} className="form-span">
+        <form onSubmit={(e) => void save(e)}>
           <Form layout="vertical" component={false}>
-            <Form.Item label="Legal name"><Input value={legalName} onChange={(e) => setLegalName(e.target.value)} /></Form.Item>
-            <Form.Item label="Tax ID"><Input value={taxId} onChange={(e) => setTaxId(e.target.value)} /></Form.Item>
-            <Form.Item label="Address"><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Form.Item>
-            <Form.Item label="City"><Input value={city} onChange={(e) => setCity(e.target.value)} /></Form.Item>
-            <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+            {fields}
+            <Flex justify="space-between" wrap="wrap" gap="small">
+              <Button danger type="default" disabled={busy} onClick={removeProfile}>
+                {t('suppliers.delete')}
+              </Button>
+              <Button type="primary" htmlType="submit" loading={busy} disabled={busy}>
+                {t('common.save')}
+              </Button>
+            </Flex>
           </Form>
         </form>
       )}

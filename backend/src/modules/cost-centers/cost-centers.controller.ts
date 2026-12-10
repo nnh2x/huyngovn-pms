@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -53,6 +54,15 @@ export class CostCentersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.centers.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles('buyer', 'platform_admin')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.centers.remove(id, user);
   }
 
   @Put(':id/org-units')

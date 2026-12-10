@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { setPreference } from '../store/preferencesSlice';
 import { useTheme } from '../theme/ThemeProvider';
 import { GlobalHeader } from './GlobalHeader';
+import { useGetCompanyProfileQuery } from '../api/company-profile';
 import { LayoutTabbar } from './layout-tabbar/LayoutTabbar';
 import {
   MASTER_NAV_ITEMS,
@@ -42,19 +43,18 @@ function resolveSelectedKey(pathname: string, paths: string[]): string {
 function Brand({
   collapsed,
   portal,
-  workspaceTag,
+  brandName,
 }: {
   collapsed?: boolean;
   portal: 'buyer' | 'supplier';
-  workspaceTag: string;
+  brandName: string;
 }) {
   return (
     <div className={`app-brand app-brand--antd app-brand--${portal}`}>
       <span className="app-brand__mark" aria-hidden="true">P</span>
       {!collapsed ? (
         <div className="app-brand__text">
-          <span className="app-brand__name">procura</span>
-          <span className="app-brand__workspace">{workspaceTag}</span>
+          <span >{brandName}</span>
         </div>
       ) : null}
     </div>
@@ -108,6 +108,10 @@ export function AppShell({
   meta: { name: string; version: string } | null;
 }) {
   const { session } = useAuth();
+  const portal = session?.portal ?? 'buyer';
+  const { data: companyProfile } = useGetCompanyProfileQuery(undefined, {
+    skip: portal !== 'buyer' || !session?.token,
+  });
   const { t } = useI18n();
   const location = useLocation();
   const dispatch = useAppDispatch();
@@ -115,11 +119,10 @@ export function AppShell({
   const { refreshNonce, isMaximize } = useAppSelector((state) => state.tabs);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const portal = session?.portal ?? 'buyer';
   const shellRootClass = `app-shell-root app-shell-root--${portal}`;
   const homePath = portal === 'buyer' ? '/buyer/dashboard' : '/supplier/dashboard';
-  const workspaceTag =
-    portal === 'buyer' ? t('shell.buyerWorkspace') : t('shell.supplierWorkspace');
+  const brandName = portal === 'buyer' ? companyProfile?.legalName || 'procura' : 'procura';
+  const workspaceTag = portal === 'buyer' ? t('shell.buyerWorkspace') : t('shell.supplierWorkspace');
   const shellStatus: ShellStatus = {
     health,
     meta: meta ? { name: meta.name, version: meta.version } : null,
@@ -389,7 +392,7 @@ export function AppShell({
         <Layout className="app-shell-column">
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
-              <Brand portal={portal} workspaceTag={workspaceTag} />
+              <Brand portal={portal} brandName={brandName} />
               {horizontalGroupMenu('top')}
             </span>
           </GlobalHeader>
@@ -401,7 +404,7 @@ export function AppShell({
     shell = (
       <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
         <div className={`app-rail app-rail--${effectiveSidebarTheme}`}>
-          <Brand collapsed portal={portal} workspaceTag={workspaceTag} />
+          <Brand collapsed portal={portal} brandName={brandName} />
           <nav className="app-rail__groups" aria-label={workspaceTag}>
             {groups.map((group) => (
               <button
@@ -442,7 +445,7 @@ export function AppShell({
         <Layout className="app-shell-column">
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
-              <Brand portal={portal} workspaceTag={workspaceTag} />
+              <Brand portal={portal} brandName={brandName} />
               {horizontalGroupMenu('mixed')}
             </span>
           </GlobalHeader>
@@ -464,7 +467,7 @@ export function AppShell({
     shell = (
       <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
         <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
-          <Brand collapsed={collapsed} portal={portal} workspaceTag={workspaceTag} />
+          <Brand collapsed={collapsed} portal={portal} brandName={brandName} />
           <Menu
             theme={effectiveSidebarTheme}
             mode="inline"

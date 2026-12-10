@@ -7,6 +7,9 @@ export type BudgetAccount = {
   code: string;
   name: string;
   fiscalPeriodId: string;
+  approvalThresholdAmount?: string;
+  overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+  status?: string;
 };
 
 type CreateBudgetAccountBody = {
@@ -26,6 +29,25 @@ const budgetAccountsApi = baseApi.injectEndpoints({
         url: withQuery('/budget-accounts', { fiscalPeriodId }),
       }),
       providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+    }),
+    updateBudgetAccount: build.mutation<
+      BudgetAccount,
+      {
+        id: string;
+        body: {
+          code?: string;
+          name?: string;
+          approvalThresholdAmount?: string;
+          overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+        };
+      }
+    >({
+      query: ({ id, body }) => ({ url: `/budget-accounts/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+    }),
+    deleteBudgetAccount: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/budget-accounts/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
     }),
     createBudgetAccount: build.mutation<BudgetAccount, CreateBudgetAccountBody>({
       query: (body) => ({ url: '/budget-accounts', method: 'POST', body }),
@@ -53,6 +75,20 @@ export function useBudgetAccountsApi() {
         settle(
           dispatch(budgetAccountsApi.endpoints.createBudgetAccount.initiate(body)),
         ),
+      updateBudgetAccount: (
+        id: string,
+        body: {
+          code?: string;
+          name?: string;
+          approvalThresholdAmount?: string;
+          overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+        },
+      ) =>
+        settle(
+          dispatch(budgetAccountsApi.endpoints.updateBudgetAccount.initiate({ id, body })),
+        ),
+      deleteBudgetAccount: (id: string) =>
+        settle(dispatch(budgetAccountsApi.endpoints.deleteBudgetAccount.initiate(id))),
     }),
     [dispatch],
   );

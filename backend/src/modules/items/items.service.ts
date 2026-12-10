@@ -125,6 +125,27 @@ export class ItemsService {
     return saved;
   }
 
+  async remove(id: string, user: RequestUser) {
+    const item = await this.requireItem(id);
+    assertTenantAccess(item.tenantId, user);
+    try {
+      await this.items.delete({ id });
+    } catch {
+      throw new BadRequestException(
+        'Item is in use and cannot be deleted (inactivate it instead)',
+      );
+    }
+    await this.audit.log({
+      tenantId: item.tenantId,
+      actorUserId: user.sub,
+      action: 'item_master.deleted',
+      resourceType: 'item_master',
+      resourceId: id,
+      metadata: { itemCode: item.itemCode },
+    });
+    return { id, deleted: true };
+  }
+
   private async validateCategory(
     categoryId: string | undefined,
     tenantId: string,

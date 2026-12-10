@@ -13,10 +13,12 @@ import { ApprovalDelegation } from '../../database/entities/approval-delegation.
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { User } from '../../database/entities/user.entity';
 import { AuditService } from '../common-services/audit.service';
+import { SequencesService } from '../common-services/sequences.service';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateDelegationDto } from './dto/create-delegation.dto';
 import type { CreateDirectoryUserDto } from './dto/create-directory-user.dto';
+import type { UpdateDelegationDto } from './dto/update-delegation.dto';
 import type { UpsertEmployeeProfileDto } from './dto/upsert-employee-profile.dto';
 
 export type EmployeeProfileListItem = {
@@ -59,6 +61,7 @@ export class EmployeesService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly sequences: SequencesService,
   ) {}
 
   private requireTenant(user: RequestUser): string {
@@ -146,11 +149,17 @@ export class EmployeesService {
     };
   }
 
+  private async generateEmployeeCode(user: RequestUser): Promise<string> {
+    const seq = await this.sequences.next(user, 'employee');
+    return `NV-${String(seq.value).padStart(6, '0')}`;
+  }
+
   async upsertProfile(dto: UpsertEmployeeProfileDto, user: RequestUser) {
     const target = await this.users.findOne({ where: { id: dto.userId } });
     if (!target?.tenantId) throw new NotFoundException('User not found');
     assertTenantAccess(target.tenantId, user);
 
+    const requestedCode = dto.employeeCode?.trim() || null;
     let profile = await this.profiles.findOne({
       where: { userId: dto.userId },
     });
@@ -158,13 +167,16 @@ export class EmployeesService {
       profile = this.profiles.create({
         userId: dto.userId,
         tenantId: target.tenantId,
-        employeeCode: dto.employeeCode.trim(),
+        // Auto-generate from the tenant employee sequence when the
+        // caller does not supply a code (NV-000001, NV-000002, ...).
+        employeeCode: requestedCode ?? (await this.generateEmployeeCode(user)),
         fullName: dto.fullName.trim(),
         jobTitle: dto.jobTitle?.trim() ?? null,
         reportsToUserId: dto.reportsToUserId ?? null,
       });
     } else {
-      profile.employeeCode = dto.employeeCode.trim();
+      // Keep the existing code unless a new one is explicitly supplied.
+      if (requestedCode) profile.employeeCode = requestedCode;
       profile.fullName = dto.fullName.trim();
       profile.jobTitle = dto.jobTitle?.trim() ?? null;
       profile.reportsToUserId = dto.reportsToUserId ?? null;
@@ -269,5 +281,55 @@ export class EmployeesService {
       resourceId: saved.id,
     });
     return saved;
+  }
+  async updateDelegation(
+    id: string,
+    dto: UpdateDelegationDto,
+    actor: RequestUser,
+  ): Promise<DelegationListItem> {
+    const row = await this.delegations.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Delegation not found');
+    assertTenantAccess(row.tenantId, actor);
+    if (dto.delegatorUserId !== undefined)
+      row.delegatorUserId = dto.delegatorUserId;
+    if (dto.delegateUserId !== undefined)
+      row.delegateUserId = dto.delegateUserId;
+    if (dto.startsAt !== undefined) row.startsAt = new Date(dto.startsAt);
+    if (dto.endsAt !== undefined) row.endsAt = new Date(dto.endsAt);
+    if (dto.scope !== undefined) row.scope = dto.scope;
+    if (row.endsAt <= row.startsAt) {
+      throw new BadRequestException('endsAt must be after startsAt');
+    }
+    if (row.delegatorUserId === row.delegateUserId) {
+      throw new BadRequestException('Delegator and delegate must differ');
+    }
+    const saved = await this.delegations.save(row);
+    await this.audit.log({
+      tenantId: row.tenantId,
+      actorUserId: actor.sub,
+      action: 'approval_delegation.updated',
+      resourceType: 'approval_delegation',
+      resourceId: saved.id,
+    });
+    const all = await this.listDelegations(actor);
+    return (
+      all.find((d) => d.id === saved.id) ??
+      (saved as unknown as DelegationListItem)
+    );
+  }
+
+  async deleteDelegation(id: string, actor: RequestUser) {
+    const row = await this.delegations.findOne({ where: { id } });
+    if (!row) throw new NotFoundException('Delegation not found');
+    assertTenantAccess(row.tenantId, actor);
+    await this.delegations.delete({ id });
+    await this.audit.log({
+      tenantId: row.tenantId,
+      actorUserId: actor.sub,
+      action: 'approval_delegation.deleted',
+      resourceType: 'approval_delegation',
+      resourceId: id,
+    });
+    return { id, deleted: true };
   }
 }

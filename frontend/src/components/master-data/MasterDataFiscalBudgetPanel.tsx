@@ -1,17 +1,22 @@
-import { useBudgetAccountsApi } from '../../api/budget-accounts';
-import { useFiscalApi } from '../../api/fiscal';
+import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
+import { useFiscalApi, type FiscalYear } from '../../api/fiscal';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, DatePicker, Form, Input, Select } from 'antd';
+import { App as AntApp, Button, DatePicker, Drawer, Flex, Form, Input, Select } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
-import { useToken, MasterPanel, DataTable, MiniForm } from './shared';
+import { formatMoney } from '../../utils/format';
+import { confirmDialog } from '../ui/ConfirmDialog';
+import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
+
+type OverspendPolicy = 'block' | 'warn' | 'allow_with_approval';
 
 export function MasterDataFiscalBudgetPanel() {
-  const { listBudgetAccounts, createBudgetAccount } = useBudgetAccountsApi();
-  const { listFiscalYears, createFiscalYear } = useFiscalApi();
+  const { listBudgetAccounts, createBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
+  const { listFiscalYears, createFiscalYear, updateFiscalYear, deleteFiscalYear } = useFiscalApi();
 
   const token = useToken();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { message } = AntApp.useApp();
   const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>(
     [] as Awaited<ReturnType<typeof listFiscalYears>>,
@@ -24,10 +29,15 @@ export function MasterDataFiscalBudgetPanel() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [threshold, setThreshold] = useState('1000.00');
+  const [policy, setPolicy] = useState<OverspendPolicy>('block');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [accountsLoading, setAccountsLoading] = useState(true);
+  const [yearDrawerOpen, setYearDrawerOpen] = useState(false);
+  const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
+  const [editingYear, setEditingYear] = useState<FiscalYear | null>(null);
+  const [editingAccount, setEditingAccount] = useState<BudgetAccount | null>(null);
 
   const reloadYears = useCallback(async () => {
     if (!token) return;
@@ -40,7 +50,7 @@ export function MasterDataFiscalBudgetPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, listFiscalYears]);
 
   useEffect(() => {
     void reloadYears().catch((e) => setError(String(e)));
@@ -53,22 +63,59 @@ export function MasterDataFiscalBudgetPanel() {
       .then(setAccounts)
       .catch((e) => setError(String(e)))
       .finally(() => setAccountsLoading(false));
-  }, [token, periodId]);
+  }, [token, periodId, listBudgetAccounts]);
+
+  const reloadAccounts = useCallback(async () => {
+    if (!token || !periodId) return;
+    setAccounts(await listBudgetAccounts(periodId));
+  }, [token, periodId, listBudgetAccounts]);
+
+  function resetYearForm() {
+    setEditingYear(null);
+    setFyCode('');
+    setFyStart('');
+    setFyEnd('');
+  }
+
+  function openCreateYear() {
+    resetYearForm();
+    setYearDrawerOpen(true);
+  }
+
+  function openEditYear(year: FiscalYear) {
+    setEditingYear(year);
+    setFyCode(year.code);
+    setFyStart(year.startsOn);
+    setFyEnd(year.endsOn);
+    setYearDrawerOpen(true);
+  }
+
+  function closeYearDrawer() {
+    setYearDrawerOpen(false);
+    resetYearForm();
+  }
 
   async function submitYear(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!token) return;
     setBusy(true);
     try {
-      await createFiscalYear({
-        code: fyCode.trim(),
-        startsOn: fyStart,
-        endsOn: fyEnd,
-      });
-      setFyCode('');
-      setFyStart('');
-      setFyEnd('');
-      message.success(t('common.createdSuccess'));
+      if (editingYear) {
+        await updateFiscalYear(editingYear.id, {
+          code: fyCode.trim(),
+          startsOn: fyStart,
+          endsOn: fyEnd,
+        });
+        message.success(t('common.updatedSuccess'));
+      } else {
+        await createFiscalYear({
+          code: fyCode.trim(),
+          startsOn: fyStart,
+          endsOn: fyEnd,
+        });
+        message.success(t('common.createdSuccess'));
+      }
+      closeYearDrawer();
       await reloadYears();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fiscal year failed');
@@ -77,27 +124,93 @@ export function MasterDataFiscalBudgetPanel() {
     }
   }
 
-  async function submit(e: FormEvent): Promise<void> {
+  function removeYear(year: FiscalYear) {
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${year.code} — ${t('master.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteFiscalYear(year.id);
+        message.success(t('master.deletedSuccess'));
+        await reloadYears();
+      },
+    });
+  }
+
+  function resetAccountForm() {
+    setEditingAccount(null);
+    setCode('');
+    setName('');
+    setThreshold('1000.00');
+    setPolicy('block');
+  }
+
+  function openCreateAccount() {
+    resetAccountForm();
+    setAccountDrawerOpen(true);
+  }
+
+  function openEditAccount(account: BudgetAccount) {
+    setEditingAccount(account);
+    setCode(account.code);
+    setName(account.name);
+    setThreshold(account.approvalThresholdAmount ?? '1000.00');
+    setPolicy(account.overspendPolicy ?? 'block');
+    setAccountDrawerOpen(true);
+  }
+
+  function closeAccountDrawer() {
+    setAccountDrawerOpen(false);
+    resetAccountForm();
+  }
+
+  async function submitAccount(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!token || !periodId) return;
     setBusy(true);
     try {
-      await createBudgetAccount({
-        fiscalPeriodId: periodId,
-        code: code.trim(),
-        name: name.trim(),
-        approvalThresholdAmount: threshold,
-        overspendPolicy: 'block',
-      });
-      setCode('');
-      setName('');
-      message.success(t('common.createdSuccess'));
-      setAccounts(await listBudgetAccounts(periodId));
+      if (editingAccount) {
+        await updateBudgetAccount(editingAccount.id, {
+          code: code.trim(),
+          name: name.trim(),
+          approvalThresholdAmount: threshold,
+          overspendPolicy: policy,
+        });
+        message.success(t('common.updatedSuccess'));
+      } else {
+        await createBudgetAccount({
+          fiscalPeriodId: periodId,
+          code: code.trim(),
+          name: name.trim(),
+          approvalThresholdAmount: threshold,
+          overspendPolicy: policy,
+        });
+        message.success(t('common.createdSuccess'));
+      }
+      closeAccountDrawer();
+      await reloadAccounts();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
       setBusy(false);
     }
+  }
+
+  function removeAccount(account: BudgetAccount) {
+    confirmDialog({
+      title: t('master.deleteConfirmTitle'),
+      content: `${account.code} · ${account.name} — ${t('master.deleteConfirmDesc')}`,
+      okText: t('suppliers.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        await deleteBudgetAccount(account.id);
+        message.success(t('master.deletedSuccess'));
+        await reloadAccounts();
+      },
+    });
   }
 
   const openPeriods = years.flatMap((y) =>
@@ -106,60 +219,149 @@ export function MasterDataFiscalBudgetPanel() {
       .map((p) => ({ id: p.id, label: `${y.code} · P${p.periodNumber}` })),
   );
 
+  const policyLabel = (value?: string) =>
+    value === 'warn'
+      ? t('fiscal.policyWarn')
+      : value === 'allow_with_approval'
+        ? t('fiscal.policyAllow')
+        : t('fiscal.policyBlock');
+
   return (
     <MasterPanel title={t('master.fiscal')} error={error}>
+      <SectionTitle>{t('fiscal.years')}</SectionTitle>
+      <MasterToolbar count={years.length} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
       <DataTable
-        headers={['Fiscal year', 'Periods']}
+        headers={[t('master.field.yearCode'), t('fiscal.periods'), '']}
         loading={loading}
         rows={years.map((y) => [
           y.code,
           String(y.periods.length),
+          <RowActions
+            key={`${y.id}-actions`}
+            onEdit={() => openEditYear(y)}
+            onDelete={() => removeYear(y)}
+          />,
         ])}
       />
-      <MiniForm onSubmit={submitYear} busy={busy}>
-        <Form.Item label={t('master.field.yearCode')} required style={{ marginBottom: 0 }}>
-          <Input placeholder="FY2026" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required style={{ minWidth: 120 }} />
+
+      <SectionTitle>{t('fiscal.addAccount')}</SectionTitle>
+      <Flex align="flex-end" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
+        <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
+          <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
         </Form.Item>
-        <Form.Item label="Start" required style={{ marginBottom: 0 }}>
-          <DatePicker
-            format="YYYY-MM-DD"
-            placeholder="Start"
-            style={{ minWidth: 160 }}
-            value={fyStart ? dayjs(fyStart) : null}
-            onChange={(d) => setFyStart(d ? d.format('YYYY-MM-DD') : '')}
-          />
-        </Form.Item>
-        <Form.Item label="End" required style={{ marginBottom: 0 }}>
-          <DatePicker
-            format="YYYY-MM-DD"
-            placeholder="End"
-            style={{ minWidth: 160 }}
-            value={fyEnd ? dayjs(fyEnd) : null}
-            onChange={(d) => setFyEnd(d ? d.format('YYYY-MM-DD') : '')}
-          />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>Create fiscal year</Button>
-      </MiniForm>
-      <Form.Item label="Open period" style={{ marginTop: 16, maxWidth: 320 }}>
-        <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
-      </Form.Item>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          disabled={!periodId}
+          onClick={openCreateAccount}
+        >
+          {t('fiscal.addAccount')}
+        </Button>
+      </Flex>
       <DataTable
-        headers={['Code', 'Name']}
+        headers={[
+          t('master.field.budgetCode'),
+          t('master.field.name'),
+          t('master.field.threshold'),
+          t('fiscal.policy'),
+          '',
+        ]}
         loading={accountsLoading}
-        rows={accounts.map((a) => [a.code, a.name])}
+        rows={accounts.map((a) => [
+          a.code,
+          a.name,
+          a.approvalThresholdAmount ? formatMoney(a.approvalThresholdAmount, 'VND', locale) : '—',
+          policyLabel(a.overspendPolicy),
+          <RowActions
+            key={`${a.id}-actions`}
+            onEdit={() => openEditAccount(a)}
+            onDelete={() => removeAccount(a)}
+          />,
+        ])}
       />
-      <MiniForm onSubmit={submit} busy={busy}>
-        <Form.Item label={t('master.field.budgetCode')} required style={{ marginBottom: 0 }}>
-          <Input value={code} onChange={(e) => setCode(e.target.value)} required style={{ minWidth: 120 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.name')} required style={{ marginBottom: 0 }}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} required style={{ minWidth: 160 }} />
-        </Form.Item>
-        <Form.Item label={t('master.field.threshold')} style={{ marginBottom: 0 }}>
-          <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ minWidth: 120 }} />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" disabled={busy || !periodId} loading={busy}>Add budget account</Button>
-      </MiniForm>
+
+      <Drawer
+        title={editingYear ? t('fiscal.editYear') : t('fiscal.addYear')}
+        open={yearDrawerOpen}
+        onClose={closeYearDrawer}
+        width={420}
+      >
+        <form onSubmit={(e) => void submitYear(e)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('master.field.yearCode')} required>
+              <Input placeholder="FY2026" value={fyCode} onChange={(e) => setFyCode(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('delegations.start')} required>
+              <DatePicker
+                format="YYYY-MM-DD"
+                placeholder={t('delegations.start')}
+                style={{ width: '100%' }}
+                value={fyStart ? dayjs(fyStart) : null}
+                onChange={(d) => setFyStart(d ? d.format('YYYY-MM-DD') : '')}
+              />
+            </Form.Item>
+            <Form.Item label={t('delegations.end')} required>
+              <DatePicker
+                format="YYYY-MM-DD"
+                placeholder={t('delegations.end')}
+                style={{ width: '100%' }}
+                value={fyEnd ? dayjs(fyEnd) : null}
+                onChange={(d) => setFyEnd(d ? d.format('YYYY-MM-DD') : '')}
+              />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeYearDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
+              {editingYear ? t('common.save') : t('fiscal.addYear')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
+
+      <Drawer
+        title={editingAccount ? t('fiscal.editAccount') : t('fiscal.addAccount')}
+        open={accountDrawerOpen}
+        onClose={closeAccountDrawer}
+        width={420}
+      >
+        <form onSubmit={(e) => void submitAccount(e)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('master.field.budgetCode')} required>
+              <Input value={code} onChange={(e) => setCode(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.name')} required>
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('master.field.threshold')}>
+              <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} inputMode="decimal" />
+            </Form.Item>
+            <Form.Item label={t('fiscal.policyBlock')}>
+              <Select
+                value={policy}
+                onChange={(v) => setPolicy(v as OverspendPolicy)}
+                style={{ width: '100%' }}
+                options={[
+                  { value: 'block', label: t('fiscal.policyBlock') },
+                  { value: 'warn', label: t('fiscal.policyWarn') },
+                  { value: 'allow_with_approval', label: t('fiscal.policyAllow') },
+                ]}
+              />
+            </Form.Item>
+          </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={closeAccountDrawer} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
+              {editingAccount ? t('common.save') : t('fiscal.addAccount')}
+            </Button>
+          </Flex>
+        </form>
+      </Drawer>
+
     </MasterPanel>
   );
 }

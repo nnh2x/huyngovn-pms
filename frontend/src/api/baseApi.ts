@@ -90,6 +90,8 @@ export const baseApi = createApi({
     'ProcurementConfig',
     'UnitOfMeasure',
     'UomConversion',
+    'Currency',
+    'CurrencyRate',
     'Employee',
     'ApprovalDelegation',
     'ApprovalWorkflow',

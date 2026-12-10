@@ -39,7 +39,8 @@ type CreateDirectoryUserBody = {
 
 type UpsertEmployeeBody = {
   userId: string;
-  employeeCode: string;
+  /** Omit to let the backend auto-generate (NV-000001, ...). */
+  employeeCode?: string;
   fullName: string;
   jobTitle?: string;
   reportsToUserId?: string;
@@ -79,6 +80,30 @@ const employeesApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/employees/delegations', method: 'POST', body }),
       invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
     }),
+    updateApprovalDelegation: build.mutation<
+      unknown,
+      {
+        id: string;
+        body: {
+          delegatorUserId?: string;
+          delegateUserId?: string;
+          startsAt?: string;
+          endsAt?: string;
+          scope?: string;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/employees/delegations/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    deleteApprovalDelegation: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/employees/delegations/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
     setEmployeeAccountStatus: build.mutation<
       { id: string; accountStatus: string },
       { userId: string; status: 'active' | 'inactive' }
@@ -116,6 +141,25 @@ export function useEmployeesApi() {
       createApprovalDelegation: (body: CreateDelegationBody) =>
         settle(
           dispatch(employeesApi.endpoints.createApprovalDelegation.initiate(body)),
+        ),
+      updateApprovalDelegation: (
+        id: string,
+        body: {
+          delegatorUserId?: string;
+          delegateUserId?: string;
+          startsAt?: string;
+          endsAt?: string;
+          scope?: string;
+        },
+      ) =>
+        settle(
+          dispatch(
+            employeesApi.endpoints.updateApprovalDelegation.initiate({ id, body }),
+          ),
+        ),
+      deleteApprovalDelegation: (id: string) =>
+        settle(
+          dispatch(employeesApi.endpoints.deleteApprovalDelegation.initiate(id)),
         ),
       setEmployeeAccountStatus: (
         userId: string,

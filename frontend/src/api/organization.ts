@@ -54,6 +54,36 @@ const organizationApi = baseApi.injectEndpoints({
       }),
       providesTags: [{ type: 'OrgUnit', id: 'LIST' }],
     }),
+    updateOrgUnit: build.mutation<
+      OrgUnit,
+      {
+        id: string;
+        body: {
+          type?: 'department' | 'branch';
+          code?: string;
+          name?: string;
+          parentId?: string | null;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({ url: `/organization/units/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
+    deleteOrgUnit: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/organization/units/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
+    assignMembership: build.mutation<
+      unknown,
+      { orgUnitId: string; userId: string; managerUserId?: string }
+    >({
+      query: (body) => ({ url: '/organization/memberships', method: 'POST', body }),
+      invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
+    removeMembership: build.mutation<unknown, string>({
+      query: (id) => ({ url: `/organization/memberships/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'OrgUnit', id: 'LIST' }],
+    }),
   }),
 });
 
@@ -67,6 +97,26 @@ export function useOrganizationApi() {
         settle(dispatch(organizationApi.endpoints.createOrgUnit.initiate(body))),
       listMemberships: (orgUnitId?: string) =>
         settle(dispatch(organizationApi.endpoints.listMemberships.initiate(orgUnitId))),
+      updateOrgUnit: (
+        id: string,
+        body: {
+          type?: 'department' | 'branch';
+          code?: string;
+          name?: string;
+          parentId?: string | null;
+        },
+      ) =>
+        settle(dispatch(organizationApi.endpoints.updateOrgUnit.initiate({ id, body }))),
+      deleteOrgUnit: (id: string) =>
+        settle(dispatch(organizationApi.endpoints.deleteOrgUnit.initiate(id))),
+      assignMembership: (body: {
+        orgUnitId: string;
+        userId: string;
+        managerUserId?: string;
+      }) =>
+        settle(dispatch(organizationApi.endpoints.assignMembership.initiate(body))),
+      removeMembership: (id: string) =>
+        settle(dispatch(organizationApi.endpoints.removeMembership.initiate(id))),
     }),
     [dispatch],
   );

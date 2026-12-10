@@ -144,6 +144,37 @@ export class CostCentersService {
     return saved;
   }
 
+  async remove(id: string, user: RequestUser) {
+    const row = await this.require(id);
+    assertTenantAccess(row.tenantId, user);
+    const children = await this.centers.count({
+      where: { tenantId: row.tenantId, parentId: id },
+    });
+    if (children > 0) {
+      throw new BadRequestException(
+        'Cost center has child cost centers and cannot be deleted',
+      );
+    }
+    await this.centerOrgUnits.delete({ costCenterId: id });
+    await this.centerManagers.delete({ costCenterId: id });
+    try {
+      await this.centers.delete({ id });
+    } catch {
+      throw new BadRequestException(
+        'Cost center is in use and cannot be deleted',
+      );
+    }
+    await this.audit.log({
+      tenantId: row.tenantId,
+      actorUserId: user.sub,
+      action: 'cost_center.deleted',
+      resourceType: 'cost_center',
+      resourceId: id,
+      metadata: { code: row.code },
+    });
+    return { id, deleted: true };
+  }
+
   async setOrgUnits(
     id: string,
     orgUnitIds: string[],
