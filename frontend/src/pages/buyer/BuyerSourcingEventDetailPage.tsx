@@ -743,12 +743,14 @@ export function BuyerSourcingEventDetailPage() {
           ? t('sourcingDetail.trend.accepted')
           : t('sourcingDetail.trend.counter');
 
-  const trendRowsByTime = new Map<number, Record<string, unknown>>();
+  const trendRowsByTime = new Map<string, Record<string, unknown>>();
   (trendData?.series ?? []).forEach((srs, si) => {
     const key = `s${si}`;
     for (const pt of srs.points) {
-      const ts = new Date(pt.at).getTime();
-      const row = trendRowsByTime.get(ts) ?? { ts, at: pt.at };
+      const row = trendRowsByTime.get(pt.at) ?? {
+        at: pt.at,
+        ts: new Date(pt.at).getTime(),
+      };
       if (pt.kind === 'target') {
         row[`${key}Target`] = Number(pt.unitPrice);
         if (pt.totalCost != null) {
@@ -761,12 +763,12 @@ export function BuyerSourcingEventDetailPage() {
         }
       }
       row[`${key}_kind`] = pt.kind;
-      trendRowsByTime.set(ts, row);
+      trendRowsByTime.set(pt.at, row);
     }
   });
-  const trendRows = [...trendRowsByTime.values()].sort(
-    (a, b) => Number(a.ts) - Number(b.ts),
-  );
+  const trendRows = [...trendRowsByTime.values()]
+    .sort((a, b) => Number(a.ts) - Number(b.ts))
+    .map((row, i) => ({ ...row, idx: i + 1 }));
   const trendColors = ['#1677ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
 
   const renderTrendChart = (height: number) => {
@@ -780,23 +782,19 @@ export function BuyerSourcingEventDetailPage() {
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis
-                    dataKey="ts"
-                    type="number"
-                    domain={['dataMin', 'dataMax']}
-                    tickFormatter={(ts: number) =>
-                      new Intl.DateTimeFormat(
-                        locale === 'vi' ? 'vi-VN' : 'en-US',
-                        {
-                          day: '2-digit',
-                          month: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        },
-                      ).format(new Date(ts))
-                    }
+                    dataKey="idx"
+                    type="category"
+                    allowDuplicatedCategory={false}
+                    tickFormatter={(v: number | string) => String(v)}
                     tick={{ fontSize: 11 }}
                     interval="preserveStartEnd"
                     minTickGap={40}
+                    label={{
+                      value: t('sourcingDetail.trend.roundAxis'),
+                      position: 'insideBottom',
+                      offset: -4,
+                      fontSize: 11,
+                    }}
                   />
                   <YAxis
                     scale={trendScale}
@@ -805,7 +803,11 @@ export function BuyerSourcingEventDetailPage() {
                         ? ['auto', 'auto']
                         : [
                             (dataMin: number) =>
-                              Math.max(0, Math.floor(dataMin * 0.92)),
+                              Math.max(
+                                0,
+                                Math.floor((dataMin * 0.9) / 1000000) *
+                                  1000000,
+                              ),
                             (dataMax: number) => Math.ceil(dataMax * 1.15),
                           ]
                     }
@@ -820,7 +822,7 @@ export function BuyerSourcingEventDetailPage() {
                     width={110}
                   />
                   <RechartsTooltip
-                    content={({ active, payload, label }: any) => {
+                    content={({ active, payload }: any) => {
                       if (!active || !payload?.length) return null;
                       const row = payload[0].payload as Record<string, unknown>;
                       return (
@@ -835,11 +837,7 @@ export function BuyerSourcingEventDetailPage() {
                         >
                           <div style={{ marginBottom: 4 }}>
                             <Typography.Text strong>
-                              {formatDate(
-                                new Date(Number(label)).toISOString(),
-                                locale,
-                                true,
-                              )}
+                              {formatDate(String(row.at), locale, true)}
                             </Typography.Text>
                           </div>
                           {payload.map((entry: any) => {
