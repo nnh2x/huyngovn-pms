@@ -94,7 +94,8 @@ export type AgentDatasetKind =
   | 'heatmap'
   | 'savings'
   | 'award_simulation'
-  | 'evaluation';
+  | 'evaluation'
+  | 'behavior';
 
 export type AgentDataset = {
   kind: AgentDatasetKind;

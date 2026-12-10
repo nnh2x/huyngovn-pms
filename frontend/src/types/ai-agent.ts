@@ -56,7 +56,8 @@ export type AgentDataset = {
     | 'heatmap'
     | 'savings'
     | 'award_simulation'
-    | 'evaluation';
+    | 'evaluation'
+    | 'behavior';
   currency?: string;
   metric?: string;
   quantity?: string | null;

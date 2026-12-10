@@ -32,6 +32,12 @@ import type {
 const fmtDate = (v: Date | string | null | undefined): string =>
   v == null ? 'none' : new Date(v).toISOString();
 
+const qtyLabel = (qty: string | null): string => {
+  if (!qty) return 'unknown';
+  const n = Number(qty);
+  return Number.isFinite(n) && Number.isInteger(n) ? String(n) : qty;
+};
+
 const truncate = (v: string | null | undefined, max = 200): string =>
   !v ? '' : v.length > max ? `${v.slice(0, max)}…` : v;
 
@@ -477,7 +483,7 @@ export class ProcurementToolsService implements OnModuleInit {
         const chartType = selectChartType({ supplierCount: rows.length });
         return {
           summary: [
-            `Compared ${rows.length} suppliers (quantity basis ${t.qty ?? 'unknown'}; shipping per line across its delivery points, counted once).`,
+            `Compared ${rows.length} suppliers (quantity basis ${qtyLabel(t.qty)}; shipping per line across its delivery points, counted once).`,
             this.analysis.summaryLines(rows),
             anomalies.length
               ? `Anomalies detected: ${anomalies
@@ -565,8 +571,12 @@ export class ProcurementToolsService implements OnModuleInit {
         const bySaving = [...rows]
           .filter((r) => r.savingPct != null)
           .sort((a, b) => (b.savingPct ?? 0) - (a.savingPct ?? 0));
+        const leverage = this.analysis.leverage(rows);
         return {
           summary: [
+            leverage.cheapest
+              ? `Leverage: ${leverage.competitiveWithin5Pct} supplier(s) within 5% of the cheapest total (${leverage.cheapest.documentNumber} ${leverage.cheapest.totalCost} ${leverage.currency}); BATNA is ${leverage.secondCheapest?.documentNumber ?? 'none'} at ${leverage.secondCheapest?.totalCost ?? 'n/a'}; median total is +${leverage.spreadPct ?? 'n/a'}% vs cheapest.`
+              : 'Leverage: no valid totals to assess competition.',
             bySaving.length
               ? `Largest negotiated saving: ${bySaving[0].documentNumber} (${bySaving[0].supplierLabel}) ${bySaving[0].savingPct?.toFixed(1)}% (${bySaving[0].savingAmount}); latest total ${bySaving[0].totalCost}.`
               : 'No comparable savings data.',
@@ -687,12 +697,30 @@ export class ProcurementToolsService implements OnModuleInit {
           );
         }
         const row = rows.find((r) => r.quotationId === quotationId)!;
+        const behaviors = this.analysis.buildBehavior(
+          t.series,
+          t.qty,
+          (id) => t.labels.get(id) ?? id.slice(0, 8),
+        );
+        const behavior = behaviors.find((b) => b.quotationId === quotationId);
+        const enriched = this.analysis.suggestTarget(
+          rows,
+          quotationId,
+          behavior,
+        );
+        const finalSuggestion = enriched ?? suggestion;
         return {
           summary: [
-            `For ${suggestion.documentNumber}: latest unit ${row.latestUnit}, latest shipping (this line, all points) ${row.shippingCost}.`,
-            `Suggested next target: unit ${suggestion.suggestedUnit ?? 'n/a'}, shipping ${suggestion.suggestedShipping ?? 'n/a'} (${suggestion.currency}).`,
-            ...suggestion.rationale,
-            'Heuristic suggestion only — validate against budget, lead time and supplier capacity before negotiating.',
+            `For ${finalSuggestion.documentNumber}: latest unit ${row.latestUnit}, latest shipping (this line, all points) ${row.shippingCost}.`,
+            behavior
+              ? `Observed behavior over ${behavior.roundsAnalyzed} rounds: acceptance ${behavior.acceptanceRate ?? 'n/a'}% (${behavior.acceptedCount} accepted / ${behavior.counterCount} countered), avg counter premium ${behavior.avgCounterPremiumPct ?? 'n/a'}% above buyer offers, avg concession ${behavior.avgConcessionPct ?? 'n/a'}% per round, estimated floor unit ${behavior.estimatedFloorUnit ?? 'n/a'} (confidence ${behavior.floorConfidence}, headroom ${behavior.headroomPct ?? 'n/a'}%), pending response: ${behavior.pendingResponse}.`
+              : '',
+            ...finalSuggestion.options.map(
+              (o) =>
+                `Option ${o.label}: unit ${o.unit ?? 'n/a'}, shipping ${o.shipping ?? 'n/a'} — ${o.rationale}`,
+            ),
+            ...finalSuggestion.rationale,
+            'These are evidence-based suggestions, not official prices — validate against budget, lead time and supplier capacity before negotiating.',
           ].join('\n'),
           sources: [
             {
@@ -802,6 +830,210 @@ export class ProcurementToolsService implements OnModuleInit {
             chartType: 'stacked_bar',
             datasetRef: ref,
             metric: 'total',
+          },
+        };
+      },
+    });
+
+    registry.register({
+      name: 'analyze_supplier_behavior',
+      description:
+        'Analyze negotiation behavior per supplier for one item: acceptance rate, typical counter-offer premium over buyer targets, concession decay, estimated price floor with headroom, pending responses, and a pattern-based next offer. Use this to propose strategy, not just rankings.',
+      parameters: params({
+        ...RFQ_ID_PROP,
+        ...LINE_ID_PROP,
+        quotationId: {
+          type: 'string',
+          description: 'Optional single quotation UUID to focus on',
+        },
+        top: {
+          type: 'integer',
+          description: 'Max suppliers to detail (default 10)',
+        },
+      }),
+      stage: 'analyzing_negotiation',
+      readOnly: true,
+      handler: async (ctx, args) => {
+        const rfqId = this.rfqId(ctx, args);
+        const t = await this.trend(ctx, rfqId, argString(args, 'lineId'));
+        const rows = this.rowsOf(t.series, t.qty, t.labels);
+        const behaviors = this.analysis.buildBehavior(
+          t.series,
+          t.qty,
+          (id) => t.labels.get(id) ?? id.slice(0, 8),
+        );
+        const leverage = this.analysis.leverage(rows);
+        const focusId =
+          argString(args, 'quotationId') &&
+          /^[0-9a-f-]{36}$/i.test(argString(args, 'quotationId')!)
+            ? argString(args, 'quotationId')!
+            : undefined;
+        const rankedIds = this.analysis
+          .rankRows(rows, 'total')
+          .map((r) => r.quotationId);
+        const ordered = [...behaviors].sort(
+          (a, b) =>
+            rankedIds.indexOf(a.quotationId) - rankedIds.indexOf(b.quotationId),
+        );
+        const top = argInt(args, 'top', 10, 1, 100);
+        const shown = focusId
+          ? ordered.filter((b) => b.quotationId === focusId)
+          : ordered.slice(0, top);
+        const ref = ctx.addDataset({
+          kind: 'behavior',
+          currency: ordered[0]?.currency,
+          rows: shown.map((b) => ({
+            quotationId: b.quotationId,
+            documentNumber: b.documentNumber,
+            supplierLabel: b.supplierLabel,
+            estimatedFloorUnit: b.estimatedFloorUnit,
+            latestUnit:
+              rows.find((r) => r.quotationId === b.quotationId)?.latestUnit ??
+              null,
+            acceptanceRate: b.acceptanceRate,
+            headroomPct: b.headroomPct,
+          })),
+        });
+        return {
+          summary: [
+            leverage.cheapest
+              ? `Leverage: ${leverage.competitiveWithin5Pct} supplier(s) within 5% of cheapest total ${leverage.cheapest.documentNumber} (${leverage.cheapest.totalCost} ${leverage.currency}); BATNA ${leverage.secondCheapest?.documentNumber ?? 'none'} at ${leverage.secondCheapest?.totalCost ?? 'n/a'}.`
+              : '',
+            ...shown.map(
+              (b) =>
+                `${b.documentNumber} [id=${b.quotationId}] (${b.supplierLabel}): acceptance ${b.acceptanceRate ?? 'n/a'}% (${b.acceptedCount} accepted, ${b.counterCount} countered, premium ${b.avgCounterPremiumPct ?? 'n/a'}%), avg concession ${b.avgConcessionPct ?? 'n/a'}%/round (last drop ${b.lastConcession ?? 'n/a'}), est. floor unit ${b.estimatedFloorUnit ?? 'n/a'} (${b.floorConfidence}, headroom ${b.headroomPct ?? 'n/a'}%), pending=${b.pendingResponse}, pattern-based next offer ${b.suggestedNextOffer ?? 'n/a'}, STRATEGY=${b.strategy}.`,
+            ),
+          ].join('\n'),
+          datasets: [{ ref, dataset: ctx.datasets.get(ref)! }],
+          warnings: leverage.cheapest
+            ? []
+            : ['No valid totals — behavior floors are unreliable.'],
+          sources: shown.slice(0, 5).map((b) => ({
+            tool: 'analyze_supplier_behavior',
+            rfqId,
+            quotationId: b.quotationId,
+            documentNumber: b.documentNumber,
+          })),
+          suggestedChart: {
+            chartType: 'horizontal_bar',
+            datasetRef: ref,
+            metric: 'estimatedFloorUnit',
+          },
+        };
+      },
+    });
+
+    registry.register({
+      name: 'recommend_award_strategy',
+      description:
+        'Multi-criteria award recommendation for one item: transparent scoring over total cost (55%), supplier evaluation (20% when available), negotiation savings (15%) and lead time (10%), with per-candidate strengths/weaknesses. Use for "who should we award / recommend" questions instead of cheapest-only answers.',
+      parameters: params({ ...RFQ_ID_PROP, ...LINE_ID_PROP }),
+      stage: 'evaluating_suppliers',
+      readOnly: true,
+      handler: async (ctx, args) => {
+        const rfqId = this.rfqId(ctx, args);
+        const t = await this.trend(ctx, rfqId, argString(args, 'lineId'));
+        const rows = this.rowsOf(t.series, t.qty, t.labels);
+        const behaviors = this.analysis.buildBehavior(
+          t.series,
+          t.qty,
+          (id) => t.labels.get(id) ?? id.slice(0, 8),
+        );
+        const behaviorById = new Map(behaviors.map((b) => [b.quotationId, b]));
+
+        const extras = new Map<
+          string,
+          { weightedTotal?: number | null; leadTimeDays?: number | null }
+        >();
+        try {
+          const results = await this.evaluation.listResults(rfqId, ctx.user);
+          for (const r of results) {
+            extras.set(r.quotationId, {
+              weightedTotal: Number(r.weightedTotal),
+            });
+          }
+        } catch {
+          // evaluation unavailable — scoring renormalizes without it
+        }
+        try {
+          const ev = await this.events.get(rfqId, ctx.user);
+          if (ev.quotationsOpenedAt) {
+            const listed = await this.quotations.listByEvent(rfqId, ctx.user);
+            for (const q of listed.quotations) {
+              const prev = extras.get(q.id) ?? {};
+              extras.set(q.id, {
+                ...prev,
+                leadTimeDays: q.leadTimeDays ?? prev.leadTimeDays ?? null,
+              });
+            }
+          }
+        } catch {
+          // lead times optional component
+        }
+
+        const scored = this.analysis.scoreCandidates(rows, extras);
+        const ref = ctx.addDataset({
+          kind: 'ranking',
+          metric: 'totalScore',
+          currency: scored[0]?.currency,
+          rows: scored.map((c) => ({
+            quotationId: c.quotationId,
+            documentNumber: c.documentNumber,
+            supplierLabel: c.supplierLabel,
+            currency: c.currency,
+            totalCost: c.totalCost,
+            totalScore: c.totalScore,
+            costScore: c.costScore,
+            evaluationScore: c.evaluationScore,
+            savingScore: c.savingScore,
+            leadTimeScore: c.leadTimeScore,
+            savingPct: c.savingPct,
+            leadTimeDays: c.leadTimeDays,
+            weightedTotal: c.weightedTotal,
+          })),
+        });
+        const hasEval = scored.some((c) => c.evaluationScore != null);
+        const lines = scored.slice(0, 3).map((c, i) => {
+          const strengths: string[] = [];
+          const weaknesses: string[] = [];
+          if (i === 0) strengths.push('best overall score');
+          if (c.costScore >= 95) strengths.push('near-lowest total cost');
+          if (c.evaluationScore != null && c.evaluationScore >= 80)
+            strengths.push(`strong evaluation (${c.evaluationScore})`);
+          if (c.savingPct != null && c.savingPct >= 15)
+            strengths.push(`negotiated saving ${c.savingPct.toFixed(1)}%`);
+          const shipShare =
+            c.totalCost && c.shippingCost
+              ? (Number(c.shippingCost) / Number(c.totalCost)) * 100
+              : null;
+          if (shipShare != null && shipShare > 10)
+            weaknesses.push(
+              `shipping is ${shipShare.toFixed(1)}% of total — verify delivery terms`,
+            );
+          if (c.evaluationScore == null)
+            weaknesses.push('no complete evaluation scores');
+          const b = behaviorById.get(c.quotationId);
+          if (b?.pendingResponse)
+            weaknesses.push('buyer offer still awaiting supplier response');
+          if (b && b.headroomPct != null && b.headroomPct <= 2)
+            strengths.push(
+              'near its estimated price floor — little room but price is firm',
+            );
+          return `${i + 1}. ${c.documentNumber} (${c.supplierLabel}) score ${c.totalScore} [cost ${c.costScore}, eval ${c.evaluationScore ?? 'n/a'}, saving ${c.savingScore ?? 'n/a'}, lead ${c.leadTimeScore ?? 'n/a'}] total ${c.totalCost} ${c.currency}, saving ${c.savingPct?.toFixed(1) ?? 'n/a'}%${c.leadTimeDays ? `, lead ${c.leadTimeDays}d` : ''} — strengths: ${strengths.join('; ') || 'balanced profile'}; watch: ${weaknesses.join('; ') || 'none identified'}.`;
+        });
+        return {
+          summary: [
+            ...lines,
+            hasEval
+              ? 'Scoring weights: cost 55 / evaluation 20 / saving 15 / lead time 10 (renormalized over available components).'
+              : 'No complete evaluation scores exist yet — scoring renormalized over cost/saving/lead only, so the recommendation is price-led; complete evaluations before awarding.',
+          ].join('\n'),
+          datasets: [{ ref, dataset: ctx.datasets.get(ref)! }],
+          warnings: hasEval ? [] : ['evaluation_data_insufficient'],
+          suggestedChart: {
+            chartType: 'horizontal_bar',
+            datasetRef: ref,
+            metric: 'totalScore',
           },
         };
       },
@@ -987,6 +1219,13 @@ export class ProcurementToolsService implements OnModuleInit {
               : '',
           ].join('\n'),
           datasets: [{ ref, dataset: ctx.datasets.get(ref)! }],
+          sources: [
+            {
+              tool: 'simulate_award',
+              rfqId,
+              documentNumber: ev.documentNumber,
+            },
+          ],
           warnings: sim.warnings ?? [],
           suggestedChart: { chartType: 'comparison_table', datasetRef: ref },
         };

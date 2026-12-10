@@ -273,7 +273,11 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
 
   // --- ranking / evaluation horizontal bars ---
   const valueKey =
-    block.metric === 'shipping' || block.metric === 'shippingCost'
+    block.metric === 'estimatedFloorUnit' || block.metric === 'floor'
+      ? 'estimatedFloorUnit'
+      : block.metric === 'totalScore'
+        ? 'totalScore'
+        : block.metric === 'shipping' || block.metric === 'shippingCost'
       ? 'shippingCost'
       : block.metric === 'weightedTotal'
         ? 'weightedTotal'
