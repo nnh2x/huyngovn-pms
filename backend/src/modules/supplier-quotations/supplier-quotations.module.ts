@@ -12,6 +12,8 @@ import { SupplierQuotation } from '../../database/entities/supplier-quotation.en
 import { InAppNotification } from '../../database/entities/in-app-notification.entity';
 import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
 import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from '../../database/entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { SupplierQuotationsController } from './supplier-quotations.controller';
 import { SupplierQuotationsService } from './supplier-quotations.service';
@@ -31,6 +33,8 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
       InAppNotification,
       SupplierQuotationNegotiation,
       SupplierQuotationNegotiationDeliveryFee,
+      SupplierQuotationNegotiationResponse,
+      SupplierQuotationNegotiationResponseDeliveryFee,
     ]),
     CommonServicesModule,
   ],

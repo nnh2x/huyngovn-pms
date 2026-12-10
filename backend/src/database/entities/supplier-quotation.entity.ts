@@ -14,7 +14,7 @@ export type SupplierQuotationStatus =
 export type BuyerQuotationDecision = 'accepted' | 'rejected';
 
 @Entity({ name: 'supplier_quotations' })
-@Index(['buyerTenantId', 'documentNumber'], { unique: true })
+@Index(['buyerTenantId', 'documentNumber',], { unique: true })
 @Index(['sourcingEventSupplierInvitationId'], {
   unique: true,
   where: "status IN ('draft', 'submitted')",

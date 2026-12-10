@@ -52,7 +52,7 @@ export type SupplierQuotationListItem = {
   buyerDecisionByUserId?: string | null;
   /** Derived: 'negotiating' while a buyer negotiation round awaits
    * the supplier's revised resubmission for the current revision. */
-  negotiationStatus?: 'none' | 'negotiating' | null;
+  negotiationStatus?: 'none' | 'negotiating' | 'negotiated' | null;
   latestNegotiationAt?: string | null;
 };
 
@@ -91,10 +91,45 @@ export type QuotationLatestNegotiation = {
   id: string;
   sourcingEventLineId: string;
   targetUnitPrice: string | null;
+  currentUnitPrice?: string | null;
   note: string | null;
   createdByUserId: string;
   createdAt: string;
   deliveryFeeTargets: NegotiationDeliveryFeeTargetInfo[];
+  supplierResponse?: NegotiationResponseInfo | null;
+};
+
+export type NegotiationResponseInfo = {
+  id: string;
+  acceptedTarget: boolean;
+  counterUnitPrice: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: {
+    deliveryLocationId: string;
+    code: string | null;
+    name: string | null;
+    address: string;
+    quantity: string;
+    targetFeeAmount: string | null;
+    counterFeeAmount: string | null;
+  }[];
+};
+
+/** One recorded buyer negotiation round plus the supplier response
+ * (when already given) — the negotiation history shown on both
+ * portals, oldest first. */
+export type QuotationNegotiationHistoryEntry = {
+  id: string;
+  sourcingEventLineId: string;
+  targetUnitPrice: string | null;
+  currentUnitPrice?: string | null;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  deliveryFeeTargets: NegotiationDeliveryFeeTargetInfo[];
+  supplierResponse: NegotiationResponseInfo | null;
 };
 
 export type SupplierQuotationLineDetail = {
@@ -124,6 +159,7 @@ export type SupplierQuotationDetail = SupplierQuotationListItem & {
   validityDate: string;
   leadTimeDays: number | null;
   lines: SupplierQuotationLineDetail[];
+  negotiationHistory?: QuotationNegotiationHistoryEntry[];
 };
 
 export type QuoteFormContext = {

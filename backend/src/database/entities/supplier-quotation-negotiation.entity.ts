@@ -65,6 +65,17 @@ export class SupplierQuotationNegotiation {
   targetUnitPrice!: string | null;
 
   @Column({
+    comment:
+      'Đơn giá nhà cung cấp đang báo tại thời điểm bên mua đàm phán (snapshot để so sánh tăng/giảm với giá mục tiêu).',
+    name: 'current_unit_price',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+  })
+  currentUnitPrice!: string | null;
+
+  @Column({
     comment: 'Ghi chú đàm phán của bên mua gửi kèm đề xuất giá.',
     name: 'note',
     type: 'varchar',

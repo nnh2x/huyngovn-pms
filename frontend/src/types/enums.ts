@@ -164,6 +164,7 @@ export const SourcingEventTab = {
   Overview: 'overview',
   Suppliers: 'suppliers',
   SupplierQuotes: 'supplier-quotes',
+  NegotiationHistory: 'negotiation-history',
   Quotes: 'quotes',
   Evaluation: 'evaluation',
   Award: 'award',

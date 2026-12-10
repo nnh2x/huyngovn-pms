@@ -22,6 +22,8 @@ import { SupplierQuotationVersion } from '../../database/entities/supplier-quota
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { SupplierQuotationNegotiation } from '../../database/entities/supplier-quotation-negotiation.entity';
 import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from '../../database/entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { InAppNotification } from '../../database/entities/in-app-notification.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
@@ -31,6 +33,7 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import type { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
 import type { NegotiateSupplierQuotationDto } from './dto/negotiate-supplier-quotation.dto';
+import type { RespondNegotiationDto } from './dto/respond-negotiation.dto';
 import type { CreateQuotationClarificationDto } from './dto/create-quotation-clarification.dto';
 import type { SubmitSupplierQuotationDto } from './dto/submit-supplier-quotation.dto';
 import type { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation.dto';
@@ -61,6 +64,10 @@ export class SupplierQuotationsService {
     private readonly negotiations: Repository<SupplierQuotationNegotiation>,
     @InjectRepository(SupplierQuotationNegotiationDeliveryFee)
     private readonly negotiationFees: Repository<SupplierQuotationNegotiationDeliveryFee>,
+    @InjectRepository(SupplierQuotationNegotiationResponse)
+    private readonly negotiationResponses: Repository<SupplierQuotationNegotiationResponse>,
+    @InjectRepository(SupplierQuotationNegotiationResponseDeliveryFee)
+    private readonly negotiationResponseFees: Repository<SupplierQuotationNegotiationResponseDeliveryFee>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -121,6 +128,38 @@ export class SupplierQuotationsService {
       new Date(latestNegotiationAt).getTime() >
         new Date(quote.submittedAt).getTime()
     );
+  }
+
+  /**
+   * Display negotiation status for a quotation revision:
+   * 'negotiating' while a buyer round awaits the supplier response,
+   * 'negotiated' once the supplier has responded to the latest
+   * round per item (persists after resubmission), else 'none'.
+   */
+  private deriveNegotiationStatus(
+    quote: SupplierQuotation,
+    negotiationsDesc: SupplierQuotationNegotiation[],
+    respondedNegotiationIds: Set<string>,
+  ): 'none' | 'negotiating' | 'negotiated' {
+    if (quote.status !== 'submitted') return 'none';
+    const submittedAt = quote.submittedAt
+      ? new Date(quote.submittedAt).getTime()
+      : 0;
+    const seen = new Set<string>();
+    let pending = false;
+    let responded = false;
+    for (const neg of negotiationsDesc) {
+      if (seen.has(neg.sourcingEventLineId)) continue;
+      seen.add(neg.sourcingEventLineId);
+      if (respondedNegotiationIds.has(neg.id)) {
+        responded = true;
+      } else if (new Date(neg.createdAt).getTime() > submittedAt) {
+        pending = true;
+      }
+    }
+    if (pending) return 'negotiating';
+    if (responded) return 'negotiated';
+    return 'none';
   }
 
   private mapLines(lines: SupplierQuotationLine[]) {
@@ -241,6 +280,7 @@ export class SupplierQuotationsService {
         id: string;
         sourcingEventLineId: string;
         targetUnitPrice: string | null;
+        currentUnitPrice: string | null;
         note: string | null;
         createdByUserId: string;
         createdAt: Date;
@@ -253,6 +293,23 @@ export class SupplierQuotationsService {
           currentFeeAmount: string | null;
           targetFeeAmount: string;
         }[];
+        supplierResponse: {
+          id: string;
+          acceptedTarget: boolean;
+          counterUnitPrice: string | null;
+          note: string | null;
+          createdByUserId: string;
+          createdAt: Date;
+          deliveryFeeTargets: {
+            deliveryLocationId: string;
+            code: string | null;
+            name: string | null;
+            address: string;
+            quantity: string;
+            targetFeeAmount: string | null;
+            counterFeeAmount: string | null;
+          }[];
+        } | null;
       }
     >();
     for (const neg of negotiationRows) {
@@ -262,6 +319,8 @@ export class SupplierQuotationsService {
         sourcingEventLineId: neg.sourcingEventLineId,
         targetUnitPrice:
           neg.targetUnitPrice != null ? asMoney(neg.targetUnitPrice) : null,
+        currentUnitPrice:
+          neg.currentUnitPrice != null ? asMoney(neg.currentUnitPrice) : null,
         note: neg.note,
         createdByUserId: neg.createdByUserId,
         createdAt: neg.createdAt,
@@ -279,6 +338,7 @@ export class SupplierQuotationsService {
             targetFeeAmount: asMoney(fee.targetFeeAmount),
           }),
         ),
+        supplierResponse: null,
       });
     }
     const enriched = lines.map((row) => {
@@ -327,16 +387,99 @@ export class SupplierQuotationsService {
         })),
       };
     });
+    const responseRows = negotiationRows.length
+      ? await this.negotiationResponses.find({
+          where: { supplierQuotationId: quote.id },
+          order: { createdAt: 'ASC' },
+        })
+      : [];
+    const responseFeeRows = responseRows.length
+      ? await this.negotiationResponseFees.find({
+          where: { responseId: In(responseRows.map((r) => r.id)) },
+        })
+      : [];
+    const respFeesByResponse = new Map<
+      string,
+      SupplierQuotationNegotiationResponseDeliveryFee[]
+    >();
+    for (const fee of responseFeeRows) {
+      const list = respFeesByResponse.get(fee.responseId) ?? [];
+      list.push(fee);
+      respFeesByResponse.set(fee.responseId, list);
+    }
+    const responseByNegotiation = new Map(
+      responseRows.map((resp) => [
+        resp.negotiationId,
+        {
+          id: resp.id,
+          acceptedTarget: resp.acceptedTarget,
+          counterUnitPrice:
+            resp.counterUnitPrice != null
+              ? asMoney(resp.counterUnitPrice)
+              : null,
+          note: resp.note,
+          createdByUserId: resp.createdByUserId,
+          createdAt: resp.createdAt,
+          deliveryFeeTargets: (respFeesByResponse.get(resp.id) ?? []).map(
+            (fee) => ({
+              deliveryLocationId: fee.deliveryLocationId,
+              code: fee.deliveryLocationCode,
+              name: fee.deliveryLocationName,
+              address: fee.deliveryAddress ?? '',
+              quantity: String(fee.quantity),
+              targetFeeAmount:
+                fee.targetFeeAmount != null
+                  ? asMoney(fee.targetFeeAmount)
+                  : null,
+              counterFeeAmount:
+                fee.counterFeeAmount != null
+                  ? asMoney(fee.counterFeeAmount)
+                  : null,
+            }),
+          ),
+        },
+      ]),
+    );
+    for (const latest of latestNegotiationByLine.values()) {
+      latest.supplierResponse = responseByNegotiation.get(latest.id) ?? null;
+    }
+    const negotiationHistory = [...negotiationRows].reverse().map((neg) => ({
+      id: neg.id,
+      sourcingEventLineId: neg.sourcingEventLineId,
+      targetUnitPrice:
+        neg.targetUnitPrice != null ? asMoney(neg.targetUnitPrice) : null,
+      currentUnitPrice:
+        neg.currentUnitPrice != null ? asMoney(neg.currentUnitPrice) : null,
+      note: neg.note,
+      createdByUserId: neg.createdByUserId,
+      createdAt: neg.createdAt,
+      deliveryFeeTargets: (negFeesByNegotiation.get(neg.id) ?? []).map(
+        (fee) => ({
+          deliveryLocationId: fee.deliveryLocationId,
+          code: fee.deliveryLocationCode,
+          name: fee.deliveryLocationName,
+          address: fee.deliveryAddress ?? '',
+          quantity: String(fee.quantity),
+          currentFeeAmount:
+            fee.currentFeeAmount != null ? asMoney(fee.currentFeeAmount) : null,
+          targetFeeAmount: asMoney(fee.targetFeeAmount),
+        }),
+      ),
+      supplierResponse: responseByNegotiation.get(neg.id) ?? null,
+    }));
     const latestNegotiationAt = negotiationRows[0]?.createdAt ?? null;
     return {
       ...quote,
       totalAmount: asMoney(quote.totalAmount),
-      negotiationStatus: this.isNegotiating(quote, latestNegotiationAt)
-        ? 'negotiating'
-        : 'none',
+      negotiationStatus: this.deriveNegotiationStatus(
+        quote,
+        negotiationRows,
+        new Set(responseByNegotiation.keys()),
+      ),
       latestNegotiationAt: latestNegotiationAt
         ? new Date(latestNegotiationAt).toISOString()
         : null,
+      negotiationHistory,
       lines: this.mapLines(lines).map((row, i) => ({ ...row, ...enriched[i] })),
     };
   }
@@ -531,10 +674,33 @@ export class SupplierQuotationsService {
         })
       : [];
     const latestNegotiationByQuote = new Map<string, Date>();
+    const negotiationsByQuote = new Map<
+      string,
+      SupplierQuotationNegotiation[]
+    >();
     for (const neg of negotiationRows) {
       if (!latestNegotiationByQuote.has(neg.supplierQuotationId)) {
         latestNegotiationByQuote.set(neg.supplierQuotationId, neg.createdAt);
       }
+      const list = negotiationsByQuote.get(neg.supplierQuotationId) ?? [];
+      list.push(neg);
+      negotiationsByQuote.set(neg.supplierQuotationId, list);
+    }
+    const allResponses = negotiationRows.length
+      ? await this.negotiationResponses.find({
+          where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
+        })
+      : [];
+    const respondedIdsByQuote = new Map<string, Set<string>>();
+    const negotiationById = new Map(negotiationRows.map((n) => [n.id, n]));
+    for (const resp of allResponses) {
+      const owner = negotiationById.get(
+        resp.negotiationId,
+      )?.supplierQuotationId;
+      if (!owner) continue;
+      const set = respondedIdsByQuote.get(owner) ?? new Set<string>();
+      set.add(resp.negotiationId);
+      respondedIdsByQuote.set(owner, set);
     }
     return rows.map((row) => {
       const latestNegotiationAt = latestNegotiationByQuote.get(row.id) ?? null;
@@ -543,9 +709,12 @@ export class SupplierQuotationsService {
         documentNumber: row.documentNumber,
         sourcingEventId: row.sourcingEventId,
         status: row.status,
-        negotiationStatus: this.isNegotiating(row, latestNegotiationAt)
-          ? 'negotiating'
-          : 'none',
+        negotiationStatus: this.deriveNegotiationStatus(
+          row,
+          negotiationsByQuote.get(row.id) ?? [],
+          respondedIdsByQuote.get(row.id) ?? new Set<string>(),
+        ),
+        buyerDecision: row.buyerDecision,
         latestNegotiationAt: latestNegotiationAt
           ? new Date(latestNegotiationAt).toISOString()
           : null,
@@ -675,6 +844,54 @@ export class SupplierQuotationsService {
     return this.mapQuoteResponse(quote);
   }
 
+  /**
+   * Unit prices the supplier agreed to (accepted the buyer target
+   * in their latest negotiation response for that line) are locked:
+   * they cannot be re-quoted at a different price ever after.
+   */
+  private async agreedUnitPriceByLine(
+    quotationId: string,
+  ): Promise<Map<string, string>> {
+    const negotiationRows = await this.negotiations.find({
+      where: { supplierQuotationId: quotationId },
+      order: { createdAt: 'DESC' },
+    });
+    if (!negotiationRows.length) return new Map();
+    const responses = await this.negotiationResponses.find({
+      where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
+    });
+    const responseByNegotiation = new Map(
+      responses.map((r) => [r.negotiationId, r]),
+    );
+    const locked = new Map<string, string>();
+    const seen = new Set<string>();
+    for (const neg of negotiationRows) {
+      if (seen.has(neg.sourcingEventLineId)) continue;
+      seen.add(neg.sourcingEventLineId);
+      const resp = responseByNegotiation.get(neg.id);
+      if (resp?.acceptedTarget && neg.targetUnitPrice != null) {
+        locked.set(neg.sourcingEventLineId, asMoney(neg.targetUnitPrice));
+      }
+    }
+    return locked;
+  }
+
+  private async assertAgreedUnitPricesLocked(
+    quotationId: string,
+    lines: { sourcingEventLineId: string; unitPrice: string }[],
+  ): Promise<void> {
+    const locked = await this.agreedUnitPriceByLine(quotationId);
+    if (!locked.size) return;
+    for (const line of lines) {
+      const agreed = locked.get(line.sourcingEventLineId);
+      if (agreed && parseMoney(line.unitPrice, 'unitPrice') !== agreed) {
+        throw new BadRequestException(
+          `Unit price for an agreed item is locked at ${agreed} and cannot be re-quoted`,
+        );
+      }
+    }
+  }
+
   async updateDraft(
     id: string,
     dto: UpdateSupplierQuotationDto,
@@ -753,6 +970,7 @@ export class SupplierQuotationsService {
           ),
       }));
       this.validateDeliveryFees(normalizedLines, allowedFees);
+      await this.assertAgreedUnitPricesLocked(quote.id, normalizedLines);
       const computed = this.computeTotals(normalizedLines);
       lineTotals = computed.lineTotals;
       quote.totalAmount = asMoney(computed.totalAmount);
@@ -837,6 +1055,33 @@ export class SupplierQuotationsService {
     if (!quote) throw new NotFoundException('Quotation not found');
     if (quote.status !== 'submitted') {
       throw new BadRequestException('Only submitted quotations can be revised');
+    }
+    if (quote.buyerDecision === 'accepted') {
+      throw new BadRequestException(
+        'Quotation already accepted by the buyer — prices are locked',
+      );
+    }
+    // Prices under negotiation are locked: the supplier must first
+    // respond to every pending negotiation round (accept or counter
+    // via the negotiation panel) before revising the quotation.
+    if (quote.submittedAt) {
+      const submittedAt = new Date(quote.submittedAt).getTime();
+      const pendingNegotiations = (
+        await this.negotiations.find({
+          where: { supplierQuotationId: quote.id },
+          order: { createdAt: 'DESC' },
+        })
+      ).filter((n) => new Date(n.createdAt).getTime() > submittedAt);
+      for (const negotiation of pendingNegotiations) {
+        const response = await this.negotiationResponses.findOne({
+          where: { negotiationId: negotiation.id },
+        });
+        if (!response) {
+          throw new BadRequestException(
+            'Quotation is under negotiation — respond to the negotiation before revising prices',
+          );
+        }
+      }
     }
 
     const event = await this.events.findOne({
@@ -931,6 +1176,13 @@ export class SupplierQuotationsService {
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
     });
+    await this.assertAgreedUnitPricesLocked(
+      quote.id,
+      lines.map((l) => ({
+        sourcingEventLineId: l.sourcingEventLineId,
+        unitPrice: asMoney(l.unitPrice),
+      })),
+    );
 
     const submittedAt = new Date();
     const nextVersion = quote.revisionNumber + 1;
@@ -1065,6 +1317,11 @@ export class SupplierQuotationsService {
         'Only submitted quotations can be accepted or rejected',
       );
     }
+    if (quote.buyerDecision === 'accepted') {
+      throw new BadRequestException(
+        'Quotation already accepted by the buyer — decision is locked',
+      );
+    }
     const note = dto.note?.trim() ? dto.note.trim() : null;
     const decidedAt = new Date();
     quote.buyerDecision = dto.decision;
@@ -1150,6 +1407,20 @@ export class SupplierQuotationsService {
     if (quote.status !== 'submitted') {
       throw new BadRequestException(
         'Only submitted quotations can be negotiated',
+      );
+    }
+    if (quote.buyerDecision === 'accepted') {
+      throw new BadRequestException(
+        'Quotation already accepted by the buyer — prices are locked, negotiation closed',
+      );
+    }
+    const latestNegotiation = await this.negotiations.findOne({
+      where: { supplierQuotationId: quote.id },
+      order: { createdAt: 'DESC' },
+    });
+    if (this.isNegotiating(quote, latestNegotiation?.createdAt)) {
+      throw new BadRequestException(
+        'Quotation is already under negotiation — wait for the supplier to resubmit a revised quotation',
       );
     }
     if (
@@ -1261,6 +1532,10 @@ export class SupplierQuotationsService {
             supplierQuotationId: quote.id,
             sourcingEventLineId: prep.input.sourcingEventLineId,
             targetUnitPrice: prep.targetUnitPrice,
+            currentUnitPrice: asMoney(
+              quoteLineByEventLine.get(prep.input.sourcingEventLineId)
+                ?.unitPrice ?? 0,
+            ),
             note,
             createdByUserId: user.sub,
           }),
@@ -1407,6 +1682,312 @@ export class SupplierQuotationsService {
         lineCount: prepared.length,
         feeTargetCount: prepared.reduce((n, p) => n + p.feeTargets.length, 0),
         supplierTenantId: quote.supplierTenantId,
+      },
+    });
+
+    return this.get(id, user);
+  }
+
+  /**
+   * Supplier response to pending buyer negotiation rounds, per
+   * ticked item: accept the buyer target prices as-is or counter
+   * with their own unit price / delivery fees. Responses are
+   * recorded as negotiation history and notify the buyer tenant.
+   * The supplier then revises the quotation applying the agreed
+   * prices and resubmits (which clears the negotiating state).
+   */
+  async respondNegotiation(
+    id: string,
+    dto: RespondNegotiationDto,
+    user: RequestUser,
+  ) {
+    const supplierTenantId = this.requireSupplier(user);
+    const quote = await this.quotations.findOne({
+      where: { id, supplierTenantId },
+    });
+    if (!quote) throw new NotFoundException('Quotation not found');
+    if (quote.status !== 'submitted') {
+      throw new BadRequestException(
+        'Only submitted quotations can respond to negotiations',
+      );
+    }
+    if (
+      new Set(dto.lines.map((l) => l.sourcingEventLineId)).size !==
+      dto.lines.length
+    ) {
+      throw new BadRequestException(
+        'Duplicate sourcing event line in negotiation response',
+      );
+    }
+
+    const buyerTenantId = quote.buyerTenantId;
+    const eventLines = await this.eventLines.find({
+      where: {
+        tenantId: buyerTenantId,
+        sourcingEventId: quote.sourcingEventId,
+        id: In(dto.lines.map((l) => l.sourcingEventLineId)),
+      },
+    });
+    if (eventLines.length !== dto.lines.length) {
+      throw new BadRequestException('Sourcing event line not found');
+    }
+    const allowedByLine = await this.allocationsByEventLine(
+      buyerTenantId,
+      eventLines,
+    );
+
+    const prepared: {
+      input: RespondNegotiationDto['lines'][number];
+      negotiation: SupplierQuotationNegotiation;
+      counterUnitPrice: string | null;
+      feeTargets: {
+        deliveryLocationId: string;
+        counterFeeAmount: string | null;
+      }[];
+      allocationsByLocation: Map<
+        string,
+        PurchaseRequisitionLineDeliveryAllocation
+      >;
+    }[] = [];
+    for (const input of dto.lines) {
+      const negotiation = await this.negotiations.findOne({
+        where: {
+          supplierQuotationId: quote.id,
+          sourcingEventLineId: input.sourcingEventLineId,
+        },
+        order: { createdAt: 'DESC' },
+      });
+      if (!negotiation) {
+        throw new BadRequestException(
+          'No negotiation to respond to for this item',
+        );
+      }
+      if (!this.isNegotiating(quote, negotiation.createdAt)) {
+        throw new BadRequestException('No pending negotiation for this item');
+      }
+      const existingResponse = await this.negotiationResponses.findOne({
+        where: { negotiationId: negotiation.id },
+      });
+      if (existingResponse) {
+        throw new BadRequestException(
+          'This item has already been responded to',
+        );
+      }
+      const allocationsByLocation =
+        allowedByLine.get(input.sourcingEventLineId) ?? new Map();
+      const feeTargets = (input.deliveryFeeTargets ?? []).map((fee) => {
+        const parsedFee = fee.counterFeeAmount
+          ? parseMoney(fee.counterFeeAmount, 'counterFeeAmount')
+          : null;
+        return {
+          deliveryLocationId: fee.deliveryLocationId,
+          counterFeeAmount:
+            !input.acceptedTarget && parsedFee && Number(parsedFee) > 0
+              ? parsedFee
+              : null,
+        };
+      });
+      const seen = new Set<string>();
+      for (const fee of feeTargets) {
+        if (seen.has(fee.deliveryLocationId)) {
+          throw new BadRequestException(
+            'Duplicate delivery fee for the same delivery point',
+          );
+        }
+        seen.add(fee.deliveryLocationId);
+        if (!allocationsByLocation.has(fee.deliveryLocationId)) {
+          throw new BadRequestException(
+            'Delivery fee point is not an allocated delivery point for this line',
+          );
+        }
+      }
+      const parsedCounterUnit = input.counterUnitPrice
+        ? parseMoney(input.counterUnitPrice, 'counterUnitPrice')
+        : null;
+      const counterUnitPrice =
+        !input.acceptedTarget &&
+        parsedCounterUnit &&
+        Number(parsedCounterUnit) > 0
+          ? parsedCounterUnit
+          : null;
+      if (
+        !input.acceptedTarget &&
+        counterUnitPrice == null &&
+        !feeTargets.some((f) => f.counterFeeAmount != null)
+      ) {
+        throw new BadRequestException(
+          'Enter a counter unit price and/or counter delivery fee, or accept the buyer target',
+        );
+      }
+      prepared.push({
+        input,
+        negotiation,
+        counterUnitPrice,
+        feeTargets,
+        allocationsByLocation,
+      });
+    }
+
+    const note = dto.note?.trim() ? dto.note.trim() : null;
+    const responses = await this.dataSource.transaction(async (manager) => {
+      const respRepo = manager.getRepository(
+        SupplierQuotationNegotiationResponse,
+      );
+      const feeRepo = manager.getRepository(
+        SupplierQuotationNegotiationResponseDeliveryFee,
+      );
+      const locationRepo = manager.getRepository(DeliveryLocation);
+      const savedList: SupplierQuotationNegotiationResponse[] = [];
+      for (const prep of prepared) {
+        const saved = await respRepo.save(
+          respRepo.create({
+            tenantId: supplierTenantId,
+            negotiationId: prep.negotiation.id,
+            supplierQuotationId: quote.id,
+            sourcingEventLineId: prep.input.sourcingEventLineId,
+            acceptedTarget: prep.input.acceptedTarget,
+            counterUnitPrice: prep.counterUnitPrice,
+            note,
+            createdByUserId: user.sub,
+          }),
+        );
+        savedList.push(saved);
+        const buyerFees = await manager
+          .getRepository(SupplierQuotationNegotiationDeliveryFee)
+          .find({ where: { negotiationId: prep.negotiation.id } });
+        const buyerFeeByLocation = new Map(
+          buyerFees.map((f) => [f.deliveryLocationId, f]),
+        );
+        for (const fee of prep.feeTargets) {
+          const alloc = prep.allocationsByLocation.get(fee.deliveryLocationId)!;
+          const live =
+            alloc.deliveryLocationCode || alloc.deliveryLocationName
+              ? null
+              : await locationRepo.findOne({
+                  where: {
+                    id: fee.deliveryLocationId,
+                    tenantId: buyerTenantId,
+                  },
+                });
+          await feeRepo.save(
+            feeRepo.create({
+              tenantId: supplierTenantId,
+              responseId: saved.id,
+              deliveryLocationId: fee.deliveryLocationId,
+              deliveryLocationCode:
+                alloc.deliveryLocationCode ?? live?.code ?? null,
+              deliveryLocationName:
+                alloc.deliveryLocationName ?? live?.name ?? null,
+              deliveryAddress:
+                alloc.deliveryAddress ??
+                (live
+                  ? [
+                      live.addressLine1,
+                      live.addressLine2,
+                      live.city,
+                      live.postalCode,
+                      live.country,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
+                  : null),
+              quantity: String(alloc.quantity),
+              targetFeeAmount:
+                buyerFeeByLocation.get(fee.deliveryLocationId)
+                  ?.targetFeeAmount ?? null,
+              counterFeeAmount: fee.counterFeeAmount,
+            }),
+          );
+        }
+      }
+      return savedList;
+    });
+
+    const prLineIds = eventLines
+      .map((l) => l.purchaseRequisitionLineId)
+      .filter((v): v is string => Boolean(v));
+    const prLines = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLine)
+          .find({ where: { id: In(prLineIds) } })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const eventLineById = new Map(eventLines.map((l) => [l.id, l]));
+    const labelOf = (eventLineId: string) =>
+      prLineById.get(
+        eventLineById.get(eventLineId)?.purchaseRequisitionLineId ?? '',
+      )?.description ?? eventLineId.slice(0, 8);
+
+    const eventType = 'supplier_quotation.negotiation_responded';
+    const payload: Record<string, unknown> = {
+      quotationId: quote.id,
+      documentNumber: quote.documentNumber,
+      sourcingEventId: quote.sourcingEventId,
+      buyerTenantId: quote.buyerTenantId,
+      supplierTenantId: quote.supplierTenantId,
+      responseIds: responses.map((r) => r.id),
+      lines: prepared.map((prep, i) => ({
+        responseId: responses[i].id,
+        sourcingEventLineId: prep.input.sourcingEventLineId,
+        acceptedTarget: prep.input.acceptedTarget,
+        counterUnitPrice: prep.counterUnitPrice,
+        deliveryFeeTargets: prep.feeTargets,
+      })),
+      note,
+    };
+    await this.outbox.enqueue({
+      idempotencyKey: `supplier-quotation-negotiation-response:${responses.map((r) => r.id).join(',')}`,
+      eventType,
+      payload,
+    });
+    const responseParts = prepared.map((prep) => {
+      if (prep.input.acceptedTarget) {
+        return `${labelOf(prep.input.sourcingEventLineId)}: accepted buyer target`;
+      }
+      const parts: string[] = [];
+      if (prep.counterUnitPrice != null) {
+        parts.push(
+          `counter unit price ${prep.counterUnitPrice} ${quote.currency}`,
+        );
+      }
+      for (const fee of prep.feeTargets) {
+        if (fee.counterFeeAmount == null) continue;
+        const alloc = prep.allocationsByLocation.get(fee.deliveryLocationId);
+        const label =
+          [alloc?.deliveryLocationCode, alloc?.deliveryLocationName]
+            .filter(Boolean)
+            .join(' ') || fee.deliveryLocationId;
+        parts.push(
+          `delivery fee at ${label} counter ${fee.counterFeeAmount} ${quote.currency}`,
+        );
+      }
+      return `${labelOf(prep.input.sourcingEventLineId)}: ${parts.join('; ')}`;
+    });
+    await this.inbox.save(
+      this.inbox.create({
+        tenantId: quote.buyerTenantId,
+        recipientUserId: null,
+        eventType,
+        title: `Supplier responded to negotiation — ${quote.documentNumber}`,
+        body:
+          `The supplier responded to your negotiation on ${quote.documentNumber}: ${responseParts.join(' | ')}.` +
+          (note ? ` Supplier note: ${note}` : ''),
+        payload,
+        sourceOutboxId: null,
+        readAt: null,
+      }),
+    );
+
+    await this.audit.log({
+      tenantId: supplierTenantId,
+      actorUserId: user.sub,
+      action: 'supplier_quotation.negotiation_responded',
+      resourceType: 'supplier_quotation',
+      resourceId: quote.id,
+      metadata: {
+        responseIds: responses.map((r) => r.id),
+        lineCount: prepared.length,
+        buyerTenantId: quote.buyerTenantId,
       },
     });
 

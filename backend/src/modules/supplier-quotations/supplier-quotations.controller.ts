@@ -15,6 +15,7 @@ import { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import { CreateQuotationClarificationDto } from './dto/create-quotation-clarification.dto';
 import { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
 import { NegotiateSupplierQuotationDto } from './dto/negotiate-supplier-quotation.dto';
+import { RespondNegotiationDto } from './dto/respond-negotiation.dto';
 import { SubmitSupplierQuotationDto } from './dto/submit-supplier-quotation.dto';
 import { UpdateSupplierQuotationDto } from './dto/update-supplier-quotation.dto';
 import { SupplierQuotationsService } from './supplier-quotations.service';
@@ -48,6 +49,16 @@ export class SupplierQuotationsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.negotiate(id, dto, user);
+  }
+
+  @Post(':id/negotiation-response')
+  @Roles('supplier')
+  respondNegotiation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RespondNegotiationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.respondNegotiation(id, dto, user);
   }
 
   @Post(':id/buyer-decision')

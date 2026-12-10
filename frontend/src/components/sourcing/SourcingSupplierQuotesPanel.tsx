@@ -307,49 +307,46 @@ export function SourcingSupplierQuotesPanel({
           </span>
         );
       };
+      const renderVariance = (
+        before: string | null | undefined,
+        after: string | null | undefined,
+      ) => {
+        if (before == null || after == null) return '—';
+        const diff = Number(after) - Number(before);
+        if (!Number.isFinite(diff)) return '—';
+        if (diff === 0) {
+          return (
+            <Typography.Text type="secondary">
+              {money(0, currency)}
+            </Typography.Text>
+          );
+        }
+        return (
+          <Typography.Text
+            strong
+            style={{ color: diff < 0 ? '#389e0d' : '#cf1322', whiteSpace: 'nowrap' }}
+          >
+            {money(diff, currency)}
+          </Typography.Text>
+        );
+      };
       return [
         {
           title: '#',
           key: 'lineNumber',
-          width: 48,
+          width: 40,
           render: (_, __, index) => index + 1,
         },
         {
           title: t('sourcingDetail.col.description'),
           key: 'description',
-          width: 180,
-          render: (_, line) => (
-            <span>
-              {line.description || '—'}
-              {line.latestNegotiation ? (
-                <>
-                  <br />
-                  <Typography.Text type="secondary">
-                    {t('sourcingDetail.supplierQuotes.latestNegotiation')}:{' '}
-                    {line.latestNegotiation.targetUnitPrice != null
-                      ? `${t('sourcingDetail.supplierQuotes.targetUnitPrice')}: ${money(line.latestNegotiation.targetUnitPrice, currency)}`
-                      : ''}
-                    {line.latestNegotiation.deliveryFeeTargets.map((fee) => (
-                      <span key={fee.deliveryLocationId}>
-                        {' · '}
-                        {t('sourcingDetail.supplierQuotes.targetDeliveryFee')}{' '}
-                        {[fee.code, fee.name].filter(Boolean).join(' · ')}:{' '}
-                        {money(fee.targetFeeAmount, currency)}
-                      </span>
-                    ))}
-                    {line.latestNegotiation.note
-                      ? ` · ${line.latestNegotiation.note}`
-                      : ''}
-                  </Typography.Text>
-                </>
-              ) : null}
-            </span>
-          ),
+          width: 130,
+          render: (_, line) => line.description || '—',
         },
         {
           title: t('pr.field.deliveryPoint'),
           key: 'deliveryPoint',
-          width: 190,
+          width: 135,
           render: (_, line) =>
             stack(line, (alloc) => (
               <strong>
@@ -361,7 +358,7 @@ export function SourcingSupplierQuotesPanel({
         {
           title: t('master.field.address'),
           key: 'deliveryAddress',
-          width: 190,
+          width: 135,
           render: (_, line) =>
             stack(line, (alloc) =>
               alloc.address ? (
@@ -374,7 +371,7 @@ export function SourcingSupplierQuotesPanel({
         {
           title: t('pr.field.deliveryQty'),
           key: 'deliveryQty',
-          width: 105,
+          width: 70,
           align: 'right',
           render: (_, line) =>
             stack(line, (alloc) => (
@@ -384,39 +381,192 @@ export function SourcingSupplierQuotesPanel({
             )),
         },
         {
-          title: t('pr.field.deliveryCharge'),
-          key: 'deliveryCharge',
-          width: 125,
-          align: 'right',
-          render: (_, line) =>
-            stack(line, (alloc) =>
-              alloc.feeAmount != null ? (
-                <Typography.Text strong>
-                  {money(alloc.feeAmount, currency)}
-                </Typography.Text>
-              ) : (
-                '\u2014'
-              ),
-            ),
-        },
-        {
           title: t('pr.field.quantity'),
           key: 'quantity',
-          width: 85,
+          width: 65,
           align: 'right',
           render: (_, line) => formatIntQty(line.quantity),
         },
         {
-          title: t('sourcingDetail.col.unitPrice'),
-          key: 'unitPrice',
-          width: 125,
-          align: 'right',
-          render: (_, line) => money(line.unitPrice, currency),
+          title: (
+            <div style={{ textAlign: 'center' }}>
+              {t('sourcingDetail.supplierQuotes.groupItemPrice')}
+            </div>
+          ),
+          children: [
+            {
+              title: t('supplier.quote.priceBefore'),
+              key: 'priceBefore',
+              width: 140,
+              align: 'right',
+              render: (_, line) => {
+                const neg = line.latestNegotiation;
+                return money(
+                  neg?.currentUnitPrice ?? line.unitPrice,
+                  currency,
+                );
+              },
+            },
+            {
+              title: t('sourcingDetail.supplierQuotes.negotiationPrice'),
+              key: 'negotiationPrice',
+              width: 140,
+              align: 'right',
+              render: (_, line) => {
+                const neg = line.latestNegotiation;
+                if (!neg) return '—';
+                const resp = neg.supplierResponse;
+                const agreed = resp
+                  ? resp.acceptedTarget
+                    ? neg.targetUnitPrice
+                    : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                  : neg.targetUnitPrice;
+                return agreed != null ? money(agreed, currency) : '—';
+              },
+            },
+            {
+              title: t('sourcingDetail.supplierQuotes.variance'),
+              key: 'priceVariance',
+              width: 140,
+              align: 'right',
+              render: (_, line) => {
+                const neg = line.latestNegotiation;
+                if (!neg) return '—';
+                const resp = neg.supplierResponse;
+                const agreed = resp
+                  ? resp.acceptedTarget
+                    ? neg.targetUnitPrice
+                    : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                  : neg.targetUnitPrice;
+                return renderVariance(
+                  neg.currentUnitPrice ?? line.unitPrice,
+                  agreed,
+                );
+              },
+            },
+          ],
+        },
+        {
+          title: (
+            <div style={{ textAlign: 'center' }}>
+              {t('sourcingDetail.supplierQuotes.groupShippingCost')}
+            </div>
+          ),
+          children: [
+            {
+              title: t('sourcingDetail.supplierQuotes.feeBefore'),
+              key: 'feeBefore',
+              width: 140,
+              align: 'right',
+              onHeaderCell: () => ({
+                style: { borderLeft: '2px solid #d9d9d9' },
+              }),
+              onCell: () => ({
+                style: { borderLeft: '2px solid #d9d9d9' },
+              }),
+              render: (_, line) => {
+                const targets = line.latestNegotiation?.deliveryFeeTargets;
+                const currentByLoc = new Map<string, string>();
+                for (const f of line.deliveryFees ?? []) {
+                  currentByLoc.set(f.deliveryLocationId, f.feeAmount);
+                }
+                for (const a of line.deliveryLocations ?? []) {
+                  if (!currentByLoc.has(a.id)) {
+                    currentByLoc.set(a.id, a.deliveryFeeAmount);
+                  }
+                }
+                const values = targets?.length
+                  ? targets.map(
+                      (f) =>
+                        f.currentFeeAmount ??
+                        currentByLoc.get(f.deliveryLocationId) ??
+                        null,
+                    )
+                  : [...currentByLoc.values()];
+                if (!values.length) return '—';
+                return (
+                  <span>
+                    {values.map((v, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          display: 'block',
+                          marginBottom: 4,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {v != null ? money(v, currency) : '—'}
+                      </span>
+                    ))}
+                  </span>
+                );
+              },
+            },
+            {
+              title: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
+              key: 'negotiatedDeliveryFees',
+              width: 145,
+              align: 'right',
+              render: (_, line) => {
+                const neg = line.latestNegotiation;
+                if (!neg?.deliveryFeeTargets.length) return '—';
+                return (
+                  <span>
+                    {neg.deliveryFeeTargets.map((fee) => (
+                      <span
+                        key={fee.deliveryLocationId}
+                        style={{ display: 'block', marginBottom: 4 }}
+                      >
+                        <Typography.Text strong>
+                          {money(
+                            neg.supplierResponse?.deliveryFeeTargets.find(
+                              (r) =>
+                                r.deliveryLocationId === fee.deliveryLocationId,
+                            )?.counterFeeAmount ?? fee.targetFeeAmount,
+                            currency,
+                          )}
+                        </Typography.Text>
+                      </span>
+                    ))}
+                  </span>
+                );
+              },
+            },
+            {
+              title: t('sourcingDetail.supplierQuotes.variance'),
+              key: 'feeVariance',
+              width: 145,
+              align: 'right',
+              render: (_, line) => {
+                const neg = line.latestNegotiation;
+                if (!neg?.deliveryFeeTargets.length) return '—';
+                return (
+                  <span>
+                    {neg.deliveryFeeTargets.map((fee) => {
+                      const agreedFee =
+                        neg.supplierResponse?.deliveryFeeTargets.find(
+                          (r) =>
+                            r.deliveryLocationId === fee.deliveryLocationId,
+                        )?.counterFeeAmount ?? fee.targetFeeAmount;
+                      return (
+                        <span
+                          key={fee.deliveryLocationId}
+                          style={{ display: 'block', marginBottom: 4 }}
+                        >
+                          {renderVariance(fee.currentFeeAmount, agreedFee)}
+                        </span>
+                      );
+                    })}
+                  </span>
+                );
+              },
+            },
+          ],
         },
         {
           title: t('common.total'),
           key: 'lineTotal',
-          width: 145,
+          width: 120,
           align: 'right',
           render: (_, line) => (
             <Typography.Text strong>{money(line.lineTotal, currency)}</Typography.Text>
@@ -424,7 +574,7 @@ export function SourcingSupplierQuotesPanel({
         },
       ];
     },
-    [money, t],
+    [money, t, locale],
   );
 
   const columns: TableColumnsType<SupplierQuotationDetail> = useMemo(
@@ -448,9 +598,13 @@ export function SourcingSupplierQuotesPanel({
         render: (_, quote) => (
           <StatusTag
             status={
-              quote.negotiationStatus === 'negotiating'
-                ? 'negotiating'
-                : quote.status
+              quote.buyerDecision === 'accepted'
+                ? 'negotiated'
+                : quote.negotiationStatus === 'negotiating'
+                  ? 'negotiating'
+                  : quote.negotiationStatus === 'negotiated'
+                    ? 'negotiated'
+                    : quote.status
             }
           />
         ),
@@ -516,24 +670,21 @@ export function SourcingSupplierQuotesPanel({
         key: 'actions',
         width: 320,
         render: (_, quote) => {
-          // Once the buyer has rejected (or the supplier withdrew)
-          // the quotation, the deal actions disappear — they come
-          // back only when the supplier revises and resubmits.
-          if (quote.status !== 'submitted' || quote.buyerDecision === 'rejected') {
+          // Once the buyer has decided (accepted or rejected) or
+          // the supplier withdrew, ALL deal actions disappear —
+          // the decision is final for this quotation document.
+          if (quote.status !== 'submitted' || quote.buyerDecision) {
             return '—';
           }
-          const accepted = quote.buyerDecision === 'accepted';
           return (
             <Space>
-              {!accepted ? (
-                <Button
-                  size="small"
-                  type="primary"
-                  onClick={() => openDecision(quote, 'accepted')}
-                >
-                  {t('sourcingDetail.supplierQuotes.accept')}
-                </Button>
-              ) : null}
+              <Button
+                size="small"
+                type="primary"
+                onClick={() => openDecision(quote, 'accepted')}
+              >
+                {t('sourcingDetail.supplierQuotes.accept')}
+              </Button>
               <Button
                 size="small"
                 danger
@@ -541,7 +692,14 @@ export function SourcingSupplierQuotesPanel({
               >
                 {t('sourcingDetail.supplierQuotes.reject')}
               </Button>
-              {quote.negotiationStatus !== 'negotiating' ? (
+              {quote.negotiationStatus !== 'negotiating' &&
+              !(
+                quote.negotiationStatus === 'negotiated' &&
+                quote.latestNegotiationAt &&
+                quote.submittedAt &&
+                new Date(quote.latestNegotiationAt).getTime() >
+                  new Date(quote.submittedAt).getTime()
+              ) ? (
                 <Button size="small" onClick={() => openNegotiate(quote)}>
                   {t('sourcingDetail.supplierQuotes.negotiate')}
                 </Button>
@@ -634,6 +792,7 @@ export function SourcingSupplierQuotesPanel({
                     </div>
                   ) : null}
                   <Table<SupplierQuotationLineDetail>
+                    bordered
                     rowKey="id"
                     size="small"
                     pagination={false}

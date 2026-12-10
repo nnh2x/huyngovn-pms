@@ -87,6 +87,8 @@ import { SupplierQuotationLine } from './entities/supplier-quotation-line.entity
 import { SupplierQuotationLineDeliveryFee } from './entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationNegotiation } from './entities/supplier-quotation-negotiation.entity';
 import { SupplierQuotationNegotiationDeliveryFee } from './entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from './entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from './entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { SupplierQuotationAttachment } from './entities/supplier-quotation-attachment.entity';
 import { SupplierQuotationClarification } from './entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './entities/supplier-quotation-version.entity';
@@ -201,6 +203,8 @@ export const AppDataSource = new DataSource({
     SupplierQuotationLineDeliveryFee,
     SupplierQuotationNegotiation,
     SupplierQuotationNegotiationDeliveryFee,
+    SupplierQuotationNegotiationResponse,
+    SupplierQuotationNegotiationResponseDeliveryFee,
     SupplierQuotationAttachment,
     SupplierQuotationClarification,
     SupplierQuotationVersion,

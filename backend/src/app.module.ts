@@ -110,6 +110,8 @@ import { SupplierQuotationLine } from './database/entities/supplier-quotation-li
 import { SupplierQuotationLineDeliveryFee } from './database/entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationNegotiation } from './database/entities/supplier-quotation-negotiation.entity';
 import { SupplierQuotationNegotiationDeliveryFee } from './database/entities/supplier-quotation-negotiation-delivery-fee.entity';
+import { SupplierQuotationNegotiationResponse } from './database/entities/supplier-quotation-negotiation-response.entity';
+import { SupplierQuotationNegotiationResponseDeliveryFee } from './database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { SupplierQuotationClarification } from './database/entities/supplier-quotation-clarification.entity';
 import { SupplierQuotationVersion } from './database/entities/supplier-quotation-version.entity';
 import { SupplierQuotationVersionLine } from './database/entities/supplier-quotation-version-line.entity';
@@ -266,6 +268,8 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               SupplierQuotationLineDeliveryFee,
               SupplierQuotationNegotiation,
               SupplierQuotationNegotiationDeliveryFee,
+              SupplierQuotationNegotiationResponse,
+              SupplierQuotationNegotiationResponseDeliveryFee,
               SupplierQuotationClarification,
               SupplierQuotationVersion,
               SupplierQuotationVersionLine,

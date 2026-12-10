@@ -24,6 +24,7 @@ import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../ap
 import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
+import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { SendOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
@@ -37,7 +38,9 @@ import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
 import type {
   QuotationComparison,
+  QuotationNegotiationHistoryEntry,
   SourcingAward,
+  SupplierQuotationDetail,
   SourcingEvaluationResult,
   SourcingEventDetail,
 } from '../../types/sourcing';
@@ -58,6 +61,7 @@ export function BuyerSourcingEventDetailPage() {
   const { listBuyerSuppliers } = useBuyerSuppliersApi();
   const { listBuyerSupplierDirectory } = useBuyerSupplierDirectoryApi();
   const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } = useSourcingInvitationsApi();
+  const { listSupplierQuotationsByEvent } = useSupplierQuotationsApi();
 
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -76,6 +80,8 @@ export function BuyerSourcingEventDetailPage() {
   const [openBusy, setOpenBusy] = useState(false);
   const [sendBusy, setSendBusy] = useState(false);
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
+  const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
+  const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
   /** Linked PR details + lookup tables used to enrich the Overview tab
    * (source PR, budget account, item name per line). */
   const [prDetails, setPrDetails] = useState<Record<string, PurchaseRequisitionDetail>>({});
@@ -101,6 +107,9 @@ export function BuyerSourcingEventDetailPage() {
       const pos = await listPurchaseOrdersForSourcingEvent(id,
       ).catch(() => []);
       setEventPos(pos);
+      const sq = await listSupplierQuotationsByEvent(id).catch(() => null);
+      setSupplierQuotes(sq?.quotations ?? []);
+      setSupplierQuotesOpenedAt(sq?.quotationsOpenedAt ?? null);
 
       // Enrichment fetches (best-effort): distinct linked PRs, budget
       // account directory and item catalog for line-level display.
@@ -443,7 +452,7 @@ export function BuyerSourcingEventDetailPage() {
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} tabs={6} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
+      <LoadingSkeleton variant="detail" back={false} tabs={7} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
     );
   }
 
@@ -723,6 +732,234 @@ export function BuyerSourcingEventDetailPage() {
     </Card>
   );
 
+  const renderHistoryPriceChange = (
+    before: string | null | undefined,
+    after: string | null | undefined,
+    cur: string,
+  ) => {
+    if (!before || !after || Number(before) === 0) return '—';
+    const b = Number(before);
+    const a = Number(after);
+    const pct = ((a - b) / b) * 100;
+    if (pct === 0) {
+      return <Tag>{t('sourcingDetail.supplierQuotes.priceUnchanged')}</Tag>;
+    }
+    const pctText = new Intl.NumberFormat(
+      locale === 'vi' ? 'vi-VN' : 'en-US',
+      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+    ).format(Math.abs(pct));
+    return (
+      <span>
+        <Tag color={pct < 0 ? 'success' : 'warning'}>
+          {pct < 0
+            ? `↓ ${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
+            : `↑ ${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
+        </Tag>
+        <span style={{ display: 'block' }}>
+          <Typography.Text type="secondary">
+            {formatMoney(Math.abs(a - b), cur, locale)}
+          </Typography.Text>
+        </span>
+      </span>
+    );
+  };
+
+  type NegotiationHistoryRow = {
+    key: string;
+    quote: SupplierQuotationDetail;
+    h: QuotationNegotiationHistoryEntry;
+  };
+
+  const historyBeforeOf = (row: NegotiationHistoryRow) =>
+    row.h.currentUnitPrice ??
+    row.quote.lines.find(
+      (l) => l.sourcingEventLineId === row.h.sourcingEventLineId,
+    )?.unitPrice ??
+    null;
+
+  const historyAgreedOf = (row: NegotiationHistoryRow) => {
+    const resp = row.h.supplierResponse;
+    if (!resp) return null;
+    return resp.acceptedTarget
+      ? row.h.targetUnitPrice
+      : (resp.counterUnitPrice ?? historyBeforeOf(row));
+  };
+
+  const negotiationHistoryColumns: TableColumnsType<NegotiationHistoryRow> = [
+    {
+      title: t('sourcingDetail.negotiationHistory.col.time'),
+      key: 'time',
+      width: 170,
+      render: (_, row) => formatDate(row.h.createdAt, locale, true),
+    },
+    {
+      title: t('sourcingDetail.col.quote'),
+      key: 'quote',
+      width: 130,
+      render: (_, row) => (
+        <Typography.Text strong>{row.quote.documentNumber}</Typography.Text>
+      ),
+    },
+    {
+      title: t('sourcingDetail.col.supplier'),
+      key: 'supplier',
+      width: 220,
+      render: (_, row) => getSupplierLabel(row.quote.supplierTenantId),
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.negotiateItem'),
+      key: 'item',
+      width: 220,
+      render: (_, row) =>
+        (row.quote.lines ?? []).find(
+          (l) => l.sourcingEventLineId === row.h.sourcingEventLineId,
+        )?.description ??
+        row.h.sourcingEventLineId.slice(0, 8),
+    },
+    {
+      title: t('supplier.quote.priceBefore'),
+      key: 'priceBefore',
+      width: 150,
+      align: 'right',
+      render: (_, row) => {
+        const before = historyBeforeOf(row);
+        return before != null
+          ? formatMoney(before, row.quote.currency, locale)
+          : '—';
+      },
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
+      key: 'targetUnitPrice',
+      width: 150,
+      align: 'right',
+      render: (_, row) =>
+        row.h.targetUnitPrice != null
+          ? formatMoney(row.h.targetUnitPrice, row.quote.currency, locale)
+          : '—',
+    },
+    {
+      title: t('sourcingDetail.negotiationHistory.col.targetChange'),
+      key: 'targetChange',
+      width: 150,
+      align: 'right',
+      render: (_, row) =>
+        renderHistoryPriceChange(
+          historyBeforeOf(row),
+          row.h.targetUnitPrice,
+          row.quote.currency,
+        ),
+    },
+    {
+      title: t('sourcingDetail.negotiationResponded'),
+      key: 'response',
+      width: 220,
+      render: (_, row) => {
+        const resp = row.h.supplierResponse;
+        if (!resp) {
+          return <Tag>{t('sourcingDetail.negotiationPending')}</Tag>;
+        }
+        return (
+          <span>
+            {resp.acceptedTarget ? (
+              <Tag color="success">
+                {t('sourcingDetail.negotiationAcceptedTarget')}
+              </Tag>
+            ) : (
+              <span>
+                {t('sourcingDetail.negotiationCountered')}
+                {resp.counterUnitPrice != null
+                  ? `: ${formatMoney(resp.counterUnitPrice, row.quote.currency, locale)}`
+                  : ''}
+              </span>
+            )}
+            <span style={{ display: 'block' }}>
+              <Typography.Text type="secondary">
+                {formatDate(resp.createdAt, locale, true)}
+              </Typography.Text>
+            </span>
+          </span>
+        );
+      },
+    },
+    {
+      title: t('supplier.quote.priceAfter'),
+      key: 'priceAfter',
+      width: 150,
+      align: 'right',
+      render: (_, row) => {
+        const agreed = historyAgreedOf(row);
+        return agreed != null
+          ? formatMoney(agreed, row.quote.currency, locale)
+          : '—';
+      },
+    },
+    {
+      title: t('sourcingDetail.negotiationHistory.col.afterChange'),
+      key: 'afterChange',
+      width: 160,
+      align: 'right',
+      render: (_, row) =>
+        row.h.supplierResponse
+          ? renderHistoryPriceChange(
+              historyBeforeOf(row),
+              historyAgreedOf(row),
+              row.quote.currency,
+            )
+          : '—',
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.noteLabel'),
+      key: 'note',
+      width: 220,
+      render: (_, row) => (
+        <span>
+          {row.h.note ? <span style={{ display: 'block' }}>{row.h.note}</span> : null}
+          {row.h.supplierResponse?.note ? (
+            <span style={{ display: 'block' }}>
+              <Typography.Text type="secondary">
+                {row.h.supplierResponse.note}
+              </Typography.Text>
+            </span>
+          ) : null}
+          {!row.h.note && !row.h.supplierResponse?.note ? '—' : null}
+        </span>
+      ),
+    },
+  ];
+
+  const negotiationHistoryRows: NegotiationHistoryRow[] = supplierQuotes
+    .flatMap((q) =>
+      (q.negotiationHistory ?? []).map((h) => ({ key: h.id, quote: q, h })),
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.h.createdAt).getTime() - new Date(b.h.createdAt).getTime(),
+    );
+
+  const negotiationHistoryPanel = (
+    <Card variant="borderless">
+      {!supplierQuotesOpenedAt ? (
+        <Typography.Text type="secondary">
+          {t('sourcingDetail.quotesNotOpened')}
+        </Typography.Text>
+      ) : negotiationHistoryRows.length === 0 ? (
+        <Typography.Text type="secondary">
+          {t('sourcingDetail.negotiationHistoryEmpty')}
+        </Typography.Text>
+      ) : (
+        <Table<NegotiationHistoryRow>
+          rowKey="key"
+          size="small"
+          pagination={false}
+          columns={negotiationHistoryColumns}
+          dataSource={negotiationHistoryRows}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
+    </Card>
+  );
+
   const tabItems: TabsProps['items'] = [
     { key: SourcingEventTab.Overview, label: t('dash.tab.overview'), children: overviewPanel },
     {
@@ -748,6 +985,11 @@ export function BuyerSourcingEventDetailPage() {
           onChanged={() => void load()}
         />
       ),
+    },
+    {
+      key: SourcingEventTab.NegotiationHistory,
+      label: t('sourcingDetail.tab.negotiationHistory'),
+      children: negotiationHistoryPanel,
     },
     { key: SourcingEventTab.Quotes, label: t('sourcingDetail.tab.quotes'), children: quotesPanel },
     { key: SourcingEventTab.Evaluation, label: t('sourcingDetail.tab.evaluation'), children: evaluationPanel },

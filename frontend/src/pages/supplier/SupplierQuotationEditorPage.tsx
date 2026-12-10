@@ -11,11 +11,14 @@ import {
   App as AntApp,
   Button,
   Card,
+  Checkbox,
   DatePicker,
   Form,
   Input,
   InputNumber,
   Space,
+  Tag,
+  Tabs,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -29,8 +32,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation } from '../../types/sourcing';
-import { formatMoney } from '../../utils/format';
+import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
+import { formatDate, formatMoney } from '../../utils/format';
 
 function formatIntQty(value?: string | null): string {
   if (value == null) return '\u2014';
@@ -48,6 +51,32 @@ function moneyInputFormatter(
   return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
     maximumFractionDigits: 2,
   }).format(n);
+}
+
+function renderVariance(
+  before: string | null | undefined,
+  after: string | null | undefined,
+  currency: string,
+  locale: 'vi' | 'en',
+) {
+  if (before == null || after == null) return '—';
+  const diff = Number(after) - Number(before);
+  if (!Number.isFinite(diff)) return '—';
+  if (diff === 0) {
+    return (
+      <Typography.Text type="secondary">
+        {formatMoney(0, currency, locale)}
+      </Typography.Text>
+    );
+  }
+  return (
+    <Typography.Text
+      strong
+      style={{ color: diff < 0 ? '#389e0d' : '#cf1322', whiteSpace: 'nowrap' }}
+    >
+      {formatMoney(diff, currency, locale)}
+    </Typography.Text>
+  );
 }
 
 function moneyInputParser(
@@ -78,11 +107,11 @@ type LineInput = {
 };
 
 export function SupplierQuotationEditorPage() {
-  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation } = useSupplierQuotationsApi();
+  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation, respondNegotiationQuotation } = useSupplierQuotationsApi();
   const { getInvitationQuoteForm } = useSourcingInvitationsApi();
 
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const invitationId = searchParams.get('invitationId');
   const isCreate = id === 'new';
   const { session } = useAuth();
@@ -99,6 +128,12 @@ export function SupplierQuotationEditorPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
+  const [respSelected, setRespSelected] = useState<string[]>([]);
+  const [respAccepted, setRespAccepted] = useState<Record<string, boolean>>({});
+  const [respCounterUnit, setRespCounterUnit] = useState<Record<string, string>>({});
+  const [respCounterFees, setRespCounterFees] = useState<Record<string, Record<string, string>>>({});
+  const [respNote, setRespNote] = useState('');
+  const [respBusy, setRespBusy] = useState(false);
 
   const editable = quote?.status === 'draft' || isCreate;
 
@@ -194,9 +229,9 @@ export function SupplierQuotationEditorPage() {
           lineTotal: l.unitPrice,
           deliveryFees: l.deliveryLocations?.length
             ? l.deliveryLocations.map((loc, i) => ({
-                deliveryLocationId: loc.id,
-                feeAmount: l.deliveryFeeAmounts?.[i] || '0',
-              }))
+              deliveryLocationId: loc.id,
+              feeAmount: l.deliveryFeeAmounts?.[i] || '0',
+            }))
             : undefined,
         })),
       };
@@ -251,19 +286,146 @@ export function SupplierQuotationEditorPage() {
     }
   }
 
+  function toggleRespLine(lineId: string, checked: boolean) {
+    setRespSelected((prev) =>
+      checked
+        ? prev.includes(lineId)
+          ? prev
+          : [...prev, lineId]
+        : prev.filter((id) => id !== lineId),
+    );
+    if (checked) {
+      setRespAccepted((prev) =>
+        prev[lineId] == null ? { ...prev, [lineId]: true } : prev,
+      );
+    }
+  }
+
+  async function submitNegotiationResponse() {
+    if (!quote?.id) return;
+    const negotiatedLines = lines.filter((l) => l.latestNegotiation);
+    const respLines = negotiatedLines
+      .filter((l) => respSelected.includes(l.sourcingEventLineId))
+      .map((l) => {
+        const accepted = respAccepted[l.sourcingEventLineId] ?? true;
+        const neg = l.latestNegotiation!;
+        return {
+          sourcingEventLineId: l.sourcingEventLineId,
+          acceptedTarget: accepted,
+          counterUnitPrice:
+            !accepted && Number(respCounterUnit[l.sourcingEventLineId]) > 0
+              ? respCounterUnit[l.sourcingEventLineId]
+              : undefined,
+          deliveryFeeTargets: !accepted
+            ? neg.deliveryFeeTargets
+              .map((f) => ({
+                deliveryLocationId: f.deliveryLocationId,
+                counterFeeAmount:
+                  respCounterFees[l.sourcingEventLineId]?.[
+                  f.deliveryLocationId
+                  ] || undefined,
+              }))
+              .filter(
+                (f) =>
+                  f.counterFeeAmount && Number(f.counterFeeAmount) > 0,
+              )
+            : neg.deliveryFeeTargets.map((f) => ({
+              deliveryLocationId: f.deliveryLocationId,
+            })),
+        };
+      })
+      .filter(
+        (l) =>
+          l.acceptedTarget ||
+          l.counterUnitPrice ||
+          l.deliveryFeeTargets.length > 0,
+      );
+    if (!respLines.length) {
+      message.error(t('supplier.quote.respondEmpty'));
+      return;
+    }
+    // Prices to apply into the editor once the quote is revised to draft.
+    const appliedByLine = new Map<
+      string,
+      { unitPrice: string; fees: Record<string, string> }
+    >();
+    for (const l of negotiatedLines) {
+      const resp = respLines.find(
+        (r) => r.sourcingEventLineId === l.sourcingEventLineId,
+      );
+      if (!resp) continue;
+      const neg = l.latestNegotiation!;
+      const fees: Record<string, string> = {};
+      for (const loc of l.deliveryLocations ?? []) {
+        if (resp.acceptedTarget) {
+          const targetFee = neg.deliveryFeeTargets.find(
+            (f) => f.deliveryLocationId === loc.id,
+          );
+          if (targetFee) fees[loc.id] = targetFee.targetFeeAmount;
+        } else {
+          const counter = (
+            resp.deliveryFeeTargets?.find(
+              (f) => f.deliveryLocationId === loc.id,
+            ) as { counterFeeAmount?: string } | undefined
+          )?.counterFeeAmount;
+          if (counter) fees[loc.id] = counter;
+        }
+      }
+      appliedByLine.set(l.sourcingEventLineId, {
+        unitPrice: resp.acceptedTarget
+          ? (neg.targetUnitPrice ?? l.unitPrice)
+          : (resp.counterUnitPrice ?? l.unitPrice),
+        fees,
+      });
+    }
+    setRespBusy(true);
+    setError(null);
+    try {
+      await respondNegotiationQuotation({
+        quotationId: quote.id,
+        lines: respLines,
+        note: respNote.trim() || undefined,
+      });
+      message.success(t('supplier.quote.respondSent'));
+      if (quote.status === 'submitted') {
+        await reviseSupplierQuotation(quote.id);
+      }
+      await load();
+      setLines((prev) =>
+        prev.map((l) => {
+          const ap = appliedByLine.get(l.sourcingEventLineId);
+          if (!ap) return l;
+          return {
+            ...l,
+            unitPrice: ap.unitPrice,
+            deliveryFeeAmounts: (l.deliveryLocations ?? []).map(
+              (loc, i) => ap.fees[loc.id] ?? l.deliveryFeeAmounts?.[i] ?? '',
+            ),
+          };
+        }),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Negotiation response failed',
+      );
+    } finally {
+      setRespBusy(false);
+    }
+  }
+
   const lineColumns: TableColumnsType<LineInput> = useMemo(
     () => [
       { title: '#', dataIndex: 'lineNumber', key: 'lineNumber', width: 56 },
       {
         title: 'Description',
         key: 'description',
-        width: 260,
+        width: 200,
         render: (_, line) => line.description || '—',
       },
       {
         title: t('pr.field.deliveryPoint'),
         key: 'deliveryPoint',
-        width: 300,
+        width: 230,
         render: (_, line) => {
           if (line.deliveryLocation) {
             return (
@@ -273,14 +435,6 @@ export function SupplierQuotationEditorPage() {
                     .filter(Boolean)
                     .join(' · ')}
                 </strong>
-                {line.deliveryLocation.address ? (
-                  <>
-                    <br />
-                    <Typography.Text type="secondary">
-                      {line.deliveryLocation.address}
-                    </Typography.Text>
-                  </>
-                ) : null}
               </span>
             );
           }
@@ -295,12 +449,6 @@ export function SupplierQuotationEditorPage() {
                     <strong>
                       {[loc.code, loc.name].filter(Boolean).join(' · ')}
                     </strong>
-                    {loc.address ? (
-                      <>
-                        <br />
-                        <Typography.Text type="secondary">{loc.address}</Typography.Text>
-                      </>
-                    ) : null}
                   </span>
                 ))}
               </span>
@@ -310,9 +458,42 @@ export function SupplierQuotationEditorPage() {
         },
       },
       {
+        title: t('master.field.address'),
+        key: 'deliveryAddress',
+        width: 200,
+        render: (_, line) => {
+          if (line.deliveryLocation) {
+            return line.deliveryLocation.address ? (
+              <Typography.Text type="secondary">
+                {line.deliveryLocation.address}
+              </Typography.Text>
+            ) : (
+              '—'
+            );
+          }
+          if (line.deliveryLocations?.length) {
+            return (
+              <span>
+                {line.deliveryLocations.map((loc, i) => (
+                  <span
+                    key={`${loc.id}-${i}`}
+                    style={{ display: 'block', marginBottom: 6 }}
+                  >
+                    <Typography.Text type="secondary">
+                      {loc.address || '—'}
+                    </Typography.Text>
+                  </span>
+                ))}
+              </span>
+            );
+          }
+          return '—';
+        },
+      },
+      {
         title: t('pr.field.deliveryQty'),
         key: 'deliveryQty',
-        width: 140,
+        width: 110,
         align: 'right',
         render: (_, line) => {
           if (!line.deliveryLocations?.length) return '\u2014';
@@ -333,7 +514,7 @@ export function SupplierQuotationEditorPage() {
       {
         title: t('pr.field.deliveryCharge'),
         key: 'deliveryCharge',
-        width: 190,
+        width: 170,
         render: (_, line) => {
           if (!line.deliveryLocations?.length) return '\u2014';
           return (
@@ -359,14 +540,14 @@ export function SupplierQuotationEditorPage() {
                         prev.map((r) =>
                           r.sourcingEventLineId === line.sourcingEventLineId
                             ? {
-                                ...r,
-                                deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
-                                  (_l, li) =>
-                                    li === i
-                                      ? (v?.toString() ?? '')
-                                      : (r.deliveryFeeAmounts?.[li] ?? ''),
-                                ),
-                              }
+                              ...r,
+                              deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
+                                (_l, li) =>
+                                  li === i
+                                    ? (v?.toString() ?? '')
+                                    : (r.deliveryFeeAmounts?.[li] ?? ''),
+                              ),
+                            }
                             : r,
                         ),
                       )
@@ -385,32 +566,590 @@ export function SupplierQuotationEditorPage() {
       {
         title: 'Unit price',
         key: 'unitPrice',
-        render: (_, line) => (
-          <InputNumber
-            min={0}
-            precision={2}
-            step={0.01}
-            formatter={(v) => moneyInputFormatter(v, locale)}
-            parser={(v) => moneyInputParser(v, locale)}
-            value={Number(line.unitPrice) || undefined}
-            onChange={(v) =>
-              setLines((prev) =>
-                prev.map((r) =>
-                  r.sourcingEventLineId === line.sourcingEventLineId
-                    ? { ...r, unitPrice: v?.toString() ?? '' }
-                    : r,
-                ),
-              )
-            }
-            disabled={!editable}
-            aria-label={`Unit price line ${line.lineNumber}`}
-            style={{ width: '100%' }}
-          />
+        width: 120,
+        render: (_, line) => {
+          const lockedAgreed = Boolean(
+            line.latestNegotiation?.supplierResponse?.acceptedTarget &&
+              line.latestNegotiation.targetUnitPrice != null,
+          );
+          return (
+            <span>
+              <InputNumber
+                min={0}
+                precision={2}
+                step={0.01}
+                formatter={(v) => moneyInputFormatter(v, locale)}
+                parser={(v) => moneyInputParser(v, locale)}
+                value={Number(line.unitPrice) || undefined}
+                onChange={(v) =>
+                  setLines((prev) =>
+                    prev.map((r) =>
+                      r.sourcingEventLineId === line.sourcingEventLineId
+                        ? { ...r, unitPrice: v?.toString() ?? '' }
+                        : r,
+                    ),
+                  )
+                }
+                disabled={!editable || lockedAgreed}
+                aria-label={`Unit price line ${line.lineNumber}`}
+                style={{ width: '100%' }}
+              />
+              {lockedAgreed ? (
+                <span style={{ display: 'block', marginTop: 2 }}>
+                  <Typography.Text type="secondary">
+                    {t('supplier.quote.priceAgreedLock')}
+                  </Typography.Text>
+                </span>
+              ) : null}
+            </span>
+          );
+        },
+      },
+      {
+        title: (
+          <div style={{ textAlign: 'center' }}>
+            {t('sourcingDetail.supplierQuotes.groupItemPrice')}
+          </div>
         ),
+        children: [
+          {
+            title: t('supplier.quote.priceBefore'),
+            key: 'priceBefore',
+            width: 165,
+            align: 'right',
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg) return '—';
+              return formatMoney(
+                neg.currentUnitPrice ?? line.unitPrice,
+                currency,
+                locale,
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.negotiationPrice'),
+            key: 'negotiationPrice',
+            width: 165,
+            align: 'right',
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg) return '—';
+              const resp = neg.supplierResponse;
+              const agreed = resp
+                ? resp.acceptedTarget
+                  ? neg.targetUnitPrice
+                  : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                : neg.targetUnitPrice;
+              return agreed != null
+                ? formatMoney(agreed, currency, locale)
+                : '—';
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.variance'),
+            key: 'priceVariance',
+            width: 165,
+            align: 'right',
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg) return '—';
+              const resp = neg.supplierResponse;
+              const agreed = resp
+                ? resp.acceptedTarget
+                  ? neg.targetUnitPrice
+                  : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                : neg.targetUnitPrice;
+              return renderVariance(
+                neg.currentUnitPrice ?? line.unitPrice,
+                agreed,
+                currency,
+                locale,
+              );
+            },
+          },
+        ],
+      },
+      {
+        title: (
+          <div style={{ textAlign: 'center' }}>
+            {t('sourcingDetail.supplierQuotes.groupShippingCost')}
+          </div>
+        ),
+        children: [
+          {
+            title: t('sourcingDetail.supplierQuotes.feeBefore'),
+            key: 'feeBefore',
+            width: 165,
+            align: 'right',
+            onHeaderCell: () => ({
+              style: { borderLeft: '2px solid #d9d9d9' },
+            }),
+            onCell: () => ({
+              style: { borderLeft: '2px solid #d9d9d9' },
+            }),
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg?.deliveryFeeTargets.length) return '—';
+              return (
+                <span>
+                  {neg.deliveryFeeTargets.map((fee) => (
+                    <span
+                      key={fee.deliveryLocationId}
+                      style={{ display: 'block', marginBottom: 4 }}
+                    >
+                      {fee.currentFeeAmount != null
+                        ? formatMoney(fee.currentFeeAmount, currency, locale)
+                        : '—'}
+                    </span>
+                  ))}
+                </span>
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
+            key: 'negotiatedDeliveryFees',
+            width: 175,
+            align: 'right',
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg?.deliveryFeeTargets.length) return '—';
+              return (
+                <span>
+                  {neg.deliveryFeeTargets.map((fee) => (
+                    <span
+                      key={fee.deliveryLocationId}
+                      style={{ display: 'block', marginBottom: 4 }}
+                    >
+                      <Typography.Text strong>
+                        {formatMoney(
+                          neg.supplierResponse?.deliveryFeeTargets.find(
+                            (r) =>
+                              r.deliveryLocationId === fee.deliveryLocationId,
+                          )?.counterFeeAmount ?? fee.targetFeeAmount,
+                          currency,
+                          locale,
+                        )}
+                      </Typography.Text>
+                    </span>
+                  ))}
+                </span>
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.variance'),
+            key: 'feeVariance',
+            width: 175,
+            align: 'right',
+            render: (_, line) => {
+              const neg = line.latestNegotiation;
+              if (!neg?.deliveryFeeTargets.length) return '—';
+              return (
+                <span>
+                  {neg.deliveryFeeTargets.map((fee) => {
+                    const agreedFee =
+                      neg.supplierResponse?.deliveryFeeTargets.find(
+                        (r) => r.deliveryLocationId === fee.deliveryLocationId,
+                      )?.counterFeeAmount ?? fee.targetFeeAmount;
+                    return (
+                      <span
+                        key={fee.deliveryLocationId}
+                        style={{ display: 'block', marginBottom: 4 }}
+                      >
+                        {renderVariance(
+                          fee.currentFeeAmount,
+                          agreedFee,
+                          currency,
+                          locale,
+                        )}
+                      </span>
+                    );
+                  })}
+                </span>
+              );
+            },
+          },
+        ],
       },
     ],
-    [editable, locale, t],
+    [editable, currency, locale, t],
   );
+
+  function agreedUnitPrice(line: LineInput): string {
+    const neg = line.latestNegotiation;
+    if (!neg) return line.unitPrice;
+    if (!respSelected.includes(line.sourcingEventLineId)) {
+      return neg.currentUnitPrice ?? line.unitPrice;
+    }
+    const accepted = respAccepted[line.sourcingEventLineId] ?? true;
+    if (accepted) return neg.targetUnitPrice ?? line.unitPrice;
+    const counter = respCounterUnit[line.sourcingEventLineId];
+    return counter && Number(counter) > 0 ? counter : line.unitPrice;
+  }
+
+  function renderPriceChange(before: string, after: string) {
+    const cur = Number(before);
+    const aft = Number(after);
+    if (!before || !after || cur === 0) return '—';
+    const pct = ((aft - cur) / cur) * 100;
+    if (pct === 0) {
+      return <Tag>{t('sourcingDetail.supplierQuotes.priceUnchanged')}</Tag>;
+    }
+    const pctText = new Intl.NumberFormat(
+      locale === 'vi' ? 'vi-VN' : 'en-US',
+      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+    ).format(Math.abs(pct));
+    return (
+      <span>
+        <Tag color={pct < 0 ? 'success' : 'warning'}>
+          {pct < 0
+            ? `↓ ${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
+            : `↑ ${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
+        </Tag>
+        <span style={{ display: 'block' }}>
+          <Typography.Text type="secondary">
+            {formatMoney(Math.abs(aft - cur), currency, locale)}
+          </Typography.Text>
+        </span>
+      </span>
+    );
+  }
+
+  const negotiationColumns: TableColumnsType<LineInput> = [
+    {
+      title: '',
+      key: 'respSelect',
+      width: 56,
+      align: 'center',
+      render: (_, line) => (
+        <Checkbox
+          checked={respSelected.includes(line.sourcingEventLineId)}
+          onChange={(e) =>
+            toggleRespLine(line.sourcingEventLineId, e.target.checked)
+          }
+          aria-label={line.description || ''}
+        />
+      ),
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.negotiateItem'),
+      key: 'negItem',
+      width: 220,
+      render: (_, line) => (
+        <strong>{`#${line.lineNumber} ${line.description || '—'}`}</strong>
+      ),
+    },
+    {
+      title: t('supplier.quote.priceBefore'),
+      key: 'priceBefore',
+      width: 150,
+      align: 'right',
+      render: (_, line) =>
+        formatMoney(
+          line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+          currency,
+          locale,
+        ),
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
+      key: 'targetUnitPrice',
+      width: 150,
+      align: 'right',
+      render: (_, line) =>
+        line.latestNegotiation?.targetUnitPrice != null
+          ? formatMoney(line.latestNegotiation.targetUnitPrice, currency, locale)
+          : '—',
+    },
+    {
+      title: t('supplier.quote.negotiateAcceptTarget'),
+      key: 'respAccept',
+      width: 140,
+      align: 'center',
+      render: (_, line) => (
+        <Checkbox
+          checked={respAccepted[line.sourcingEventLineId] ?? true}
+          disabled={!respSelected.includes(line.sourcingEventLineId)}
+          onChange={(e) =>
+            setRespAccepted((prev) => ({
+              ...prev,
+              [line.sourcingEventLineId]: e.target.checked,
+            }))
+          }
+        />
+      ),
+    },
+    {
+      title: t('supplier.quote.counterUnitPrice'),
+      key: 'counterUnitPrice',
+      width: 170,
+      align: 'right',
+      render: (_, line) => (
+        <InputNumber
+          min={0}
+          precision={2}
+          step={0.01}
+          formatter={(v) => moneyInputFormatter(v, locale)}
+          parser={(v) => moneyInputParser(v, locale)}
+          value={
+            respCounterUnit[line.sourcingEventLineId]
+              ? Number(respCounterUnit[line.sourcingEventLineId]) || undefined
+              : undefined
+          }
+          onChange={(v) =>
+            setRespCounterUnit((prev) => ({
+              ...prev,
+              [line.sourcingEventLineId]: v?.toString() ?? '',
+            }))
+          }
+          disabled={
+            !respSelected.includes(line.sourcingEventLineId) ||
+            (respAccepted[line.sourcingEventLineId] ?? true)
+          }
+          placeholder="0"
+          style={{ width: '100%' }}
+          aria-label={`${t('supplier.quote.counterUnitPrice')} #${line.lineNumber}`}
+        />
+      ),
+    },
+    {
+      title: t('supplier.quote.priceAfter'),
+      key: 'priceAfter',
+      width: 150,
+      align: 'right',
+      render: (_, line) => (
+        <Typography.Text strong>
+          {formatMoney(agreedUnitPrice(line), currency, locale)}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: t('sourcingDetail.supplierQuotes.priceChange'),
+      key: 'respPriceChange',
+      width: 160,
+      align: 'right',
+      render: (_, line) =>
+        respSelected.includes(line.sourcingEventLineId)
+          ? renderPriceChange(
+            line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+            agreedUnitPrice(line),
+          )
+          : '—',
+    },
+    {
+      title: t('supplier.quote.counterDeliveryFee'),
+      key: 'counterFees',
+      width: 200,
+      align: 'right',
+      render: (_, line) => {
+        const neg = line.latestNegotiation;
+        if (!neg?.deliveryFeeTargets.length) return '—';
+        const lineId = line.sourcingEventLineId;
+        const selected = respSelected.includes(lineId);
+        const accepted = respAccepted[lineId] ?? true;
+        return (
+          <span>
+            {neg.deliveryFeeTargets.map((fee) => {
+              const counterVal =
+                respCounterFees[lineId]?.[fee.deliveryLocationId];
+              const agreedFee =
+                selected && accepted
+                  ? fee.targetFeeAmount
+                  : counterVal && Number(counterVal) > 0
+                    ? counterVal
+                    : null;
+              return (
+                <span
+                  key={fee.deliveryLocationId}
+                  style={{ display: 'block', marginBottom: 6 }}
+                >
+                  {selected && accepted ? (
+                    <Typography.Text strong>
+                      {formatMoney(fee.targetFeeAmount, currency, locale)}
+                    </Typography.Text>
+                  ) : (
+                    <InputNumber
+                      min={0}
+                      precision={2}
+                      step={0.01}
+                      formatter={(v) => moneyInputFormatter(v, locale)}
+                      parser={(v) => moneyInputParser(v, locale)}
+                      value={
+                        counterVal ? Number(counterVal) || undefined : undefined
+                      }
+                      onChange={(v) =>
+                        setRespCounterFees((prev) => ({
+                          ...prev,
+                          [lineId]: {
+                            ...(prev[lineId] ?? {}),
+                            [fee.deliveryLocationId]: v?.toString() ?? '',
+                          },
+                        }))
+                      }
+                      disabled={!selected || accepted}
+                      placeholder="0"
+                      style={{ width: 140 }}
+                      aria-label={t('supplier.quote.counterDeliveryFee')}
+                    />
+                  )}
+                  {selected && agreedFee && fee.currentFeeAmount
+                    ? renderPriceChange(fee.currentFeeAmount, agreedFee)
+                    : null}
+                </span>
+              );
+            })}
+          </span>
+        );
+      },
+    },
+  ];
+
+  const historyBeforeOf = (h: QuotationNegotiationHistoryEntry) =>
+    h.currentUnitPrice ??
+    quote?.lines.find((l) => l.sourcingEventLineId === h.sourcingEventLineId)
+      ?.unitPrice ??
+    null;
+
+  const historyAgreedOf = (h: QuotationNegotiationHistoryEntry) => {
+    const resp = h.supplierResponse;
+    if (!resp) return null;
+    return resp.acceptedTarget
+      ? h.targetUnitPrice
+      : (resp.counterUnitPrice ?? historyBeforeOf(h));
+  };
+
+  const negotiationHistoryColumns: TableColumnsType<QuotationNegotiationHistoryEntry> =
+    [
+      {
+        title: t('sourcingDetail.negotiationHistory.col.time'),
+        key: 'time',
+        width: 170,
+        render: (_, h) => formatDate(h.createdAt, locale, true),
+      },
+      {
+        title: t('sourcingDetail.supplierQuotes.negotiateItem'),
+        key: 'item',
+        width: 220,
+        render: (_, h) =>
+          lines.find((l) => l.sourcingEventLineId === h.sourcingEventLineId)
+            ?.description ??
+          quote?.lines.find(
+            (l) => l.sourcingEventLineId === h.sourcingEventLineId,
+          )?.description ??
+          h.sourcingEventLineId.slice(0, 8),
+      },
+      {
+        title: t('supplier.quote.priceBefore'),
+        key: 'priceBefore',
+        width: 150,
+        align: 'right',
+        render: (_, h) => {
+          const before = historyBeforeOf(h);
+          return before != null
+            ? formatMoney(before, currency, locale)
+            : '—';
+        },
+      },
+      {
+        title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
+        key: 'targetUnitPrice',
+        width: 150,
+        align: 'right',
+        render: (_, h) =>
+          h.targetUnitPrice != null
+            ? formatMoney(h.targetUnitPrice, currency, locale)
+            : '—',
+      },
+      {
+        title: t('sourcingDetail.negotiationHistory.col.targetChange'),
+        key: 'targetChange',
+        width: 150,
+        align: 'right',
+        render: (_, h) => {
+          const before = historyBeforeOf(h);
+          return before && h.targetUnitPrice
+            ? renderPriceChange(before, h.targetUnitPrice)
+            : '—';
+        },
+      },
+      {
+        title: t('sourcingDetail.negotiationResponded'),
+        key: 'response',
+        width: 220,
+        render: (_, h) => {
+          const resp = h.supplierResponse;
+          if (!resp) {
+            return <Tag>{t('sourcingDetail.negotiationPending')}</Tag>;
+          }
+          return (
+            <span>
+              {resp.acceptedTarget ? (
+                <Tag color="success">
+                  {t('sourcingDetail.negotiationAcceptedTarget')}
+                </Tag>
+              ) : (
+                <span>
+                  {t('sourcingDetail.negotiationCountered')}
+                  {resp.counterUnitPrice != null
+                    ? `: ${formatMoney(resp.counterUnitPrice, currency, locale)}`
+                    : ''}
+                </span>
+              )}
+              <span style={{ display: 'block' }}>
+                <Typography.Text type="secondary">
+                  {formatDate(resp.createdAt, locale, true)}
+                </Typography.Text>
+              </span>
+            </span>
+          );
+        },
+      },
+      {
+        title: t('supplier.quote.priceAfter'),
+        key: 'priceAfter',
+        width: 150,
+        align: 'right',
+        render: (_, h) => {
+          const agreed = historyAgreedOf(h);
+          return agreed != null
+            ? formatMoney(agreed, currency, locale)
+            : '—';
+        },
+      },
+      {
+        title: t('sourcingDetail.negotiationHistory.col.afterChange'),
+        key: 'afterChange',
+        width: 160,
+        align: 'right',
+        render: (_, h) => {
+          const before = historyBeforeOf(h);
+          const agreed = historyAgreedOf(h);
+          return h.supplierResponse && before && agreed
+            ? renderPriceChange(before, agreed)
+            : '—';
+        },
+      },
+      {
+        title: t('sourcingDetail.supplierQuotes.noteLabel'),
+        key: 'note',
+        width: 220,
+        render: (_, h) => (
+          <span>
+            {h.note ? <span style={{ display: 'block' }}>{h.note}</span> : null}
+            {h.supplierResponse?.note ? (
+              <span style={{ display: 'block' }}>
+                <Typography.Text type="secondary">
+                  {h.supplierResponse.note}
+                </Typography.Text>
+              </span>
+            ) : null}
+            {!h.note && !h.supplierResponse?.note ? '—' : null}
+          </span>
+        ),
+      },
+    ];
 
   if (loading) {
     return (
@@ -451,7 +1190,21 @@ export function SupplierQuotationEditorPage() {
                 Submit quotation
               </Button>
             ) : null}
-            {quote?.status === 'submitted' ? (
+            {quote?.negotiationStatus === 'negotiating' ? (
+              <Button
+                type="primary"
+                onClick={() =>
+                  document
+                    .getElementById('supplier-negotiation-panel')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+              >
+                {t('supplier.quote.performNegotiation')}
+              </Button>
+            ) : null}
+            {quote?.status === 'submitted' &&
+            quote.negotiationStatus !== 'negotiating' &&
+            quote.buyerDecision !== 'accepted' ? (
               <Button
                 loading={busy === 'revise'}
                 disabled={busy !== null}
@@ -476,9 +1229,13 @@ export function SupplierQuotationEditorPage() {
         <Space style={{ marginBottom: 16 }}>
           <StatusTag
             status={
-              quote.negotiationStatus === 'negotiating'
-                ? 'negotiating'
-                : quote.status
+              quote.buyerDecision === 'accepted'
+                ? 'negotiated'
+                : quote.negotiationStatus === 'negotiating'
+                  ? 'negotiating'
+                  : quote.negotiationStatus === 'negotiated'
+                    ? 'negotiated'
+                    : quote.status
             }
           />
           <Typography.Text>
@@ -508,7 +1265,8 @@ export function SupplierQuotationEditorPage() {
         />
       ) : null}
 
-      {lines.some((l) => l.latestNegotiation) ? (
+      {quote?.negotiationStatus === 'negotiating' &&
+      lines.some((l) => l.latestNegotiation) ? (
         <Alert
           type="warning"
           showIcon
@@ -554,6 +1312,66 @@ export function SupplierQuotationEditorPage() {
         />
       ) : null}
 
+      <Tabs
+        activeKey={searchParams.get('tab') === 'history' ? 'history' : 'quote'}
+        onChange={(key) => {
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            if (key === 'history') {
+              next.set('tab', 'history');
+            } else {
+              next.delete('tab');
+            }
+            return next;
+          });
+        }}
+        items={[
+          {
+            key: 'quote',
+            label: t('supplier.quote.tabDetail'),
+            children: (
+              <>
+      {quote?.negotiationStatus === 'negotiating' ? (
+        <Card
+          id="supplier-negotiation-panel"
+          title={t('supplier.quote.negotiationPanel')}
+          variant="borderless"
+          style={{ marginBottom: 16 }}
+        >
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <EnterpriseTable
+              rowKey="sourcingEventLineId"
+              pagination={false}
+              columns={negotiationColumns}
+              dataSource={lines.filter((l) => l.latestNegotiation)}
+            />
+            <div>
+              <Typography.Text strong>
+                {t('sourcingDetail.supplierQuotes.noteLabel')}
+              </Typography.Text>
+              <Input.TextArea
+                value={respNote}
+                onChange={(e) => setRespNote(e.target.value)}
+                placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+                rows={2}
+                maxLength={1000}
+                style={{ marginTop: 8 }}
+              />
+            </div>
+            <div>
+              <Button
+                type="primary"
+                loading={respBusy}
+                disabled={respBusy}
+                onClick={() => void submitNegotiationResponse()}
+              >
+                {t('supplier.quote.negotiateRespond')}
+              </Button>
+            </div>
+          </Space>
+        </Card>
+      ) : null}
+
       <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void saveDraft()}>
           <FormFieldsGrid>
@@ -587,6 +1405,7 @@ export function SupplierQuotationEditorPage() {
           </FormFieldsGrid>
 
           <EnterpriseTable
+            bordered
             rowKey="sourcingEventLineId"
             pagination={false}
             columns={lineColumns}
@@ -614,6 +1433,32 @@ export function SupplierQuotationEditorPage() {
           ) : null}
         </Form>
       </Card>
+              </>
+            ),
+          },
+          {
+            key: 'history',
+            label: t('sourcingDetail.negotiationHistory'),
+            children: (
+              <>
+      {quote?.negotiationHistory?.length ? (
+        <EnterpriseTable
+          rowKey="id"
+          pagination={false}
+          columns={negotiationHistoryColumns}
+          dataSource={quote.negotiationHistory}
+        />
+      ) : (
+        <Typography.Text type="secondary">
+          {t('sourcingDetail.negotiationHistoryEmpty')}
+        </Typography.Text>
+      )}
+
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

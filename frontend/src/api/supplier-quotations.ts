@@ -125,6 +125,35 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           : []),
       ],
     }),
+    respondNegotiationQuotation: build.mutation<
+      SupplierQuotationDetail,
+      {
+        quotationId: string;
+        lines: {
+          sourcingEventLineId: string;
+          acceptedTarget: boolean;
+          counterUnitPrice?: string;
+          deliveryFeeTargets?: {
+            deliveryLocationId: string;
+            counterFeeAmount?: string;
+          }[];
+        }[];
+        note?: string;
+      }
+    >({
+      query: ({ quotationId, lines, note }) => ({
+        url: `/supplier-quotations/${quotationId}/negotiation-response`,
+        method: 'POST',
+        body: {
+          lines,
+          note: note?.trim() ? note.trim() : undefined,
+        },
+      }),
+      invalidatesTags: (_result, _error, { quotationId }) => [
+        { type: 'SupplierQuotation', id: quotationId },
+        { type: 'SupplierQuotation', id: 'MINE' },
+      ],
+    }),
     reviseSupplierQuotation: build.mutation<unknown, string>({
       query: (quotationId) => ({
         url: `/supplier-quotations/${quotationId}/revise`,
@@ -203,6 +232,26 @@ export function useSupplierQuotationsApi() {
         settle(
           dispatch(
             supplierQuotationsApi.endpoints.negotiateSupplierQuotation.initiate(
+              args,
+            ),
+          ),
+        ),
+      respondNegotiationQuotation: (args: {
+        quotationId: string;
+        lines: {
+          sourcingEventLineId: string;
+          acceptedTarget: boolean;
+          counterUnitPrice?: string;
+          deliveryFeeTargets?: {
+            deliveryLocationId: string;
+            counterFeeAmount?: string;
+          }[];
+        }[];
+        note?: string;
+      }) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.respondNegotiationQuotation.initiate(
               args,
             ),
           ),
