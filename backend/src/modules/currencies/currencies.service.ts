@@ -10,6 +10,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Currency } from '../../database/entities/currency.entity';
 import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
+import {
+  paginationSkipTake,
+  toPaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -19,6 +23,8 @@ import {
   UpdateCurrencyDto,
   UpsertCurrencyRateDto,
 } from './dto/currency.dto';
+import { ListCurrenciesQueryDto } from './dto/list-currencies-query.dto';
+import { ListCurrencyRatesQueryDto } from './dto/list-currency-rates-query.dto';
 
 @Injectable()
 export class CurrenciesService {
@@ -34,11 +40,25 @@ export class CurrenciesService {
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
   }
-  async list(user: RequestUser) {
-    return this.currencies.find({
-      where: { tenantId: this.tenant(user) },
-      order: { code: 'ASC' },
-    });
+  async list(queryDto: ListCurrenciesQueryDto, user: RequestUser) {
+    const tenantId = this.tenant(user);
+    const { skip, take, page, limit } = paginationSkipTake(queryDto);
+    const query = this.currencies
+      .createQueryBuilder('currency')
+      .where('currency.tenant_id = :tenantId', { tenantId });
+    const term = queryDto.search?.trim().toLocaleLowerCase();
+    if (term) {
+      query.andWhere(
+        '(LOWER(currency.code) LIKE :term OR LOWER(currency.name) LIKE :term OR LOWER(currency.symbol) LIKE :term)',
+        { term: `%${term}%` },
+      );
+    }
+    const [data, total] = await query
+      .orderBy('currency.code', 'ASC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+    return toPaginatedResult(data, total, page, limit);
   }
   async sync(dto: SyncCurrenciesDto, user: RequestUser) {
     const tenantId = this.tenant(user);
@@ -229,11 +249,46 @@ export class CurrenciesService {
     await this.log(user, tenantId, 'currency.updated', 'currency', id);
     return saved;
   }
-  async listRates(user: RequestUser) {
-    return this.rates.find({
-      where: { tenantId: this.tenant(user) },
-      order: { createdAt: 'ASC' },
+  async listRates(queryDto: ListCurrencyRatesQueryDto, user: RequestUser) {
+    const tenantId = this.tenant(user);
+    const { skip, take, page, limit } = paginationSkipTake(queryDto);
+    const currencyId = queryDto.currencyId;
+    const currency = await this.currencies.findOne({
+      where: { id: currencyId, tenantId },
     });
+    if (!currency) throw new NotFoundException('Currency not found');
+    const query = this.rates
+      .createQueryBuilder('rate')
+      .leftJoin(
+        Currency,
+        'sourceCurrency',
+        'sourceCurrency.id = rate.from_currency_id AND sourceCurrency.tenant_id = :tenantId',
+        { tenantId },
+      )
+      .leftJoin(
+        Currency,
+        'targetCurrency',
+        'targetCurrency.id = rate.to_currency_id AND targetCurrency.tenant_id = :tenantId',
+        { tenantId },
+      )
+      .where('rate.tenant_id = :tenantId', { tenantId })
+      .andWhere(
+        '(rate.from_currency_id = :currencyId OR rate.to_currency_id = :currencyId)',
+        { currencyId },
+      );
+    const term = queryDto.search?.trim().toLocaleLowerCase();
+    if (term) {
+      query.andWhere(
+        '(LOWER(sourceCurrency.code) LIKE :term OR LOWER(sourceCurrency.name) LIKE :term OR LOWER(targetCurrency.code) LIKE :term OR LOWER(targetCurrency.name) LIKE :term OR LOWER(CAST(rate.rate AS TEXT)) LIKE :term OR LOWER(CAST(rate.rate_date AS TEXT)) LIKE :term OR LOWER(rate.source) LIKE :term)',
+        { term: `%${term}%` },
+      );
+    }
+    const [data, total] = await query
+      .orderBy('rate.createdAt', 'ASC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+    return toPaginatedResult(data, total, page, limit);
   }
   async createRate(dto: UpsertCurrencyRateDto, user: RequestUser) {
     const tenantId = this.tenant(user);

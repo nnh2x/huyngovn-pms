@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -17,6 +18,8 @@ import {
   UpdateCurrencyDto,
   UpsertCurrencyRateDto,
 } from './dto/currency.dto';
+import { ListCurrenciesQueryDto } from './dto/list-currencies-query.dto';
+import { ListCurrencyRatesQueryDto } from './dto/list-currency-rates-query.dto';
 import { CurrenciesService } from './currencies.service';
 
 @ApiTags('currencies')
@@ -25,9 +28,10 @@ import { CurrenciesService } from './currencies.service';
 export class CurrenciesController {
   constructor(private readonly currencies: CurrenciesService) {}
   @Get() @Roles('buyer', 'platform_admin') list(
+    @Query() query: ListCurrenciesQueryDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.currencies.list(user);
+    return this.currencies.list(query, user);
   }
   @Post() @Roles('buyer', 'platform_admin') create(
     @Body() dto: CreateCurrencyDto,
@@ -49,9 +53,10 @@ export class CurrenciesController {
     return this.currencies.update(id, dto, user);
   }
   @Get('exchange-rates') @Roles('buyer', 'platform_admin') listRates(
+    @Query() query: ListCurrencyRatesQueryDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.currencies.listRates(user);
+    return this.currencies.listRates(query, user);
   }
   @Post('exchange-rates') @Roles('buyer', 'platform_admin') createRate(
     @Body() dto: UpsertCurrencyRateDto,

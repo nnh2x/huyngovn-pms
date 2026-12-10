@@ -2,7 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { type FormEvent, type ReactNode } from 'react';
 import { Button, Card, Flex, Form, Space, Typography } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import type { TableColumnsType } from 'antd';
+import type { TableColumnsType, TablePaginationConfig } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { ErrorState } from '../ui/ErrorState';
@@ -38,10 +38,14 @@ export function DataTable({
   headers,
   rows,
   loading = false,
+  pagination,
+  onPageChange,
 }: {
   headers: string[];
   rows: (string | ReactNode)[][];
   loading?: boolean;
+  pagination?: false | TablePaginationConfig;
+  onPageChange?: (page: number, pageSize: number) => void;
 }) {
   const { t } = useI18n();
   const columns: TableColumnsType<DataTableRow> = headers.map((h, j) => ({
@@ -62,7 +66,8 @@ export function DataTable({
       loading={loading}
       columns={columns}
       dataSource={dataSource}
-      pagination={dataSource.length > 20 ? { pageSize: 20 } : false}
+      pagination={pagination ?? (dataSource.length > 20 ? { pageSize: 20 } : false)}
+      onChange={(page) => onPageChange?.(page.current ?? 1, page.pageSize ?? 20)}
       size="small"
       emptyText={t('master.empty')}
     />
