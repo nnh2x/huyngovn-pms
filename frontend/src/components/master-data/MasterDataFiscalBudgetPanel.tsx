@@ -1,4 +1,6 @@
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
+import { useCostCentersApi } from '../../api/cost-centers';
+import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useFiscalApi, type FiscalYear } from '../../api/fiscal';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -20,7 +22,9 @@ type FiscalTab = 'years' | 'accounts';
  * own toolbar create button, edit/delete row actions and Drawer form.
  */
 export function MasterDataFiscalBudgetPanel() {
-  const { listBudgetAccounts, createBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
+  const { listBudgetAccounts, createBudgetAccount, allocateBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
+  const { listCostCenters } = useCostCentersApi();
+  const { listOrgUnits } = useOrganizationApi();
   const { listFiscalYears, createFiscalYear, updateFiscalYear, deleteFiscalYear } = useFiscalApi();
 
   const token = useToken();
@@ -50,6 +54,11 @@ export function MasterDataFiscalBudgetPanel() {
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof listBudgetAccounts>>>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
+  const [costCenters, setCostCenters] = useState<Awaited<ReturnType<typeof listCostCenters>>>([]);
+  const [accountOrgUnitId, setAccountOrgUnitId] = useState('');
+  const [accountCostCenterId, setAccountCostCenterId] = useState('');
+  const [allocatedAmount, setAllocatedAmount] = useState('');
   const [threshold, setThreshold] = useState('1000.00');
   const [policy, setPolicy] = useState<OverspendPolicy>('block');
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +112,17 @@ export function MasterDataFiscalBudgetPanel() {
       .catch((e) => setError(String(e)))
       .finally(() => setAccountsLoading(false));
   }, [token, periodId, tab, listBudgetAccounts]);
+
+  useEffect(() => {
+    if (!token || tab !== 'accounts') return;
+    void Promise.all([
+      listOrgUnits({ page: 1, limit: 200 }).then((r) => r.data).catch(() => [] as OrgUnit[]),
+      listCostCenters().catch(() => []),
+    ]).then(([units, centers]) => {
+      setOrgUnits(units);
+      setCostCenters(centers);
+    });
+  }, [token, tab, listOrgUnits, listCostCenters]);
 
   const reloadAccounts = useCallback(async () => {
     if (!token || !periodId) return;
@@ -182,6 +202,9 @@ export function MasterDataFiscalBudgetPanel() {
     setEditingAccount(null);
     setCode('');
     setName('');
+    setAccountOrgUnitId('');
+    setAccountCostCenterId('');
+    setAllocatedAmount('');
     setThreshold('1000.00');
     setPolicy('block');
   }
@@ -195,6 +218,9 @@ export function MasterDataFiscalBudgetPanel() {
     setEditingAccount(account);
     setCode(account.code);
     setName(account.name);
+    setAccountOrgUnitId(account.orgUnitId ?? '');
+    setAccountCostCenterId(account.costCenterId ?? '');
+    setAllocatedAmount(account.allocatedAmount ?? '');
     setThreshold(account.approvalThresholdAmount ?? '1000.00');
     setPolicy(account.overspendPolicy ?? 'block');
     setAccountDrawerOpen(true);
@@ -208,6 +234,14 @@ export function MasterDataFiscalBudgetPanel() {
   async function submitAccount(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!token || !periodId) return;
+    const amountText = allocatedAmount.trim().replace(/,/g, '');
+    const amount = amountText ? Number(amountText) : 0;
+    if (amountText && (!/^\d+(\.\d{1,2})?$/.test(amountText) || !(amount > 0))) {
+      setError(t('fiscal.error.invalidAmount'));
+      return;
+    }
+    const amountStr = amount > 0 ? amount.toFixed(2) : '';
+    const alreadyAllocated = Number(editingAccount?.allocatedAmount ?? 0) > 0;
     setBusy(true);
     try {
       if (editingAccount) {
@@ -216,16 +250,28 @@ export function MasterDataFiscalBudgetPanel() {
           name: name.trim(),
           approvalThresholdAmount: threshold,
           overspendPolicy: policy,
+          orgUnitId: accountOrgUnitId || null,
+          costCenterId: accountCostCenterId || null,
         });
+        // Initial allocation can only be set once (later changes go
+        // through the budget adjustment workflow on the backend).
+        if (amountStr && !alreadyAllocated) {
+          await allocateBudgetAccount(editingAccount.id, amountStr);
+        }
         message.success(t('common.updatedSuccess'));
       } else {
-        await createBudgetAccount({
+        const created = await createBudgetAccount({
           fiscalPeriodId: periodId,
           code: code.trim(),
           name: name.trim(),
           approvalThresholdAmount: threshold,
           overspendPolicy: policy,
+          orgUnitId: accountOrgUnitId || undefined,
+          costCenterId: accountCostCenterId || undefined,
         });
+        if (amountStr) {
+          await allocateBudgetAccount(created.id, amountStr);
+        }
         message.success(t('common.createdSuccess'));
       }
       closeAccountDrawer();
@@ -309,6 +355,9 @@ export function MasterDataFiscalBudgetPanel() {
             headers={[
               t('master.field.budgetCode'),
               t('master.field.name'),
+              t('fiscal.field.department'),
+              t('fiscal.field.allocatedAmount'),
+              t('fiscal.field.availableAmount'),
               t('master.field.threshold'),
               t('fiscal.policy'),
               '',
@@ -317,6 +366,20 @@ export function MasterDataFiscalBudgetPanel() {
             rows={accounts.map((a) => [
               a.code,
               a.name,
+              a.orgUnitId
+                ? (() => { const u = orgUnits.find((x) => x.id === a.orgUnitId); return u ? `${u.code} · ${u.name}` : a.orgUnitId.slice(0, 8) + '…'; })()
+                : t('fiscal.field.allDepartments'),
+              formatMoney(a.allocatedAmount ?? '0', 'VND', locale),
+              formatMoney(
+                (
+                  Number(a.allocatedAmount ?? 0) -
+                  Number(a.reservedAmount ?? 0) -
+                  Number(a.committedAmount ?? 0) -
+                  Number(a.consumedAmount ?? 0)
+                ).toFixed(2),
+                'VND',
+                locale,
+              ),
               a.approvalThresholdAmount ? formatMoney(a.approvalThresholdAmount, 'VND', locale) : '—',
               policyLabel(a.overspendPolicy),
               <RowActions
@@ -383,6 +446,43 @@ export function MasterDataFiscalBudgetPanel() {
             </Form.Item>
             <Form.Item label={t('master.field.name')} required>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </Form.Item>
+            <Form.Item label={t('fiscal.field.department')}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={accountOrgUnitId || undefined}
+                onChange={(v) => setAccountOrgUnitId(v ?? '')}
+                placeholder={t('fiscal.field.allDepartments')}
+                style={{ width: '100%' }}
+                options={orgUnits
+                  .filter((u) => !u.type || u.type === 'department')
+                  .map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }))}
+              />
+            </Form.Item>
+            <Form.Item label={t('nav.costCenters')}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={accountCostCenterId || undefined}
+                onChange={(v) => setAccountCostCenterId(v ?? '')}
+                placeholder={t('fiscal.field.noCostCenter')}
+                style={{ width: '100%' }}
+                options={costCenters
+                  .filter((c) => !c.status || c.status === 'active')
+                  .map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))}
+              />
+            </Form.Item>
+            <Form.Item label={t('fiscal.field.allocatedAmount')}>
+              <Input
+                value={allocatedAmount}
+                onChange={(e) => setAllocatedAmount(e.target.value)}
+                inputMode="decimal"
+                placeholder="0.00"
+                disabled={!!editingAccount && Number(editingAccount.allocatedAmount ?? 0) > 0}
+              />
             </Form.Item>
             <Form.Item label={t('master.field.threshold')}>
               <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} inputMode="decimal" />

@@ -8,6 +8,7 @@ export type CostCenter = {
   name: string;
   parentId: string | null;
   status: string;
+  orgUnitIds?: string[];
 };
 
 type CreateCostCenterBody = { code: string; name: string; parentId?: string };

@@ -43,6 +43,15 @@ export class BudgetAccount {
   costCenterId!: string | null;
 
   @Column({
+    comment:
+      'Định danh phòng ban (đơn vị tổ chức) được phân bổ ngân sách này; trống nếu tài khoản dùng chung cho mọi phòng ban.',
+    name: 'org_unit_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  orgUnitId!: string | null;
+
+  @Column({
     comment: 'Định danh danh mục hàng hóa của tài khoản ngân sách.',
     name: 'item_category_id',
     type: 'uuid',

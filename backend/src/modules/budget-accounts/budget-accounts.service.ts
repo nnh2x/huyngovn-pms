@@ -13,6 +13,7 @@ import { CostCenter } from '../../database/entities/cost-center.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
 import { ItemCategory } from '../../database/entities/item-category.entity';
+import { OrgUnit } from '../../database/entities/org-unit.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -40,6 +41,8 @@ export class BudgetAccountsService {
     private readonly costCenters: Repository<CostCenter>,
     @InjectRepository(ItemCategory)
     private readonly categories: Repository<ItemCategory>,
+    @InjectRepository(OrgUnit)
+    private readonly orgUnits: Repository<OrgUnit>,
     private readonly audit: AuditService,
   ) {}
 
@@ -61,6 +64,7 @@ export class BudgetAccountsService {
       tenantId: user.tenantId,
       fiscalPeriodId: dto.fiscalPeriodId,
       costCenterId: dto.costCenterId ?? null,
+      orgUnitId: dto.orgUnitId ?? null,
       itemCategoryId: dto.itemCategoryId ?? null,
       code: dto.code.trim(),
       name: dto.name.trim(),
@@ -174,6 +178,24 @@ export class BudgetAccountsService {
       account.code = dto.code.trim();
     }
     if (dto.name !== undefined) account.name = dto.name.trim();
+    if (dto.orgUnitId !== undefined) {
+      if (dto.orgUnitId) {
+        const unit = await this.orgUnits.findOne({
+          where: { id: dto.orgUnitId, tenantId: account.tenantId },
+        });
+        if (!unit) throw new BadRequestException('Org unit not found');
+      }
+      account.orgUnitId = dto.orgUnitId ?? null;
+    }
+    if (dto.costCenterId !== undefined) {
+      if (dto.costCenterId) {
+        const cc = await this.costCenters.findOne({
+          where: { id: dto.costCenterId, tenantId: account.tenantId },
+        });
+        if (!cc) throw new BadRequestException('Cost center not found');
+      }
+      account.costCenterId = dto.costCenterId ?? null;
+    }
 
     const policyChanged =
       (dto.approvalThresholdAmount !== undefined &&
@@ -286,6 +308,13 @@ export class BudgetAccountsService {
         where: { id: dto.costCenterId, tenantId },
       });
       if (!cc) throw new BadRequestException('Cost center not found');
+    }
+
+    if (dto.orgUnitId) {
+      const unit = await this.orgUnits.findOne({
+        where: { id: dto.orgUnitId, tenantId },
+      });
+      if (!unit) throw new BadRequestException('Org unit not found');
     }
 
     if (dto.itemCategoryId) {

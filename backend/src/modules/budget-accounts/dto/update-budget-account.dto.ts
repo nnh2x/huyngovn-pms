@@ -4,6 +4,7 @@ import {
   IsNumberString,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
 } from 'class-validator';
 
@@ -24,6 +25,18 @@ export class UpdateBudgetAccountDto {
   @IsOptional()
   @IsNumberString()
   approvalThresholdAmount?: string;
+
+  @ApiPropertyOptional({
+    description: 'Department (org unit); null clears to shared.',
+  })
+  @IsOptional()
+  @IsUUID()
+  orgUnitId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Cost center; null clears.' })
+  @IsOptional()
+  @IsUUID()
+  costCenterId?: string | null;
 
   @ApiPropertyOptional({ enum: ['block', 'warn', 'allow_with_approval'] })
   @IsOptional()

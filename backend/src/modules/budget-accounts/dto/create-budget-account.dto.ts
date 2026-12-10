@@ -18,6 +18,14 @@ export class CreateBudgetAccountDto {
   @IsUUID()
   costCenterId?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Department (org unit) this budget is allocated to. Omit for a shared account usable by every department.',
+  })
+  @IsOptional()
+  @IsUUID()
+  orgUnitId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

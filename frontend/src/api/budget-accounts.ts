@@ -7,6 +7,12 @@ export type BudgetAccount = {
   code: string;
   name: string;
   fiscalPeriodId: string;
+  costCenterId?: string | null;
+  orgUnitId?: string | null;
+  allocatedAmount?: string;
+  reservedAmount?: string;
+  committedAmount?: string;
+  consumedAmount?: string;
   approvalThresholdAmount?: string;
   overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
   status?: string;
@@ -20,6 +26,7 @@ type CreateBudgetAccountBody = {
   approvalThresholdAmount: string;
   overspendPolicy: 'block' | 'warn' | 'allow_with_approval';
   costCenterId?: string;
+  orgUnitId?: string;
   itemCategoryId?: string;
 };
 
@@ -40,6 +47,8 @@ const budgetAccountsApi = baseApi.injectEndpoints({
           name?: string;
           approvalThresholdAmount?: string;
           overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+          orgUnitId?: string | null;
+          costCenterId?: string | null;
         };
       }
     >({
@@ -49,6 +58,20 @@ const budgetAccountsApi = baseApi.injectEndpoints({
     deleteBudgetAccount: build.mutation<unknown, string>({
       query: (id) => ({ url: `/budget-accounts/${id}`, method: 'DELETE' }),
       invalidatesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+    }),
+    allocateBudgetAccount: build.mutation<
+      BudgetAccount,
+      { id: string; amount: string }
+    >({
+      query: ({ id, amount }) => ({
+        url: `/budget-accounts/${id}/allocate`,
+        method: 'POST',
+        body: { amount },
+      }),
+      invalidatesTags: [
+        { type: 'BudgetAccount', id: 'LIST' },
+        { type: 'BudgetReport', id: 'SUMMARY' },
+      ],
     }),
     createBudgetAccount: build.mutation<BudgetAccount, CreateBudgetAccountBody>({
       query: (body) => ({ url: '/budget-accounts', method: 'POST', body }),
@@ -72,6 +95,12 @@ export function useBudgetAccountsApi() {
             ),
           ),
         ),
+      allocateBudgetAccount: (id: string, amount: string) =>
+        settle(
+          dispatch(
+            budgetAccountsApi.endpoints.allocateBudgetAccount.initiate({ id, amount }),
+          ),
+        ),
       createBudgetAccount: (body: CreateBudgetAccountBody) =>
         settle(
           dispatch(budgetAccountsApi.endpoints.createBudgetAccount.initiate(body)),
@@ -83,6 +112,8 @@ export function useBudgetAccountsApi() {
           name?: string;
           approvalThresholdAmount?: string;
           overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+          orgUnitId?: string | null;
+          costCenterId?: string | null;
         },
       ) =>
         settle(

@@ -220,6 +220,13 @@ export class PurchaseRequisitionsService {
       );
     }
 
+    await this.assertLineBudgetAccounts(
+      dto.lines,
+      tenantId,
+      dto.fiscalPeriodId,
+      dto.orgUnitId,
+    );
+
     const quotationCurrencies = [
       ...new Set(
         (dto.quotationCurrencies?.length
@@ -691,6 +698,12 @@ export class PurchaseRequisitionsService {
           'Delivery allocations apply only to goods requisitions',
         );
       }
+      await this.assertLineBudgetAccounts(
+        dto.lines,
+        tenantId,
+        pr.fiscalPeriodId,
+        pr.orgUnitId,
+      );
 
       await manager
         .getRepository(PurchaseRequisitionLine)
@@ -1176,6 +1189,42 @@ export class PurchaseRequisitionsService {
               quantity: a.quantity,
             }),
           ),
+        );
+      }
+    }
+  }
+
+  /**
+   * Line budget accounts must exist in the tenant, be active, belong to
+   * the PR fiscal period, and — when the account is allocated to a
+   * specific department — to the PR department. Shared accounts
+   * (orgUnitId null) are usable by every department.
+   */
+  private async assertLineBudgetAccounts(
+    lines: LineInput[],
+    tenantId: string,
+    fiscalPeriodId: string,
+    orgUnitId: string | null | undefined,
+  ): Promise<void> {
+    const ids = [...new Set(lines.map((l) => l.budgetAccountId))];
+    const accounts = await this.accounts.find({
+      where: ids.map((id) => ({ id, tenantId })),
+    });
+    if (accounts.length !== ids.length) {
+      throw new BadRequestException('Budget account not found in tenant');
+    }
+    for (const account of accounts) {
+      if (account.status !== 'active') {
+        throw new BadRequestException('Budget account inactive');
+      }
+      if (account.fiscalPeriodId !== fiscalPeriodId) {
+        throw new BadRequestException(
+          'Budget account does not belong to the selected fiscal period',
+        );
+      }
+      if (orgUnitId && account.orgUnitId && account.orgUnitId !== orgUnitId) {
+        throw new BadRequestException(
+          'Budget account belongs to another department',
         );
       }
     }

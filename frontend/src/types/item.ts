@@ -9,6 +9,7 @@ export type ItemMaster = {
   categoryIds?: string[];
   defaultUomCode: string | null;
   defaultTaxRate: string | null;
+  technicalSpecs?: Record<string, unknown> | null;
   nonCatalogRequest: boolean;
   status: 'active' | 'inactive';
   createdAt: string;

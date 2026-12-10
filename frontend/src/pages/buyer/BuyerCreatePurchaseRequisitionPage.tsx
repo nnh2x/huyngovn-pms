@@ -51,6 +51,23 @@ type LineDraft = {
   neededByDate: string;
 };
 
+/** Reference unit price carried in the item's technical specs, when present. */
+function referenceUnitPrice(item: ItemMaster | undefined): string {
+  const specs = item?.technicalSpecs ?? {};
+  for (const key of [
+    'referenceUnitPriceVnd',
+    'unitPriceVnd',
+    'referenceUnitPrice',
+    'unitPrice',
+    'defaultUnitPrice',
+  ]) {
+    const value = specs[key];
+    const price = typeof value === 'number' ? value : Number(value);
+    if (Number.isFinite(price) && price > 0) return String(price);
+  }
+  return '';
+}
+
 /** Line total = quantity x unit price (PR currency). Empty until both are set. */
 function computeLineAmount(quantity: string, unitPrice: string): string {
   const qty = Number(quantity);
@@ -320,6 +337,30 @@ export function BuyerCreatePurchaseRequisitionPage() {
     })();
   }, [session?.token, fiscalPeriodId, listBudgetAccounts, getBudgetReportSummary]);
 
+  // Budget accounts usable for the selected department: accounts
+  // allocated to this department plus shared accounts (no department).
+  const departmentAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (a) => !orgUnitId || !a.orgUnitId || a.orgUnitId === orgUnitId,
+      ),
+    [accounts, orgUnitId],
+  );
+
+  // Keep line budget accounts inside the selected department whenever
+  // the department (or the account list) changes.
+  useEffect(() => {
+    if (departmentAccounts.length === 0) return;
+    setLines((prev) =>
+      prev.map((l) =>
+        l.budgetAccountId &&
+        departmentAccounts.some((a) => a.id === l.budgetAccountId)
+          ? l
+          : { ...l, budgetAccountId: departmentAccounts[0]!.id },
+      ),
+    );
+  }, [departmentAccounts]);
+
   /** Exactly one delivery-charge line (quantity 1, total fee in its unit
    * price) whenever delivery at specified points is required. */
   function ensureDeliveryLine() {
@@ -331,7 +372,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
           lineNumber: prev.length + 1,
           lineType: 'delivery' as const,
           allocations: [],
-          budgetAccountId: accounts[0]?.id ?? '',
+          budgetAccountId: departmentAccounts[0]?.id ?? '',
           itemMasterId: '',
           quantity: '1',
           unitPrice: '',
@@ -401,7 +442,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
       {
         lineNumber: prev.length + 1,
         lineType: 'goods',
-        budgetAccountId: accounts[0]?.id ?? '',
+        budgetAccountId: departmentAccounts[0]?.id ?? '',
         itemMasterId: '',
         quantity: '1',
         unitPrice: '',
@@ -431,25 +472,32 @@ export function BuyerCreatePurchaseRequisitionPage() {
     setError(null);
     const item = catalogItems.find((i) => i.id === itemId);
     const itemCategoryIds = item?.categoryIds?.length ? item.categoryIds : item?.categoryId ? [item.categoryId] : [];
-    const categoryAccount = accounts.find((account) => account.itemCategoryId && itemCategoryIds.includes(account.itemCategoryId));
+    const categoryAccount = departmentAccounts.find((account) => account.itemCategoryId && itemCategoryIds.includes(account.itemCategoryId));
+    // Auto-fill the reference VND price from the item specs (only when
+    // the line has no manual unit price yet and the PR currency is VND),
+    // then recompute the line amount so the total updates on item pick.
+    const refPrice = item && currency === 'VND' ? referenceUnitPrice(item) : '';
     setLines((prev) =>
-      prev.map((l, i) =>
-        i === index
-          ? {
-            ...l,
-            itemMasterId: itemId,
-            budgetAccountId: categoryAccount?.id ?? l.budgetAccountId,
-            description: item ? `${item.itemCode} — ${item.name}` : l.description,
-          }
-          : l,
-      ),
+      prev.map((l, i) => {
+        if (i !== index) return l;
+        const nextUnitPrice = l.unitPrice || refPrice;
+        return {
+          ...l,
+          itemMasterId: itemId,
+          budgetAccountId: categoryAccount?.id ?? l.budgetAccountId,
+          unitPrice: nextUnitPrice,
+          amount: computeLineAmount(l.quantity, nextUnitPrice),
+          description: item ? `${item.itemCode} — ${item.name}` : l.description,
+        };
+      }),
     );
   }
 
   const budgetSummary = useMemo(() => {
     const grouped = new Map<string, number>();
     for (const line of lines) {
-      if (!line.itemMasterId || !line.budgetAccountId) continue;
+      if (!line.budgetAccountId) continue;
+      if (!line.itemMasterId && line.lineType !== 'delivery') continue;
       grouped.set(line.budgetAccountId, (grouped.get(line.budgetAccountId) ?? 0) + (Number(line.amount) || 0));
     }
     return [...grouped].map(([accountId, amount]) => {
@@ -795,7 +843,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
                   ),
                 )
               }
-              options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+              options={departmentAccounts.map((a) => ({ value: a.id, label: a.label }))}
               style={{ width: '100%' }}
             />
           </Space>
