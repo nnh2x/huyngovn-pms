@@ -65,6 +65,14 @@ export class PurchaseRequisitionLineInputDto {
   @IsUUID()
   budgetAccountId!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Delivery point (warehouse) this line is tied to. Required on delivery-charge lines so suppliers know where to deliver and can price the delivery.',
+  })
+  @IsOptional()
+  @IsUUID()
+  deliveryLocationId?: string;
+
   @ApiProperty({ example: 1200.5 })
   @Transform(numericString)
   @IsString()

@@ -7,6 +7,7 @@ import {
   Card,
   Descriptions,
   Result,
+  Tag,
   Space,
   Table,
   Tabs,
@@ -19,6 +20,7 @@ import {
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
 import { useItemsApi } from '../../api/items';
+import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -47,6 +49,7 @@ export function BuyerSourcingEventDetailPage() {
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listItems } = useItemsApi();
+  const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
 
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -69,6 +72,7 @@ export function BuyerSourcingEventDetailPage() {
   const [prDetails, setPrDetails] = useState<Record<string, PurchaseRequisitionDetail>>({});
   const [budgetById, setBudgetById] = useState<Record<string, BudgetAccount>>({});
   const [itemById, setItemById] = useState<Record<string, ItemMaster>>({});
+  const [deliveryLocationById, setDeliveryLocationById] = useState<Record<string, DeliveryLocationListItem>>({});
 
   const load = useCallback(async () => {
     if (!session?.token || !id) return;
@@ -98,7 +102,7 @@ export function BuyerSourcingEventDetailPage() {
             .filter((v): v is string => Boolean(v)),
         ),
       ];
-      const [prList, budgets, items] = await Promise.all([
+      const [prList, budgets, items, deliveryLocations] = await Promise.all([
         Promise.all(
           prIds.map((prId) =>
             getPurchaseRequisition(prId)
@@ -108,12 +112,14 @@ export function BuyerSourcingEventDetailPage() {
         ),
         listBudgetAccounts().catch(() => []),
         listItems().catch(() => []),
+        listActiveDeliveryLocations().catch(() => []),
       ]);
       setPrDetails(
         Object.fromEntries(prList.filter(Boolean).map((e) => [e![0], e![1]])),
       );
       setBudgetById(Object.fromEntries(budgets.map((b) => [b.id, b])));
       setItemById(Object.fromEntries(items.map((i) => [i.id, i])));
+      setDeliveryLocationById(Object.fromEntries(deliveryLocations.map((l) => [l.id, l])));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
       setEvent(null);
@@ -164,6 +170,40 @@ export function BuyerSourcingEventDetailPage() {
     [event, prDetails],
   );
 
+  // Delivery-charge lines are not sourced on the event (suppliers do
+  // not quote them), but the PR's per-allocation delivery fees must
+  // still be visible here: append any linked PR delivery lines that
+  // are not already represented among the event lines.
+  const displayEventLines = useMemo(() => {
+    if (!event) return [];
+    const existing = new Set(
+      event.lines.map((l) => l.purchaseRequisitionLineId).filter(Boolean),
+    );
+    const extra: SourcingEventDetail['lines'] = [];
+    for (const { id: prId, detail } of linkedPrs) {
+      if (!detail) continue;
+      for (const line of detail.lines) {
+        if (line.lineType !== 'delivery' || existing.has(line.id)) continue;
+        extra.push({
+          id: line.id,
+          purchaseRequisitionId: prId,
+          purchaseRequisitionLineId: line.id,
+          description: line.description ?? null,
+          amount: line.amount,
+        });
+      }
+    }
+    return [...event.lines, ...extra];
+  }, [event, linkedPrs]);
+
+  const extraDeliveryTotal = useMemo(
+    () =>
+      displayEventLines
+        .slice(event?.lines.length ?? 0)
+        .reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
+    [displayEventLines, event],
+  );
+
   const money = (v: string | null | undefined) =>
     v == null ? '—' : formatMoney(v, 'VND', locale);
 
@@ -198,11 +238,22 @@ export function BuyerSourcingEventDetailPage() {
         {
           title: t('sourcingDetail.col.description'),
           key: 'description',
+          width: 240,
           render: (_, record) => {
             const prLine = record.purchaseRequisitionLineId
               ? prLineById.get(record.purchaseRequisitionLineId)
               : undefined;
-            return prLine?.description || record.description || '—';
+            const base = prLine?.description || record.description || '—';
+            if (prLine?.lineType === 'delivery' && prLine.deliveryLocationId) {
+              const loc = deliveryLocationById[prLine.deliveryLocationId];
+              const address = prLine.deliveryAddress || (loc
+                ? [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+                    .filter(Boolean)
+                    .join(', ')
+                : '');
+              return address ? `${base} — ${address}` : base;
+            }
+            return base;
           },
         },
         {
@@ -213,6 +264,9 @@ export function BuyerSourcingEventDetailPage() {
             const prLine = record.purchaseRequisitionLineId
               ? prLineById.get(record.purchaseRequisitionLineId)
               : undefined;
+            if (prLine?.lineType === 'delivery') {
+              return <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>;
+            }
             const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
             return item ? `${item.itemCode} · ${item.name}` : '—';
           },
@@ -280,7 +334,7 @@ export function BuyerSourcingEventDetailPage() {
         },
       ],
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [prDetails, prLineById, budgetById, itemById, t, locale],
+      [prDetails, prLineById, budgetById, itemById, deliveryLocationById, t, locale],
     );
 
   const quoteColumns: TableColumnsType<
@@ -390,10 +444,10 @@ export function BuyerSourcingEventDetailPage() {
       render: (_, record) =>
         record.detail
           ? money(
-              record.detail.lines
-                .reduce((sum, l) => sum + Number(l.amount || 0), 0)
-                .toFixed(2),
-            )
+            record.detail.lines
+              .reduce((sum, l) => sum + Number(l.amount || 0), 0)
+              .toFixed(2),
+          )
           : '—',
     },
     {
@@ -430,7 +484,7 @@ export function BuyerSourcingEventDetailPage() {
               : '—'}
           </Descriptions.Item>
           <Descriptions.Item label={t('common.total')}>
-            <Typography.Text strong>{money(event.totalAmount)}</Typography.Text>
+            <Typography.Text strong>{money((Number(event.totalAmount || 0) + extraDeliveryTotal).toFixed(2))}</Typography.Text>
           </Descriptions.Item>
           <Descriptions.Item label={t('common.created')}>
             {formatDate(event.createdAt, locale, true)}
@@ -517,7 +571,7 @@ export function BuyerSourcingEventDetailPage() {
           size="middle"
           pagination={false}
           columns={eventLineColumns}
-          dataSource={event.lines}
+          dataSource={displayEventLines}
           scroll={{ x: 'max-content' }}
           summary={() => (
             <Table.Summary.Row>
@@ -525,7 +579,7 @@ export function BuyerSourcingEventDetailPage() {
                 <Typography.Text strong>{t('common.total')}</Typography.Text>
               </Table.Summary.Cell>
               <Table.Summary.Cell index={1} align="right">
-                <Typography.Text strong>{money(event.totalAmount)}</Typography.Text>
+                <Typography.Text strong>{money((Number(event.totalAmount || 0) + extraDeliveryTotal).toFixed(2))}</Typography.Text>
               </Table.Summary.Cell>
             </Table.Summary.Row>
           )}

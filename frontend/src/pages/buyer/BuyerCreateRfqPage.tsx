@@ -208,6 +208,31 @@ export function BuyerCreateRfqPage({
           ),
       },
       {
+        title: t('pr.field.deliveryPoint'),
+        key: 'deliveryLocation',
+        width: 280,
+        render: (_, line) =>
+          line.deliveryLocation ? (
+            <span>
+              <strong>
+                {[line.deliveryLocation.code, line.deliveryLocation.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </strong>
+              {line.deliveryLocation.address ? (
+                <>
+                  <br />
+                  <Typography.Text type="secondary">
+                    {line.deliveryLocation.address}
+                  </Typography.Text>
+                </>
+              ) : null}
+            </span>
+          ) : (
+            '—'
+          ),
+      },
+      {
         title: t('rfq.col.qty'),
         dataIndex: 'quantity',
         align: 'right',

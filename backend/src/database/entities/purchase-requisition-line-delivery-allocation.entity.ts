@@ -85,6 +85,36 @@ export class PurchaseRequisitionLineDeliveryAllocation {
   })
   deliveryFeeAmount!: string;
 
+  @Column({
+    comment:
+      'Snapshot mã điểm giao tại thời điểm tạo phân bổ giao hàng; không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_location_code',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  deliveryLocationCode!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot tên điểm giao tại thời điểm tạo phân bổ giao hàng; không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_location_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  deliveryLocationName!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot địa chỉ điểm giao tại thời điểm tạo phân bổ giao hàng; supplier dùng địa chỉ này để tính chi phí giao hàng khi báo giá, không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_address',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  deliveryAddress!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo phân bổ giao hàng.',
     name: 'created_at',

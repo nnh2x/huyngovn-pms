@@ -24,7 +24,11 @@ export type PurchaseRequisitionLine = {
   id: string;
   lineNumber: number;
   lineType?: 'goods' | 'service' | 'delivery';
-  deliveryAllocations?: { deliveryLocationId: string; quantity: string; deliveryFeeAmount?: string }[] | null;
+  deliveryLocationId?: string | null;
+  deliveryLocationCode?: string | null;
+  deliveryLocationName?: string | null;
+  deliveryAddress?: string | null;
+  deliveryAllocations?: { deliveryLocationId: string; quantity: string; deliveryFeeAmount?: string; deliveryLocationCode?: string | null; deliveryLocationName?: string | null; deliveryAddress?: string | null }[] | null;
   amount: string;
   quantity: string | null;
   unitPrice: string | null;

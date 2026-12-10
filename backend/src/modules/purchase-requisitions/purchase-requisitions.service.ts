@@ -523,6 +523,9 @@ export class PurchaseRequisitionsService {
           deliveryLocationId: a.deliveryLocationId,
           quantity: String(a.quantity),
           deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
+          deliveryLocationCode: a.deliveryLocationCode ?? null,
+          deliveryLocationName: a.deliveryLocationName ?? null,
+          deliveryAddress: a.deliveryAddress ?? null,
         })) ?? null,
     }));
     const reservations = await this.reservations.find({
@@ -1164,6 +1167,47 @@ export class PurchaseRequisitionsService {
     const allocationRepo = manager.getRepository(
       PurchaseRequisitionLineDeliveryAllocation,
     );
+    // Snapshot delivery-point code/name/address at creation time so
+    // later master-data changes cannot rewrite priced documents.
+    const locationIds = [
+      ...new Set([
+        ...(inputs
+          .map((i) => i.deliveryLocationId)
+          .filter(Boolean) as string[]),
+        ...inputs.flatMap((i) =>
+          (i.deliveryAllocations ?? []).map((a) => a.deliveryLocationId),
+        ),
+      ]),
+    ];
+    const locationRows = locationIds.length
+      ? await manager.getRepository(DeliveryLocation).find({
+          where: { id: In(locationIds), tenantId },
+        })
+      : [];
+    const snapshotOf = (id: string | null | undefined) => {
+      const loc = id ? locationRows.find((row) => row.id === id) : undefined;
+      if (!loc) {
+        return {
+          deliveryLocationCode: null,
+          deliveryLocationName: null,
+          deliveryAddress: null,
+        };
+      }
+      return {
+        deliveryLocationCode: loc.code ?? null,
+        deliveryLocationName: loc.name ?? null,
+        deliveryAddress:
+          [
+            loc.addressLine1,
+            loc.addressLine2,
+            loc.city,
+            loc.postalCode,
+            loc.country,
+          ]
+            .filter(Boolean)
+            .join(', ') || null,
+      };
+    };
     for (const input of inputs) {
       const savedLine = await lineRepo.save(
         lineRepo.create({
@@ -1171,6 +1215,8 @@ export class PurchaseRequisitionsService {
           purchaseRequisitionId: pr.id,
           lineNumber: input.lineNumber,
           lineType: input.lineType ?? 'goods',
+          deliveryLocationId: input.deliveryLocationId ?? null,
+          ...snapshotOf(input.deliveryLocationId),
           budgetAccountId: input.budgetAccountId,
           itemMasterId: input.itemMasterId ?? null,
           quantity: input.quantity ?? null,
@@ -1191,6 +1237,7 @@ export class PurchaseRequisitionsService {
               deliveryLocationId: a.deliveryLocationId,
               quantity: a.quantity,
               deliveryFeeAmount: a.deliveryFeeAmount ?? '0.00',
+              ...snapshotOf(a.deliveryLocationId),
             }),
           ),
         );
@@ -1288,6 +1335,23 @@ export class PurchaseRequisitionsService {
               'Delivery location not found or inactive',
             );
           }
+        }
+      }
+      if (line.deliveryLocationId && tenantId) {
+        const location = await this.dataSource
+          .getRepository(DeliveryLocation)
+          .findOne({
+            where: {
+              id: line.deliveryLocationId,
+              tenantId,
+              status: 'active',
+            },
+            select: ['id'],
+          });
+        if (!location) {
+          throw new BadRequestException(
+            'Delivery location not found or inactive',
+          );
         }
       }
       const amount = resolveLineAmount(line);

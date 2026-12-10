@@ -7,7 +7,10 @@ export type DeliveryLocationListItem = {
   code?: string;
   name: string;
   addressLine1?: string;
+  addressLine2?: string | null;
   city?: string;
+  postalCode?: string | null;
+  country?: string;
   status: string;
 };
 

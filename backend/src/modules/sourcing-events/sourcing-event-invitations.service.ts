@@ -14,6 +14,9 @@ import {
 } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
+import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
@@ -186,17 +189,109 @@ export class SourcingEventInvitationsService {
       where: { sourcingEventId: event.id, tenantId: invitation.tenantId },
       order: { createdAt: 'ASC' },
     });
+    // Enrich each line with its source PR line + delivery points so the
+    // supplier knows exactly where to deliver (point + address) when
+    // pricing goods and delivery.
+    const prLineIds = lines
+      .map((l) => l.purchaseRequisitionLineId)
+      .filter((v): v is string => Boolean(v));
+    const prLines = prLineIds.length
+      ? await this.dataSource.getRepository(PurchaseRequisitionLine).find({
+          where: { id: In(prLineIds), tenantId: invitation.tenantId },
+        })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const allocations = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+          .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
+      : [];
+    const locationIds = [
+      ...new Set([
+        ...(prLines
+          .map((l) => l.deliveryLocationId)
+          .filter(Boolean) as string[]),
+        ...allocations.map((a) => a.deliveryLocationId),
+      ]),
+    ];
+    const locations = locationIds.length
+      ? await this.dataSource.getRepository(DeliveryLocation).find({
+          where: { id: In(locationIds), tenantId: invitation.tenantId },
+        })
+      : [];
+    const locationById = new Map(
+      locations.map((loc) => [
+        loc.id,
+        {
+          id: loc.id,
+          code: loc.code,
+          name: loc.name,
+          address: [
+            loc.addressLine1,
+            loc.addressLine2,
+            loc.city,
+            loc.postalCode,
+            loc.country,
+          ]
+            .filter(Boolean)
+            .join(', '),
+        },
+      ]),
+    );
+
+    const snapshotLocation = (
+      id: string,
+      code: string | null | undefined,
+      name: string | null | undefined,
+      address: string | null | undefined,
+    ) =>
+      code || name || address
+        ? { id, code: code ?? null, name: name ?? null, address: address ?? '' }
+        : (locationById.get(id) ?? null);
     return {
       invitationId: invitation.id,
       sourcingEventId: event.id,
       documentNumber: event.documentNumber,
       title: event.title,
       responseDeadline: event.responseDeadline,
-      lines: lines.map((line, index) => ({
-        id: line.id,
-        lineNumber: index + 1,
-        amount: line.amount,
-      })),
+      lines: lines.map((line, index) => {
+        const prLine = line.purchaseRequisitionLineId
+          ? prLineById.get(line.purchaseRequisitionLineId)
+          : undefined;
+        const lineAllocations = allocations.filter(
+          (a) => a.purchaseRequisitionLineId === prLine?.id,
+        );
+        return {
+          id: line.id,
+          lineNumber: index + 1,
+          amount: line.amount,
+          description: prLine?.description ?? null,
+          lineType: prLine?.lineType ?? null,
+          deliveryLocation: prLine?.deliveryLocationId
+            ? snapshotLocation(
+                prLine.deliveryLocationId,
+                prLine.deliveryLocationCode,
+                prLine.deliveryLocationName,
+                prLine.deliveryAddress,
+              )
+            : null,
+          deliveryLocations: lineAllocations.map((a) => ({
+            ...(snapshotLocation(
+              a.deliveryLocationId,
+              a.deliveryLocationCode,
+              a.deliveryLocationName,
+              a.deliveryAddress,
+            ) ?? {
+              id: a.deliveryLocationId,
+              code: null,
+              name: null,
+              address: '',
+            }),
+            quantity: String(a.quantity),
+            deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
+          })),
+        };
+      }),
     };
   }
 

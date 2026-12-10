@@ -42,13 +42,52 @@ export class PurchaseRequisitionLine {
 
   @Column({
     comment:
-      'Loại dòng yêu cầu: hàng hóa (goods), dịch vụ (service) hoặc phí giao hàng (delivery) — dòng delivery tách bạch chi phí giao hàng khỏi chi phí hàng hóa/dịch vụ khi truy vết và không đưa vào chào giá.',
+      'Loại dòng yêu cầu: hàng hóa (goods), dịch vụ (service) hoặc phí giao hàng (delivery) — dòng delivery tách bạch chi phí giao hàng theo từng điểm giao để đưa vào chào giá và truy vết chi phí.',
     name: 'line_type',
     type: 'varchar',
     length: 16,
     default: 'goods',
   })
   lineType!: 'goods' | 'service' | 'delivery';
+
+  @Column({
+    comment:
+      'Định danh điểm giao hàng của dòng này (bắt buộc về nghiệp vụ với dòng phí giao hàng): supplier dùng ID và địa chỉ điểm giao để tính chi phí giao hàng khi báo giá. Trống với các dòng không gắn một điểm giao cụ thể.',
+    name: 'delivery_location_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  deliveryLocationId!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot mã điểm giao tại thời điểm tạo dòng PR; không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_location_code',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  deliveryLocationCode!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot tên điểm giao tại thời điểm tạo dòng PR; không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_location_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  deliveryLocationName!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot địa chỉ điểm giao tại thời điểm tạo dòng PR; supplier dùng địa chỉ này để tính chi phí giao hàng khi báo giá, không đổi khi danh mục điểm giao thay đổi sau này.',
+    name: 'delivery_address',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  deliveryAddress!: string | null;
 
   @OneToMany(
     () => PurchaseRequisitionLineDeliveryAllocation,

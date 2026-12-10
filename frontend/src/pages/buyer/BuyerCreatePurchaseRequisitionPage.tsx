@@ -30,6 +30,7 @@ import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useEmployeesApi, type EmployeeProfileRow } from '../../api/employees';
 import { useBudgetReportsApi, type BudgetReportRow } from '../../api/budget-reports';
+import { useApprovalWorkflowsApi, type ApprovalWorkflowDetail } from '../../api/approval-workflows';
 import { FormSection, FormWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -40,7 +41,10 @@ import { formatMoney } from '../../utils/format';
 
 type LineDraft = {
   lineNumber: number;
+  /** For derived delivery-fee lines: which allocation (in `lines`) owns the fee. */
+  feeSource?: { lineIndex: number; allocIndex: number };
   lineType: 'goods' | 'service' | 'delivery';
+  deliveryLocationId?: string;
   allocations: { deliveryLocationId: string; quantity: string; deliveryFee: string }[];
   budgetAccountId: string;
   itemMasterId: string;
@@ -89,6 +93,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
   const { listEmployeeProfiles } = useEmployeesApi();
   const { getBudgetReportSummary } = useBudgetReportsApi();
+  const { matchApprovalWorkflow } = useApprovalWorkflowsApi();
   const { message, notification } = AntApp.useApp();
 
   const { session } = useAuth();
@@ -120,6 +125,8 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const [requesterId, setRequesterId] = useState('');
   const [orgUnitId, setOrgUnitId] = useState('');
   const [requireDeliveryPoint, setRequireDeliveryPoint] = useState(false);
+  const [approvalPreview, setApprovalPreview] = useState<ApprovalWorkflowDetail | null>(null);
+  const [approvalPreviewLoading, setApprovalPreviewLoading] = useState(false);
   const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
   const [budgetRows, setBudgetRows] = useState<BudgetReportRow[]>([]);
   const [expiresAt, setExpiresAt] = useState('');
@@ -478,33 +485,35 @@ export function BuyerCreatePurchaseRequisitionPage() {
   const deliveryFeeLines = useMemo<LineDraft[]>(() => {
     if (!requireDeliveryPoint || requisitionType !== 'goods') return [];
     const result: LineDraft[] = [];
-    for (const l of lines) {
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      const l = lines[lineIndex]!;
       if (l.lineType === 'delivery') continue;
-      for (const a of l.allocations) {
-        const item = catalogItems.find((row) => row.id === l.itemMasterId);
+      for (let allocIndex = 0; allocIndex < l.allocations.length; allocIndex++) {
+        const a = l.allocations[allocIndex]!;
+        // A fee line is generated only once its delivery point is picked.
+        if (!a.deliveryLocationId) continue;
         const loc = deliveryLocations.find((row) => row.id === a.deliveryLocationId);
-        const itemLabel = item
-          ? `${item.itemCode} \u2014 ${item.name}`
-          : l.description || `Line ${l.lineNumber}`;
         const locLabel = loc
           ? [loc.code, loc.name].filter(Boolean).join(' \u00b7 ')
           : '\u2014';
         result.push({
           lineNumber: 0,
+          feeSource: { lineIndex, allocIndex },
           lineType: 'delivery',
+          deliveryLocationId: a.deliveryLocationId,
           allocations: [],
           budgetAccountId: l.budgetAccountId,
           itemMasterId: '',
           quantity: '1',
           unitPrice: a.deliveryFee || '',
           amount: computeLineAmount('1', a.deliveryFee || ''),
-          description: `${t('pr.field.deliveryCharge')} \u2014 ${itemLabel} \u00b7 ${locLabel}`,
+          description: `${t('pr.field.deliveryFeeAtPoint')} ${locLabel}`,
           neededByDate: l.neededByDate,
         });
       }
     }
     return result;
-  }, [lines, requireDeliveryPoint, requisitionType, catalogItems, deliveryLocations, t]);
+  }, [lines, requireDeliveryPoint, requisitionType, deliveryLocations, t]);
 
   const displayLines = useMemo(
     () =>
@@ -513,6 +522,43 @@ export function BuyerCreatePurchaseRequisitionPage() {
       ),
     [lines, deliveryFeeLines],
   );
+
+  // Approval-flow preview: once a department is picked, resolve the
+  // workflow the backend will match at submit time (same context:
+  // documentType + org unit + converted total amount) and show its steps.
+  const approvalPreviewAmount = useMemo(() => {
+    const total = displayLines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+    return exchangeRate === null ? 0 : total * exchangeRate;
+  }, [displayLines, exchangeRate]);
+
+  useEffect(() => {
+    if (!session?.token || !orgUnitId) {
+      setApprovalPreview(null);
+      return;
+    }
+    let cancelled = false;
+    setApprovalPreviewLoading(true);
+    const timer = setTimeout(() => {
+      void matchApprovalWorkflow({
+        documentType: 'purchase_requisition',
+        amount: approvalPreviewAmount.toFixed(2),
+        orgUnitId,
+      })
+        .then((matched) => {
+          if (!cancelled) setApprovalPreview(matched);
+        })
+        .catch(() => {
+          if (!cancelled) setApprovalPreview(null);
+        })
+        .finally(() => {
+          if (!cancelled) setApprovalPreviewLoading(false);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [session?.token, orgUnitId, approvalPreviewAmount, matchApprovalWorkflow]);
 
   const budgetSummary = useMemo(() => {
     const grouped = new Map<string, number>();
@@ -605,6 +651,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         lines: displayLines.map((l) => ({
           lineNumber: l.lineNumber,
           lineType: l.lineType,
+          deliveryLocationId: l.lineType === 'delivery' ? l.deliveryLocationId : undefined,
           budgetAccountId: l.budgetAccountId,
           // Send numbers as numbers (not numeric strings): the
           // backend accepts both, but arithmetic/validation on the
@@ -744,7 +791,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
       {
         title: t('pr.field.deliveryPoint'),
         key: 'deliveryAllocations',
-        width: 460,
+        width: 320,
         render: (_, line, index) => {
           if (line.lineType === 'delivery' || !requireDeliveryPoint || requisitionType !== 'goods') return '—';
           const allocatedQty = line.allocations.reduce(
@@ -798,35 +845,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
                     }
                     aria-label={`${t('pr.field.deliveryPoint')} #${line.lineNumber}`}
                   />
-                  <InputNumber
-                    min={0}
-                    precision={2}
-                    step={0.01}
-                    style={{ width: 110 }}
-                    formatter={(value) =>
-                      value === null || value === undefined
-                        ? ''
-                        : new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-                          maximumFractionDigits: 2,
-                        }).format(Number(value))
-                    }
-                    parser={(value) => {
-                      const cleaned =
-                        locale === 'vi'
-                          ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-                          : String(value ?? '').replace(/,/g, '');
-                      const parsed = parseFloat(cleaned);
-                      return Number.isFinite(parsed) ? parsed : 0;
-                    }}
-                    value={Number(alloc.deliveryFee) || undefined}
-                    onChange={(v) =>
-                      updateAllocation(index, allocIndex, {
-                        deliveryFee: v?.toString() ?? '',
-                      })
-                    }
-                    placeholder="0"
-                    aria-label={`${t('pr.field.deliveryCharge')} #${line.lineNumber}.${allocIndex + 1}`}
-                  />
+
                   <Button
                     type="text"
                     size="small"
@@ -860,14 +879,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
         title: t('sourcingDetail.col.unitPrice'),
         key: 'unitPrice',
         width: 140,
-        render: (_, line, index) =>
-          line.lineType === 'delivery' ? (
-            line.amount ? (
-              formatMoney(line.amount, currency, locale)
-            ) : (
-              '—'
-            )
-          ) : (
+        render: (_, line, index) => (
           <InputNumber
             min={0}
             precision={2}
@@ -888,11 +900,21 @@ export function BuyerCreatePurchaseRequisitionPage() {
               return Number.isFinite(parsed) ? parsed : 0;
             }}
             value={Number(line.unitPrice) || undefined}
-            onChange={(value) => setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: value?.toString() ?? '', amount: computeLineAmount(row.quantity, value?.toString() ?? '') } : row))}
+            onChange={(value) => {
+              if (line.lineType === 'delivery' && line.feeSource) {
+                // The fee is entered on its own generated line; write it
+                // back to the owning allocation (item x delivery point).
+                updateAllocation(line.feeSource.lineIndex, line.feeSource.allocIndex, {
+                  deliveryFee: value?.toString() ?? '',
+                });
+                return;
+              }
+              setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: value?.toString() ?? '', amount: computeLineAmount(row.quantity, value?.toString() ?? '') } : row));
+            }}
             aria-label={`${t('sourcingDetail.col.unitPrice')} #${line.lineNumber}`}
             style={{ width: '100%' }}
           />
-          ),
+        ),
       },
       {
         title: t('pr.col.budget'),
@@ -935,6 +957,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
       {
         title: t('sourcingDetail.col.description'),
         key: 'description',
+        width: 360,
         render: (_, line, index) => (
           <Input
             disabled={line.lineType === 'delivery'}
@@ -1114,6 +1137,67 @@ export function BuyerCreatePurchaseRequisitionPage() {
                   {t('pr.field.deliveryAtSpecifiedPoint')}
                 </Checkbox>
               </div>
+            </div>
+          ) : null}
+          {orgUnitId ? (
+            <div
+              style={{
+                marginTop: 16,
+                padding: 12,
+                border: '1px solid var(--color-border)',
+                borderRadius: 6,
+              }}
+            >
+              <Flex justify="space-between" align="center" gap="small" wrap="wrap">
+                <Typography.Text strong>{t('approvals.previewTitle')}</Typography.Text>
+                {approvalPreviewLoading ? (
+                  <Typography.Text type="secondary">{t('common.loading')}</Typography.Text>
+                ) : null}
+              </Flex>
+              {approvalPreview ? (
+                <>
+                  <Flex gap="small" align="center" wrap="wrap" style={{ marginTop: 8 }}>
+                    <Typography.Text strong>{approvalPreview.name}</Typography.Text>
+                    <Tag>v{approvalPreview.version}</Tag>
+                    {approvalPreview.minAmount || approvalPreview.maxAmount ? (
+                      <Typography.Text type="secondary">
+                        {approvalPreview.minAmount
+                          ? `${t('workflows.minAmount')}: ${formatMoney(approvalPreview.minAmount, baseCurrency, locale)}`
+                          : ''}
+                        {approvalPreview.minAmount && approvalPreview.maxAmount ? ' · ' : ''}
+                        {approvalPreview.maxAmount
+                          ? `${t('workflows.maxAmount')}: ${formatMoney(approvalPreview.maxAmount, baseCurrency, locale)}`
+                          : ''}
+                      </Typography.Text>
+                    ) : null}
+                  </Flex>
+                  <Flex vertical gap={4} style={{ marginTop: 8 }}>
+                    {[...approvalPreview.steps]
+                      .sort((a, b) => a.stepIndex - b.stepIndex)
+                      .map((step, i) => {
+                        const approver = step.approverUserId
+                          ? profiles.find((row) => row.userId === step.approverUserId)
+                          : undefined;
+                        return (
+                          <Flex key={`${step.stepIndex}-${i}`} gap="small" align="center">
+                            <Tag color="processing">
+                              {t('workflows.level')} {step.stepIndex}
+                            </Tag>
+                            <Typography.Text>
+                              {approver
+                                ? `${approver.fullName} \u00b7 ${approver.email}`
+                                : step.approverRole}
+                            </Typography.Text>
+                          </Flex>
+                        );
+                      })}
+                  </Flex>
+                </>
+              ) : approvalPreviewLoading ? null : (
+                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                  {t('workflows.noMatch')}
+                </Typography.Text>
+              )}
             </div>
           ) : null}
           {quotationCurrencies.length > 0 ? (

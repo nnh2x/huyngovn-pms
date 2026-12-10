@@ -28,7 +28,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
-import type { QuoteFormContext, SupplierQuotationDetail } from '../../types/sourcing';
+import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef } from '../../types/sourcing';
 import { formatMoney } from '../../utils/format';
 
 type LineInput = {
@@ -36,6 +36,10 @@ type LineInput = {
   lineNumber: number;
   amount: string;
   unitPrice: string;
+  description?: string | null;
+  lineType?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: AllocationLocationRef[];
 };
 
 export function SupplierQuotationEditorPage() {
@@ -80,6 +84,10 @@ export function SupplierQuotationEditorPage() {
             lineNumber: l.lineNumber,
             amount: l.amount,
             unitPrice: l.amount,
+            description: l.description,
+            lineType: l.lineType,
+            deliveryLocation: l.deliveryLocation,
+            deliveryLocations: l.deliveryLocations,
           })),
         );
         setQuote(null);
@@ -95,6 +103,10 @@ export function SupplierQuotationEditorPage() {
             lineNumber: index + 1,
             amount: l.lineTotal,
             unitPrice: l.unitPrice,
+            description: l.description,
+            lineType: l.lineType,
+            deliveryLocation: l.deliveryLocation,
+            deliveryLocations: l.deliveryLocations,
           })),
         );
       }
@@ -163,6 +175,60 @@ export function SupplierQuotationEditorPage() {
   const lineColumns: TableColumnsType<LineInput> = useMemo(
     () => [
       { title: '#', dataIndex: 'lineNumber', key: 'lineNumber', width: 56 },
+      {
+        title: 'Description',
+        key: 'description',
+        width: 260,
+        render: (_, line) => line.description || '—',
+      },
+      {
+        title: 'Delivery point',
+        key: 'deliveryPoint',
+        width: 300,
+        render: (_, line) => {
+          if (line.deliveryLocation) {
+            return (
+              <span>
+                <strong>
+                  {[line.deliveryLocation.code, line.deliveryLocation.name]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </strong>
+                {line.deliveryLocation.address ? (
+                  <>
+                    <br />
+                    <Typography.Text type="secondary">
+                      {line.deliveryLocation.address}
+                    </Typography.Text>
+                  </>
+                ) : null}
+              </span>
+            );
+          }
+          if (line.deliveryLocations?.length) {
+            return (
+              <span>
+                {line.deliveryLocations.map((loc, i) => (
+                  <span key={`${loc.id}-${i}`}>
+                    <strong>
+                      {[loc.code, loc.name].filter(Boolean).join(' · ')}
+                    </strong>
+                    {` × ${loc.quantity}`}
+                    {loc.address ? (
+                      <>
+                        <br />
+                        <Typography.Text type="secondary">{loc.address}</Typography.Text>
+                      </>
+                    ) : null}
+                    {i < line.deliveryLocations!.length - 1 ? <br /> : null}
+                  </span>
+                ))}
+              </span>
+            );
+          }
+          return '—';
+        },
+      },
       {
         title: 'Event line budget',
         dataIndex: 'amount',

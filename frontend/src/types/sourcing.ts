@@ -44,6 +44,18 @@ export type SupplierQuotationListItem = {
   updatedAt: string;
 };
 
+export type DeliveryLocationRef = {
+  id: string;
+  code: string | null;
+  name: string | null;
+  address: string;
+};
+
+export type AllocationLocationRef = DeliveryLocationRef & {
+  quantity: string;
+  deliveryFeeAmount: string;
+};
+
 export type SupplierQuotationLineDetail = {
   id: string;
   sourcingEventLineId: string;
@@ -51,6 +63,10 @@ export type SupplierQuotationLineDetail = {
   taxAmount: string;
   lineTotal: string;
   quantity: string | null;
+  description?: string | null;
+  lineType?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: AllocationLocationRef[];
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
@@ -66,7 +82,15 @@ export type QuoteFormContext = {
   documentNumber: string;
   title: string;
   responseDeadline: string;
-  lines: { id: string; lineNumber: number; amount: string }[];
+  lines: {
+    id: string;
+    lineNumber: number;
+    amount: string;
+    description?: string | null;
+    lineType?: string | null;
+    deliveryLocation?: DeliveryLocationRef | null;
+    deliveryLocations?: AllocationLocationRef[];
+  }[];
 };
 
 export type EligiblePrLine = {
@@ -78,6 +102,8 @@ export type EligiblePrLine = {
   description?: string | null;
   quantity?: string | null;
   unitPrice?: string | null;
+  lineType?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
   lineAmount: string;
   sourcedAmount: string;
   remainingAmount: string;

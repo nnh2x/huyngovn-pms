@@ -8,6 +8,9 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { addMoney, asMoney, parseMoney } from '../../common/money';
 import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
+import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
@@ -103,10 +106,111 @@ export class SupplierQuotationsService {
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
     });
+    // Attach source-line delivery context (point + address) so both
+    // supplier and buyer see where each quoted line delivers to.
+    const eventLineIds = lines.map((l) => l.sourcingEventLineId);
+    const eventLines = eventLineIds.length
+      ? await this.eventLines.find({
+          where: { id: In(eventLineIds), tenantId: quote.buyerTenantId },
+        })
+      : [];
+    const eventLineById = new Map(eventLines.map((l) => [l.id, l]));
+    const prLineIds = eventLines
+      .map((l) => l.purchaseRequisitionLineId)
+      .filter((v): v is string => Boolean(v));
+    const prLines = prLineIds.length
+      ? await this.dataSource.getRepository(PurchaseRequisitionLine).find({
+          where: { id: In(prLineIds), tenantId: quote.buyerTenantId },
+        })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const allocations = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+          .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
+      : [];
+    const locationIds = [
+      ...new Set([
+        ...(prLines
+          .map((l) => l.deliveryLocationId)
+          .filter(Boolean) as string[]),
+        ...allocations.map((a) => a.deliveryLocationId),
+      ]),
+    ];
+    const locations = locationIds.length
+      ? await this.dataSource.getRepository(DeliveryLocation).find({
+          where: { id: In(locationIds), tenantId: quote.buyerTenantId },
+        })
+      : [];
+    const locationById = new Map(
+      locations.map((loc) => [
+        loc.id,
+        {
+          id: loc.id,
+          code: loc.code,
+          name: loc.name,
+          address: [
+            loc.addressLine1,
+            loc.addressLine2,
+            loc.city,
+            loc.postalCode,
+            loc.country,
+          ]
+            .filter(Boolean)
+            .join(', '),
+        },
+      ]),
+    );
+
+    const snapshotLocation = (
+      id: string,
+      code: string | null | undefined,
+      name: string | null | undefined,
+      address: string | null | undefined,
+    ) =>
+      code || name || address
+        ? { id, code: code ?? null, name: name ?? null, address: address ?? '' }
+        : (locationById.get(id) ?? null);
+    const enriched = lines.map((row) => {
+      const eventLine = eventLineById.get(row.sourcingEventLineId);
+      const prLine = eventLine?.purchaseRequisitionLineId
+        ? prLineById.get(eventLine.purchaseRequisitionLineId)
+        : undefined;
+      const lineAllocations = allocations.filter(
+        (a) => a.purchaseRequisitionLineId === prLine?.id,
+      );
+      return {
+        description: prLine?.description ?? null,
+        lineType: prLine?.lineType ?? null,
+        deliveryLocation: prLine?.deliveryLocationId
+          ? snapshotLocation(
+              prLine.deliveryLocationId,
+              prLine.deliveryLocationCode,
+              prLine.deliveryLocationName,
+              prLine.deliveryAddress,
+            )
+          : null,
+        deliveryLocations: lineAllocations.map((a) => ({
+          ...(snapshotLocation(
+            a.deliveryLocationId,
+            a.deliveryLocationCode,
+            a.deliveryLocationName,
+            a.deliveryAddress,
+          ) ?? {
+            id: a.deliveryLocationId,
+            code: null,
+            name: null,
+            address: '',
+          }),
+          quantity: String(a.quantity),
+          deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
+        })),
+      };
+    });
     return {
       ...quote,
       totalAmount: asMoney(quote.totalAmount),
-      lines: this.mapLines(lines),
+      lines: this.mapLines(lines).map((row, i) => ({ ...row, ...enriched[i] })),
     };
   }
 

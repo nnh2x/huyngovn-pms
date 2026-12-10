@@ -113,18 +113,39 @@ export function BuyerPurchaseRequisitionDetailPage() {
         key: 'deliveryAllocations',
         width: 240,
         render: (_, line) => {
-          if (line.lineType === 'delivery') return '—';
+          if (line.lineType === 'delivery') {
+            if (!line.deliveryLocationId) return '—';
+            // Snapshot saved at PR creation wins over live master data.
+            const snapLabel = [line.deliveryLocationCode, line.deliveryLocationName]
+              .filter(Boolean)
+              .join(' · ');
+            if (snapLabel || line.deliveryAddress) {
+              return `${snapLabel}${line.deliveryAddress ? ` — ${line.deliveryAddress}` : ''}`;
+            }
+            const loc = deliveryLocations.find((l) => l.id === line.deliveryLocationId);
+            if (!loc) return `${line.deliveryLocationId.slice(0, 8)}…`;
+            const address = [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+              .filter(Boolean)
+              .join(', ');
+            return `${[loc.code, loc.name].filter(Boolean).join(' · ')}${address ? ` — ${address}` : ''}`;
+          }
           if (line.deliveryAllocations?.length) {
             return line.deliveryAllocations
               .map((a) => {
                 const loc = deliveryLocations.find((l) => l.id === a.deliveryLocationId);
-                const label = loc
+                const snapLabel = [a.deliveryLocationCode, a.deliveryLocationName]
+                  .filter(Boolean)
+                  .join(' · ');
+                const label = snapLabel || (loc
                   ? [loc.code, loc.name].filter(Boolean).join(' · ')
-                  : `${a.deliveryLocationId.slice(0, 8)}…`;
+                  : `${a.deliveryLocationId.slice(0, 8)}…`);
                 const fee = Number(a.deliveryFeeAmount ?? 0) > 0
                   ? ` · ${formatMoney(String(a.deliveryFeeAmount), pr?.currency ?? 'VND', locale)}`
                   : '';
-                return `${label} × ${a.quantity}${fee}`;
+                const snapAddress = a.deliveryAddress
+                  ? ` — ${a.deliveryAddress}`
+                  : '';
+                return `${label} × ${a.quantity}${fee}${snapAddress}`;
               })
               .join(', ');
           }

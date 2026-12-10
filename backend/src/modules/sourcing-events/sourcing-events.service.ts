@@ -13,6 +13,7 @@ import {
   isPositiveMoney,
   parseMoney,
 } from '../../common/money';
+import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
@@ -360,6 +361,12 @@ export class SourcingEventsService {
         'item.id = line.item_master_id AND item.tenant_id = :itemTenantId',
         { itemTenantId: tenantId },
       )
+      .leftJoin(
+        DeliveryLocation,
+        'loc',
+        'loc.id = line.delivery_location_id AND loc.tenant_id = :locTenantId',
+        { locTenantId: tenantId },
+      )
       .select('line.purchase_requisition_id', 'purchaseRequisitionId')
       .addSelect('line.id', 'purchaseRequisitionLineId')
       .addSelect('line.line_number', 'lineNumber')
@@ -367,12 +374,24 @@ export class SourcingEventsService {
       .addSelect('line.quantity', 'quantity')
       .addSelect('line.unit_price', 'unitPrice')
       .addSelect('line.description', 'description')
+      .addSelect('line.line_type', 'lineType')
+      .addSelect('line.delivery_location_id', 'deliveryLocationId')
+      .addSelect('loc.code', 'deliveryLocationCode')
+      .addSelect('loc.name', 'deliveryLocationName')
+      .addSelect('loc.address_line1', 'deliveryAddressLine1')
+      .addSelect('loc.address_line2', 'deliveryAddressLine2')
+      .addSelect('loc.city', 'deliveryCity')
+      .addSelect('loc.postal_code', 'deliveryPostalCode')
+      .addSelect('loc.country', 'deliveryCountry')
+      .addSelect('line.delivery_location_code', 'snapCode')
+      .addSelect('line.delivery_location_name', 'snapName')
+      .addSelect('line.delivery_address', 'snapAddress')
       .addSelect('item.item_code', 'itemCode')
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
-      .andWhere('pr.status = :status', { status: 'approved' })
-      // Delivery-charge lines are settled outside sourcing/RFQ.
-      .andWhere("line.line_type != 'delivery'");
+      .andWhere('pr.status = :status', { status: 'approved' });
+    // Delivery-charge lines are quotable: suppliers price the
+    // delivery per point, using the line's delivery_location_id.
 
     if (purchaseRequisitionId) {
       qb.andWhere('pr.id = :purchaseRequisitionId', { purchaseRequisitionId });
@@ -389,6 +408,18 @@ export class SourcingEventsService {
         quantity: string | null;
         unitPrice: string | null;
         description: string | null;
+        lineType: string | null;
+        deliveryLocationId: string | null;
+        deliveryLocationCode: string | null;
+        deliveryLocationName: string | null;
+        deliveryAddressLine1: string | null;
+        deliveryAddressLine2: string | null;
+        deliveryCity: string | null;
+        deliveryPostalCode: string | null;
+        deliveryCountry: string | null;
+        snapCode: string | null;
+        snapName: string | null;
+        snapAddress: string | null;
         itemCode: string | null;
         itemName: string | null;
       }>();
@@ -428,6 +459,26 @@ export class SourcingEventsService {
           itemCode: line.itemCode,
           itemName: line.itemName,
           description: line.description,
+          lineType: line.lineType,
+          deliveryLocation: line.deliveryLocationId
+            ? {
+                id: line.deliveryLocationId,
+                // Snapshot at PR creation wins over live master data.
+                code: line.snapCode ?? line.deliveryLocationCode,
+                name: line.snapName ?? line.deliveryLocationName,
+                address:
+                  line.snapAddress ??
+                  [
+                    line.deliveryAddressLine1,
+                    line.deliveryAddressLine2,
+                    line.deliveryCity,
+                    line.deliveryPostalCode,
+                    line.deliveryCountry,
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
+              }
+            : null,
           quantity: line.quantity,
           unitPrice: line.unitPrice ? asMoney(line.unitPrice) : null,
           lineAmount: asMoney(line.amount),
