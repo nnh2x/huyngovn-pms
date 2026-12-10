@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
-import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { FilterBar } from '../../components/layout/FilterBar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import {
+  EnterpriseTable,
+  type EnterpriseColumnsType,
+} from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -190,11 +192,14 @@ export function BuyerPurchaseRequisitionsPage() {
     [rows, total, t],
   );
 
-  const columns: TableColumnsType<PurchaseRequisitionListItem> = [
+  const columns: EnterpriseColumnsType<PurchaseRequisitionListItem> = [
     {
       title: t('pr.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
+      // Per-column API search: filters.q maps to the list API's `q` param.
+      searchKey: 'q',
+      searchPlaceholder: t('pr.search'),
       render: (num, row) => (
         <Link to={`/buyer/purchase-requisitions/${row.id}`}>
           <strong>{num}</strong>
@@ -331,6 +336,11 @@ export function BuyerPurchaseRequisitionsPage() {
         ) : null}
 
         <EnterpriseTable<PurchaseRequisitionListItem>
+          tableId="buyer-purchase-requisitions"
+          onColumnSearch={(filters) => {
+            setQ(filters.q ?? '');
+            setPage(1);
+          }}
           rowKey="id"
           loading={loading}
           columns={columns}

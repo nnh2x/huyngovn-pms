@@ -251,6 +251,57 @@
   flex: none;
 }
 
+/* EnterpriseTable: column toolbar (per-column API search + Columns menu),
+   drag-resize handles on header cells, and the show/hide column menu. */
+.enterprise-table__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.enterprise-table__settings-btn {
+  margin-inline-start: auto;
+}
+
+.enterprise-table__search-input {
+  width: 170px;
+  max-width: 42vw;
+}
+
+.enterprise-table__resize-handle {
+  position: absolute;
+  top: 0;
+  inset-inline-end: -4px;
+  width: 8px;
+  height: 100%;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.enterprise-table__resize-handle:hover,
+.enterprise-table__resize-handle:active {
+  background: color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+.enterprise-table__column-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.enterprise-table__column-reset {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
 .ws-summary {
   display: flex;
   flex-wrap: wrap;
