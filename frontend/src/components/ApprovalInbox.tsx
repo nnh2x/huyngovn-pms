@@ -294,7 +294,12 @@ export function ApprovalInbox({
   ];
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space
+      direction="vertical"
+      size="middle"
+      className="approval-inbox-layout"
+      style={{ width: '100%' }}
+    >
       {!embedded ? (
         <Flex justify="space-between" align="center">
           <Typography.Text type="secondary">
@@ -324,7 +329,7 @@ export function ApprovalInbox({
           summaryItems={0}
         />
       ) : (
-        <Row gutter={[16, 16]}>
+        <Row className="approval-kpi-row" gutter={[12, 12]}>
           {kpis.map((k) => (
             <Col xs={24} sm={12} lg={6} key={k.label}>
               <StatCard label={k.label} value={k.value} hint={k.hint} />
@@ -338,7 +343,7 @@ export function ApprovalInbox({
       ) : null}
 
       <div className="inbox-split">
-        <Card variant="borderless">
+        <Card className="approval-queue-card" variant="borderless">
           <FilterBar>
             <Input.Search
               allowClear
@@ -368,7 +373,11 @@ export function ApprovalInbox({
           )}
         </Card>
 
-        <Card title={t('approvals.detailTitle')} variant="borderless">
+        <Card
+          className="approval-detail-card"
+          title={t('approvals.detailTitle')}
+          variant="borderless"
+        >
           {!detail || !selectedTask ? (
             <Typography.Text type="secondary">
               {t('approvals.selectHint')}

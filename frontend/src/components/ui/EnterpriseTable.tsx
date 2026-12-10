@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type Key, type ReactNode } from 'react';
 import { Button, Checkbox, Empty, Input, Popover, Space, Table } from 'antd';
 import { SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import type { TableProps } from 'antd';
@@ -162,6 +162,33 @@ export function EnterpriseTable<RecordType extends object>({
     (settingsEnabled && leafColumns.length > 0) ||
     (searchableColumns.length > 0 && onColumnSearch != null);
 
+  // --- Row selection summary -------------------------------------------
+  // Controlled when the caller owns selectedRowKeys; otherwise the table
+  // tracks selection internally so the summary bar works out of the box.
+  const rowSelection = props.rowSelection;
+  const selectionControlled = rowSelection?.selectedRowKeys !== undefined;
+  const [internalSelectedKeys, setInternalSelectedKeys] = useState<Key[]>([]);
+  const selectedCount = rowSelection
+    ? selectionControlled
+      ? (rowSelection.selectedRowKeys?.length ?? 0)
+      : internalSelectedKeys.length
+    : 0;
+  const mergedRowSelection =
+    rowSelection && !selectionControlled
+      ? {
+          ...rowSelection,
+          selectedRowKeys: internalSelectedKeys,
+          onChange: (keys: Key[]) => {
+            setInternalSelectedKeys(keys);
+            rowSelection.onChange?.(keys as never, [] as never, { type: 'all' } as never);
+          },
+        }
+      : rowSelection;
+  const clearSelection = () => {
+    if (!selectionControlled) setInternalSelectedKeys([]);
+    rowSelection?.onChange?.([] as never, [] as never, { type: 'all' } as never);
+  };
+
   // --- Fill-mode body height -------------------------------------------
   // Inside a `.ws-list--fill` page the card is pinned to the remaining
   // viewport height, so the table body must scroll internally instead of
@@ -174,8 +201,11 @@ export function EnterpriseTable<RecordType extends object>({
     const el = wrapRef.current;
     if (!el || explicitY != null || !el.closest('.ws-list--fill')) return;
     const measure = () => {
+      const toolbarEl = el.querySelector('.enterprise-table__toolbar');
+      const selectionEl = el.querySelector('.enterprise-table__selection-bar');
       const toolbarHeight =
-        el.querySelector('.enterprise-table__toolbar')?.clientHeight ?? 0;
+        (toolbarEl ? toolbarEl.clientHeight + 8 : 0) +
+        (selectionEl ? selectionEl.clientHeight + 8 : 0);
       const headerHeight =
         el.querySelector('.ant-table-header')?.clientHeight ??
         el.querySelector('.ant-table-thead')?.clientHeight ??
@@ -205,7 +235,7 @@ export function EnterpriseTable<RecordType extends object>({
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [explicitY, toolbarVisible]);
+  }, [explicitY, toolbarVisible, selectedCount > 0]);
 
   // --- Column resize ----------------------------------------------------
   // Stable cell component closing over setWidths; the column identity
@@ -319,6 +349,16 @@ export function EnterpriseTable<RecordType extends object>({
             'data-enterprise-col-key': key,
           });
         }
+        // Uniform empty-cell representation across all tables.
+        const originalRender = col.render as
+          | ((value: unknown, record: RecordType, index: number) => ReactNode)
+          | undefined;
+        next.render = ((value: unknown, record: RecordType, index: number) => {
+          const rendered = originalRender
+            ? originalRender(value, record, index)
+            : value;
+          return rendered == null || rendered === '' ? '—' : rendered;
+        }) as typeof col.render;
         out.push(next);
       });
       return out;
@@ -394,6 +434,16 @@ export function EnterpriseTable<RecordType extends object>({
 
   return (
     <div ref={wrapRef} className="enterprise-table">
+      {selectedCount > 0 ? (
+        <div className="enterprise-table__selection-bar">
+          <span>
+            {selectedCount} {t('common.selected')}
+          </span>
+          <Button size="small" type="link" onClick={clearSelection}>
+            {t('common.clearSelection')}
+          </Button>
+        </div>
+      ) : null}
       {toolbarVisible ? (
         <div className="enterprise-table__toolbar">
           {onColumnSearch && searchableColumns.length > 0 ? (
@@ -475,6 +525,7 @@ export function EnterpriseTable<RecordType extends object>({
         {...props}
         loading={loading}
         dataSource={dataSource}
+        rowSelection={mergedRowSelection}
         columns={effectiveColumns}
         components={
           resizable ? { header: { cell: ResizeHeaderCell } } : props.components

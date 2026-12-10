@@ -149,12 +149,7 @@
   position: sticky;
   top: 0;
   align-self: flex-start;
-  /* Subtle navy depth: primary-tinted at the top, sidebar navy below. */
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-primary) 16%, var(--sidebar-bg)) 0%,
-    var(--sidebar-bg) 55%
-  );
+  background: var(--sidebar-bg);
 }
 
 .app-shell-root.is-resizing,
@@ -229,11 +224,11 @@
   padding: 0 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   background: var(--color-surface-raised);
   border-bottom: 1px solid var(--color-border);
   position: relative;
-  z-index: 20;
+  z-index: var(--z-header);
 }
 
 .global-header__start {
@@ -340,6 +335,38 @@
   scrollbar-color: transparent transparent;
 }
 
+.app-shell-menu .ant-menu-item,
+.app-shell-menu .ant-menu-submenu-title {
+  margin-block: 2px;
+  min-height: 36px;
+  line-height: 36px;
+}
+
+.app-shell-menu .ant-menu-item-selected::after {
+  inset-inline-end: 6px;
+  height: 18px;
+  margin-top: -9px;
+  border-inline-end: 2px solid var(--sidebar-accent);
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-150%);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  transition: transform var(--motion-fast) ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 .app-shell-menu:hover {
   scrollbar-color: color-mix(in srgb, var(--color-on-primary) 45%, transparent) transparent;
 }
@@ -404,6 +431,14 @@
 .app-sidebar__email {
   color: var(--sidebar-text-muted) !important;
   font-size: 0.72rem;
+}
+
+/* At compact widths the header breadcrumb wraps over the page kicker;
+   the sidebar already shows the current location, so hide it here. */
+@media (max-width: 1100px) {
+  .global-header .ant-breadcrumb {
+    display: none;
+  }
 }
 
 @media (max-width: 880px) {

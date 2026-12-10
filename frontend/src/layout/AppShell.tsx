@@ -12,10 +12,10 @@ import { ShellStatusProvider, type ShellStatus } from './ShellStatusContext';
 import './shell.css';
 
 const { Sider } = Layout;
-const SIDER_WIDTH = 248;
-const SIDER_COLLAPSED = 72;
+const SIDER_WIDTH = 232;
+const SIDER_COLLAPSED = 60;
 const SIDER_MIN_WIDTH = 200;
-const SIDER_MAX_WIDTH = 400;
+const SIDER_MAX_WIDTH = 320;
 const MASTER_MENU_KEY = '/buyer/master';
 
 function resolveSelectedKey(pathname: string, paths: string[]): string {
@@ -116,6 +116,9 @@ export function AppShell({
 
   return (
     <ShellStatusProvider value={shellStatus}>
+      <a className="skip-link" href="#main-content">
+        {t('shell.skipToContent')}
+      </a>
       <Layout className={`app-shell-root${resizing ? ' is-resizing' : ''}`}>
         <Sider
           collapsible

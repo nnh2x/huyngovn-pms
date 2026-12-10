@@ -10,6 +10,7 @@ export function ListWorkspace({
   actions,
   tabs,
   summary,
+  filters,
   alert,
   children,
 }: {
@@ -19,6 +20,8 @@ export function ListWorkspace({
   actions?: ReactNode;
   tabs?: ReactNode;
   summary?: ReactNode;
+  /** Optional toolbar row (search/filters) between summary and content. */
+  filters?: ReactNode;
   alert?: ReactNode;
   children: ReactNode;
 }) {
@@ -33,6 +36,7 @@ export function ListWorkspace({
       {alert}
       {tabs}
       {summary ? <div className="ws-summary">{summary}</div> : null}
+      {filters}
       {children}
     </div>
   );
@@ -60,6 +64,7 @@ export function DetailWorkspace({
   title,
   description,
   actions,
+  status,
   summary,
   aside,
   children,
@@ -70,6 +75,8 @@ export function DetailWorkspace({
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Status indicator rendered next to the document title. */
+  status?: ReactNode;
   summary?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
@@ -86,6 +93,7 @@ export function DetailWorkspace({
         title={title}
         description={description}
         actions={actions}
+        status={status}
       />
       <div className={aside ? 'ws-detail__grid has-aside' : 'ws-detail__grid'}>
         <div className="ws-detail__main">

@@ -18,38 +18,38 @@ export type Palette = {
 export const THEME_STORAGE_KEY = 'procura-theme';
 
 /**
- * Professional enterprise palettes: deep navy + azure primary, warm-neutral
- * surfaces, navy-tinted ink. All text tokens meet WCAG AA (>= 4.5:1) on
+ * Professional enterprise palettes: petrol-teal primary on deep saturated
+ * navy, cool-tinted neutrals. All text tokens meet WCAG AA (>= 4.5:1) on
  * their intended surfaces in both modes.
  */
 export const PALETTES: Record<ThemeId, Palette> = {
   light: {
     id: 'light',
     label: 'Light',
-    colorPrimary: '#1D4ED8',
-    colorPrimaryHover: '#1E40AF',
-    sidebarBg: '#0B1B33',
-    sidebarNavActive: '#16294A',
-    sidebarAccent: '#8FB6FF',
-    colorText: '#12233B',
-    colorTextSecondary: '#52637A',
-    colorBgLayout: '#F4F5F7',
+    colorPrimary: '#176B5B',
+    colorPrimaryHover: '#125447',
+    sidebarBg: '#172421',
+    sidebarNavActive: '#293B35',
+    sidebarAccent: '#8CC5A8',
+    colorText: '#182522',
+    colorTextSecondary: '#586862',
+    colorBgLayout: '#F3F5F2',
     colorBgContainer: '#FFFFFF',
-    colorBorder: '#E2E7EF',
+    colorBorder: '#DDE3DE',
   },
   dark: {
     id: 'dark',
     label: 'Dark',
-    colorPrimary: '#5B8DEF',
-    colorPrimaryHover: '#7DA6F5',
-    sidebarBg: '#081426',
-    sidebarNavActive: '#12233F',
-    sidebarAccent: '#8FB6FF',
-    colorText: '#E8EEF7',
-    colorTextSecondary: '#9DB0C9',
-    colorBgLayout: '#0A1424',
-    colorBgContainer: '#0F1D33',
-    colorBorder: '#20334F',
+    colorPrimary: '#69B99A',
+    colorPrimaryHover: '#8CC5A8',
+    sidebarBg: '#101A17',
+    sidebarNavActive: '#263630',
+    sidebarAccent: '#8CC5A8',
+    colorText: '#E7EEE9',
+    colorTextSecondary: '#A8B8AF',
+    colorBgLayout: '#111916',
+    colorBgContainer: '#19231F',
+    colorBorder: '#2B3932',
   },
 };
 

@@ -21,13 +21,21 @@ const TONE_BY_STATUS: Record<string, Tone> = {
   withdrawn: 'warning',
   declined: 'danger',
   rejected: 'danger',
-  cancelled: 'danger',
+  cancelled: 'neutral',
   none: 'neutral',
   partial: 'warning',
   full: 'success',
   returned: 'warning',
   change_requested: 'warning',
   issued: 'success',
+  in_progress: 'info',
+  processing: 'info',
+  scheduled: 'info',
+  completed: 'success',
+  confirmed: 'success',
+  failed: 'danger',
+  error: 'danger',
+  expired: 'danger',
 };
 
 export function StatusTag({

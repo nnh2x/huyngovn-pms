@@ -2,11 +2,11 @@
 [data-theme='light'],
 [data-theme='harbor'],
 [data-theme='forest'] {
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --sidebar-bg: #0b1b33;
-  --sidebar-nav-active: #16294a;
-  --sidebar-accent: #8fb6ff;
+  --color-primary: #0369a1;
+  --color-primary-hover: #075985;
+  --sidebar-bg: #0f172a;
+  --sidebar-nav-active: #1e293b;
+  --sidebar-accent: #7dd3fc;
 }
 
 :root {
@@ -14,34 +14,53 @@
 
   --font-ui: 'IBM Plex Sans', Inter, system-ui, sans-serif;
 
-  --color-ink: #12233b;
-  --color-ink-muted: #52637a;
-  --color-ink-subtle: #5b6b82;
-  --color-canvas: #f4f5f7;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-ink-subtle: #64748b;
+  --color-canvas: #f8fafc;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-border: #e2e7ef;
-  --color-border-strong: #c9d2df;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-on-primary: #ffffff;
 
   --color-success: #17765a;
-  --color-success-bg: #e3f1ea;
+  --color-success-bg: #e2f2ec;
   --color-warning: #8a5a06;
   --color-warning-bg: #faf0dc;
-  --color-neutral-text: #4e6076;
+  --color-neutral-text: #42586a;
   --color-danger: #b42318;
   --color-danger-bg: #fdecea;
-  --color-info-bg: #eaf0fe;
-  --color-neutral-bg: #ecf0f4;
+  --color-info-bg: #e0f2f7;
+  --color-neutral-bg: #e8eff2;
 
-  --color-workspace-bg: #f0f2f5;
-  --color-text-placeholder: #5b6b82;
+  --color-workspace-bg: #f1f5f9;
+  --color-text-placeholder: #475569;
   --color-chip-brand-bg: var(--color-info-bg);
   --color-chip-brand-text: var(--color-primary);
 
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-lg: 8px;
+
+  /* Spacing scale (4pt rhythm) + layout dimensions */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --page-pad-x: 20px;
+  --page-pad-y: 12px;
+
+  /* Motion (shared duration tokens; disabled via antd `motion` token when
+     the user prefers reduced motion) */
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --z-sticky: 30;
+  --z-header: 40;
 
   --shadow-sm: 0 1px 3px rgb(16 24 40 / 6%), 0 1px 2px rgb(16 24 40 / 4%);
   --shadow-md: 0 12px 32px -12px rgb(16 24 40 / 18%);
@@ -51,15 +70,15 @@
   --content-max: 72rem;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
 
-  --sidebar-text: #e8eef6;
-  --sidebar-text-muted: #c5d0de;
-  --sidebar-group-text: #8ea0b5;
-  --sidebar-footer-text: #9aabc0;
+  --sidebar-text: #eaf3fa;
+  --sidebar-text-muted: #b9d2e2;
+  --sidebar-group-text: #7fa3bc;
+  --sidebar-footer-text: #8fa9be;
   --sidebar-hover-bg: rgb(255 255 255 / 6%);
   --sidebar-control-bg: rgb(255 255 255 / 6%);
   --sidebar-control-border: rgb(255 255 255 / 22%);
   --sidebar-divider: rgb(255 255 255 / 12%);
-  --table-header-bg: #f2f5f9;
+  --table-header-bg: #e9f1f4;
 }
 
 /* Dark overrides must come AFTER the light base above: equal-specificity
@@ -67,32 +86,32 @@
    otherwise override these tokens in dark mode. */
 [data-theme='dark'],
 [data-theme='ink'] {
-  --color-primary: #5b8def;
-  --color-primary-hover: #7da6f5;
-  --sidebar-bg: #081426;
-  --sidebar-nav-active: #12233f;
-  --sidebar-accent: #8fb6ff;
-  --color-ink: #e8eef7;
-  --color-ink-muted: #9db0c9;
-  --color-ink-subtle: #8296b1;
+  --color-primary: #38bdf8;
+  --color-primary-hover: #7dd3fc;
+  --sidebar-bg: #020617;
+  --sidebar-nav-active: #1e293b;
+  --sidebar-accent: #7dd3fc;
+  --color-ink: #e6f0f5;
+  --color-ink-muted: #9fb8c4;
+  --color-ink-subtle: #7e9db0;
   --color-text-placeholder: #93a5bb;
   --color-neutral-text: #a9bccd;
-  --color-canvas: #0a1424;
-  --color-surface: #0f1d33;
-  --color-surface-raised: #0f1d33;
-  --color-border: #20334f;
-  --color-border-strong: #324a6b;
-  --color-workspace-bg: #0a1424;
-  --table-header-bg: #0c1a30;
+  --color-canvas: #0f172a;
+  --color-surface: #111c2e;
+  --color-surface-raised: #111c2e;
+  --color-border: #26364d;
+  --color-border-strong: #3b4d68;
+  --color-workspace-bg: #0b1220;
+  --table-header-bg: #162235;
   --color-success: #34d399;
   --color-success-bg: rgb(16 185 129 / 16%);
   --color-warning: #fbbf24;
   --color-warning-bg: rgb(245 158 11 / 16%);
   --color-danger: #f87171;
   --color-danger-bg: rgb(239 68 68 / 16%);
-  --color-info-bg: rgb(59 130 246 / 18%);
-  --color-neutral-bg: rgb(148 163 184 / 16%);
-  --color-chip-brand-text: #8fb6ff;
+  --color-info-bg: rgb(8 145 178 / 18%);
+  --color-neutral-bg: rgb(148 179 196 / 16%);
+  --color-chip-brand-text: #7fc8e8;
   color-scheme: dark;
 }
 
