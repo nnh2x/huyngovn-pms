@@ -326,10 +326,14 @@
   scroll-padding-top: 88px;
 }
 
-/* Fill mode (list pages): no page scroll — header/filters stay put and the
-   table card takes the remaining height; EnterpriseTable scrolls its body
-   internally (see EnterpriseTable.tsx) with pagination pinned at the card
-   bottom. */
+/* Fill mode (list pages): the page root is pinned to the viewport height
+   left by AppShell/GlobalHeader — no body/page scrollbar. PageHeader,
+   tabs, summary and toolbars are fixed flex items; the single table card
+   takes the remaining height (flex: 1 1 0 between min-height: 0 chain
+   links, no hardcoded heights); EnterpriseTable measures its wrapper and
+   hands antd an exact scroll.y so only the table body scrolls internally
+   (fixed header syncs horizontally via antd, pagination stays pinned
+   below the body). See EnterpriseTable.tsx. */
 .ws-list--fill {
   overflow: hidden;
 }
@@ -342,15 +346,16 @@
 }
 
 .ws-list--fill > .ant-card {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  max-height: calc(100% - 4px);
+  /* MasterPanel/Card inline margin-bottom must not push past the fold. */
+  margin-bottom: 0 !important;
   display: flex;
   flex-direction: column;
 }
 
 .ws-list--fill > .ant-card > .ant-card-body {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -358,10 +363,23 @@
 }
 
 .ws-list--fill .ant-card-body > .enterprise-table {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  min-height: 360px;
-  max-height: calc(100dvh - 220px);
+}
+
+/* Secondary table sharing a card with a primary one (e.g. UOM
+   conversions): natural height capped to a share of the card body, its
+   body scrolls internally instead of splitting the card 50/50. */
+.ws-list--fill .ant-card-body > .enterprise-table--secondary {
+  flex: 0 1 auto;
+  max-height: 42%;
+}
+
+/* Initial-load skeleton inside a fill card: shrink/clip with the card. */
+.ws-list--fill .ant-card-body > .skel {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* EnterpriseTable fill chain (only grows when a .ws-list--fill ancestor
@@ -743,7 +761,52 @@
 
 .approval-inbox-layout {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
   width: 100%;
+  min-width: 0;
+}
+
+/* Approvals inbox inside a fill workspace: KPI row stays fixed, the
+   queue/detail split takes the remaining height; only the queue table
+   body and the detail card body scroll. */
+.ws-list--fill > .approval-inbox-layout {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.ws-list--fill .inbox-split {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.ws-list--fill .approval-queue-card,
+.ws-list--fill .approval-detail-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ws-list--fill .approval-queue-card > .ant-card-body {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-list--fill .approval-detail-card > .ant-card-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .ws-list--fill .inbox-split {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
 .approval-kpi-row {

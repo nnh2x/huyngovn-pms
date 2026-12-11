@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { EChartsOption } from 'echarts';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import type {
@@ -7,6 +6,8 @@ import type {
   PriceTrendPoint,
 } from '../../../types/sourcing';
 import { formatMoney } from '../../../utils/format';
+
+const ReactECharts = lazy(() => import('echarts-for-react'));
 import {
   buildSupplierModels,
   pointMetricValue,
@@ -191,22 +192,22 @@ export function NegotiationTrendChart({
         if (!d || d.kind === 'quoted') return d;
         return d.kind === 'accepted'
           ? {
-              ...d,
-              symbol: 'circle',
-              symbolSize: 13,
-              itemStyle: {
-                color: (
-                  s as { itemStyle?: { color?: string } }
-                ).itemStyle?.color,
-                borderColor: '#fff',
-                borderWidth: 2.5,
-              },
-            }
+            ...d,
+            symbol: 'circle',
+            symbolSize: 13,
+            itemStyle: {
+              color: (
+                s as { itemStyle?: { color?: string } }
+              ).itemStyle?.color,
+              borderColor: '#fff',
+              borderWidth: 2.5,
+            },
+          }
           : {
-              ...d,
-              symbol: 'diamond',
-              symbolSize: 11,
-            };
+            ...d,
+            symbol: 'diamond',
+            symbolSize: 11,
+          };
       });
     });
 
@@ -221,44 +222,44 @@ export function NegotiationTrendChart({
       animation: false,
       title: isSplit
         ? [
-            {
-              text: t('sourcingDetail.supplierQuotes.groupItemPrice'),
-              left: 8,
-              top: 2,
-              textStyle: { fontSize: 12, fontWeight: 600 },
-            },
-            {
-              text: t('sourcingDetail.supplierQuotes.groupShippingCost'),
-              left: 8,
-              top: '49%',
-              textStyle: { fontSize: 12, fontWeight: 600 },
-            },
-          ]
+          {
+            text: t('sourcingDetail.supplierQuotes.groupItemPrice'),
+            left: 8,
+            top: 2,
+            textStyle: { fontSize: 12, fontWeight: 600 },
+          },
+          {
+            text: t('sourcingDetail.supplierQuotes.groupShippingCost'),
+            left: 8,
+            top: '49%',
+            textStyle: { fontSize: 12, fontWeight: 600 },
+          },
+        ]
         : undefined,
       grid: isSplit
         ? [
-            {
-              left: 8,
-              right: 16,
-              top: compact ? 26 : 32,
-              height: '40%',
-              containLabel: true,
-            },
-            {
-              left: 8,
-              right: 16,
-              top: '54%',
-              bottom: compact ? 8 : 44,
-              containLabel: true,
-            },
-          ]
-        : {
+          {
             left: 8,
             right: 16,
-            top: compact ? 12 : 24,
-            bottom: compact ? 8 : 36,
+            top: compact ? 26 : 32,
+            height: '40%',
             containLabel: true,
           },
+          {
+            left: 8,
+            right: 16,
+            top: '54%',
+            bottom: compact ? 8 : 44,
+            containLabel: true,
+          },
+        ]
+        : {
+          left: 8,
+          right: 16,
+          top: compact ? 12 : 24,
+          bottom: compact ? 8 : 36,
+          containLabel: true,
+        },
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'line' },
@@ -273,9 +274,8 @@ export function NegotiationTrendChart({
           const first = withData[0]?.data;
           if (!first) return '';
           const round = first.round;
-          const header = `${t('sourcingDetail.trend.roundAxis')} ${
-            round === 0 ? t('sourcingDetail.trend.roundInitial') : round
-          }`;
+          const header = `${t('sourcingDetail.trend.roundAxis')} ${round === 0 ? t('sourcingDetail.trend.roundInitial') : round
+            }`;
           const money = (v: number | string | null | undefined) =>
             v == null ? '—' : formatMoney(v, currency, locale);
           const shown = withData.slice(0, 10);
@@ -288,10 +288,9 @@ export function NegotiationTrendChart({
                 ${esc(t('sourcingDetail.trend.modeUnit'))}: ${money(d.unitPrice)} ·
                 ${esc(t('sourcingDetail.trend.modeTotal'))}: ${money(d.totalCost)} ·
                 ${esc(t('sourcingDetail.supplierQuotes.deliveryFeePrice'))}: ${money(d.shippingCost)}
-                ${
-                  d.note
-                    ? `<br/><i>${esc(d.note)}</i>`
-                    : ''
+                ${d.note
+                  ? `<br/><i>${esc(d.note)}</i>`
+                  : ''
                 }
               </div>`;
             })
@@ -306,15 +305,15 @@ export function NegotiationTrendChart({
       xAxis: [
         ...(isSplit
           ? [
-              {
-                type: 'category' as const,
-                gridIndex: 0,
-                data: rounds.map(roundLabel),
-                boundaryGap: false,
-                axisTick: { show: false },
-                axisLabel: { show: false },
-              },
-            ]
+            {
+              type: 'category' as const,
+              gridIndex: 0,
+              data: rounds.map(roundLabel),
+              boundaryGap: false,
+              axisTick: { show: false },
+              axisLabel: { show: false },
+            },
+          ]
           : []),
         {
           type: 'category' as const,
@@ -342,13 +341,13 @@ export function NegotiationTrendChart({
         compact || rounds.length <= 20
           ? undefined
           : [
-              {
-                type: 'inside' as const,
-                start: 0,
-                end: 100,
-                xAxisIndex: isSplit ? ([0, 1] as number[]) : 0,
-              },
-            ],
+            {
+              type: 'inside' as const,
+              start: 0,
+              end: 100,
+              xAxisIndex: isSplit ? ([0, 1] as number[]) : 0,
+            },
+          ],
       series: echartsSeries,
     } as unknown as EChartsOption;
   }, [models, rounds, trend, metric, scale, compact, locale, t, getSupplierLabel]);
@@ -356,16 +355,17 @@ export function NegotiationTrendChart({
   if (!rounds.length) return null;
 
   return (
-    <ReactECharts
-      key={`${metric}-${scale}-${supplierIds?.join(',') ?? 'all'}`
-      }
-      notMerge
-      option={option}
-      style={{ height, width: '100%' }}
-      opts={{ renderer: 'svg' }}
-      onEvents={
-        onSeriesClick
-          ? {
+    <Suspense fallback={<div aria-hidden="true" style={{ height }} />}>
+      <ReactECharts
+        key={`${metric}-${scale}-${supplierIds?.join(',') ?? 'all'}`
+        }
+        notMerge
+        option={option}
+        style={{ height, width: '100%' }}
+        opts={{ renderer: 'svg' }}
+        onEvents={
+          onSeriesClick
+            ? {
               click: (params: { seriesName?: string }) => {
                 const qid = params.seriesName
                   ? seriesNameToQuotation.get(params.seriesName)
@@ -373,8 +373,9 @@ export function NegotiationTrendChart({
                 if (qid) onSeriesClick(qid);
               },
             }
-          : undefined
-      }
-    />
+            : undefined
+        }
+      />
+    </Suspense>
   );
 }

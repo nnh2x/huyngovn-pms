@@ -462,7 +462,7 @@ export function MasterDataSuppliersPanel() {
   }
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.suppliers')}
         title={t('nav.suppliers')}

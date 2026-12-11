@@ -40,12 +40,15 @@ export function DataTable({
   loading = false,
   pagination,
   onPageChange,
+  className,
 }: {
   headers: string[];
   rows: (string | ReactNode)[][];
   loading?: boolean;
   pagination?: false | TablePaginationConfig;
   onPageChange?: (page: number, pageSize: number) => void;
+  /** Extra class on the EnterpriseTable wrapper (e.g. `enterprise-table--secondary` for a capped secondary table sharing a fill card). */
+  className?: string;
 }) {
   const { t } = useI18n();
   const columns: TableColumnsType<DataTableRow> = headers.map((h, j) => ({
@@ -63,6 +66,7 @@ export function DataTable({
   });
   return (
     <EnterpriseTable<DataTableRow>
+      className={className}
       loading={loading}
       columns={columns}
       dataSource={dataSource}

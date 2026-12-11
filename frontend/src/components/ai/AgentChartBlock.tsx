@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Alert, Table, Typography } from 'antd';
-import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { AgentBlock, AgentDataset } from '../../types/ai-agent';
@@ -17,6 +16,16 @@ import {
 import { NegotiationTrendChart } from '../sourcing/comparison/NegotiationTrendChart';
 import { SupplierHeatmap } from '../sourcing/comparison/SupplierHeatmap';
 import { SupplierSparkline } from '../sourcing/comparison/SupplierSparkline';
+
+const ReactECharts = lazy(() => import('echarts-for-react'));
+
+function LazyChart({ option, height }: { option: EChartsOption; height: number }) {
+  return (
+    <Suspense fallback={<div aria-hidden="true" style={{ height }} />}>
+      <ReactECharts option={option} style={{ height, width: '100%' }} opts={{ renderer: 'svg' }} notMerge />
+    </Suspense>
+  );
+}
 
 type Props = {
   block: Extract<AgentBlock, { type: 'chart' }>;
@@ -246,7 +255,7 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
       currency,
       locale,
     );
-    return <ReactECharts option={option} style={{ height, width: '100%' }} opts={{ renderer: 'svg' }} notMerge />;
+    return <LazyChart option={option} height={height} />;
   }
 
   // --- savings waterfall-style grouped bars ---
@@ -268,7 +277,7 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
       currency,
       locale,
     );
-    return <ReactECharts option={option} style={{ height, width: '100%' }} opts={{ renderer: 'svg' }} notMerge />;
+    return <LazyChart option={option} height={height} />;
   }
 
   // --- ranking / evaluation horizontal bars ---
@@ -295,7 +304,7 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
     currency,
     locale,
   );
-  return <ReactECharts option={option} style={{ height, width: '100%' }} opts={{ renderer: 'svg' }} notMerge />;
+  return <LazyChart option={option} height={height} />;
 }
 
 function SmallMultiples({

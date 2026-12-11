@@ -9,7 +9,7 @@ export function BuyerApprovalsPage() {
   if (!session) return null;
 
   return (
-    <div className="ws-list">
+    <div className="ws-list ws-list--fill">
       <PageHeader
         kicker={t('kicker.approver')}
         title={t('approvals.title')}

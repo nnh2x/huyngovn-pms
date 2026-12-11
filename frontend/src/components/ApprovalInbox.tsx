@@ -345,12 +345,7 @@ export function ApprovalInbox({
   ];
 
   return (
-    <Space
-      direction="vertical"
-      size="middle"
-      className="approval-inbox-layout"
-      style={{ width: '100%' }}
-    >
+    <div className="approval-inbox-layout">
       {!embedded ? (
         <Flex justify="space-between" align="center">
           <Typography.Text type="secondary">
@@ -542,6 +537,6 @@ export function ApprovalInbox({
           )}
         </Card>
       </div>
-    </Space>
+    </div>
   );
 }

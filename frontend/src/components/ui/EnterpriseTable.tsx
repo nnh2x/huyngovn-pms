@@ -84,6 +84,8 @@ export function EnterpriseTable<RecordType extends object>({
   dataSource,
   columns,
   size,
+  className,
+  onChange: callerOnChange,
   resizable = true,
   showColumnSettings,
   tableId,
@@ -238,7 +240,9 @@ export function EnterpriseTable<RecordType extends object>({
     };
     measure();
     // Coalesce bursts (window drags, sidebar resize) into one measure per
-    // frame instead of measuring on every ResizeObserver tick.
+    // frame instead of measuring on every ResizeObserver tick. Observe the
+    // toolbar/pager/header too: their heights can change (toolbar wraps,
+    // pager appears with data, header wraps) without the wrapper resizing.
     let rafId = 0;
     const schedule = () => {
       if (rafId) return;
@@ -249,14 +253,66 @@ export function EnterpriseTable<RecordType extends object>({
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(el);
+    for (const selector of [
+      '.enterprise-table__toolbar',
+      '.enterprise-table__selection-bar',
+      '.ant-table-header',
+      '.ant-pagination',
+    ]) {
+      const node = el.querySelector(selector);
+      if (node) observer.observe(node);
+    }
     return () => {
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
     // `loading` re-runs the effect after the skeleton swaps to the real
     // table (see comment above); hasRows covers data arriving without a
-    // loading toggle.
-  }, [explicitY, toolbarVisible, selectedCount > 0, loading, Boolean(dataSource?.length)]);
+    // loading toggle; pagerVisible covers pagination appearing/disappearing
+    // (e.g. master DataTable only paginates when rows exceed one page).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [explicitY, toolbarVisible, selectedCount > 0, loading, Boolean(dataSource?.length), pagination !== false]);
+
+  // --- Reset body scroll on page change ----------------------------------
+  // Changing page index / page size must restart at the first row: antd
+  // keeps the body scroll container mounted across data swaps, so its
+  // scrollTop would otherwise leak into the next page. Works for both
+  // controlled pagination (parent-driven `current`/`pageSize`) and antd's
+  // internal pagination (via the wrapped onChange below).
+  const lastPageSigRef = useRef<string | null>(null);
+  const resetBodyScroll = () => {
+    window.requestAnimationFrame(() => {
+      const body =
+        wrapRef.current?.querySelector<HTMLElement>('.ant-table-body') ??
+        wrapRef.current?.querySelector<HTMLElement>('.ant-table-container > .ant-table-content');
+      if (body) body.scrollTop = 0;
+    });
+  };
+  const controlledPageSig =
+    pagination && typeof pagination === 'object' && (pagination.current != null || pagination.pageSize != null)
+      ? `${pagination.current ?? ''}/${pagination.pageSize ?? ''}`
+      : null;
+  useEffect(() => {
+    if (controlledPageSig == null) return;
+    if (lastPageSigRef.current != null && lastPageSigRef.current !== controlledPageSig) {
+      resetBodyScroll();
+    }
+    lastPageSigRef.current = controlledPageSig;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledPageSig]);
+  const handleTableChange: NonNullable<TableProps<RecordType>['onChange']> = (
+    pag,
+    filters,
+    sorter,
+    extra,
+  ) => {
+    const sig = `${pag.current ?? ''}/${pag.pageSize ?? ''}`;
+    if (lastPageSigRef.current !== sig) {
+      lastPageSigRef.current = sig;
+      resetBodyScroll();
+    }
+    callerOnChange?.(pag, filters, sorter, extra);
+  };
 
   // --- Column resize ----------------------------------------------------
   // Stable cell component closing over setWidths; the column identity
@@ -454,7 +510,7 @@ export function EnterpriseTable<RecordType extends object>({
   }
 
   return (
-    <div ref={wrapRef} className="enterprise-table">
+    <div ref={wrapRef} className={className ? `enterprise-table ${className}` : 'enterprise-table'}>
       {selectedCount > 0 ? (
         <div className="enterprise-table__selection-bar">
           <span>
@@ -544,6 +600,7 @@ export function EnterpriseTable<RecordType extends object>({
       <Table<RecordType>
         size={size ?? 'middle'}
         {...props}
+        onChange={handleTableChange}
         loading={loading}
         dataSource={dataSource}
         rowSelection={mergedRowSelection}

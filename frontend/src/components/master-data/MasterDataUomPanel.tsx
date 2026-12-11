@@ -198,6 +198,7 @@ export function MasterDataUomPanel() {
 
       <SectionTitle>{t('uom.conversions')}</SectionTitle>
       <DataTable
+        className="enterprise-table--secondary"
         headers={[t('master.field.fromUom'), t('master.field.toUom'), t('master.field.factor'), '']}
         loading={loading}
         rows={conversions.map((c) => [
