@@ -177,3 +177,15 @@ export async function downloadMasterDataImportFile(
   anchor.click();
   URL.revokeObjectURL(url);
 }
+
+export async function downloadMasterDataImportTemplate(entity: string) {
+  const response = await http.get(`/master-data/${entity}/import/template`, {
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(response.data);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${entity}-import-template.xlsx`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}

@@ -194,6 +194,34 @@ export class MasterDataImportsService implements OnModuleInit, OnModuleDestroy {
     return this.get(id, user);
   }
 
+  async template(entity: string): Promise<Buffer> {
+    if (entity !== 'items')
+      throw new BadRequestException(
+        'Excel import is currently supported for items',
+      );
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Items');
+    sheet.columns = [
+      { header: 'itemCode', width: 16 },
+      { header: 'name', width: 32 },
+      { header: 'itemType', width: 12 },
+      { header: 'defaultUomCode', width: 16 },
+      { header: 'defaultTaxRate', width: 15 },
+      { header: 'nonCatalogRequest', width: 19 },
+    ];
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true };
+    headerRow.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFD9E2F3' },
+    };
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    sheet.addRow(['ITEM-001', 'Example Item', 'goods', 'EA', 10, 'false']);
+    sheet.addRow(['ITEM-002', 'Example Service', 'service', 'EA', 10, 'false']);
+    return Buffer.from(await workbook.xlsx.writeBuffer());
+  }
+
   private async schedule(jobId: string, name?: 'validate' | 'execute') {
     try {
       const [row] = await this.db.query(
@@ -872,27 +900,11 @@ export class MasterDataImportsService implements OnModuleInit, OnModuleDestroy {
     for (let i = 0; i < rows.length; i += batchSize) {
       const batch = rows.slice(i, i + batchSize);
       for (const row of batch) await this.applyRow(row, tenantId, jobId);
-      const [counts] = await this.db.query(
-        `SELECT count(*) FILTER (WHERE status<>'PREVIEW')::int processed,
-        count(*) FILTER (WHERE action='INSERT' AND status='COMPLETED')::int inserted,
-        count(*) FILTER (WHERE action='UPDATE' AND status='COMPLETED')::int updated,
-        count(*) FILTER (WHERE status='SKIPPED')::int skipped,
-        count(*) FILTER (WHERE status='ERROR')::int failed FROM master_data_import_job_rows WHERE import_job_id=$1`,
-        [jobId],
-      );
-      await this.db.query(
-        `UPDATE master_data_import_jobs SET processed_rows=$2,inserted_rows=$3,updated_rows=$4,skipped_rows=$5,failed_rows=$6,
-        progress=CASE WHEN total_rows=0 THEN 0 ELSE LEAST(99,round($2::numeric*100/total_rows)::int) END,stage='upserting',updated_at=now() WHERE id=$1`,
-        [
-          jobId,
-          counts.processed,
-          counts.inserted,
-          counts.updated,
-          counts.skipped,
-          counts.failed,
-        ],
-      );
+      await this.syncJobCounters(jobId);
     }
+    // Recompute counters from rows even when a retry found no PREVIEW rows
+    // left (a previous attempt already applied them).
+    await this.syncJobCounters(jobId);
     await this.db.query(
       "UPDATE master_data_import_jobs SET status='GENERATING_RESULT',stage='generating_result',updated_at=now() WHERE id=$1",
       [jobId],
@@ -929,6 +941,29 @@ export class MasterDataImportsService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  private async syncJobCounters(jobId: string): Promise<void> {
+    const [counts] = await this.db.query(
+      `SELECT count(*) FILTER (WHERE status<>'PREVIEW')::int processed,
+      count(*) FILTER (WHERE action='INSERT' AND status='COMPLETED')::int inserted,
+      count(*) FILTER (WHERE action='UPDATE' AND status='COMPLETED')::int updated,
+      count(*) FILTER (WHERE status='SKIPPED')::int skipped,
+      count(*) FILTER (WHERE status='ERROR')::int failed FROM master_data_import_job_rows WHERE import_job_id=$1`,
+      [jobId],
+    );
+    await this.db.query(
+      `UPDATE master_data_import_jobs SET processed_rows=$2,inserted_rows=$3,updated_rows=$4,skipped_rows=$5,failed_rows=$6,
+      progress=CASE WHEN total_rows=0 THEN 0 ELSE LEAST(99,round($2::int::numeric*100/total_rows)::int) END,stage='upserting',updated_at=now() WHERE id=$1`,
+      [
+        jobId,
+        counts.processed,
+        counts.inserted,
+        counts.updated,
+        counts.skipped,
+        counts.failed,
+      ],
+    );
+  }
+
   async failJob(
     jobId: string,
     tenantId: string,
@@ -939,8 +974,8 @@ export class MasterDataImportsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const safeMessage = message.slice(0, 500);
     await this.db.query(
-      `UPDATE master_data_import_jobs SET status=$3,next_action=$7,stage=$4,error_code=$5,error_message=$6,
-      completed_at=CASE WHEN $3='FAILED' THEN now() ELSE completed_at END,updated_at=now() WHERE id=$1 AND tenant_id=$2`,
+      `UPDATE master_data_import_jobs SET status=$3::text,next_action=$7::text,stage=$4::text,error_code=$5::text,error_message=$6::text,
+      completed_at=CASE WHEN $3::text='FAILED' THEN now() ELSE completed_at END,updated_at=now() WHERE id=$1 AND tenant_id=$2`,
       [
         jobId,
         tenantId,

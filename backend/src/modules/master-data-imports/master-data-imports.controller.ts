@@ -48,6 +48,21 @@ export class MasterDataImportsController {
     return this.imports.create(entity, file, idempotencyKey, user);
   }
 
+  @Get('master-data/:entity/import/template')
+  @Roles('buyer', 'platform_admin')
+  async template(@Param('entity') entity: string, @Res() res: Response) {
+    const file = await this.imports.template(entity);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${entity}-import-template.xlsx"`,
+    );
+    res.send(file);
+  }
+
   @Get('master-data/import-jobs')
   @Roles('buyer', 'platform_admin')
   list(

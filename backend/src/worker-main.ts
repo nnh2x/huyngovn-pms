@@ -15,7 +15,12 @@ void import('./app.module.js').then(async ({ AppModule }) => {
     response.statusCode = request.url === '/healthz' ? 200 : 404;
     response.end(request.url === '/healthz' ? 'ok' : 'not found');
   });
-  health.listen(Number(process.env.PORT ?? 8080), '0.0.0.0');
+  const healthPort = Number(
+    process.env.WORKER_PORT ??
+      (process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ??
+      8080,
+  );
+  health.listen(healthPort, '0.0.0.0');
   const stop = () => {
     health.close();
     void app.close();
