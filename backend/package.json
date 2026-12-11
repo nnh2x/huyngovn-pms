@@ -14,7 +14,7 @@
     "dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "start:worker": "node dist/worker-main",
+    "start:worker": "node dist/worker-main.js",
     "lint": "eslint \"{src,apps,libs,test,scripts}/**/*.ts\" --max-warnings 0",
     "lint:fix": "eslint \"{src,apps,libs,test,scripts}/**/*.ts\" --fix --max-warnings 0",
     "test": "jest",

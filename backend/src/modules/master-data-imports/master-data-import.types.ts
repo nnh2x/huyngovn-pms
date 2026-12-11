@@ -14,15 +14,6 @@ export const IMPORT_STATUS = [
 export type ImportStatus = (typeof IMPORT_STATUS)[number];
 export type ImportFileType =
   'ORIGINAL' | 'VALIDATION' | 'PREVIEW' | 'RESULT' | 'ERROR';
-export type ItemImportRow = {
-  itemCode: string;
-  name: string;
-  itemType?: 'goods' | 'service';
-  defaultUomCode?: string;
-  defaultTaxRate?: number;
-  nonCatalogRequest?: boolean;
-};
-
 export type ImportJob = {
   id: string;
   tenantId: string;
