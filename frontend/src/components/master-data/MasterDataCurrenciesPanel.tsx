@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Descriptions, Flex, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  downloadMasterDataImportTemplate,
+  useUploadMasterDataImportMutation,
+} from '../../api/master-data-imports';
+import { App as AntApp, Button, Descriptions, Flex, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
 import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 import { RefreshButton } from '../ui/TableToolbar';
-import { EditOutlined, EyeOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
+import { DownloadOutlined, EditOutlined, EyeOutlined, PlusOutlined, SyncOutlined, UploadOutlined } from '@ant-design/icons';
 import { useCurrenciesApi, type Currency, type CurrencyExchangeRate } from '../../api/currencies';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
@@ -20,6 +25,8 @@ export function MasterDataCurrenciesPanel() {
   const [rateSearchText, setRateSearchText] = useState('');
   const [currencyModal, setCurrencyModal] = useState<Currency | 'new' | null>(null), [rateModal, setRateModal] = useState<CurrencyExchangeRate | 'new' | null>(null);
   const [viewCurrency, setViewCurrency] = useState<Currency | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [uploadCurrencyImport, uploadState] = useUploadMasterDataImportMutation();
   const [currencyForm] = Form.useForm(), [rateForm] = Form.useForm();
   const load = useCallback(async (page: number, limit: number, search: string) => {
     if (!token) return;
@@ -35,6 +42,29 @@ export function MasterDataCurrenciesPanel() {
   useEffect(() => { void load(1, 20, ''); }, [load]);
   const currencyLabel = (id: string) => { const c = currencies.find((x) => x.id === id); return c ? `${c.code} · ${c.name}` : id; };
   const relatedRates = viewCurrency ? rates.filter((r) => r.fromCurrencyId === viewCurrency.id || r.toCurrencyId === viewCurrency.id) : [];
+  async function onImportFile(file?: File): Promise<void> {
+    if (!file) return;
+    try {
+      const job = await uploadCurrencyImport({ entity: 'currencies', file }).unwrap();
+      message.success(`Import job ${job.id} queued`);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not upload import file');
+    }
+  }
+  async function onDownloadTemplate(): Promise<void> {
+    try {
+      await downloadMasterDataImportTemplate('currencies');
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not download import template');
+    }
+  }
+  useEffect(() => {
+    const onImportComplete = (event: Event) => {
+      if ((event as CustomEvent<{ entityType: string }>).detail.entityType === 'currencies') void load(currencyPage, currencyLimit, keyword);
+    };
+    window.addEventListener('master-data-import-complete', onImportComplete);
+    return () => window.removeEventListener('master-data-import-complete', onImportComplete);
+  }, [load, currencyPage, currencyLimit, keyword]);
   async function searchCurrencyRates(currencyId: string, search = rateSearchText, page = ratePage, limit = rateLimit) {
     setLoadingRates(true);
     try {
@@ -94,6 +124,10 @@ export function MasterDataCurrenciesPanel() {
     <KeywordSearchPanel value={keywordDraft} onChange={setKeywordDraft} onSearch={applySearch} onReset={resetSearch} loading={loading} placeholder="Tìm mã, tên hoặc ký hiệu" />
     <MasterPanel title={t('nav.currencies')} error={error}>
     <Flex justify="flex-end" gap="small" wrap="wrap" style={{ marginBottom: 16 }}>
+      <Button icon={<DownloadOutlined />} onClick={() => void onDownloadTemplate()}>Download template</Button>
+      <Button icon={<UploadOutlined />} loading={uploadState.isLoading} onClick={() => importFileRef.current?.click()}>Import Excel</Button>
+      <Link to="/buyer/master/import-history?entityType=currencies">Import history</Link>
+      <input ref={importFileRef} hidden type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onImportFile(file); }} />
       <Input aria-label="Mã tiền cơ sở" value={baseCode} onChange={(e) => setBaseCode(e.target.value.toUpperCase())} maxLength={3} style={{ width: 100 }} />
       <IconActionButton icon={<SyncOutlined />} label="Đồng bộ danh mục & tỷ giá" loading={busy} onClick={() => void syncFromProvider()} />
       <RefreshButton onRefresh={() => void load(currencyPage, currencyLimit, keyword)} loading={loading} />

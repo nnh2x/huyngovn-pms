@@ -49,8 +49,16 @@ export function BuyerMasterDataImportHistoryPage() {
   const [filters, setFilters] = useState(draft);
   const [page, setPage] = useState(1);
   const detail = searchParams.get("jobId");
-  const entityType =
-    searchParams.get("entityType") === "locations" ? "locations" : "items";
+  const entityParam = searchParams.get("entityType") ?? "";
+  const entityType = [
+    "items",
+    "locations",
+    "uom",
+    "currencies",
+    "cost-centers",
+  ].includes(entityParam)
+    ? entityParam
+    : "items";
   const openDetail = useCallback(
     (jobId: string) =>
       setSearchParams((current) => {
@@ -265,6 +273,9 @@ export function BuyerMasterDataImportHistoryPage() {
               options={[
                 { value: "items", label: "Items" },
                 { value: "locations", label: "Locations" },
+                { value: "uom", label: "Units of measure" },
+                { value: "currencies", label: "Currencies" },
+                { value: "cost-centers", label: "Cost centers" },
               ]}
               onChange={(value) => {
                 setPage(1);

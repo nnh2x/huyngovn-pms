@@ -5,6 +5,7 @@ import { UomConversion } from '../../database/entities/uom-conversion.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { UnitsOfMeasureController } from './units-of-measure.controller';
 import { UnitsOfMeasureService } from './units-of-measure.service';
+import { UomImportWriterService } from './uom-import-writer.service';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { UnitsOfMeasureService } from './units-of-measure.service';
     CommonServicesModule,
   ],
   controllers: [UnitsOfMeasureController],
-  providers: [UnitsOfMeasureService],
+  providers: [UnitsOfMeasureService, UomImportWriterService],
+  exports: [UnitsOfMeasureService, UomImportWriterService],
 })
 export class UnitsOfMeasureModule {}

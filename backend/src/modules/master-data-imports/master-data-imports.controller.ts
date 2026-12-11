@@ -24,6 +24,9 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { JobsService } from '../background-jobs/jobs.service';
 import { ItemImportService } from './items/item-import.service';
 import { LocationImportService } from './locations/location-import.service';
+import { UomImportService } from './uom/uom-import.service';
+import { CurrencyImportService } from './currencies/currency-import.service';
+import { CostCenterImportService } from './cost-centers/cost-center-import.service';
 
 @ApiTags('item-imports')
 @ApiBearerAuth()
@@ -32,8 +35,26 @@ export class MasterDataImportsController {
   constructor(
     private readonly imports: ItemImportService,
     private readonly locations: LocationImportService,
+    private readonly uoms: UomImportService,
+    private readonly currencies: CurrencyImportService,
+    private readonly costCenters: CostCenterImportService,
     private readonly jobs: JobsService,
-  ) {}
+  ) { }
+
+  private importServiceFor(entity: string) {
+    switch (entity) {
+      case 'locations':
+        return this.locations;
+      case 'uom':
+        return this.uoms;
+      case 'currencies':
+        return this.currencies;
+      case 'cost-centers':
+        return this.costCenters;
+      default:
+        return this.imports;
+    }
+  }
 
   @Post('master-data/:entity/import/jobs')
   @HttpCode(202)
@@ -52,18 +73,18 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
   ) {
     if (!file) throw new BadRequestException('Excel file is required');
-    return entity === 'locations'
-      ? this.locations.create(entity, file, idempotencyKey, user)
-      : this.imports.create(entity, file, idempotencyKey, user);
+    return this.importServiceFor(entity).create(
+      entity,
+      file,
+      idempotencyKey,
+      user,
+    );
   }
 
   @Get('master-data/:entity/import/template')
   @Roles('buyer', 'platform_admin')
   async template(@Param('entity') entity: string, @Res() res: Response) {
-    const file =
-      entity === 'locations'
-        ? await this.locations.template(entity)
-        : await this.imports.template(entity);
+    const file = await this.importServiceFor(entity).template(entity);
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

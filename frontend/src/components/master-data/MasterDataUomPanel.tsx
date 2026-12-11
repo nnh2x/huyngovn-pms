@@ -1,7 +1,12 @@
 import { useUnitsOfMeasureApi, type UnitOfMeasure } from '../../api/units-of-measure';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  downloadMasterDataImportTemplate,
+  useUploadMasterDataImportMutation,
+} from '../../api/master-data-imports';
 import { App as AntApp, Button, Drawer, Flex, Form, Input, InputNumber, Select } from 'antd';
-import { PauseCircleOutlined, PlayCircleOutlined, SwapOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PauseCircleOutlined, PlayCircleOutlined, SwapOutlined, UploadOutlined } from '@ant-design/icons';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
@@ -37,6 +42,8 @@ export function MasterDataUomPanel() {
   const [unitDrawerOpen, setUnitDrawerOpen] = useState(false);
   const [conversionDrawerOpen, setConversionDrawerOpen] = useState(false);
   const [editingUnit, setEditingUnit] = useState<UnitOfMeasure | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [uploadUomImport, uploadState] = useUploadMasterDataImportMutation();
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -62,6 +69,32 @@ export function MasterDataUomPanel() {
       setLoading(false);
     }
   }, [token, page, pageSize, keyword, convPage, convPageSize, listUnitsOfMeasurePaged, listUomConversionsPaged, listUnitsOfMeasure]);
+
+  async function onImportFile(file?: File): Promise<void> {
+    if (!file) return;
+    try {
+      const job = await uploadUomImport({ entity: 'uom', file }).unwrap();
+      message.success(`Import job ${job.id} queued`);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Could not upload import file');
+    }
+  }
+
+  async function onDownloadTemplate(): Promise<void> {
+    try {
+      await downloadMasterDataImportTemplate('uom');
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Could not download import template');
+    }
+  }
+
+  useEffect(() => {
+    const onImportComplete = (event: Event) => {
+      if ((event as CustomEvent<{ entityType: string }>).detail.entityType === 'uom') void load();
+    };
+    window.addEventListener('master-data-import-complete', onImportComplete);
+    return () => window.removeEventListener('master-data-import-complete', onImportComplete);
+  }, [load]);
 
   function applySearch() {
     setKeyword(keywordDraft.trim());
@@ -212,9 +245,13 @@ export function MasterDataUomPanel() {
         refreshLoading={loading}
         onCreate={openCreateUnit}
         createLabel={t('uom.addUnit')}
-        extra={
+        extra={<>
+          <Button icon={<DownloadOutlined />} onClick={() => void onDownloadTemplate()}>Download template</Button>
+          <Button icon={<UploadOutlined />} loading={uploadState.isLoading} onClick={() => importFileRef.current?.click()}>Import Excel</Button>
+          <Link to="/buyer/master/import-history?entityType=uom">Import history</Link>
+          <input ref={importFileRef} hidden type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onImportFile(file); }} />
           <IconActionButton icon={<SwapOutlined />} label={t('uom.addConversion')} onClick={() => setConversionDrawerOpen(true)} />
-        }
+        </>}
       />
       <DataTable
         pagination={{ current: page, pageSize, total }}

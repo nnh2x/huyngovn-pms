@@ -1,19 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
+import {
+  handleBusinessRuleError,
+  isPreviewStale,
+  lockImportRow,
+  markRowCompleted,
+  markRowSkipped,
+} from '../background-jobs/import-job-rows';
 import type { ItemImportRow } from './item-import.types';
 
-type ImportJobRow = {
-  id: string;
-  status: string;
-  action: string;
-  planned_data: ItemImportRow;
-  before_updated_at: Date | string | null;
-};
-
 type ExistingItemRef = { id: string; updated_at: Date | string };
-
-const BUSINESS_RULE_ERROR_CODES = ['23503', '23505', '23514', '22P02', '22001'];
 
 /**
  * Applies previewed import rows to item_masters. Owned by the items module;
@@ -35,10 +32,10 @@ export class ItemImportWriterService {
   ): Promise<void> {
     try {
       await this.db.transaction(async (manager) => {
-        const locked = await this.lockImportRow(manager, rowId);
+        const locked = await lockImportRow<ItemImportRow>(manager, rowId);
         if (!locked) return;
         if (locked.action === 'SKIP') {
-          await this.markRowSkipped(manager, rowId);
+          await markRowSkipped(manager, rowId);
           return;
         }
         const data = locked.planned_data;
@@ -51,7 +48,7 @@ export class ItemImportWriterService {
           tenantId,
           data.itemCode,
         );
-        if (this.isPreviewStale(locked, current)) {
+        if (isPreviewStale(locked.before_updated_at, current?.updated_at)) {
           await manager.query(
             "UPDATE import_job_rows SET status='ERROR',error_code='PREVIEW_STALE',error_message='Record changed after preview; validate the file again',processed_at=now() WHERE id=$1",
             [rowId],
@@ -68,7 +65,7 @@ export class ItemImportWriterService {
           itemId = current.id;
           action = 'item_master.updated';
         }
-        await this.markRowCompleted(manager, rowId);
+        await markRowCompleted(manager, rowId);
         await this.writeItemAudit(manager, {
           tenantId,
           importJobId: jobId,
@@ -78,55 +75,9 @@ export class ItemImportWriterService {
         });
       });
     } catch (error) {
-      const code = (error as { driverError?: { code?: string } })?.driverError
-        ?.code;
-      if (BUSINESS_RULE_ERROR_CODES.includes(code ?? '')) {
-        await this.markRowError(
-          rowId,
-          'BUSINESS_RULE',
-          'The row violates a master data rule',
-        );
-        return;
-      }
+      if (await handleBusinessRuleError(this.db, rowId, error)) return;
       throw error;
     }
-  }
-
-  private async lockImportRow(
-    manager: EntityManager,
-    rowId: string,
-  ): Promise<ImportJobRow | undefined> {
-    const [locked] = await manager.query(
-      'SELECT * FROM import_job_rows WHERE id=$1 FOR UPDATE',
-      [rowId],
-    );
-    return locked?.status === 'PREVIEW' ? locked : undefined;
-  }
-
-  private async markRowSkipped(manager: EntityManager, rowId: string) {
-    await manager.query(
-      "UPDATE import_job_rows SET status='SKIPPED',processed_at=now() WHERE id=$1",
-      [rowId],
-    );
-  }
-
-  private async markRowCompleted(manager: EntityManager, rowId: string) {
-    await manager.query(
-      "UPDATE import_job_rows SET status='COMPLETED',processed_at=now() WHERE id=$1",
-      [rowId],
-    );
-  }
-
-  private async markRowError(
-    rowId: string,
-    errorCode: string,
-    errorMessage: string,
-  ) {
-    await this.db.query(
-      `UPDATE import_job_rows SET status='ERROR',error_code=$2,error_message=$3,processed_at=now()
-       WHERE id=$1 AND status='PREVIEW'`,
-      [rowId, errorCode, errorMessage],
-    );
   }
 
   private async findItemForUpdate(
@@ -139,21 +90,6 @@ export class ItemImportWriterService {
       [tenantId, itemCode],
     );
     return current;
-  }
-
-  /** A row is stale when the item changed after preview (or appeared meanwhile). */
-  private isPreviewStale(
-    locked: ImportJobRow,
-    current: ExistingItemRef | undefined,
-  ): boolean {
-    if (locked.before_updated_at) {
-      return (
-        !current ||
-        new Date(current.updated_at).getTime() !==
-          new Date(locked.before_updated_at).getTime()
-      );
-    }
-    return !!current;
   }
 
   private async insertItem(
