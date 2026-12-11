@@ -2,16 +2,21 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
+import { safeExcelValue } from '../master-data-imports/shared/excel-safety';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue-names';
 import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -19,9 +24,24 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import type {
   BackgroundJob,
   BackgroundJobFilePreview,
+  ImportPreviewRecord,
+  ValidateImportHooks,
 } from './background-jobs.types';
 
 const DEFAULT_JOB_ROUTE = '/buyer/master/import-history';
+const MAX_IMPORT_ROWS = 20_000;
+const PREVIEW_PAGE_SIZE = 50;
+const SYSTEM_COLUMNS = new Set([
+  'Excel Row Number',
+  'Action',
+  'Processing Status',
+  'Error Code',
+  'Error Message',
+  'Changed Fields',
+  'Processed At',
+]);
+const XLSX_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
  * Generic background-job provider: queue scheduling, lifecycle (counters,
@@ -52,7 +72,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     if (this.reconcileTimer) clearInterval(this.reconcileTimer);
   }
 
-  private tenant(user: RequestUser): string {
+  tenantId(user: RequestUser): string {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
@@ -420,8 +440,526 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  async createJob(input: {
+    user: RequestUser;
+    entityType: string;
+    jobType: string;
+    file: Express.Multer.File;
+    idempotencyKey?: string;
+    storageKeyPrefix: string;
+    maxActivePerTenant: number;
+    retentionDays: number;
+    lockKey: string;
+  }) {
+    const { user, file } = input;
+    const tenantId = this.tenantId(user);
+    if (!process.env.REDIS_URL)
+      throw new ServiceUnavailableException('Import queue is not configured');
+    if (!file.buffer?.length || file.size > 20 * 1024 * 1024)
+      throw new BadRequestException(
+        'Excel file must be between 1 byte and 20 MB',
+      );
+    if (
+      !file.originalname.toLowerCase().endsWith('.xlsx') ||
+      ![XLSX_MIME, 'application/octet-stream'].includes(file.mimetype)
+    ) {
+      throw new BadRequestException('Only .xlsx files are supported');
+    }
+    const idempotencyKey = (input.idempotencyKey ?? randomUUID()).slice(0, 128);
+    const checksum = this.storage.checksum(file.buffer);
+    const existing = await this.db.query(
+      'SELECT * FROM jobs WHERE tenant_id=$1 AND idempotency_key=$2',
+      [tenantId, idempotencyKey],
+    );
+    if (existing[0]) {
+      if (existing[0].checksum !== checksum)
+        throw new ConflictException(
+          'Idempotency key was already used for another file',
+        );
+      void this.schedule(existing[0].id);
+      return this.get(existing[0].id, user);
+    }
+    const id = randomUUID();
+    const safeName = file.originalname
+      .replace(/[\\/\r\n\0]/g, '_')
+      .slice(0, 255);
+    const storageKey = `${tenantId}/${input.storageKeyPrefix}/${id}/ORIGINAL.xlsx`;
+    const expiresAt = new Date(
+      Date.now() + Math.max(1, input.retentionDays) * 86_400_000,
+    );
+    await this.storage.put(storageKey, file.buffer, XLSX_MIME);
+    try {
+      await this.db.transaction(async (manager) => {
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',
+          [input.lockKey, tenantId],
+        );
+        const [active] = await manager.query(
+          `SELECT count(*)::int AS count FROM jobs
+           WHERE tenant_id=$1 AND status IN ('QUEUED','VALIDATING','AWAITING_CONFIRMATION','PROCESSING','GENERATING_RESULT','RETRYING')`,
+          [tenantId],
+        );
+        if (Number(active.count) >= Math.max(1, input.maxActivePerTenant)) {
+          throw new HttpException(
+            'Tenant has reached its active import job limit',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+        await manager.query(
+          `INSERT INTO jobs (id,tenant_id,entity_type,file_name,checksum,status,stage,created_by,idempotency_key,expires_at,job_type)
+           VALUES ($1,$2,$3,$4,$5,'QUEUED','upload_received',$6,$7,$8,$9)`,
+          [
+            id,
+            tenantId,
+            input.entityType,
+            safeName,
+            checksum,
+            user.sub,
+            idempotencyKey,
+            expiresAt,
+            input.jobType,
+          ],
+        );
+        await manager.query(
+          `INSERT INTO job_files (tenant_id,job_id,file_type,original_file_name,storage_key,mime_type,file_size,checksum,expires_at)
+           VALUES ($1,$2,'ORIGINAL',$3,$4,$5,$6,$7,$8)`,
+          [
+            tenantId,
+            id,
+            safeName,
+            storageKey,
+            XLSX_MIME,
+            file.size,
+            checksum,
+            expiresAt,
+          ],
+        );
+        await manager.query(
+          `INSERT INTO job_events (tenant_id,job_id,status,stage,message)
+           VALUES ($1,$2,'QUEUED','upload_received','Upload accepted')`,
+          [tenantId, id],
+        );
+      });
+    } catch (error) {
+      await this.storage.delete(storageKey).catch(() => undefined);
+      throw error;
+    }
+    void this.schedule(id);
+    return this.get(id, user);
+  }
+
+  async previewRows(id: string, user: RequestUser, page = 1) {
+    const job = await this.get(id, user);
+    const rows = await this.db.query(
+      `SELECT row_number AS "rowNumber",source_data AS "sourceData",planned_data AS "plannedData",before_data AS "beforeData",action,status,error_code AS "errorCode",error_message AS "errorMessage",changed_fields AS "changedFields"
+       FROM import_job_rows WHERE job_id=$1 AND tenant_id=$2 ORDER BY row_number LIMIT $3 OFFSET $4`,
+      [
+        id,
+        job.tenantId,
+        PREVIEW_PAGE_SIZE,
+        (Math.max(1, page) - 1) * PREVIEW_PAGE_SIZE,
+      ],
+    );
+    return {
+      rows,
+      page,
+      limit: PREVIEW_PAGE_SIZE,
+      total: job.totalRows,
+      previewVersion: job.previewVersion,
+    };
+  }
+
+  async confirmJob(id: string, previewVersion: number, user: RequestUser) {
+    const tenantId = this.tenantId(user);
+    if (!Number.isInteger(previewVersion))
+      throw new BadRequestException('Preview version is required');
+    const changed = await this.db.query(
+      `UPDATE jobs SET status='QUEUED',next_action='EXECUTE',queue_generation=queue_generation+1,stage='execution_queued',updated_at=now()
+       WHERE id=$1 AND tenant_id=$2 AND status='AWAITING_CONFIRMATION' AND preview_version=$3 RETURNING id`,
+      [id, tenantId, previewVersion],
+    );
+    if (!changed[0])
+      throw new ConflictException(
+        'Job is no longer awaiting confirmation or its preview changed',
+      );
+    await this.logEvent(
+      tenantId,
+      id,
+      'QUEUED',
+      'execution_queued',
+      'Execution confirmed',
+    );
+    void this.schedule(id, 'execute');
+    return this.get(id, user);
+  }
+
+  async updateFilePreview(
+    id: string,
+    fileId: string,
+    user: RequestUser,
+    sheetIndex: number,
+    cells: Array<{ r: number; c: number; value: string }>,
+  ) {
+    const job = await this.get(id, user);
+    const [file] = await this.db.query(
+      'SELECT * FROM job_files WHERE id=$1 AND job_id=$2 AND tenant_id=$3',
+      [fileId, id, job.tenantId],
+    );
+    if (!file) throw new NotFoundException('Import file not found');
+    if (file.file_type !== 'ORIGINAL')
+      throw new BadRequestException(
+        'Only the uploaded original file can be edited',
+      );
+    const buffer = await this.storage.get(file.storage_key);
+    if (this.storage.checksum(buffer) !== file.checksum)
+      throw new ConflictException(
+        'Stored import file failed its integrity check',
+      );
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(toExcelBuffer(buffer));
+    } catch {
+      throw new BadRequestException(
+        'Workbook could not be parsed as a valid Excel file',
+      );
+    }
+    const sheets = workbook.worksheets;
+    if (!sheets.length)
+      throw new BadRequestException('Workbook has no worksheet');
+    const activeIndex = Math.min(
+      Math.max(0, Number.isFinite(sheetIndex) ? sheetIndex : 0),
+      sheets.length - 1,
+    );
+    const sheet = sheets[activeIndex];
+    for (const cell of cells) {
+      if (
+        !Number.isInteger(cell.r) ||
+        !Number.isInteger(cell.c) ||
+        cell.r < 0 ||
+        cell.c < 0 ||
+        cell.r > 10000 ||
+        cell.c > 31
+      )
+        throw new BadRequestException(
+          'Invalid cell coordinates in preview save',
+        );
+      sheet.getCell(cell.r + 1, cell.c + 1).value =
+        cell.value === '' ? null : cell.value;
+    }
+    const updated = Buffer.from(await workbook.xlsx.writeBuffer());
+    const checksum = this.storage.checksum(updated);
+    await this.storage.put(file.storage_key, updated, XLSX_MIME);
+    await this.db.transaction(async (manager) => {
+      await manager.query(
+        'UPDATE job_files SET file_size=$2,checksum=$3 WHERE id=$1',
+        [fileId, updated.length, checksum],
+      );
+      const staleRows = await manager.query(
+        `SELECT storage_key FROM job_files
+         WHERE job_id=$1 AND file_type<>'ORIGINAL'`,
+        [id],
+      );
+      await manager.query(
+        `DELETE FROM job_files
+         WHERE job_id=$1 AND file_type<>'ORIGINAL'`,
+        [id],
+      );
+      await manager.query('DELETE FROM import_job_rows WHERE job_id=$1', [id]);
+      await manager.query(
+        `UPDATE jobs SET status='QUEUED',stage='upload_received',next_action='VALIDATE',
+         queue_generation=queue_generation+1,preview_version=preview_version+1,progress=0,total_rows=0,
+         processed_rows=0,inserted_rows=0,updated_rows=0,skipped_rows=0,failed_rows=0,
+         error_code=NULL,error_message=NULL,started_at=NULL,completed_at=NULL,updated_at=now()
+         WHERE id=$1`,
+        [id],
+      );
+      await manager.query(
+        `INSERT INTO job_events (tenant_id,job_id,status,stage,message)
+         VALUES ($1,$2,'QUEUED','upload_received','File edited in preview; validation will rerun')`,
+        [job.tenantId, id],
+      );
+      for (const row of staleRows) {
+        if (row?.storage_key)
+          await this.storage.delete(row.storage_key).catch(() => undefined);
+      }
+    });
+    await this.schedule(id, 'validate');
+    return this.previewFile(id, fileId, user, activeIndex);
+  }
+
+  /**
+   * Generic import validation pipeline: load + parse the original workbook,
+   * map each row through the entity hook, persist preview rows, delegate
+   * artifact building to the hook, then move the job to
+   * AWAITING_CONFIRMATION. Entity rules live in the hook's mapRow.
+   */
+  async validateImportJob(
+    jobId: string,
+    tenantId: string,
+    hooks: ValidateImportHooks,
+  ) {
+    const [job] = await this.db.query(
+      `UPDATE jobs SET status='VALIDATING',stage='parsing',started_at=COALESCE(started_at,now()),updated_at=now()
+      WHERE id=$1 AND tenant_id=$2 AND status IN ('QUEUED','RETRYING') AND next_action='VALIDATE' RETURNING *`,
+      [jobId, tenantId],
+    );
+    if (!job) return;
+    const [file] = await this.db.query(
+      "SELECT storage_key,checksum FROM job_files WHERE job_id=$1 AND file_type='ORIGINAL'",
+      [jobId],
+    );
+    const workbook = new ExcelJS.Workbook();
+    const original = await this.storage.get(file.storage_key);
+    if (this.storage.checksum(original) !== file.checksum)
+      throw new BadRequestException(
+        'Workbook checksum does not match the uploaded file',
+      );
+    try {
+      await workbook.xlsx.load(toExcelBuffer(original));
+    } catch {
+      throw new BadRequestException(
+        'Workbook could not be parsed as a valid Excel file',
+      );
+    }
+    const sheet = workbook.worksheets[0];
+    if (!sheet) throw new BadRequestException('Workbook has no worksheet');
+    if (sheet.columnCount > 32)
+      throw new BadRequestException('Workbook has too many columns');
+    const headers: string[] = Array.from(
+      { length: sheet.columnCount },
+      (_, index) =>
+        sheet
+          .getRow(1)
+          .getCell(index + 1)
+          .text.trim(),
+    );
+    if (
+      headers.some((header) => !header) ||
+      new Set(headers).size !== headers.length
+    )
+      throw new BadRequestException(
+        'Workbook headers must be non-empty and unique',
+      );
+    const dataHeaders = headers.filter((header) => !SYSTEM_COLUMNS.has(header));
+    if (hooks.requiredColumns.some((header) => !dataHeaders.includes(header)))
+      throw new BadRequestException(
+        `Required columns: ${hooks.requiredColumns.join(', ')}`,
+      );
+    const input = [] as Array<{
+      rowNumber: number;
+      raw: Record<string, string>;
+      hasFormula: boolean;
+    }>;
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const raw: Record<string, string> = {};
+      let hasFormula = false;
+      dataHeaders.forEach((header) => {
+        const index = headers.indexOf(header);
+        const cell = row.getCell(index + 1);
+        if (cell.type === ExcelJS.ValueType.Formula) hasFormula = true;
+        if (header) raw[header] = cell.text.trim();
+      });
+      if (Object.values(raw).some((value) => value !== ''))
+        input.push({ rowNumber, raw, hasFormula });
+    });
+    const maxRows = hooks.maxRows ?? MAX_IMPORT_ROWS;
+    if (!input.length || input.length > maxRows)
+      throw new BadRequestException(
+        `Workbook must contain 1-${maxRows} data rows`,
+      );
+    await this.db.query(
+      "UPDATE jobs SET total_rows=$2,stage='validating_rows',updated_at=now() WHERE id=$1 AND status='VALIDATING'",
+      [jobId, input.length],
+    );
+    const keys = input
+      .map(({ raw }) => hooks.businessKey(raw))
+      .filter((key): key is string => Boolean(key));
+    const existingByKey = await hooks.fetchExisting(tenantId, keys);
+    const records: ImportPreviewRecord[] = [];
+    for (const [rowIndex, { rowNumber, raw, hasFormula }] of input.entries()) {
+      const record = await hooks.mapRow({
+        rowNumber,
+        raw,
+        hasFormula,
+        existing: existingByKey.get(hooks.businessKey(raw)),
+      });
+      records.push(record);
+      if ((rowIndex + 1) % 100 === 0 || rowIndex + 1 === input.length) {
+        await this.db.query(
+          "UPDATE jobs SET processed_rows=$2,progress=$3,updated_at=now() WHERE id=$1 AND status='VALIDATING'",
+          [
+            jobId,
+            rowIndex + 1,
+            Math.floor(((rowIndex + 1) * 100) / input.length),
+          ],
+        );
+      }
+    }
+    await this.db.transaction(async (manager) => {
+      await manager.query('DELETE FROM import_job_rows WHERE job_id=$1', [
+        jobId,
+      ]);
+      await manager.query(
+        `INSERT INTO import_job_rows (tenant_id,job_id,row_number,source_data,planned_data,before_data,action,status,error_code,error_message,changed_fields,before_updated_at)
+         SELECT $1,$2,row_number,source_data,planned_data,before_data,action,status,error_code,error_message,changed_fields,before_updated_at
+         FROM jsonb_to_recordset($3::jsonb) AS rows(
+           row_number integer,source_data jsonb,planned_data jsonb,before_data jsonb,action text,status text,
+           error_code text,error_message text,changed_fields jsonb,before_updated_at timestamptz
+         )`,
+        [
+          tenantId,
+          jobId,
+          JSON.stringify(
+            records.map((row) => ({
+              row_number: row.rowNumber,
+              source_data: row.raw,
+              planned_data: row.planned,
+              before_data: row.before,
+              action: row.action,
+              status: row.error ? 'ERROR' : 'PREVIEW',
+              error_code: row.errorCode,
+              error_message: row.error,
+              changed_fields: row.changedFields,
+              before_updated_at: row.beforeUpdatedAt,
+            })),
+          ),
+        ],
+      );
+    });
+    await hooks.createArtifacts(jobId, tenantId, dataHeaders, records);
+    const [awaiting] = await this.db.query(
+      `UPDATE jobs SET status='AWAITING_CONFIRMATION',stage='preview_ready',progress=100,total_rows=$2,processed_rows=$2,inserted_rows=0,updated_rows=0,skipped_rows=$3,failed_rows=$4,preview_version=preview_version+1,updated_at=now() WHERE id=$1 AND status='VALIDATING' RETURNING id`,
+      [
+        jobId,
+        records.length,
+        records.filter((r) => r.action === 'SKIP').length,
+        records.filter((r) => r.action === 'ERROR').length,
+      ],
+    );
+    if (awaiting)
+      await this.logEvent(
+        tenantId,
+        jobId,
+        'AWAITING_CONFIRMATION',
+        'preview_ready',
+        'Validation complete',
+      );
+    const [finished] = await this.db.query(
+      'SELECT status FROM jobs WHERE id=$1',
+      [jobId],
+    );
+    if (finished?.status === 'AWAITING_CONFIRMATION')
+      await this.notifyJob(
+        jobId,
+        tenantId,
+        `${job.job_type}.awaiting_confirmation`,
+        'Import preview is ready',
+        hooks.notifyRoute,
+      );
+  }
+
+  /** Builds RESULT/ERROR workbooks from the original sheet + import rows. */
+  async generateImportArtifacts(jobId: string, tenantId: string) {
+    const [original] = await this.db.query(
+      "SELECT storage_key,file_size FROM job_files WHERE job_id=$1 AND file_type='ORIGINAL'",
+      [jobId],
+    );
+    const originalBuffer = await this.storage.get(original.storage_key);
+    const source = new ExcelJS.Workbook();
+    await source.xlsx.load(toExcelBuffer(originalBuffer));
+    const sheet = source.worksheets[0];
+    const headers: string[] = Array.from(
+      { length: sheet.columnCount },
+      (_, index) =>
+        sheet
+          .getRow(1)
+          .getCell(index + 1)
+          .text.trim(),
+    ).filter((header) => !SYSTEM_COLUMNS.has(header));
+    const result = new ExcelJS.Workbook();
+    const resultSheet = result.addWorksheet('Import Result');
+    resultSheet.addRow([
+      ...headers,
+      'Excel Row Number',
+      'Action',
+      'Processing Status',
+      'Error Code',
+      'Error Message',
+      'Changed Fields',
+      'Processed At',
+    ]);
+    resultSheet.getRow(1).font = { bold: true };
+    const records = await this.db.query(
+      'SELECT * FROM import_job_rows WHERE job_id=$1 ORDER BY row_number',
+      [jobId],
+    );
+    for (const row of records) {
+      const sourceData = row.source_data as Record<string, unknown>;
+      const values = headers
+        .map((header) => sourceData[header] ?? '')
+        .map((value) => safeExcelValue(value));
+      resultSheet.addRow([
+        ...values,
+        row.row_number,
+        row.action,
+        row.status,
+        row.error_code ?? '',
+        row.error_message ?? '',
+        (row.changed_fields ?? []).join(', '),
+        row.processed_at?.toISOString?.() ?? '',
+      ]);
+    }
+    const resultBytes = Buffer.from(await result.xlsx.writeBuffer());
+    await this.saveArtifact(
+      jobId,
+      tenantId,
+      'RESULT',
+      `result-${jobId}.xlsx`,
+      resultBytes,
+    );
+    const errors = records.filter((row: any) => row.status === 'ERROR');
+    if (errors.length) {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Errors');
+      const instructions = wb.addWorksheet('Instructions');
+      instructions.addRow([
+        'Fix the errors below, then upload this workbook again.',
+      ]);
+      instructions.addRow(['System columns are ignored during re-import.']);
+      ws.addRow([
+        ...headers,
+        'Excel Row Number',
+        'Error Code',
+        'Error Message',
+      ]);
+      for (const row of errors) {
+        const values = headers.map((header) =>
+          safeExcelValue(
+            (row.source_data as Record<string, unknown>)[header] ?? '',
+          ),
+        );
+        ws.addRow([
+          ...values,
+          row.row_number,
+          row.error_code ?? '',
+          row.error_message ?? '',
+        ]);
+      }
+      const bytes = Buffer.from(await wb.xlsx.writeBuffer());
+      await this.saveArtifact(
+        jobId,
+        tenantId,
+        'ERROR',
+        `errors-${jobId}.xlsx`,
+        bytes,
+      );
+    }
+    void originalBuffer;
+  }
+
   async list(user: RequestUser, query: Record<string, string>) {
-    const tenantId = this.tenant(user);
+    const tenantId = this.tenantId(user);
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const filters: unknown[] = [tenantId];
@@ -471,7 +1009,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   async get(id: string, user: RequestUser): Promise<BackgroundJob> {
     const [row] = await this.db.query(
       'SELECT * FROM jobs WHERE id=$1 AND tenant_id=$2',
-      [id, this.tenant(user)],
+      [id, this.tenantId(user)],
     );
     if (!row) throw new NotFoundException('Import job not found');
     return this.mapJob(row);
@@ -514,7 +1052,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async cancel(id: string, user: RequestUser) {
-    const tenantId = this.tenant(user);
+    const tenantId = this.tenantId(user);
     const rows = await this.db.query(
       `UPDATE jobs SET status='CANCELLED',stage='cancelled',completed_at=now(),updated_at=now()
        WHERE id=$1 AND tenant_id=$2 AND status IN ('QUEUED','AWAITING_CONFIRMATION','VALIDATING') RETURNING id`,
@@ -530,7 +1068,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async retry(id: string, user: RequestUser) {
-    const tenantId = this.tenant(user);
+    const tenantId = this.tenantId(user);
     const rows = await this.db.query(
       `UPDATE jobs SET status='RETRYING',queue_generation=queue_generation+1,stage='retry_queued',error_code=NULL,error_message=NULL,updated_at=now()
        WHERE id=$1 AND tenant_id=$2 AND status='FAILED' AND COALESCE(error_code,'') <> 'VALIDATION_FAILED' RETURNING id,next_action`,

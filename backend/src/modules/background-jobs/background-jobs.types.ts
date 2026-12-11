@@ -60,6 +60,43 @@ export type BackgroundJobFilePreview = {
   truncated: boolean;
 };
 
+/** One validated import row, as persisted into import_job_rows. */
+export type ImportPreviewRecord = {
+  rowNumber: number;
+  raw: Record<string, string>;
+  planned: Record<string, unknown>;
+  before: Record<string, unknown> | null;
+  beforeUpdatedAt: Date | string | null;
+  action: string;
+  error: string | null;
+  errorCode: string | null;
+  changedFields: string[];
+};
+
+/** Entity-specific hooks for the generic import validation pipeline. */
+export interface ValidateImportHooks {
+  requiredColumns: string[];
+  businessKey(raw: Record<string, string>): string;
+  fetchExisting(
+    tenantId: string,
+    keys: string[],
+  ): Promise<Map<string, unknown>>;
+  mapRow(input: {
+    rowNumber: number;
+    raw: Record<string, string>;
+    hasFormula: boolean;
+    existing: unknown;
+  }): ImportPreviewRecord | Promise<ImportPreviewRecord>;
+  createArtifacts(
+    jobId: string,
+    tenantId: string,
+    dataHeaders: string[],
+    records: ImportPreviewRecord[],
+  ): Promise<void>;
+  notifyRoute?: string;
+  maxRows?: number;
+}
+
 export const terminalBackgroundJobStatuses: BackgroundJobStatus[] = [
   'COMPLETED',
   'PARTIALLY_COMPLETED',

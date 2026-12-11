@@ -31,7 +31,7 @@ export class MasterDataImportsController {
   constructor(
     private readonly imports: ItemImportService,
     private readonly jobs: JobsService,
-  ) {}
+  ) { }
 
   @Post('master-data/:entity/import/jobs')
   @HttpCode(202)
@@ -93,7 +93,7 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
     @Query('page') page?: string,
   ) {
-    return this.imports.preview(id, user, Number(page ?? 1));
+    return this.jobs.previewRows(id, user, Number(page ?? 1));
   }
 
   @Get('master-data/import-jobs/:jobId/events')
@@ -112,7 +112,7 @@ export class MasterDataImportsController {
     @Body() body: { previewVersion: number },
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.confirm(id, body?.previewVersion, user);
+    return this.jobs.confirmJob(id, body?.previewVersion, user);
   }
 
   @Post('master-data/import-jobs/:jobId/cancel')
@@ -169,7 +169,7 @@ export class MasterDataImportsController {
       throw new BadRequestException(
         'cells must be an array of at most 5000 entries',
       );
-    return this.imports.updateFilePreview(
+    return this.jobs.updateFilePreview(
       id,
       fileId,
       user,
