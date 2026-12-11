@@ -81,7 +81,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   async schedule(jobId: string, name?: 'validate' | 'execute') {
     try {
       const [row] = await this.db.query(
-        'SELECT tenant_id,job_type,next_action,queue_generation FROM jobs WHERE id=$1',
+        'SELECT tenant_id,job_type,entity_type,next_action,queue_generation FROM jobs WHERE id=$1',
         [jobId],
       );
       if (!row) return;
@@ -90,7 +90,13 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       const action = actionName.toUpperCase();
       await this.queue.add(
         `${row.job_type}.${actionName}`,
-        { jobId, tenantId: row.tenant_id, jobType: row.job_type, action },
+        {
+          jobId,
+          tenantId: row.tenant_id,
+          jobType: row.job_type,
+          entityType: row.entity_type,
+          action,
+        },
         {
           jobId: `${jobId}_${actionName}_${row.queue_generation}`,
           attempts: Math.max(
@@ -956,6 +962,75 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       );
     }
     void originalBuffer;
+  }
+
+  /**
+   * Builds the PREVIEW and VALIDATION artifact workbooks from validated
+   * rows. Shared by every import type; `businessKeyOf` extracts the
+   * entity's business key from a planned row.
+   */
+  async createPreviewArtifacts(
+    jobId: string,
+    tenantId: string,
+    headers: string[],
+    rows: ImportPreviewRecord[],
+    businessKeyOf: (planned: Record<string, unknown>) => string,
+  ) {
+    const preview = new ExcelJS.Workbook();
+    const previewSheet = preview.addWorksheet('Preview');
+    previewSheet.addRow([
+      'Excel Row Number',
+      'Action',
+      'Business Key',
+      'Before',
+      'After',
+      'Changed Fields',
+      'Error',
+    ]);
+    for (const row of rows)
+      previewSheet.addRow([
+        row.rowNumber,
+        row.action,
+        businessKeyOf(row.planned),
+        JSON.stringify(row.before ?? {}),
+        JSON.stringify(row.planned),
+        row.changedFields.join(', '),
+        row.error ?? '',
+      ]);
+    const previewBytes = Buffer.from(await preview.xlsx.writeBuffer());
+    await this.saveArtifact(
+      jobId,
+      tenantId,
+      'PREVIEW',
+      `preview-${jobId}.xlsx`,
+      previewBytes,
+    );
+
+    const validation = new ExcelJS.Workbook();
+    const validationSheet = validation.addWorksheet('Validation');
+    validationSheet.addRow([
+      ...headers,
+      'Excel Row Number',
+      'Action',
+      'Error Code',
+      'Error Message',
+    ]);
+    for (const row of rows)
+      validationSheet.addRow([
+        ...headers.map((header) => safeExcelValue(row.raw[header] ?? '')),
+        row.rowNumber,
+        row.action,
+        row.error ? 'VALIDATION_ERROR' : '',
+        row.error ?? '',
+      ]);
+    const validationBytes = Buffer.from(await validation.xlsx.writeBuffer());
+    await this.saveArtifact(
+      jobId,
+      tenantId,
+      'VALIDATION',
+      `validation-${jobId}.xlsx`,
+      validationBytes,
+    );
   }
 
   async list(user: RequestUser, query: Record<string, string>) {

@@ -49,6 +49,8 @@ export function BuyerMasterDataImportHistoryPage() {
   const [filters, setFilters] = useState(draft);
   const [page, setPage] = useState(1);
   const detail = searchParams.get("jobId");
+  const entityType =
+    searchParams.get("entityType") === "locations" ? "locations" : "items";
   const openDetail = useCallback(
     (jobId: string) =>
       setSearchParams((current) => {
@@ -62,7 +64,7 @@ export function BuyerMasterDataImportHistoryPage() {
     page,
     limit: 20,
     search: filters.search || undefined,
-    entityType: "items",
+    entityType,
     status: filters.status || undefined,
     importMode: filters.mode || undefined,
     userId: filters.userId || undefined,
@@ -259,9 +261,19 @@ export function BuyerMasterDataImportHistoryPage() {
           </FilterField>
           <FilterField label="Entity type">
             <Select
-              value="items"
-              options={[{ value: "items", label: "Items" }]}
-              disabled
+              value={entityType}
+              options={[
+                { value: "items", label: "Items" },
+                { value: "locations", label: "Locations" },
+              ]}
+              onChange={(value) => {
+                setPage(1);
+                setSearchParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("entityType", value);
+                  return next;
+                });
+              }}
             />
           </FilterField>
           <FilterField label="Status">

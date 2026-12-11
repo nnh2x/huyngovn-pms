@@ -23,6 +23,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { JobsService } from '../background-jobs/jobs.service';
 import { ItemImportService } from './items/item-import.service';
+import { LocationImportService } from './locations/location-import.service';
 
 @ApiTags('item-imports')
 @ApiBearerAuth()
@@ -30,8 +31,9 @@ import { ItemImportService } from './items/item-import.service';
 export class MasterDataImportsController {
   constructor(
     private readonly imports: ItemImportService,
+    private readonly locations: LocationImportService,
     private readonly jobs: JobsService,
-  ) { }
+  ) {}
 
   @Post('master-data/:entity/import/jobs')
   @HttpCode(202)
@@ -50,13 +52,18 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
   ) {
     if (!file) throw new BadRequestException('Excel file is required');
-    return this.imports.create(entity, file, idempotencyKey, user);
+    return entity === 'locations'
+      ? this.locations.create(entity, file, idempotencyKey, user)
+      : this.imports.create(entity, file, idempotencyKey, user);
   }
 
   @Get('master-data/:entity/import/template')
   @Roles('buyer', 'platform_admin')
   async template(@Param('entity') entity: string, @Res() res: Response) {
-    const file = await this.imports.template(entity);
+    const file =
+      entity === 'locations'
+        ? await this.locations.template(entity)
+        : await this.imports.template(entity);
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -80,6 +80,10 @@ export function withQuery(
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery,
+  // Pages remount on every route/tab change (AppShell keys the Outlet by
+  // pathname); always refetch on mount so tab switches and the tabbar
+  // Refresh button hit the API instead of serving the 60s cache.
+  refetchOnMountOrArgChange: true,
   tagTypes: [
     'DeliveryLocation',
     'CostCenter',

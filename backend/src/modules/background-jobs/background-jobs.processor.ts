@@ -9,6 +9,7 @@ type BackgroundJobData = {
   jobId: string;
   tenantId: string;
   jobType: string;
+  entityType?: string;
   action: 'VALIDATE' | 'EXECUTE';
 };
 
@@ -37,9 +38,9 @@ export class BackgroundJobsProcessor extends WorkerHost {
   }
 
   async process(job: Job<BackgroundJobData>): Promise<void> {
-    const { jobId, tenantId, jobType, action } = job.data;
+    const { jobId, tenantId, jobType, entityType, action } = job.data;
     try {
-      const handler = this.handlers.get(jobType);
+      const handler = this.handlers.get(jobType, entityType);
       if (!handler)
         throw new Error(`No handler registered for job type ${jobType}`);
       if (action === 'VALIDATE') await handler.validate(jobId, tenantId);

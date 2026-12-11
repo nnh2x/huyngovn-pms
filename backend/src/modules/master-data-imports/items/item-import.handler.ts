@@ -12,9 +12,13 @@ export class ItemImportHandler implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.handlers.register(MASTER_DATA_IMPORT_JOB_TYPE, {
-      validate: (jobId, tenantId) => this.imports.validate(jobId, tenantId),
-      execute: (jobId, tenantId) => this.imports.execute(jobId, tenantId),
-    });
+    this.handlers.register(
+      MASTER_DATA_IMPORT_JOB_TYPE,
+      {
+        validate: (jobId, tenantId) => this.imports.validate(jobId, tenantId),
+        execute: (jobId, tenantId) => this.imports.execute(jobId, tenantId),
+      },
+      'items',
+    );
   }
 }

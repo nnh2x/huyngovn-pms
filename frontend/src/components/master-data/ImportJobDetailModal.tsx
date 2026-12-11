@@ -122,7 +122,13 @@ export function ImportJobDetailModal({
     {
       title: "Business key",
       render: (_, row) =>
-        String(row.plannedData?.itemCode ?? row.sourceData.itemCode ?? ""),
+        String(
+          row.plannedData?.itemCode ??
+            row.plannedData?.code ??
+            row.sourceData.itemCode ??
+            row.sourceData.code ??
+            "",
+        ),
     },
     {
       title: "Before",

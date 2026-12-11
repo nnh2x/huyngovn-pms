@@ -8,19 +8,8 @@ import type {
   ExistingItem,
   ItemImportRow,
 } from '../../items/item-import.types';
-import { safeExcelValue } from '../shared/excel-safety';
 import { ItemImportWriterService } from '../../items/item-import-writer.service';
 import { JobsService } from '../../background-jobs/jobs.service';
-
-type PreviewArtifactRow = {
-  rowNumber: number;
-  raw: Record<string, string>;
-  planned: ItemImportRow;
-  before: Record<string, unknown> | null;
-  action: string;
-  error: string | null;
-  changedFields: string[];
-};
 
 @Injectable()
 export class ItemImportService {
@@ -199,77 +188,16 @@ export class ItemImportService {
           };
         },
         createArtifacts: (jobId, tenantId, headers, records) =>
-          this.createPreviewArtifacts(
+          this.jobs.createPreviewArtifacts(
             jobId,
             tenantId,
             headers,
-            records as unknown as PreviewArtifactRow[],
+            records,
+            (planned) =>
+              typeof planned.itemCode === 'string' ? planned.itemCode : '',
           ),
         notifyRoute: '/buyer/master/items',
       }),
-    );
-  }
-
-  private async createPreviewArtifacts(
-    jobId: string,
-    tenantId: string,
-    headers: string[],
-    rows: PreviewArtifactRow[],
-  ) {
-    const preview = new ExcelJS.Workbook();
-    const previewSheet = preview.addWorksheet('Preview');
-    previewSheet.addRow([
-      'Excel Row Number',
-      'Action',
-      'Business Key',
-      'Before',
-      'After',
-      'Changed Fields',
-      'Error',
-    ]);
-    for (const row of rows)
-      previewSheet.addRow([
-        row.rowNumber,
-        row.action,
-        row.planned.itemCode,
-        JSON.stringify(row.before ?? {}),
-        JSON.stringify(row.planned),
-        row.changedFields.join(', '),
-        row.error ?? '',
-      ]);
-    const previewBytes = Buffer.from(await preview.xlsx.writeBuffer());
-    await this.jobs.saveArtifact(
-      jobId,
-      tenantId,
-      'PREVIEW',
-      `preview-${jobId}.xlsx`,
-      previewBytes,
-    );
-
-    const validation = new ExcelJS.Workbook();
-    const validationSheet = validation.addWorksheet('Validation');
-    validationSheet.addRow([
-      ...headers,
-      'Excel Row Number',
-      'Action',
-      'Error Code',
-      'Error Message',
-    ]);
-    for (const row of rows)
-      validationSheet.addRow([
-        ...headers.map((header) => safeExcelValue(row.raw[header] ?? '')),
-        row.rowNumber,
-        row.action,
-        row.error ? 'VALIDATION_ERROR' : '',
-        row.error ?? '',
-      ]);
-    const validationBytes = Buffer.from(await validation.xlsx.writeBuffer());
-    await this.jobs.saveArtifact(
-      jobId,
-      tenantId,
-      'VALIDATION',
-      `validation-${jobId}.xlsx`,
-      validationBytes,
     );
   }
 
