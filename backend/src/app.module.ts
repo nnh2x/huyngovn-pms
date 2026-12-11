@@ -56,6 +56,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
 import { AiModule } from './modules/ai/ai.module';
 import { TenantSeedModule } from './modules/tenant-seed/tenant-seed.module';
+import { MdmImportsModule } from './modules/mdm-imports/mdm-imports.module';
+import { MdmImportsWorkerModule } from './modules/mdm-imports/mdm-imports-worker.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -357,6 +359,8 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     HealthModule,
     MetaModule,
     TenantSeedModule,
+    MdmImportsModule,
+    ...(process.env.PMS_ROLE === 'worker' ? [MdmImportsWorkerModule] : []),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

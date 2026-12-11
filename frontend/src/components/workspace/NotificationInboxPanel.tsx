@@ -4,6 +4,7 @@ import {
 } from '../../api/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UIEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, Input, List, Space, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
@@ -14,6 +15,7 @@ export function NotificationInboxPanel() {
   const { listNotificationInbox, markNotificationRead, processNotificationOutbox } = useNotificationsApi();
 
   const { session } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<InAppNotification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -63,7 +65,13 @@ export function NotificationInboxPanel() {
       .catch(() => {
         /* badge optional */
       });
-  }, [session?.token]);
+  }, [session?.token, listNotificationInbox]);
+
+  useEffect(() => {
+    const refresh = () => void load(1, false);
+    window.addEventListener('mdm-import-refresh-notifications', refresh);
+    return () => window.removeEventListener('mdm-import-refresh-notifications', refresh);
+  }, [load]);
 
   useEffect(() => {
     if (!open) return;
@@ -185,6 +193,11 @@ export function NotificationInboxPanel() {
                   className="workspace-notify__item"
                   onClick={() => {
                     if (!row.readAt) void onMarkRead(row.id);
+                    const jobId = row.payload?.jobId;
+                    if (typeof jobId === 'string') {
+                      setOpen(false);
+                      navigate(`/buyer/master/import-history?jobId=${encodeURIComponent(jobId)}`);
+                    }
                   }}
                 >
                   <Typography.Text strong className="workspace-notify__title">

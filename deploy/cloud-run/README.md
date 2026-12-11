@@ -3,20 +3,23 @@
 Kiến trúc sau khi deploy:
 
 ```
-Browser ──► Cloudflare Pages (frontend, free) ──► Cloud Run pms-api (backend NestJS, free tier)
-                                                    │
-                                                    └──► Neon Postgres (free, DATABASE_URL, DB_SSL=true)
+Browser ──► Cloudflare Pages ──► Cloud Run pms-api ──► Neon Postgres
+                                      ├──────────────► Managed Redis (BullMQ)
+                                      └──────────────► S3-compatible storage
+Cloud Run pms-import-worker ─────────► Neon + Redis + S3-compatible storage
 ```
 
 | Phần | Nền tảng | Free tier / lưu ý |
 |---|---|---|
 | Frontend | Cloudflare Pages | Đã có `frontend/wrangler.toml` + `frontend/public/_redirects` (SPA fallback) |
-| Backend | Google Cloud Run | Request-based billing: 2M request, ~180k vCPU-sec, ~360k GiB-sec miễn phí/tháng; `--min-instances 0` nên scale-to-zero (có cold start vài giây), `--max-instances 1`, 1 CPU / 512Mi |
-| Database | Neon Postgres (free) | Tự wake khi có query, không hết hạn 30 ngày như Render Postgres, không pause như Supabase free. Chọn region `ap-southeast-1` (Singapore) cho gần |
+| Backend API | Google Cloud Run | API nhận upload nhanh; cần Redis và object storage |
+| Import worker | Cloud Run service riêng | Chạy `node backend/dist/worker-main.js`; giữ ít nhất 1 instance với CPU luôn cấp |
+| Database | Neon Postgres | Trạng thái Job, lịch sử và audit bền vững |
+| Queue / files | Managed Redis + S3-compatible storage | Redis chỉ schedule job; file không lưu trên disk ephemeral |
 
 Giới hạn cần biết:
 
-- **File upload** (`/app/uploads`) nằm trên đĩa container — Cloud Run là ephemeral, file mất khi instance recycle/redeploy (metadata trong DB vẫn còn nhưng file vật lý không). Chỉ hợp lý cho demo; production cần GCS/S3 sau này.
+- **MDM import** cần managed Redis và S3-compatible object storage trước khi bật production. Không lưu file Excel trên disk Cloud Run.
 - First request sau idle có cold start; lần boot đầu tiên chạy migrations nên có thể mất 1–2 phút.
 - GCP vẫn yêu cầu billing account (thẻ) dù Cloud Run có free tier hằng tháng.
 
@@ -48,6 +51,10 @@ Cài gcloud CLI (https://cloud.google.com/sdk/docs/install), tạo GCP project +
 gcloud auth login
 
 export DATABASE_URL='postgresql://...'            # Neon, từ bước 1
+export REDIS_URL='rediss://...'                   # Managed Redis
+export S3_BUCKET='pms-imports'
+export S3_REGION='ap-southeast-1'
+export S3_ENDPOINT='https://...'                  # omit for AWS S3
 export JWT_ACCESS_SECRET="$(openssl rand -hex 32)"
 export JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
 export CORS_ORIGINS='https://<project>.pages.dev' # domain từ bước 2
@@ -58,7 +65,25 @@ export CORS_ORIGINS='https://<project>.pages.dev' # domain từ bước 2
 
 Script sẽ: enable APIs (`run`, `artifactregistry`, `cloudbuild`) → tạo Artifact Registry repo `pms` → build image bằng Cloud Build (`deploy/cloud-run/cloudbuild.yaml`, tag = git short-sha) → `gcloud run deploy` với env `NODE_ENV=production`, `DB_SSL=true`, `MIGRATIONS_RUN=true`, cổng 8080.
 
-> Secrets hiện được truyền dạng env var thuần cho gọn. Nâng cấp sau: lưu vào Secret Manager rồi đổi sang `--set-secrets` trong script.
+Deploy script forwards the import variables from the shell to the API. Supply S3 keys as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, or attach a workload identity that can access the bucket. Configure the same values on the worker. Redis and the bucket should be near the database.
+
+> Existing database/JWT values and forwarded import variables are passed as environment variables by this helper. Use Secret Manager references for credentials in production.
+
+### Import worker riêng
+
+Build cùng image rồi deploy thành Cloud Run service thứ hai. Chỉ API chạy migration; worker dùng cùng PostgreSQL, Redis và bucket.
+
+```bash
+gcloud run deploy pms-import-worker \
+  --image "$IMAGE" --region asia-southeast1 --platform managed \
+  --command node --args backend/dist/worker-main.js \
+  --port 8080 --cpu 1 --memory 1Gi --min 1 --max 1 \
+  --no-cpu-throttling --timeout 3600 \
+  --set-env-vars NODE_ENV=production,PMS_ROLE=worker,DB_SSL=true,DATABASE_URL="$DATABASE_URL",REDIS_URL="$REDIS_URL",S3_REGION="$S3_REGION",S3_BUCKET="$S3_BUCKET",S3_ENDPOINT="$S3_ENDPOINT" \
+  --set-secrets S3_ACCESS_KEY_ID=mdm-s3-access-key:latest,S3_SECRET_ACCESS_KEY=mdm-s3-secret-key:latest
+```
+
+Configure `MDM_IMPORT_CONCURRENCY`, `MDM_IMPORT_BATCH_SIZE`, `MDM_IMPORT_ATTEMPTS`, `MDM_IMPORT_MAX_ACTIVE_PER_TENANT`, and `MDM_IMPORT_RETENTION_DAYS` on both services. Local development uses the S3-compatible SeaweedFS gateway: copy `.env.example` to `.env`, then run `docker compose up -d redis s3`.
 
 Kiểm tra:
 

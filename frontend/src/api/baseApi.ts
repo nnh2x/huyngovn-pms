@@ -11,6 +11,7 @@ export type AxiosQueryArgs = {
   method?: AxiosRequestConfig['method'];
   body?: unknown;
   params?: AxiosRequestConfig['params'];
+  headers?: AxiosRequestConfig['headers'];
   validateStatus?: AxiosRequestConfig['validateStatus'];
 };
 
@@ -44,6 +45,7 @@ export const axiosBaseQuery: BaseQueryFn<AxiosQueryArgs, unknown, Error> = async
       method: args.method ?? 'GET',
       data: args.body,
       params: args.params,
+      headers: args.headers,
       signal: api.signal,
       // Only forward validateStatus when the caller set one: passing it
       // explicitly as undefined disables axios's default 2xx check, which
@@ -107,6 +109,7 @@ export const baseApi = createApi({
     'SupplierInvoice',
     'PaymentRequest',
     'Notification',
+    'MdmImportJob',
     'AuditEvent',
     'ProcurementDashboard',
     'ApprovalInstance',

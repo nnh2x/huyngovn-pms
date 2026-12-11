@@ -25,7 +25,7 @@ AR_REPO="${AR_REPO:-pms}"
 
 command -v gcloud >/dev/null || { echo "ERROR: gcloud CLI not found. Install: https://cloud.google.com/sdk/docs/install" >&2; exit 1; }
 [ -n "$PROJECT_ID" ] && [ "$PROJECT_ID" != "(unset)" ] || { echo "ERROR: pass PROJECT_ID as arg 1 or set gcloud project." >&2; exit 1; }
-for var in DATABASE_URL JWT_ACCESS_SECRET JWT_REFRESH_SECRET CORS_ORIGINS; do
+for var in DATABASE_URL JWT_ACCESS_SECRET JWT_REFRESH_SECRET CORS_ORIGINS REDIS_URL S3_BUCKET; do
   [ -n "${!var:-}" ] || { echo "ERROR: $var is not set (see deploy/cloud-run/README.md)." >&2; exit 1; }
 done
 [ ${#JWT_ACCESS_SECRET} -ge 32 ] || { echo "ERROR: JWT_ACCESS_SECRET must be >= 32 chars." >&2; exit 1; }
@@ -70,6 +70,11 @@ DEPLOY_ARGS=(
   --set-env-vars "JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}"
   --set-env-vars "JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}"
 )
+for var in REDIS_URL S3_ENDPOINT S3_REGION S3_BUCKET S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY MDM_IMPORT_CONCURRENCY MDM_IMPORT_BATCH_SIZE MDM_IMPORT_ATTEMPTS MDM_IMPORT_MAX_ACTIVE_PER_TENANT MDM_IMPORT_RETENTION_DAYS; do
+  if [ -n "${!var:-}" ]; then
+    DEPLOY_ARGS+=(--set-env-vars "${var}=${!var}")
+  fi
+done
 for var in AI_API_KEY AI_PROVIDER AI_MODEL AI_BASE_URL; do
   if [ -n "${!var:-}" ]; then
     DEPLOY_ARGS+=(--set-env-vars "${var}=${!var}")
