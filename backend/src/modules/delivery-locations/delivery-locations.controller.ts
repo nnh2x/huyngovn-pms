@@ -38,10 +38,15 @@ export class DeliveryLocationsController {
 
   @Get()
   @Roles('buyer', 'supplier', 'platform_admin')
-  list(@CurrentUser() user: RequestUser, @Query() query: PaginationQueryDto) {
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
+  ) {
     return this.locations.list(
       user,
       isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 

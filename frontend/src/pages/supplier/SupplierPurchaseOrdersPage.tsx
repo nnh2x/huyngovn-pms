@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -21,6 +22,23 @@ export function SupplierPurchaseOrdersPage() {
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
+
+  const filteredRows = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) => row.documentNumber.toLowerCase().includes(q));
+  }, [rows, keyword]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+  }
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -79,10 +97,19 @@ export function SupplierPurchaseOrdersPage() {
         description={t('supplierPo.desc')}
       />
 
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+      />
+
       <Card variant="borderless">
-        <FilterBar>
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
 
         {error ? (
           <ErrorState
@@ -96,7 +123,7 @@ export function SupplierPurchaseOrdersPage() {
           rowKey="id"
           loading={loading}
           columns={columns}
-          dataSource={rows}
+          dataSource={filteredRows}
           emptyText={t('supplier.po.empty')}
         />
       </Card>

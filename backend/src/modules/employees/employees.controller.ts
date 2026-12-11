@@ -34,10 +34,12 @@ export class EmployeesController {
   listProfiles(
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
   ) {
     return this.employees.listProfiles(
       user,
       isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 
@@ -80,10 +82,12 @@ export class EmployeesController {
   listDelegations(
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
   ) {
     return this.employees.listDelegations(
       user,
       isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { ItemCategory } from '../../database/entities/item-category.entity';
 import {
   PaginationQueryDto,
@@ -74,13 +74,21 @@ export class ItemCategoriesService {
   async list(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<ItemCategory[] | PaginatedResult<ItemCategory>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: user.tenantId, code: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, name: ILike(`%${q}%`) },
+        ]
+      : { tenantId: user.tenantId };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.categories.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         order: { code: 'ASC' },
         skip,
         take,
@@ -88,7 +96,7 @@ export class ItemCategoriesService {
       return toPaginatedResult(data, total, page, limit);
     }
     return this.categories.find({
-      where: { tenantId: user.tenantId },
+      where,
       order: { code: 'ASC' },
     });
   }

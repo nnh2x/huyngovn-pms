@@ -25,7 +25,8 @@ import type {
   ApprovalTask,
 } from '../types/approval';
 import { formatDate, formatMoney } from '../utils/format';
-import { FilterBar } from './layout/FilterBar';
+import { KeywordSearchPanel } from './ui/CollapsibleSearchPanel';
+import { TableToolbar } from './ui/TableToolbar';
 import { StatusTag } from './layout/StatusTag';
 import { confirmDialog } from './ui/ConfirmDialog';
 import { EnterpriseTable } from './ui/EnterpriseTable';
@@ -101,6 +102,16 @@ export function ApprovalInbox({
   const [comment, setComment] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [search, setSearch] = useState('');
+  const [searchDraft, setSearchDraft] = useState('');
+
+  function applySearch() {
+    setSearch(searchDraft.trim());
+  }
+
+  function resetSearch() {
+    setSearchDraft('');
+    setSearch('');
+  }
   const [activeTab, setActiveTab] =
     useState<ApprovalInboxTab>(ApprovalInboxTab.Pending);
 
@@ -388,18 +399,21 @@ export function ApprovalInbox({
         <ErrorState message={error} onRetry={() => void loadInbox()} />
       ) : null}
 
+      <KeywordSearchPanel
+        value={searchDraft}
+        onChange={setSearchDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={t('pr.search')}
+      />
+
       <div className="inbox-split">
         <Card className="approval-queue-card" variant="borderless">
-          <FilterBar>
-            <Input.Search
-              allowClear
-              placeholder={t('pr.search')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ minWidth: 240, maxWidth: 360 }}
-            />
-            <Button onClick={() => void loadInbox()}>{t('common.refresh')}</Button>
-          </FilterBar>
+          <TableToolbar
+            onRefresh={() => void loadInbox()}
+            refreshLoading={loading}
+          />
 
           {(
             <EnterpriseTable<ApprovalTask>

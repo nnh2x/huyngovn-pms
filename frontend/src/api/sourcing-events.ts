@@ -14,7 +14,12 @@ import type {
 import { baseApi, settle, withQuery } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
-type PageParams = { page?: number; limit?: number };
+type PageParams = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  eventType?: 'rfq' | 'rfp';
+};
 
 export type CreateSourcingEventBody = {
   eventType: 'rfq' | 'rfp';

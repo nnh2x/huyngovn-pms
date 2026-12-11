@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 import { ItemCategory } from '../../database/entities/item-category.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
 import { ItemMasterCategory } from '../../database/entities/item-master-category.entity';
@@ -81,12 +81,20 @@ export class ItemsService {
   async list(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<
     | (ItemMaster & { categoryIds: string[] })[]
     | PaginatedResult<ItemMaster & { categoryIds: string[] }>
   > {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: user.tenantId, itemCode: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, name: ILike(`%${q}%`) },
+        ]
+      : { tenantId: user.tenantId };
     const mapRow = (row: ItemMaster) => ({
       ...row,
       categoryIds: row.categoryRows.map((category) => category.categoryId),
@@ -94,7 +102,7 @@ export class ItemsService {
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [rows, total] = await this.items.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         relations: { categoryRows: true },
         order: { itemCode: 'ASC' },
         skip,
@@ -103,7 +111,7 @@ export class ItemsService {
       return toPaginatedResult(rows.map(mapRow), total, page, limit);
     }
     const rows = await this.items.find({
-      where: { tenantId: user.tenantId },
+      where,
       relations: { categoryRows: true },
       order: { itemCode: 'ASC' },
     });

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { UnitOfMeasure } from '../../database/entities/unit-of-measure.entity';
 import { UomConversion } from '../../database/entities/uom-conversion.entity';
 import {
@@ -68,13 +68,21 @@ export class UnitsOfMeasureService {
   async listUnits(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<UnitOfMeasure[] | PaginatedResult<UnitOfMeasure>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: user.tenantId, code: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, name: ILike(`%${q}%`) },
+        ]
+      : { tenantId: user.tenantId };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.units.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         order: { code: 'ASC' },
         skip,
         take,
@@ -82,7 +90,7 @@ export class UnitsOfMeasureService {
       return toPaginatedResult(data, total, page, limit);
     }
     return this.units.find({
-      where: { tenantId: user.tenantId },
+      where,
       order: { code: 'ASC' },
     });
   }

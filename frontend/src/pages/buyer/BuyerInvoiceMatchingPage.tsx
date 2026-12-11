@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Input } from 'antd';
+import { Button, Card } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useSupplierInvoicesApi } from '../../api/supplier-invoices';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -26,14 +27,19 @@ export function BuyerInvoiceMatchingPage() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
 
   const load = useCallback(async () => {
     if (!session?.token) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await listSupplierInvoices({ page, limit: pageSize });
+      const res = await listSupplierInvoices({
+        page,
+        limit: pageSize,
+        search: keyword.trim() || undefined,
+      });
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
@@ -42,24 +48,22 @@ export function BuyerInvoiceMatchingPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize, listSupplierInvoices]);
+  }, [session?.token, page, pageSize, keyword, listSupplierInvoices]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const filtered = useMemo(() => {
-    return rows.filter((row) => {
-      const q = search.trim().toLowerCase();
-      if (!q) return true;
-      const poNumber = getPoNumber(row.purchaseOrderId).toLowerCase();
-      return (
-        row.supplierInvoiceNumber.toLowerCase().includes(q) ||
-        row.purchaseOrderId.toLowerCase().includes(q) ||
-        poNumber.includes(q)
-      );
-    });
-  }, [rows, search, getPoNumber]);
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   const columns: TableColumnsType<SupplierInvoiceListItem> = [
     {
@@ -119,18 +123,20 @@ export function BuyerInvoiceMatchingPage() {
         description={t('invoice.desc')}
       />
 
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={t('invoice.searchPh')}
+      />
+
       <Card variant="borderless">
-        <FilterBar>
-          <Input.Search
-            allowClear
-            placeholder={t('invoice.searchPh')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 220, maxWidth: 320 }}
-            aria-label={t('invoice.searchPh')}
-          />
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
 
         {error ? (
           <ErrorState
@@ -144,7 +150,7 @@ export function BuyerInvoiceMatchingPage() {
           rowKey="id"
           loading={loading}
           columns={columns}
-          dataSource={filtered}
+          dataSource={rows}
           emptyText={t('invoice.empty')}
           pagination={{
             current: page,

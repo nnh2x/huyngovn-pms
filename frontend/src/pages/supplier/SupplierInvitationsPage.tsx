@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { App as AntApp, Button, Card, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
@@ -33,6 +34,27 @@ export function SupplierInvitationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
+
+  const filteredRows = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (row) =>
+        row.sourcingEventId.toLowerCase().includes(q) ||
+        row.status.toLowerCase().includes(q),
+    );
+  }, [rows, keyword]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+  }
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -178,10 +200,19 @@ export function SupplierInvitationsPage() {
         description={t('invitations.desc')}
       />
 
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+      />
+
       <Card variant="borderless">
-        <FilterBar>
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
 
         {error ? (
           <ErrorState
@@ -195,7 +226,7 @@ export function SupplierInvitationsPage() {
           rowKey="id"
           loading={loading}
           columns={columns}
-          dataSource={rows}
+          dataSource={filteredRows}
           emptyText={t('supplier.inv.empty')}
         />
       </Card>

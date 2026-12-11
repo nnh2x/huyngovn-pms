@@ -42,11 +42,13 @@ export class ApprovalWorkflowsController {
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
     @Query('status') status?: string,
+    @Query('search') search?: string,
   ) {
     return this.service.list(
       user,
       isPaginatedQuery(query) ? query : undefined,
       status,
+      search,
     );
   }
 

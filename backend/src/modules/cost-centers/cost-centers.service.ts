@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 import { CostCenterBudgetManager } from '../../database/entities/cost-center-budget-manager.entity';
 import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
 import { CostCenter } from '../../database/entities/cost-center.entity';
@@ -86,13 +86,21 @@ export class CostCentersService {
   async list(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<CostCenter[] | PaginatedResult<CostCenter>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: user.tenantId, code: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, name: ILike(`%${q}%`) },
+        ]
+      : { tenantId: user.tenantId };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.centers.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         order: { code: 'ASC' },
         skip,
         take,
@@ -100,7 +108,7 @@ export class CostCentersService {
       return toPaginatedResult(data, total, page, limit);
     }
     return this.centers.find({
-      where: { tenantId: user.tenantId },
+      where,
       order: { code: 'ASC' },
     });
   }

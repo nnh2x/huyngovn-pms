@@ -34,7 +34,7 @@ export class SupplierInvoicesController {
   ) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    return this.invoices.list(user, page, limit);
+    return this.invoices.list(user, page, limit, query.search);
   }
 
   @Get(':id')

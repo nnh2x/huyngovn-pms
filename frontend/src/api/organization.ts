@@ -25,7 +25,7 @@ export type OrgMembership = {
   employeeCode: string | null;
 };
 
-type OrgListParams = { page?: number; limit?: number };
+type OrgListParams = { page?: number; limit?: number; search?: string };
 type CreateOrgUnitBody = {
   type: OrgUnitType;
   code: string;
@@ -40,6 +40,7 @@ const organizationApi = baseApi.injectEndpoints({
         url: withQuery('/organization/units', {
           page: params.page,
           limit: params.limit,
+          search: params.search,
         }),
       }),
       providesTags: [{ type: 'OrgUnit', id: 'LIST' }],

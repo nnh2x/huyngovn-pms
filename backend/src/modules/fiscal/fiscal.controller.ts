@@ -41,10 +41,12 @@ export class FiscalController {
   listYears(
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
   ) {
     return this.fiscal.listYears(
       user,
       isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 

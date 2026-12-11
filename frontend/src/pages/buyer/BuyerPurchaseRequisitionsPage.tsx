@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
-import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
 import {
@@ -49,6 +50,11 @@ export function BuyerPurchaseRequisitionsPage() {
   const [orgUnitId, setOrgUnitId] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
+  // Draft filter values — applied to the query only via Tìm kiếm / Đặt lại.
+  const [draftQ, setDraftQ] = useState('');
+  const [draftStatus, setDraftStatus] = useState<PurchaseRequisitionStatus | ''>('');
+  const [draftOrgUnitId, setDraftOrgUnitId] = useState('');
+  const [draftRange, setDraftRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [orgUnits, setOrgUnits] = useState<
     { id: string; code: string; name: string }[]
   >([]);
@@ -79,11 +85,40 @@ export function BuyerPurchaseRequisitionsPage() {
       .catch(() => undefined);
   }, [session?.token, listOrgUnits]);
 
+  const tabStatus = (tab: PurchaseRequisitionTab): PurchaseRequisitionStatus | '' =>
+    tab === PurchaseRequisitionTab.Drafts
+      ? PurchaseRequisitionStatus.Draft
+      : tab === PurchaseRequisitionTab.Approval
+        ? PurchaseRequisitionStatus.PendingApproval
+        : '';
+
   useEffect(() => {
-    if (activeTab === PurchaseRequisitionTab.Drafts) setStatus(PurchaseRequisitionStatus.Draft);
-    else if (activeTab === PurchaseRequisitionTab.Approval) setStatus(PurchaseRequisitionStatus.PendingApproval);
-    else if (activeTab === PurchaseRequisitionTab.All) setStatus('');
+    setStatus(tabStatus(activeTab));
+    setDraftStatus(tabStatus(activeTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
+
+  function applySearch() {
+    setQ(draftQ);
+    setStatus(draftStatus);
+    setOrgUnitId(draftOrgUnitId);
+    setCreatedFrom(draftRange?.[0]?.format('YYYY-MM-DD') ?? '');
+    setCreatedTo(draftRange?.[1]?.format('YYYY-MM-DD') ?? '');
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setDraftQ('');
+    setQ('');
+    setDraftStatus(tabStatus(activeTab));
+    setStatus(tabStatus(activeTab));
+    setDraftOrgUnitId('');
+    setOrgUnitId('');
+    setDraftRange(null);
+    setCreatedFrom('');
+    setCreatedTo('');
+    setPage(1);
+  }
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -242,9 +277,14 @@ export function BuyerPurchaseRequisitionsPage() {
       title={t('pr.title')}
       description={t('pr.desc')}
       actions={
-        <Link to="/buyer/purchase-requisitions/new">
-          <Button type="primary">{t('pr.create')}</Button>
-        </Link>
+        <Space wrap>
+          <Button loading={exporting} onClick={() => void exportCsv()}>
+            {t('common.export')}
+          </Button>
+          <Link to="/buyer/purchase-requisitions/new">
+            <Button type="primary">{t('pr.create')}</Button>
+          </Link>
+        </Space>
       }
       tabs={
         <Segmented
@@ -262,73 +302,65 @@ export function BuyerPurchaseRequisitionsPage() {
       summary={summaryKpis.map((k) => (
         <SummaryChip key={k.title} label={`${k.title} · ${k.suffix}`} value={k.value} />
       ))}
+      filters={
+        <CollapsibleSearchPanel
+          onSearch={applySearch}
+          onReset={resetSearch}
+          loading={loading}
+        >
+          <SearchFilterForm>
+            <FilterField label={t('pr.search')}>
+              <Input
+                allowClear
+                placeholder={t('pr.search')}
+                value={draftQ}
+                onChange={(e) => setDraftQ(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label={t('pr.col.status')}>
+              <Select
+                value={draftStatus}
+                options={statusOptions}
+                onChange={(value) => setDraftStatus(value as PurchaseRequisitionStatus | '')}
+                aria-label={t('pr.col.status')}
+              />
+            </FilterField>
+            <FilterField label={t('employees.department')}>
+              <Select
+                value={draftOrgUnitId || undefined}
+                onChange={(value) => setDraftOrgUnitId(value ?? '')}
+                placeholder={t('pr.filter.orgAll')}
+                allowClear
+                options={[
+                  ...orgUnits.map((u) => ({
+                    value: u.id,
+                    label: `${u.code} — ${u.name}`,
+                  })),
+                ]}
+              />
+            </FilterField>
+            <FilterField label={`${t('pr.filter.from')} – ${t('pr.filter.to')}`} wide>
+              <DatePicker.RangePicker
+                value={draftRange}
+                onChange={(values) =>
+                  setDraftRange(
+                    values && values[0] && values[1]
+                      ? [values[0], values[1]]
+                      : null,
+                  )
+                }
+                placeholder={[t('pr.filter.from'), t('pr.filter.to')]}
+              />
+            </FilterField>
+          </SearchFilterForm>
+        </CollapsibleSearchPanel>
+      }
     >
       <Card variant="borderless">
-        <FilterBar>
-          <Input.Search
-            allowClear
-            placeholder={t('pr.search')}
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-            onSearch={() => void load()}
-            style={{ minWidth: 260, maxWidth: 360 }}
-          />
-          <Select
-            value={status}
-            options={statusOptions}
-            onChange={(value) => {
-              setStatus(value);
-              setActiveTab(PurchaseRequisitionTab.All);
-              setPage(1);
-            }}
-            style={{ minWidth: 180 }}
-            aria-label={t('pr.col.status')}
-          />
-          <DatePicker
-            placeholder={t('pr.filter.from')}
-            value={createdFrom ? dayjs(createdFrom) : null}
-            onChange={(d) => {
-              setCreatedFrom(d ? d.format('YYYY-MM-DD') : '');
-              setPage(1);
-            }}
-            style={{ width: 140 }}
-          />
-          <DatePicker
-            placeholder={t('pr.filter.to')}
-            value={createdTo ? dayjs(createdTo) : null}
-            onChange={(d) => {
-              setCreatedTo(d ? d.format('YYYY-MM-DD') : '');
-              setPage(1);
-            }}
-            style={{ width: 140 }}
-          />
-          <Select
-            value={orgUnitId}
-            onChange={(value) => {
-              setOrgUnitId(value ?? '');
-              setPage(1);
-            }}
-            style={{ minWidth: 200 }}
-            placeholder={t('pr.filter.orgAll')}
-            allowClear
-            options={[
-              { value: '', label: t('pr.filter.orgAll') },
-              ...orgUnits.map((u) => ({
-                value: u.id,
-                label: `${u.code} — ${u.name}`,
-              })),
-            ]}
-          />
-          <Space wrap>
-            <Button loading={exporting} onClick={() => void exportCsv()}>
-              {t('common.export')}
-            </Button>
-            <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-          </Space>
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
 
         {error ? (
           <ErrorState
@@ -342,6 +374,7 @@ export function BuyerPurchaseRequisitionsPage() {
           tableId="buyer-purchase-requisitions"
           onColumnSearch={(filters) => {
             setQ(filters.q ?? '');
+            setDraftQ(filters.q ?? '');
             setPage(1);
           }}
           rowKey="id"

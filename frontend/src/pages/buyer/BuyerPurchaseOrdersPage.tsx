@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Input, Segmented } from 'antd';
+import { Button, Card, Segmented } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -34,7 +35,8 @@ export function BuyerPurchaseOrdersPage() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [activeTab, setActiveTab] =
     useState<PurchaseOrderTab>(PurchaseOrderTab.All);
 
@@ -46,6 +48,7 @@ export function BuyerPurchaseOrdersPage() {
       const res = await listPurchaseOrders({
         page,
         limit: pageSize,
+        search: keyword.trim() || undefined,
       });
       setRows(res.data);
       setTotal(res.meta.total);
@@ -55,12 +58,14 @@ export function BuyerPurchaseOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, page, pageSize, listPurchaseOrders]);
+  }, [session?.token, page, pageSize, keyword, listPurchaseOrders]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  // Tab grouping stays a client filter over the fetched page (existing
+  // behaviour); free-text search moved to the server (`keyword` param).
   const filtered = useMemo(() => {
     return rows.filter((row) => {
       if (activeTab === PurchaseOrderTab.Issued && row.status !== 'issued') return false;
@@ -70,15 +75,20 @@ export function BuyerPurchaseOrdersPage() {
       ) {
         return false;
       }
-      const q = search.trim().toLowerCase();
-      if (!q) return true;
-      const supplierName = getSupplierLabel(row.supplierTenantId).toLowerCase();
-      return (
-        row.documentNumber.toLowerCase().includes(q) ||
-        supplierName.includes(q)
-      );
+      return true;
     });
-  }, [rows, activeTab, search, getSupplierLabel]);
+  }, [rows, activeTab]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   const columns: TableColumnsType<PurchaseOrderListItem> = [
     {
@@ -139,17 +149,20 @@ export function BuyerPurchaseOrdersPage() {
         style={{ marginBottom: 16 }}
       />
 
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={t('po.searchPh')}
+      />
+
       <Card variant="borderless">
-        <FilterBar>
-          <Input.Search
-            allowClear
-            placeholder={t('po.searchPh')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 220, maxWidth: 320 }}
-          />
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
 
         {error ? (
           <ErrorState

@@ -63,7 +63,7 @@ const employeesApi = baseApi.injectEndpoints({
     }),
     listEmployeeProfilesPaged: build.query<
       Paginated<EmployeeProfileRow>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/employees/profiles', params }),
       providesTags: [{ type: 'Employee', id: 'LIST' }],
@@ -86,7 +86,7 @@ const employeesApi = baseApi.injectEndpoints({
     }),
     listApprovalDelegationsPaged: build.query<
       Paginated<ApprovalDelegationRow>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/employees/delegations', params }),
       providesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
@@ -141,7 +141,7 @@ export function useEmployeesApi() {
     () => ({
       listEmployeeProfiles: () =>
         settle(dispatch(employeesApi.endpoints.listEmployeeProfiles.initiate())),
-      listEmployeeProfilesPaged: (params: { page: number; limit: number }) =>
+      listEmployeeProfilesPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(
           dispatch(employeesApi.endpoints.listEmployeeProfilesPaged.initiate(params)),
         ),
@@ -157,7 +157,7 @@ export function useEmployeesApi() {
         settle(
           dispatch(employeesApi.endpoints.listApprovalDelegations.initiate()),
         ),
-      listApprovalDelegationsPaged: (params: { page: number; limit: number }) =>
+      listApprovalDelegationsPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(
           dispatch(
             employeesApi.endpoints.listApprovalDelegationsPaged.initiate(params),

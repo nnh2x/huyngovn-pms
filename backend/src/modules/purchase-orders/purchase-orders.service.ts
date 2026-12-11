@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
+import { Tenant } from '../../database/entities/tenant.entity';
 import { addMoney, asMoney } from '../../common/money';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { PurchaseOrderGeneration } from '../../database/entities/purchase-order-generation.entity';
@@ -106,13 +107,29 @@ export class PurchaseOrdersService {
     user: RequestUser,
     page = 1,
     limit = 20,
+    search?: string,
   ): Promise<{
     data: ReturnType<PurchaseOrdersService['mapListItem']>[];
     meta: { total: number; page: number; limit: number };
   }> {
     const tenantId = this.requireBuyer(user);
+    const q = search?.trim();
+    let where: FindOptionsWhere<PurchaseOrder> | FindOptionsWhere<PurchaseOrder>[] =
+      { tenantId };
+    if (q) {
+      const matchedTenants = await this.dataSource
+        .getRepository(Tenant)
+        .find({ where: { name: ILike(`%${q}%`) }, select: ['id'] });
+      const supplierTenantIds = matchedTenants.map((t) => t.id);
+      where = [
+        { tenantId, documentNumber: ILike(`%${q}%`) },
+        ...(supplierTenantIds.length
+          ? [{ tenantId, supplierTenantId: In(supplierTenantIds) }]
+          : []),
+      ];
+    }
     const [rows, total] = await this.orders.findAndCount({
-      where: { tenantId },
+      where,
       order: { updatedAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,

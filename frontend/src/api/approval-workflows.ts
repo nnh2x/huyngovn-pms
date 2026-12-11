@@ -63,7 +63,7 @@ const approvalWorkflowsApi = baseApi.injectEndpoints({
     }),
     listApprovalWorkflowsPaged: build.query<
       Paginated<ApprovalWorkflowRow>,
-      { page: number; limit: number; status?: string }
+      { page: number; limit: number; status?: string; search?: string }
     >({
       query: (params) => ({ url: '/approval-workflows', params }),
       providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],

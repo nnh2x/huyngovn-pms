@@ -14,7 +14,7 @@ const itemCategoriesApi = baseApi.injectEndpoints({
     }),
     listItemCategoriesPaged: build.query<
       Paginated<ItemCategory>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/item-categories', params }),
       providesTags: [{ type: 'ItemCategory', id: 'LIST' }],
@@ -43,7 +43,7 @@ export function useItemCategoriesApi() {
     () => ({
       listItemCategories: () =>
         settle(dispatch(itemCategoriesApi.endpoints.listItemCategories.initiate())),
-      listItemCategoriesPaged: (params: { page: number; limit: number }) =>
+      listItemCategoriesPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(
           dispatch(itemCategoriesApi.endpoints.listItemCategoriesPaged.initiate(params)),
         ),

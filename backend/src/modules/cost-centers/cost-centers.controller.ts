@@ -38,8 +38,16 @@ export class CostCentersController {
 
   @Get()
   @Roles('buyer', 'platform_admin')
-  list(@CurrentUser() user: RequestUser, @Query() query: PaginationQueryDto) {
-    return this.centers.list(user, isPaginatedQuery(query) ? query : undefined);
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
+  ) {
+    return this.centers.list(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+      search,
+    );
   }
 
   @Get(':id')

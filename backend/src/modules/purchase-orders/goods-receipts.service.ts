@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
 import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
@@ -75,10 +75,26 @@ export class GoodsReceiptsService {
     };
   }
 
-  async list(user: RequestUser, page = 1, limit = 20) {
+  async list(user: RequestUser, page = 1, limit = 20, search?: string) {
     const tenantId = this.requireBuyer(user);
+    const q = search?.trim();
+    let where: FindOptionsWhere<GoodsReceipt> | FindOptionsWhere<GoodsReceipt>[] =
+      { tenantId };
+    if (q) {
+      const matchedOrders = await this.orders.find({
+        where: { tenantId, documentNumber: ILike(`%${q}%`) },
+        select: ['id'],
+      });
+      const purchaseOrderIds = matchedOrders.map((o) => o.id);
+      where = [
+        { tenantId, documentNumber: ILike(`%${q}%`) },
+        ...(purchaseOrderIds.length
+          ? [{ tenantId, purchaseOrderId: In(purchaseOrderIds) }]
+          : []),
+      ];
+    }
     const [rows, total] = await this.receipts.findAndCount({
-      where: { tenantId },
+      where,
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,

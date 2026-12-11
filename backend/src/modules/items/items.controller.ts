@@ -35,8 +35,16 @@ export class ItemsController {
 
   @Get()
   @Roles('buyer', 'supplier', 'platform_admin')
-  list(@CurrentUser() user: RequestUser, @Query() query: PaginationQueryDto) {
-    return this.items.list(user, isPaginatedQuery(query) ? query : undefined);
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
+  ) {
+    return this.items.list(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+      search,
+    );
   }
 
   @Get(':id')

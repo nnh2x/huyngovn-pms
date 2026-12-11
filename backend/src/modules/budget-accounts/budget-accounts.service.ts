@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { BudgetAccountPolicyRevision } from '../../database/entities/budget-account-policy-revision.entity';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { CostCenter } from '../../database/entities/cost-center.entity';
@@ -106,13 +106,21 @@ export class BudgetAccountsService {
     user: RequestUser,
     fiscalPeriodId?: string,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<BudgetAccount[] | PaginatedResult<BudgetAccount>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
-    const where = {
+    const base = {
       tenantId: user.tenantId,
       ...(fiscalPeriodId ? { fiscalPeriodId } : {}),
     };
+    const q = search?.trim();
+    const where = q
+      ? [
+          { ...base, code: ILike(`%${q}%`) },
+          { ...base, name: ILike(`%${q}%`) },
+        ]
+      : base;
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.accounts.findAndCount({

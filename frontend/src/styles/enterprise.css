@@ -436,6 +436,87 @@
   flex: none;
 }
 
+/* CollapsibleSearchPanel: fixed above the table card in fill workspaces
+   (flex item, so expand/collapse resizes the card). Neutral header strip,
+   white body, fields grid with 16px gaps, actions centered below. The
+   fields area scrolls internally when filters overflow small screens so
+   the table always keeps usable height. */
+.search-panel.ant-collapse {
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.search-panel > .ant-collapse-item > .ant-collapse-header {
+  background: var(--table-header-bg);
+  padding: 10px 16px;
+  align-items: center;
+  border-radius: 0;
+}
+
+.search-panel__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+.search-panel .ant-collapse-content-box {
+  padding: 16px;
+  background: var(--color-surface);
+}
+
+.search-panel__scroll {
+  max-height: min(42vh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.search-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+  gap: 16px;
+}
+
+.search-filter-field {
+  min-width: 0;
+}
+
+.search-filter-field--wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .search-filter-field--wide {
+    grid-column: span 1;
+  }
+}
+
+.search-filter-field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.search-filter-field .ant-input,
+.search-filter-field .ant-input-affix-wrapper,
+.search-filter-field .ant-input-number,
+.search-filter-field .ant-select,
+.search-filter-field .ant-picker {
+  width: 100%;
+}
+
+.search-panel__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
 /* EnterpriseTable: column toolbar (per-column API search + Columns menu),
    drag-resize handles on header cells, and the show/hide column menu. */
 .enterprise-table__toolbar {

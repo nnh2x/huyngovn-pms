@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository } from 'typeorm';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
@@ -80,13 +80,18 @@ export class FiscalService {
   async listYears(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<FiscalYear[] | PaginatedResult<FiscalYear>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? { tenantId: user.tenantId, code: ILike(`%${q}%`) }
+      : { tenantId: user.tenantId };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.years.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         relations: { periods: true },
         order: { code: 'DESC' },
         skip,
@@ -95,7 +100,7 @@ export class FiscalService {
       return toPaginatedResult(data, total, page, limit);
     }
     return this.years.find({
-      where: { tenantId: user.tenantId },
+      where,
       relations: { periods: true },
       order: { code: 'DESC' },
     });

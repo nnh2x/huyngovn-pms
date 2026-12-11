@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, DatePicker, Select, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import {
   useBudgetReportsApi,
   type BudgetReportLedgerEntry,
   type BudgetReportRow,
 } from '../../api/budget-reports';
 import { useFiscalApi } from '../../api/fiscal';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -38,6 +39,10 @@ export function BuyerBudgetPage() {
   const [accountFilter, setAccountFilter] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
+  // Draft filter values — applied only via Tìm kiếm / Đặt lại.
+  const [draftPeriodId, setDraftPeriodId] = useState('');
+  const [draftAccountFilter, setDraftAccountFilter] = useState('');
+  const [draftRange, setDraftRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [summary, setSummary] = useState<BudgetReportRow[]>([]);
   const [ledger, setLedger] = useState<BudgetReportLedgerEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +60,13 @@ export function BuyerBudgetPage() {
         );
         setPeriods(opts);
         const open = opts.find((o) => o.label.includes('open'));
-        if (open) setPeriodId(open.id);
-        else if (opts[0]) setPeriodId(opts[0].id);
+        if (open) {
+          setPeriodId(open.id);
+          setDraftPeriodId(open.id);
+        } else if (opts[0]) {
+          setPeriodId(opts[0].id);
+          setDraftPeriodId(opts[0].id);
+        }
       })
       .catch((e) => setError(String(e)));
   }, [session?.token, listFiscalYears]);
@@ -109,6 +119,23 @@ export function BuyerBudgetPage() {
     if (tab === BudgetTab.Summary) void loadSummary();
     else void loadLedger();
   }, [tab, loadSummary, loadLedger]);
+
+  function applySearch() {
+    setPeriodId(draftPeriodId);
+    setAccountFilter(draftAccountFilter);
+    setCreatedFrom(draftRange?.[0]?.format('YYYY-MM-DD') ?? '');
+    setCreatedTo(draftRange?.[1]?.format('YYYY-MM-DD') ?? '');
+  }
+
+  function resetSearch() {
+    setDraftPeriodId('');
+    setPeriodId('');
+    setDraftAccountFilter('');
+    setAccountFilter('');
+    setDraftRange(null);
+    setCreatedFrom('');
+    setCreatedTo('');
+  }
 
   const summaryColumns: TableColumnsType<BudgetReportRow> = useMemo(
     () => [
@@ -239,6 +266,11 @@ export function BuyerBudgetPage() {
         kicker={t('kicker.finance')}
         title={t('budget.title')}
         description={t('budget.desc')}
+        actions={
+          tab === BudgetTab.Summary ? (
+            <Button onClick={() => exportSummaryCsv()}>{t('common.export')}</Button>
+          ) : undefined
+        }
       />
       <TabStrip
         tabs={TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
@@ -246,52 +278,59 @@ export function BuyerBudgetPage() {
         onChange={(id) => setTab(id as BudgetTab)}
       />
 
-      <FilterBar>
-        <Select
-          value={periodId || undefined}
-          placeholder={t('budget.allPeriods')}
-          allowClear
-          options={[
-            { value: '', label: t('budget.allPeriods') },
-            ...periods.map((p) => ({ value: p.id, label: p.label })),
-          ]}
-          onChange={(v) => setPeriodId(v ?? '')}
-          style={{ minWidth: 220 }}
-          aria-label={t('pr.field.fiscalPeriod')}
-        />
-        {tab === BudgetTab.Summary ? (
-          <Button onClick={() => exportSummaryCsv()}>{t('common.export')}</Button>
-        ) : (
-          <>
+      <CollapsibleSearchPanel
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+      >
+        <SearchFilterForm>
+          <FilterField label={t('pr.field.fiscalPeriod')}>
             <Select
-              value={accountFilter || undefined}
-              placeholder={t('budget.allAccounts')}
+              value={draftPeriodId || undefined}
+              placeholder={t('budget.allPeriods')}
               allowClear
               options={[
-                { value: '', label: t('budget.allAccounts') },
-                ...summary.map((r) => ({
-                  value: r.budgetAccountId,
-                  label: r.code,
-                })),
+                { value: '', label: t('budget.allPeriods') },
+                ...periods.map((p) => ({ value: p.id, label: p.label })),
               ]}
-              onChange={(v) => setAccountFilter(v ?? '')}
-              style={{ minWidth: 160 }}
+              onChange={(v) => setDraftPeriodId(v ?? '')}
+              aria-label={t('pr.field.fiscalPeriod')}
             />
-            <DatePicker
-              placeholder={t('pr.filter.from')}
-              value={createdFrom ? dayjs(createdFrom) : null}
-              onChange={(d) =>
-                setCreatedFrom(d ? d.format('YYYY-MM-DD') : '')
-              }
-            />
-            <DatePicker
-              placeholder={t('pr.filter.to')}
-              value={createdTo ? dayjs(createdTo) : null}
-              onChange={(d) => setCreatedTo(d ? d.format('YYYY-MM-DD') : '')}
-            />
-          </>
-        )}
-      </FilterBar>
+          </FilterField>
+          {tab !== BudgetTab.Summary ? (
+            <>
+              <FilterField label={t('fiscal.accounts')}>
+                <Select
+                  value={draftAccountFilter || undefined}
+                  placeholder={t('budget.allAccounts')}
+                  allowClear
+                  options={[
+                    { value: '', label: t('budget.allAccounts') },
+                    ...summary.map((r) => ({
+                      value: r.budgetAccountId,
+                      label: r.code,
+                    })),
+                  ]}
+                  onChange={(v) => setDraftAccountFilter(v ?? '')}
+                />
+              </FilterField>
+              <FilterField label={`${t('pr.filter.from')} – ${t('pr.filter.to')}`} wide>
+                <DatePicker.RangePicker
+                  value={draftRange}
+                  onChange={(values) =>
+                    setDraftRange(
+                      values && values[0] && values[1]
+                        ? [values[0], values[1]]
+                        : null,
+                    )
+                  }
+                  placeholder={[t('pr.filter.from'), t('pr.filter.to')]}
+                />
+              </FilterField>
+            </>
+          ) : null}
+        </SearchFilterForm>
+      </CollapsibleSearchPanel>
 
       {error ? (
         <ErrorState
@@ -305,6 +344,12 @@ export function BuyerBudgetPage() {
         variant="borderless"
         title={tab === BudgetTab.Summary ? t('budget.tab.summary') : t('budget.tab.ledger')}
       >
+        <TableToolbar
+          onRefresh={() =>
+            void (tab === BudgetTab.Summary ? loadSummary() : loadLedger())
+          }
+          refreshLoading={loading}
+        />
         {tab === BudgetTab.Summary ? (
           <EnterpriseTable<BudgetReportRow>
             rowKey="budgetAccountId"

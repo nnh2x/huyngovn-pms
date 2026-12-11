@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
 import { addMoney, asMoney, parseMoney } from '../../common/money';
 import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
@@ -61,10 +61,27 @@ export class SupplierInvoicesService {
     };
   }
 
-  async list(user: RequestUser, page = 1, limit = 20) {
+  async list(user: RequestUser, page = 1, limit = 20, search?: string) {
     const tenantId = this.requireBuyer(user);
+    const q = search?.trim();
+    let where:
+      | FindOptionsWhere<SupplierInvoice>
+      | FindOptionsWhere<SupplierInvoice>[] = { tenantId };
+    if (q) {
+      const matchedOrders = await this.orders.find({
+        where: { tenantId, documentNumber: ILike(`%${q}%`) },
+        select: ['id'],
+      });
+      const purchaseOrderIds = matchedOrders.map((o) => o.id);
+      where = [
+        { tenantId, supplierInvoiceNumber: ILike(`%${q}%`) },
+        ...(purchaseOrderIds.length
+          ? [{ tenantId, purchaseOrderId: In(purchaseOrderIds) }]
+          : []),
+      ];
+    }
     const [rows, total] = await this.invoices.findAndCount({
-      where: { tenantId },
+      where,
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,

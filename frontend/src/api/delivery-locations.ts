@@ -38,7 +38,7 @@ const deliveryLocationsApi = baseApi.injectEndpoints({
     }),
     listDeliveryLocationsPaged: build.query<
       Paginated<DeliveryLocationListItem>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/delivery-locations', params }),
       providesTags: [{ type: 'DeliveryLocation', id: 'LIST' }],
@@ -91,7 +91,7 @@ export function useDeliveryLocationsApi() {
             deliveryLocationsApi.endpoints.listDeliveryLocations.initiate(),
           ),
         ),
-      listDeliveryLocationsPaged: (params: { page: number; limit: number }) =>
+      listDeliveryLocationsPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(
           dispatch(
             deliveryLocationsApi.endpoints.listDeliveryLocationsPaged.initiate(params),

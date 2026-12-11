@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 import {
   PaginationQueryDto,
   paginationSkipTake,
@@ -184,12 +184,20 @@ export class OrganizationService {
     user: RequestUser,
     query: PaginationQueryDto,
     tenantId?: string,
+    search?: string,
   ) {
     const tid = this.tenantIdFor(user, tenantId);
     assertTenantAccess(tid, user);
     const { skip, take, page, limit } = paginationSkipTake(query);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: tid, code: ILike(`%${q}%`) },
+          { tenantId: tid, name: ILike(`%${q}%`) },
+        ]
+      : { tenantId: tid };
     const [data, total] = await this.units.findAndCount({
-      where: { tenantId: tid },
+      where,
       order: { code: 'ASC' },
       skip,
       take,

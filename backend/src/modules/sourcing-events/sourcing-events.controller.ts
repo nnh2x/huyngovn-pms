@@ -54,7 +54,13 @@ export class SourcingEventsController {
     @Query() query: ListSourcingEventsQueryDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.service.list(user, query.page ?? 1, query.limit ?? 20);
+    return this.service.list(
+      user,
+      query.page ?? 1,
+      query.limit ?? 20,
+      query.search,
+      query.eventType,
+    );
   }
 
   @Get('eligible-lines')

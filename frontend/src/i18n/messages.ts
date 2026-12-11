@@ -1071,7 +1071,7 @@ export const vi: Record<MessageKey, string> = {
   'pr.col.status': 'Trạng thái',
   'pr.col.updated': 'Cập nhật',
   'pr.empty': 'Không có PR khớp bộ lọc.',
-  'pr.search': 'Tìm theo số chứng từ, người phụ trách hoặc mã tham chiếu…',
+  'pr.search': 'Tìm theo số chứng từ ...',
   'pr.newTitle': 'Yêu cầu mua hàng mới',
   'pr.newDesc': 'Nháp với các dòng gắn ngân sách trên kỳ tài chính đang mở',
   'pr.catalog': 'Danh mục hàng',

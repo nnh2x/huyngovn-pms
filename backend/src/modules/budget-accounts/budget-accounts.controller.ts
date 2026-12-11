@@ -53,11 +53,13 @@ export class BudgetAccountsController {
     @CurrentUser() user: RequestUser,
     @Query('fiscalPeriodId') fiscalPeriodId?: string,
     @Query() query?: PaginationQueryDto,
+    @Query('search') search?: string,
   ) {
     return this.budgets.list(
       user,
       fiscalPeriodId,
       query && isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 

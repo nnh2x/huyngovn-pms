@@ -29,7 +29,7 @@ const itemsApi = baseApi.injectEndpoints({
       query: () => ({ url: '/items' }),
       providesTags: [{ type: 'Item', id: 'LIST' }],
     }),
-    listItemsPaged: build.query<Paginated<ItemMaster>, { page: number; limit: number }>({
+    listItemsPaged: build.query<Paginated<ItemMaster>, { page: number; limit: number; search?: string }>({
       query: (params) => ({ url: '/items', params }),
       providesTags: [{ type: 'Item', id: 'LIST' }],
     }),
@@ -53,7 +53,7 @@ export function useItemsApi() {
   return useMemo(
     () => ({
       listItems: () => settle(dispatch(itemsApi.endpoints.listItems.initiate())),
-      listItemsPaged: (params: { page: number; limit: number }) =>
+      listItemsPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(dispatch(itemsApi.endpoints.listItemsPaged.initiate(params))),
       createItem: (body: CreateItemBody) =>
         settle(dispatch(itemsApi.endpoints.createItem.initiate(body))),

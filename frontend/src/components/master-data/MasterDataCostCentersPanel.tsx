@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 
 export function MasterDataCostCentersPanel() {
   const { listCostCenters, listCostCentersPaged, createCostCenter, updateCostCenter, deleteCostCenter } = useCostCentersApi();
@@ -18,6 +19,8 @@ export function MasterDataCostCentersPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState<string | undefined>(undefined);
@@ -32,7 +35,11 @@ export function MasterDataCostCentersPanel() {
     setLoading(true);
     try {
       const [res, all] = await Promise.all([
-        listCostCentersPaged({ page, limit: pageSize }),
+        listCostCentersPaged({
+          page,
+          limit: pageSize,
+          search: keyword.trim() || undefined,
+        }),
         listCostCenters(),
       ]);
       setRows(res.data);
@@ -42,7 +49,18 @@ export function MasterDataCostCentersPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, listCostCentersPaged, listCostCenters]);
+  }, [token, page, pageSize, keyword, listCostCentersPaged, listCostCenters]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -121,8 +139,17 @@ export function MasterDataCostCentersPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.costCenters')} error={error}>
-      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('costCenters.add')} />
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+      />
+      <MasterPanel title={t('master.costCenters')} error={error}>
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('costCenters.add')} onRefresh={() => void load()} refreshLoading={loading} />
       <DataTable
         pagination={{ current: page, pageSize, total }}
         onPageChange={(p, s) => {
@@ -187,6 +214,7 @@ export function MasterDataCostCentersPanel() {
           </Flex>
         </form>
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }

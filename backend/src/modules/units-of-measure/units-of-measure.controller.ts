@@ -42,10 +42,12 @@ export class UnitsOfMeasureController {
   listUnits(
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
   ) {
     return this.uom.listUnits(
       user,
       isPaginatedQuery(query) ? query : undefined,
+      search,
     );
   }
 

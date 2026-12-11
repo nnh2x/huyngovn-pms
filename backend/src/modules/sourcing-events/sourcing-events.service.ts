@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
 import {
   addMoney,
   asMoney,
@@ -270,6 +270,8 @@ export class SourcingEventsService {
     user: RequestUser,
     page = 1,
     limit = 20,
+    search?: string,
+    eventType?: string,
   ): Promise<{
     data: SourcingEvent[];
     meta: { total: number; page: number; limit: number };
@@ -278,8 +280,22 @@ export class SourcingEventsService {
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
     }
+    const q = search?.trim();
+    const base: FindOptionsWhere<SourcingEvent> = {
+      tenantId,
+      ...(eventType
+        ? { eventType: eventType as SourcingEvent['eventType'] }
+        : {}),
+    };
+    const where: FindOptionsWhere<SourcingEvent> | FindOptionsWhere<SourcingEvent>[] =
+      q
+        ? [
+            { ...base, documentNumber: ILike(`%${q}%`) },
+            { ...base, title: ILike(`%${q}%`) },
+          ]
+        : base;
     const [data, total] = await this.events.findAndCount({
-      where: { tenantId },
+      where,
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,

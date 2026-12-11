@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, ILike, In, Repository } from 'typeorm';
 import { compareMoney, parseMoney } from '../../common/money';
 import { ApprovalWorkflowDefinition } from '../../database/entities/approval-workflow-definition.entity';
 import { ApprovalWorkflowStep } from '../../database/entities/approval-workflow-step.entity';
@@ -289,15 +289,18 @@ export class ApprovalWorkflowsService {
     user: RequestUser,
     query?: PaginationQueryDto,
     status?: string,
+    search?: string,
   ): Promise<
     ApprovalWorkflowDefinition[] | PaginatedResult<ApprovalWorkflowDefinition>
   > {
     const tenantId = this.requireTenant(user);
+    const q = search?.trim();
     const where = {
       tenantId,
       ...(status
         ? { status: status as ApprovalWorkflowDefinition['status'] }
         : {}),
+      ...(q ? { name: ILike(`%${q}%`) } : {}),
     };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);

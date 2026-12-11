@@ -22,7 +22,7 @@ const costCentersApi = baseApi.injectEndpoints({
     }),
     listCostCentersPaged: build.query<
       Paginated<CostCenter>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/cost-centers', params }),
       providesTags: [{ type: 'CostCenter', id: 'LIST' }],
@@ -51,7 +51,7 @@ export function useCostCentersApi() {
     () => ({
       listCostCenters: () =>
         settle(dispatch(costCentersApi.endpoints.listCostCenters.initiate())),
-      listCostCentersPaged: (params: { page: number; limit: number }) =>
+      listCostCentersPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(
           dispatch(costCentersApi.endpoints.listCostCentersPaged.initiate(params)),
         ),

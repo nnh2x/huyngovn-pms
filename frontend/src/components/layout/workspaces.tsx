@@ -20,7 +20,7 @@ export function ListWorkspace({
   actions?: ReactNode;
   tabs?: ReactNode;
   summary?: ReactNode;
-  /** Optional toolbar row (search/filters) between summary and content. */
+  /** Optional CollapsibleSearchPanel between summary and the table card. */
   filters?: ReactNode;
   alert?: ReactNode;
   children: ReactNode;

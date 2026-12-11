@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 
 export function MasterDataEmployeeDelegationsPanel() {
   const { listEmployeeDirectoryUsers, listApprovalDelegationsPaged, createApprovalDelegation, updateApprovalDelegation, deleteApprovalDelegation } = useEmployeesApi();
@@ -16,6 +17,8 @@ export function MasterDataEmployeeDelegationsPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [delegatorId, setDelegatorId] = useState('');
   const [delegateId, setDelegateId] = useState('');
   const [delegationStart, setDelegationStart] = useState('');
@@ -32,7 +35,11 @@ export function MasterDataEmployeeDelegationsPanel() {
     try {
       const [directory, res] = await Promise.all([
         listEmployeeDirectoryUsers(),
-        listApprovalDelegationsPaged({ page, limit: pageSize }),
+        listApprovalDelegationsPaged({
+          page,
+          limit: pageSize,
+          search: keyword.trim() || undefined,
+        }),
       ]);
       setUsers(directory);
       setDelegations(res.data);
@@ -41,7 +48,18 @@ export function MasterDataEmployeeDelegationsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, listEmployeeDirectoryUsers, listApprovalDelegationsPaged]);
+  }, [token, page, pageSize, keyword, listEmployeeDirectoryUsers, listApprovalDelegationsPaged]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   useEffect(() => {
     void load().catch((err) => setError(String(err)));
@@ -128,8 +146,17 @@ export function MasterDataEmployeeDelegationsPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.employeeDelegations')} error={error}>
-      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('delegations.add')} />
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder="Email"
+      />
+      <MasterPanel title={t('master.employeeDelegations')} error={error}>
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('delegations.add')} onRefresh={() => void load()} refreshLoading={loading} />
       <DataTable
         pagination={{ current: page, pageSize, total }}
         onPageChange={(p, s) => {
@@ -204,6 +231,7 @@ export function MasterDataEmployeeDelegationsPanel() {
           </Flex>
         </form>
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }

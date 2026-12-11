@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { In, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 import { ApprovalDelegation } from '../../database/entities/approval-delegation.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { User } from '../../database/entities/user.entity';
@@ -81,10 +81,29 @@ export class EmployeesService {
   async listProfiles(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<
     EmployeeProfileListItem[] | PaginatedResult<EmployeeProfileListItem>
   > {
     const tenantId = this.requireTenant(user);
+    const q = search?.trim();
+    let emailUserIds: string[] = [];
+    if (q) {
+      const matched = await this.users.find({
+        where: { tenantId, email: ILike(`%${q}%`) },
+        select: ['id'],
+      });
+      emailUserIds = matched.map((u) => u.id);
+    }
+    const profileWhere = q
+      ? [
+          { tenantId, employeeCode: ILike(`%${q}%`) },
+          { tenantId, fullName: ILike(`%${q}%`) },
+          ...(emailUserIds.length
+            ? [{ tenantId, userId: In(emailUserIds) }]
+            : []),
+        ]
+      : { tenantId };
     const mapRow = (p: EmployeeProfile): EmployeeProfileListItem => ({
       id: p.id,
       userId: p.userId,
@@ -99,7 +118,7 @@ export class EmployeesService {
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [rows, total] = await this.profiles.findAndCount({
-        where: { tenantId },
+        where: profileWhere,
         relations: { user: true },
         order: { employeeCode: 'ASC' },
         skip,
@@ -108,7 +127,7 @@ export class EmployeesService {
       return toPaginatedResult(rows.map(mapRow), total, page, limit);
     }
     const rows = await this.profiles.find({
-      where: { tenantId },
+      where: profileWhere,
       relations: { user: true },
       order: { employeeCode: 'ASC' },
     });
@@ -247,21 +266,42 @@ export class EmployeesService {
   async listDelegations(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<DelegationListItem[] | PaginatedResult<DelegationListItem>> {
     const tenantId = this.requireTenant(user);
+    const q = search?.trim();
+    let emailUserIds: string[] = [];
+    if (q) {
+      const matched = await this.users.find({
+        where: { tenantId, email: ILike(`%${q}%`) },
+        select: ['id'],
+      });
+      emailUserIds = matched.map((u) => u.id);
+    }
+    const delegationWhere = q
+      ? [
+          { tenantId, scope: ILike(`%${q}%`) },
+          ...(emailUserIds.length
+            ? [
+                { tenantId, delegatorUserId: In(emailUserIds) },
+                { tenantId, delegateUserId: In(emailUserIds) },
+              ]
+            : []),
+        ]
+      : { tenantId };
     const { skip, take, page, limit } = query
       ? paginationSkipTake(query)
       : { skip: 0, take: 0, page: 1, limit: 20 };
     const [rows, total] = query
       ? await this.delegations.findAndCount({
-          where: { tenantId },
+          where: delegationWhere,
           order: { startsAt: 'DESC' },
           skip,
           take,
         })
       : [
           await this.delegations.find({
-            where: { tenantId },
+            where: delegationWhere,
             order: { startsAt: 'DESC' },
           }),
           0,

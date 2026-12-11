@@ -8,7 +8,7 @@ import type {
 import { baseApi, settle, withQuery } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
-type PageParams = { page?: number; limit?: number };
+type PageParams = { page?: number; limit?: number; search?: string };
 
 const supplierInvoicesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

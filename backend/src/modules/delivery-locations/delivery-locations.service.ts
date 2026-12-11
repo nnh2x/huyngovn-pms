@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import {
   PaginationQueryDto,
@@ -73,13 +73,22 @@ export class DeliveryLocationsService {
   async list(
     user: RequestUser,
     query?: PaginationQueryDto,
+    search?: string,
   ): Promise<DeliveryLocation[] | PaginatedResult<DeliveryLocation>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const q = search?.trim();
+    const where = q
+      ? [
+          { tenantId: user.tenantId, code: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, name: ILike(`%${q}%`) },
+          { tenantId: user.tenantId, city: ILike(`%${q}%`) },
+        ]
+      : { tenantId: user.tenantId };
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.locations.findAndCount({
-        where: { tenantId: user.tenantId },
+        where,
         order: { code: 'ASC' },
         skip,
         take,
@@ -87,7 +96,7 @@ export class DeliveryLocationsService {
       return toPaginatedResult(data, total, page, limit);
     }
     return this.locations.find({
-      where: { tenantId: user.tenantId },
+      where,
       order: { code: 'ASC' },
     });
   }

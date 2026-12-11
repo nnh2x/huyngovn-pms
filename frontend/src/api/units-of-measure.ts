@@ -30,7 +30,7 @@ const unitsOfMeasureApi = baseApi.injectEndpoints({
     }),
     listUnitsOfMeasurePaged: build.query<
       Paginated<UnitOfMeasure>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/units-of-measure', params }),
       providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
@@ -86,7 +86,11 @@ export function useUnitsOfMeasureApi() {
     () => ({
       listUnitsOfMeasure: () =>
         settle(dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasure.initiate())),
-      listUnitsOfMeasurePaged: (params: { page: number; limit: number }) =>
+      listUnitsOfMeasurePaged: (params: {
+        page: number;
+        limit: number;
+        search?: string;
+      }) =>
         settle(
           dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasurePaged.initiate(params)),
         ),

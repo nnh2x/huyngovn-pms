@@ -70,7 +70,12 @@ export class PurchaseOrdersController {
     @Query() query: ListPurchaseOrdersQueryDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.service.list(user, query.page ?? 1, query.limit ?? 20);
+    return this.service.list(
+      user,
+      query.page ?? 1,
+      query.limit ?? 20,
+      query.search,
+    );
   }
 
   @Get(':id')

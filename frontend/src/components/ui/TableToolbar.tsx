@@ -1,7 +1,33 @@
 import type { ReactNode } from 'react';
-import { Button, Flex, Tag } from 'antd';
+import { Button, Flex, Tag, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useI18n } from '../../i18n/LocaleProvider';
+
+/**
+ * Standard "reload current query" button for table toolbars: refetches
+ * with the currently applied filters/page untouched and spins while the
+ * request is in flight (existing rows stay visible).
+ */
+export function RefreshButton({
+  onRefresh,
+  loading = false,
+}: {
+  onRefresh: () => void;
+  loading?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <Tooltip title={t('common.refresh')}>
+      <Button
+        aria-label={t('common.refresh')}
+        icon={<ReloadOutlined spin={loading} />}
+        onClick={onRefresh}
+        loading={loading}
+        disabled={loading}
+      />
+    </Tooltip>
+  );
+}
 
 export type FilterChip = {
   key: string;
@@ -13,12 +39,14 @@ export function TableToolbar({
   children,
   chips,
   onRefresh,
+  refreshLoading = false,
   onReset,
   extra,
 }: {
   children?: ReactNode;
   chips?: FilterChip[];
   onRefresh?: () => void;
+  refreshLoading?: boolean;
   onReset?: () => void;
   extra?: ReactNode;
 }) {
@@ -32,11 +60,7 @@ export function TableToolbar({
         <Flex wrap="wrap" gap={8} align="center">
           {onReset ? <Button onClick={onReset}>{t('common.reset')}</Button> : null}
           {onRefresh ? (
-            <Button
-              aria-label={t('common.refresh')}
-              icon={<ReloadOutlined />}
-              onClick={onRefresh}
-            />
+            <RefreshButton onRefresh={onRefresh} loading={refreshLoading} />
           ) : null}
           {extra}
         </Flex>

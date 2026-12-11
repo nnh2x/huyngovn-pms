@@ -32,7 +32,7 @@ const fiscalApi = baseApi.injectEndpoints({
     }),
     listFiscalYearsPaged: build.query<
       Paginated<FiscalYear>,
-      { page: number; limit: number }
+      { page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: '/fiscal/years', params }),
       providesTags: [{ type: 'FiscalYear', id: 'LIST' }],
@@ -61,7 +61,7 @@ export function useFiscalApi() {
     () => ({
       listFiscalYears: () =>
         settle(dispatch(fiscalApi.endpoints.listFiscalYears.initiate())),
-      listFiscalYearsPaged: (params: { page: number; limit: number }) =>
+      listFiscalYearsPaged: (params: { page: number; limit: number; search?: string }) =>
         settle(dispatch(fiscalApi.endpoints.listFiscalYearsPaged.initiate(params))),
       createFiscalYear: (body: CreateFiscalYearBody) =>
         settle(dispatch(fiscalApi.endpoints.createFiscalYear.initiate(body))),

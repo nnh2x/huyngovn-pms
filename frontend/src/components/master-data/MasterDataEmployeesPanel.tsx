@@ -8,6 +8,8 @@ import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { OrgUnitType } from '../../types/enums';
 import { useToken, IconActionButton, MasterPanel, DataTable } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
+import { RefreshButton } from '../ui/TableToolbar';
 
 /**
  * Employees master data — template pattern: toolbar actions on top,
@@ -25,6 +27,8 @@ export function MasterDataEmployeesPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [userId, setUserId] = useState('');
@@ -57,7 +61,11 @@ export function MasterDataEmployeesPanel() {
     setLoading(true);
     try {
       const [profilesRes, directory, units, memberships] = await Promise.all([
-        listEmployeeProfilesPaged({ page, limit: pageSize }),
+        listEmployeeProfilesPaged({
+          page,
+          limit: pageSize,
+          search: keyword.trim() || undefined,
+        }),
         listEmployeeDirectoryUsers(),
         listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
         listMemberships().catch(() => [] as OrgMembership[]),
@@ -75,7 +83,18 @@ export function MasterDataEmployeesPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, listEmployeeProfilesPaged, listEmployeeDirectoryUsers, listOrgUnits, listMemberships]);
+  }, [token, page, pageSize, keyword, listEmployeeProfilesPaged, listEmployeeDirectoryUsers, listOrgUnits, listMemberships]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));

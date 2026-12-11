@@ -41,13 +41,14 @@ const budgetAccountsApi = baseApi.injectEndpoints({
     }),
     listBudgetAccountsPaged: build.query<
       Paginated<BudgetAccount>,
-      { fiscalPeriodId?: string; page: number; limit: number }
+      { fiscalPeriodId?: string; page: number; limit: number; search?: string }
     >({
       query: (params) => ({
         url: withQuery('/budget-accounts', {
           fiscalPeriodId: params.fiscalPeriodId,
           page: params.page,
           limit: params.limit,
+          search: params.search,
         }),
       }),
       providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
@@ -113,6 +114,7 @@ export function useBudgetAccountsApi() {
         fiscalPeriodId?: string;
         page: number;
         limit: number;
+        search?: string;
       }) =>
         settle(
           dispatch(

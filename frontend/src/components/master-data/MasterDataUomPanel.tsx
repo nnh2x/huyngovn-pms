@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, IconActionButton, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 
 export function MasterDataUomPanel() {
   const { listUnitsOfMeasure, listUnitsOfMeasurePaged, createUnitOfMeasure, updateUnitOfMeasure, deleteUnitOfMeasure, listUomConversionsPaged, createUomConversion, deleteUomConversion } = useUnitsOfMeasureApi();
@@ -23,6 +24,8 @@ export function MasterDataUomPanel() {
   const [convPage, setConvPage] = useState(1);
   const [convPageSize, setConvPageSize] = useState(20);
   const [convTotal, setConvTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [fromUomId, setFromUomId] = useState('');
@@ -40,7 +43,11 @@ export function MasterDataUomPanel() {
     setLoading(true);
     try {
       const [unitsRes, convRes, allUnits] = await Promise.all([
-        listUnitsOfMeasurePaged({ page, limit: pageSize }),
+        listUnitsOfMeasurePaged({
+          page,
+          limit: pageSize,
+          search: keyword.trim() || undefined,
+        }),
         listUomConversionsPaged({ page: convPage, limit: convPageSize }),
         listUnitsOfMeasure(),
       ]);
@@ -54,7 +61,18 @@ export function MasterDataUomPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, convPage, convPageSize, listUnitsOfMeasurePaged, listUomConversionsPaged, listUnitsOfMeasure]);
+  }, [token, page, pageSize, keyword, convPage, convPageSize, listUnitsOfMeasurePaged, listUomConversionsPaged, listUnitsOfMeasure]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -178,9 +196,20 @@ export function MasterDataUomPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.uom')} error={error}>
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+      />
+      <MasterPanel title={t('master.uom')} error={error}>
       <MasterToolbar
         count={total}
+        onRefresh={() => void load()}
+        refreshLoading={loading}
         onCreate={openCreateUnit}
         createLabel={t('uom.addUnit')}
         extra={
@@ -293,6 +322,7 @@ export function MasterDataUomPanel() {
           </Flex>
         </form>
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }

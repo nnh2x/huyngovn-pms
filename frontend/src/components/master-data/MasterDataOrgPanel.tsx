@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 import { OrgUnitType } from '../../types/enums';
 
 export function MasterDataOrgPanel() {
@@ -19,6 +20,8 @@ export function MasterDataOrgPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [type, setType] = useState<OrgUnitType>(OrgUnitType.Department);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -34,7 +37,11 @@ export function MasterDataOrgPanel() {
     setLoading(true);
     try {
       const [res, lookupRes] = await Promise.all([
-        listOrgUnits({ page, limit: pageSize }),
+        listOrgUnits({
+          page,
+          limit: pageSize,
+          search: keyword.trim() || undefined,
+        }),
         listOrgUnits({ page: 1, limit: 200 }),
       ]);
       setRows(res.data);
@@ -44,7 +51,18 @@ export function MasterDataOrgPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, listOrgUnits]);
+  }, [token, page, pageSize, keyword, listOrgUnits]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -123,8 +141,17 @@ export function MasterDataOrgPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.org')} error={error}>
-      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('org.addUnit')} />
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+      />
+      <MasterPanel title={t('master.org')} error={error}>
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('org.addUnit')} onRefresh={() => void load()} refreshLoading={loading} />
       <DataTable
         pagination={{ current: page, pageSize, total }}
         onPageChange={(p, s) => {
@@ -200,6 +227,7 @@ export function MasterDataOrgPanel() {
           </Flex>
         </form>
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType, TablePaginationConfig } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
+import { RefreshButton } from '../ui/TableToolbar';
 import { ErrorState } from '../ui/ErrorState';
 
 export function useToken() {
@@ -147,11 +148,16 @@ export function MasterToolbar({
   onCreate,
   createLabel,
   extra,
+  onRefresh,
+  refreshLoading = false,
 }: {
   count?: number;
   onCreate?: () => void;
   createLabel?: string;
   extra?: ReactNode;
+  /** Reloads the current server query (applied filters/page unchanged). */
+  onRefresh?: () => void;
+  refreshLoading?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -167,6 +173,7 @@ export function MasterToolbar({
       </Typography.Text>
       <Space wrap>
         {extra}
+        {onRefresh ? <RefreshButton onRefresh={onRefresh} loading={refreshLoading} /> : null}
         {onCreate && createLabel ? (
           <IconActionButton type="primary" icon={<PlusOutlined />} label={createLabel} onClick={onCreate} />
         ) : null}

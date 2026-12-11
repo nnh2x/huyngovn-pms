@@ -37,8 +37,9 @@ export class OrganizationController {
     @CurrentUser() user: RequestUser,
     @Query() query: PaginationQueryDto,
     @Query('tenantId') tenantId?: string,
+    @Query('search') search?: string,
   ) {
-    return this.org.listUnits(user, query, tenantId);
+    return this.org.listUnits(user, query, tenantId, search);
   }
 
   @Patch('units/:id')
