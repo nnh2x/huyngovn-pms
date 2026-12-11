@@ -326,7 +326,7 @@ export function ImportJobDetailModal({
         <Table<ImportJobRow>
           rowKey="rowNumber"
           size="small"
-          scroll={{ x: 1000, y: 440 }}
+          scroll={{ x: 1000, y: "calc(90vh - 250px)" }}
           pagination={{
             current: previewPage,
             pageSize: previewQuery.data?.limit ?? 50,
@@ -347,7 +347,7 @@ export function ImportJobDetailModal({
         <Table<ImportJobRow>
           rowKey="rowNumber"
           size="small"
-          scroll={{ x: 900, y: 440 }}
+          scroll={{ x: 900, y: "calc(90vh - 250px)" }}
           pagination={{
             current: previewPage,
             pageSize: previewQuery.data?.limit ?? 50,
@@ -420,7 +420,12 @@ export function ImportJobDetailModal({
       onCancel={onClose}
       destroyOnHidden
       styles={{
-        body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto" },
+        content: {
+          height: "90vh",
+          display: "flex",
+          flexDirection: "column",
+        },
+        body: { flex: 1, minHeight: 0, overflowY: "auto" },
       }}
     >
       {jobQuery.isError ? (
@@ -428,6 +433,6 @@ export function ImportJobDetailModal({
       ) : (
         <Tabs items={tabs} />
       )}
-    </Drawer>
+    </Modal>
   );
 }
