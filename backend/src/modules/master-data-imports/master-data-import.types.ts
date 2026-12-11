@@ -1,46 +1,12 @@
-export const IMPORT_STATUS = [
-  'QUEUED',
-  'VALIDATING',
-  'AWAITING_CONFIRMATION',
-  'PROCESSING',
-  'GENERATING_RESULT',
-  'COMPLETED',
-  'PARTIALLY_COMPLETED',
-  'FAILED',
-  'RETRYING',
-  'CANCELLED',
-  'EXPIRED',
-] as const;
-export type ImportStatus = (typeof IMPORT_STATUS)[number];
+import type {
+  BackgroundJob,
+  BackgroundJobStatus,
+} from '../background-jobs/background-jobs.types';
+
+/** Job type discriminator stored on the generic `jobs` table. */
+export const MASTER_DATA_IMPORT_JOB_TYPE = 'master_data_import';
+
+export type ImportStatus = BackgroundJobStatus;
+export type ImportJob = BackgroundJob;
 export type ImportFileType =
   'ORIGINAL' | 'VALIDATION' | 'PREVIEW' | 'RESULT' | 'ERROR';
-export type ImportJob = {
-  id: string;
-  tenantId: string;
-  entityType: string;
-  importMode: string;
-  fileName: string;
-  status: ImportStatus;
-  stage: string;
-  progress: number;
-  totalRows: number;
-  processedRows: number;
-  insertedRows: number;
-  updatedRows: number;
-  skippedRows: number;
-  failedRows: number;
-  createdBy: string;
-  createdAt: string;
-  startedAt: string | null;
-  completedAt: string | null;
-  errorCode: string | null;
-  errorMessage: string | null;
-};
-
-export const terminalImportStatuses: ImportStatus[] = [
-  'COMPLETED',
-  'PARTIALLY_COMPLETED',
-  'FAILED',
-  'CANCELLED',
-  'EXPIRED',
-];

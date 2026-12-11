@@ -53,7 +53,7 @@ export class ItemImportWriterService {
         );
         if (this.isPreviewStale(locked, current)) {
           await manager.query(
-            "UPDATE master_data_import_job_rows SET status='ERROR',error_code='PREVIEW_STALE',error_message='Record changed after preview; validate the file again',processed_at=now() WHERE id=$1",
+            "UPDATE import_job_rows SET status='ERROR',error_code='PREVIEW_STALE',error_message='Record changed after preview; validate the file again',processed_at=now() WHERE id=$1",
             [rowId],
           );
           return;
@@ -97,7 +97,7 @@ export class ItemImportWriterService {
     rowId: string,
   ): Promise<ImportJobRow | undefined> {
     const [locked] = await manager.query(
-      'SELECT * FROM master_data_import_job_rows WHERE id=$1 FOR UPDATE',
+      'SELECT * FROM import_job_rows WHERE id=$1 FOR UPDATE',
       [rowId],
     );
     return locked?.status === 'PREVIEW' ? locked : undefined;
@@ -105,14 +105,14 @@ export class ItemImportWriterService {
 
   private async markRowSkipped(manager: EntityManager, rowId: string) {
     await manager.query(
-      "UPDATE master_data_import_job_rows SET status='SKIPPED',processed_at=now() WHERE id=$1",
+      "UPDATE import_job_rows SET status='SKIPPED',processed_at=now() WHERE id=$1",
       [rowId],
     );
   }
 
   private async markRowCompleted(manager: EntityManager, rowId: string) {
     await manager.query(
-      "UPDATE master_data_import_job_rows SET status='COMPLETED',processed_at=now() WHERE id=$1",
+      "UPDATE import_job_rows SET status='COMPLETED',processed_at=now() WHERE id=$1",
       [rowId],
     );
   }
@@ -123,7 +123,7 @@ export class ItemImportWriterService {
     errorMessage: string,
   ) {
     await this.db.query(
-      `UPDATE master_data_import_job_rows SET status='ERROR',error_code=$2,error_message=$3,processed_at=now()
+      `UPDATE import_job_rows SET status='ERROR',error_code=$2,error_message=$3,processed_at=now()
        WHERE id=$1 AND status='PREVIEW'`,
       [rowId, errorCode, errorMessage],
     );
@@ -207,7 +207,7 @@ export class ItemImportWriterService {
     },
   ) {
     const [job] = await manager.query(
-      'SELECT created_by FROM master_data_import_jobs WHERE id=$1',
+      'SELECT created_by FROM jobs WHERE id=$1',
       [input.importJobId],
     );
     await manager.query(

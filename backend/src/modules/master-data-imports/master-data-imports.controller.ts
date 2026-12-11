@@ -21,13 +21,17 @@ import type { Response } from 'express';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
+import { JobsService } from '../background-jobs/jobs.service';
 import { MasterDataImportsService } from './master-data-imports.service';
 
 @ApiTags('master-data-imports')
 @ApiBearerAuth()
 @Controller()
 export class MasterDataImportsController {
-  constructor(private readonly imports: MasterDataImportsService) {}
+  constructor(
+    private readonly imports: MasterDataImportsService,
+    private readonly jobs: JobsService,
+  ) {}
 
   @Post('master-data/:entity/import/jobs')
   @HttpCode(202)
@@ -70,7 +74,7 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
     @Query() query: Record<string, string>,
   ) {
-    return this.imports.list(user, query);
+    return this.jobs.list(user, query);
   }
 
   @Get('master-data/import-jobs/:jobId')
@@ -79,7 +83,7 @@ export class MasterDataImportsController {
     @Param('jobId', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.get(id, user);
+    return this.jobs.get(id, user);
   }
 
   @Get('master-data/import-jobs/:jobId/preview')
@@ -98,7 +102,7 @@ export class MasterDataImportsController {
     @Param('jobId', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.events(id, user);
+    return this.jobs.events(id, user);
   }
 
   @Post('master-data/import-jobs/:jobId/confirm')
@@ -117,7 +121,7 @@ export class MasterDataImportsController {
     @Param('jobId', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.cancel(id, user);
+    return this.jobs.cancel(id, user);
   }
 
   @Post('master-data/import-jobs/:jobId/retry')
@@ -126,7 +130,7 @@ export class MasterDataImportsController {
     @Param('jobId', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.retry(id, user);
+    return this.jobs.retry(id, user);
   }
 
   @Get('master-data/import-jobs/:jobId/files')
@@ -135,7 +139,7 @@ export class MasterDataImportsController {
     @Param('jobId', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.files(id, user);
+    return this.jobs.files(id, user);
   }
 
   @Get('master-data/import-jobs/:jobId/files/:fileId/preview')
@@ -146,7 +150,7 @@ export class MasterDataImportsController {
     @Query('sheet') sheet: string | undefined,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.imports.previewFile(id, fileId, user, Number(sheet ?? 0));
+    return this.jobs.previewFile(id, fileId, user, Number(sheet ?? 0));
   }
 
   @Put('master-data/import-jobs/:jobId/files/:fileId/preview')
@@ -182,7 +186,7 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
     @Res() res: Response,
   ) {
-    const file = await this.imports.download(id, fileId, user);
+    const file = await this.jobs.download(id, fileId, user);
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',

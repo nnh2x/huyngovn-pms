@@ -1,18 +1,17 @@
 import { Module } from '@nestjs/common';
-import { QUEUE_NAMES } from '../../infrastructure/queue/queue-names';
-import { registerQueue } from '../../infrastructure/queue/register-queue';
-import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
-import { MasterDataImportsController } from './master-data-imports.controller';
+import { BackgroundJobsModule } from '../background-jobs/background-jobs.module';
 import { ItemsModule } from '../items/items.module';
+import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
+import { MasterDataImportHandler } from './master-data-import.handler';
+import { MasterDataImportsController } from './master-data-imports.controller';
 import { MasterDataImportsService } from './master-data-imports.service';
-import { ImportJobLifecycleService } from './shared/import-job-lifecycle.service';
 
 @Module({
-  imports: [ItemsModule, registerQueue(QUEUE_NAMES.masterDataImport)],
+  imports: [ItemsModule, BackgroundJobsModule],
   controllers: [MasterDataImportsController],
   providers: [
     MasterDataImportsService,
-    ImportJobLifecycleService,
+    MasterDataImportHandler,
     S3ObjectStorage,
   ],
   exports: [MasterDataImportsService, S3ObjectStorage],

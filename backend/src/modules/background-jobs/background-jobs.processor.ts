@@ -2,26 +2,48 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue-names';
-import { MasterDataImportsService } from './master-data-imports.service';
+import { JobsService } from './jobs.service';
+import { JobHandlerRegistry } from './job-handler.registry';
 
-@Processor(QUEUE_NAMES.masterDataImport, {
+type BackgroundJobData = {
+  jobId: string;
+  tenantId: string;
+  jobType: string;
+  action: 'VALIDATE' | 'EXECUTE';
+};
+
+/**
+ * Generic queue processor: dispatches every background job to the handler
+ * registered for its job_type. Feature modules only register a handler.
+ */
+@Processor(QUEUE_NAMES.backgroundJobs, {
   concurrency: Math.max(
     1,
-    Number(process.env.MASTER_DATA_IMPORT_CONCURRENCY ?? 2),
+    Number(
+      process.env.BACKGROUND_JOB_CONCURRENCY ??
+        process.env.MASTER_DATA_IMPORT_CONCURRENCY ??
+        2,
+    ),
   ),
 })
-export class MasterDataImportProcessor extends WorkerHost {
-  private readonly logger = new Logger(MasterDataImportProcessor.name);
+export class BackgroundJobsProcessor extends WorkerHost {
+  private readonly logger = new Logger(BackgroundJobsProcessor.name);
 
-  constructor(private readonly imports: MasterDataImportsService) {
+  constructor(
+    private readonly jobs: JobsService,
+    private readonly handlers: JobHandlerRegistry,
+  ) {
     super();
   }
 
-  async process(job: Job<{ jobId: string; tenantId: string }>): Promise<void> {
-    const { jobId, tenantId } = job.data;
+  async process(job: Job<BackgroundJobData>): Promise<void> {
+    const { jobId, tenantId, jobType, action } = job.data;
     try {
-      if (job.name === 'validate') await this.imports.validate(jobId, tenantId);
-      else await this.imports.execute(jobId, tenantId);
+      const handler = this.handlers.get(jobType);
+      if (!handler)
+        throw new Error(`No handler registered for job type ${jobType}`);
+      if (action === 'VALIDATE') await handler.validate(jobId, tenantId);
+      else await handler.execute(jobId, tenantId);
     } catch (error) {
       this.logger.error(
         `Job ${job.name} ${jobId} failed (attempt ${job.attemptsMade + 1}): ${
@@ -34,15 +56,14 @@ export class MasterDataImportProcessor extends WorkerHost {
         error instanceof BadRequestException
           ? error.message
           : 'Import processing failed. Review the row errors or contact support with the Job ID.';
-      const retryAction = job.name === 'validate' ? 'VALIDATE' : 'EXECUTE';
-      if (job.name === 'validate' && error instanceof BadRequestException) {
+      if (action === 'VALIDATE' && error instanceof BadRequestException) {
         await this.failJobSafe(
           jobId,
           tenantId,
           message,
           false,
           'VALIDATION_FAILED',
-          retryAction,
+          action,
         );
         return;
       }
@@ -54,7 +75,7 @@ export class MasterDataImportProcessor extends WorkerHost {
         message,
         retrying,
         'WORKER_FAILED',
-        retryAction,
+        action,
       );
       if (retrying) throw error;
     }
@@ -66,16 +87,16 @@ export class MasterDataImportProcessor extends WorkerHost {
     message: string,
     retrying: boolean,
     errorCode: string,
-    retryAction: 'VALIDATE' | 'EXECUTE',
+    action: 'VALIDATE' | 'EXECUTE',
   ): Promise<void> {
     try {
-      await this.imports.failJob(
+      await this.jobs.failJob(
         jobId,
         tenantId,
         message,
         retrying,
         errorCode,
-        retryAction,
+        action,
       );
     } catch (error) {
       this.logger.error(
