@@ -5,6 +5,7 @@ import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { CurrenciesController } from './currencies.controller';
 import { CurrenciesService } from './currencies.service';
+import { CurrencyImportWriterService } from './currency-import-writer.service';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { CurrenciesService } from './currencies.service';
     CommonServicesModule,
   ],
   controllers: [CurrenciesController],
-  providers: [CurrenciesService],
+  providers: [CurrenciesService, CurrencyImportWriterService],
+  exports: [CurrenciesService, CurrencyImportWriterService],
 })
 export class CurrenciesModule {}

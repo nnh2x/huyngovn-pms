@@ -11,6 +11,7 @@ export type AxiosQueryArgs = {
   method?: AxiosRequestConfig['method'];
   body?: unknown;
   params?: AxiosRequestConfig['params'];
+  headers?: AxiosRequestConfig['headers'];
   validateStatus?: AxiosRequestConfig['validateStatus'];
 };
 
@@ -44,6 +45,7 @@ export const axiosBaseQuery: BaseQueryFn<AxiosQueryArgs, unknown, Error> = async
       method: args.method ?? 'GET',
       data: args.body,
       params: args.params,
+      headers: args.headers,
       signal: api.signal,
       // Only forward validateStatus when the caller set one: passing it
       // explicitly as undefined disables axios's default 2xx check, which
@@ -78,6 +80,10 @@ export function withQuery(
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery,
+  // Pages remount on every route/tab change (AppShell keys the Outlet by
+  // pathname); always refetch on mount so tab switches and the tabbar
+  // Refresh button hit the API instead of serving the 60s cache.
+  refetchOnMountOrArgChange: true,
   tagTypes: [
     'DeliveryLocation',
     'CostCenter',
@@ -107,6 +113,7 @@ export const baseApi = createApi({
     'SupplierInvoice',
     'PaymentRequest',
     'Notification',
+    'MasterDataImportJob',
     'AuditEvent',
     'ProcurementDashboard',
     'ApprovalInstance',

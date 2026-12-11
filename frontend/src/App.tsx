@@ -101,6 +101,10 @@ const BuyerItemMasterPage = lazyNamed(
   () => import('./pages/buyer/BuyerItemMasterPage'),
   'BuyerItemMasterPage',
 );
+const BuyerMasterDataImportHistoryPage = lazyNamed(
+  () => import('./pages/buyer/BuyerMasterDataImportHistoryPage'),
+  'BuyerMasterDataImportHistoryPage',
+);
 
 const MasterDataUomPanel = lazyNamed(
   () => import('./components/master-data/MasterDataUomPanel'),
@@ -379,6 +383,7 @@ function AppRoutes() {
                 <Route path="master" element={<BuyerMasterDataLayout />}>
                   <Route index element={<Navigate to="items" replace />} />
                   <Route path="items" element={<BuyerItemMasterPage />} />
+                  <Route path="import-history" element={<BuyerMasterDataImportHistoryPage />} />
                   <Route path="uom" element={<MasterDataUomPanel />} />
                   <Route path="currencies" element={<MasterDataCurrenciesPanel />} />
                   <Route path="locations" element={<MasterDataLocationsPanel />} />

@@ -1,5 +1,11 @@
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import {
+  downloadMasterDataImportTemplate,
+  useUploadMasterDataImportMutation,
+} from '../../api/master-data-imports';
 import { App as AntApp, Drawer, Flex, Form, Input } from 'antd';
 import { Button } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -29,6 +35,8 @@ export function MasterDataLocationsPanel() {
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<DeliveryLocationListItem | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [uploadLocationImport, uploadState] = useUploadMasterDataImportMutation();
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -57,6 +65,49 @@ export function MasterDataLocationsPanel() {
     setKeyword('');
     setPage(1);
   }
+
+  async function onImportFile(file?: File): Promise<void> {
+    if (!file) return;
+    try {
+      const job = await uploadLocationImport({
+        entity: 'locations',
+        file,
+      }).unwrap();
+      message.success(`Import job ${job.id} queued`);
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : 'Could not upload import file',
+      );
+    }
+  }
+
+  async function onDownloadTemplate(): Promise<void> {
+    try {
+      await downloadMasterDataImportTemplate('locations');
+    } catch (err) {
+      message.error(
+        err instanceof Error
+          ? err.message
+          : 'Could not download import template',
+      );
+    }
+  }
+
+  useEffect(() => {
+    const onImportComplete = (event: Event) => {
+      if (
+        (event as CustomEvent<{ entityType: string }>).detail.entityType ===
+        'locations'
+      )
+        void load();
+    };
+    window.addEventListener('master-data-import-complete', onImportComplete);
+    return () =>
+      window.removeEventListener(
+        'master-data-import-complete',
+        onImportComplete,
+      );
+  }, [load]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -147,7 +198,12 @@ export function MasterDataLocationsPanel() {
         placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
       />
       <MasterPanel title={t('master.locations')} error={error}>
-      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('locations.add')} onRefresh={() => void load()} refreshLoading={loading} />
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('locations.add')} onRefresh={() => void load()} refreshLoading={loading} extra={<>
+        <Button icon={<DownloadOutlined />} onClick={() => void onDownloadTemplate()}>Download template</Button>
+        <Button icon={<UploadOutlined />} loading={uploadState.isLoading} onClick={() => importFileRef.current?.click()}>Import Excel</Button>
+        <Link to="/buyer/master/import-history?entityType=locations">Import history</Link>
+        <input ref={importFileRef} hidden type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onImportFile(file); }} />
+      </>} />
       <DataTable
         pagination={{ current: page, pageSize, total }}
         onPageChange={(p, s) => {

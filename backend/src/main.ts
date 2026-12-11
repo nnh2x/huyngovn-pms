@@ -4,6 +4,8 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { QUEUE_NAMES } from './infrastructure/queue/queue-names';
+import { logQueueEvents } from './infrastructure/queue/log-queue-events';
 import type { AppConfiguration } from './config/configuration';
 
 async function bootstrap(): Promise<void> {
@@ -44,7 +46,14 @@ async function bootstrap(): Promise<void> {
   // console.log the swagger setup
   console.log(`Swagger setup: ${`http://localhost:${port}/${apiPrefix}/docs`}`);
 
+  // console.log(info queue): log lifecycle events for every registered queue.
+  for (const queueName of Object.values(QUEUE_NAMES)) {
+    logQueueEvents(queueName);
+    console.log(`Queue: ${queueName}`);
+  }
+
   // Cloud Run / Render inject PORT and expect binding on 0.0.0.0.
   await app.listen(port, '0.0.0.0');
 }
 void bootstrap();
+

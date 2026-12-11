@@ -13,6 +13,7 @@ import {
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { NotificationInboxPanel } from '../components/workspace/NotificationInboxPanel';
+import { ImportJobCenter } from '../components/workspace/ImportJobCenter';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useAppDispatch } from '../store/hooks';
 import { setPreference } from '../store/preferencesSlice';
@@ -162,6 +163,7 @@ export function GlobalHeader({
         <LanguageButton />
         <FullscreenButton />
         <NotificationInboxPanel />
+        <ImportJobCenter />
         <Popover
           trigger="click"
           title={t('shell.help')}

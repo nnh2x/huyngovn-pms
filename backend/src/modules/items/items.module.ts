@@ -6,6 +6,7 @@ import { ItemMasterCategory } from '../../database/entities/item-master-category
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { ItemsController } from './items.controller';
 import { ItemsService } from './items.service';
+import { ItemImportWriterService } from './item-import-writer.service';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { ItemsService } from './items.service';
     CommonServicesModule,
   ],
   controllers: [ItemsController],
-  providers: [ItemsService],
-  exports: [ItemsService],
+  providers: [ItemsService, ItemImportWriterService],
+  exports: [ItemsService, ItemImportWriterService],
 })
 export class ItemsModule {}
