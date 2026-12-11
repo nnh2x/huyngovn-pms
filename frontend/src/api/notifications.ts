@@ -8,6 +8,7 @@ export type InAppNotification = {
   eventType: string;
   title: string;
   body: string;
+  payload?: Record<string, unknown>;
   readAt: string | null;
   createdAt: string;
 };

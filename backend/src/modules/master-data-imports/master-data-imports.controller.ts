@@ -1,0 +1,141 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
+import type { Response } from 'express';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { RequestUser } from '../auth/jwt.strategy';
+import { MasterDataImportsService } from './master-data-imports.service';
+
+@ApiTags('master-data-imports')
+@ApiBearerAuth()
+@Controller()
+export class MasterDataImportsController {
+  constructor(private readonly imports: MasterDataImportsService) {}
+
+  @Post('master-data/:entity/import/jobs')
+  @HttpCode(202)
+  @Roles('buyer', 'platform_admin')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 20 * 1024 * 1024 },
+    }),
+  )
+  create(
+    @Param('entity') entity: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @CurrentUser() user: RequestUser,
+  ) {
+    if (!file) throw new BadRequestException('Excel file is required');
+    return this.imports.create(entity, file, idempotencyKey, user);
+  }
+
+  @Get('master-data/import-jobs')
+  @Roles('buyer', 'platform_admin')
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query() query: Record<string, string>,
+  ) {
+    return this.imports.list(user, query);
+  }
+
+  @Get('master-data/import-jobs/:jobId')
+  @Roles('buyer', 'platform_admin')
+  get(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.get(id, user);
+  }
+
+  @Get('master-data/import-jobs/:jobId/preview')
+  @Roles('buyer', 'platform_admin')
+  preview(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+    @Query('page') page?: string,
+  ) {
+    return this.imports.preview(id, user, Number(page ?? 1));
+  }
+
+  @Get('master-data/import-jobs/:jobId/events')
+  @Roles('buyer', 'platform_admin')
+  events(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.events(id, user);
+  }
+
+  @Post('master-data/import-jobs/:jobId/confirm')
+  @Roles('buyer', 'platform_admin')
+  confirm(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @Body() body: { previewVersion: number },
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.confirm(id, body?.previewVersion, user);
+  }
+
+  @Post('master-data/import-jobs/:jobId/cancel')
+  @Roles('buyer', 'platform_admin')
+  cancel(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.cancel(id, user);
+  }
+
+  @Post('master-data/import-jobs/:jobId/retry')
+  @Roles('buyer', 'platform_admin')
+  retry(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.retry(id, user);
+  }
+
+  @Get('master-data/import-jobs/:jobId/files')
+  @Roles('buyer', 'platform_admin')
+  files(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.files(id, user);
+  }
+
+  @Get('master-data/import-jobs/:jobId/files/:fileId/download')
+  @Roles('buyer', 'platform_admin')
+  async download(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+    @CurrentUser() user: RequestUser,
+    @Res() res: Response,
+  ) {
+    const file = await this.imports.download(id, fileId, user);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${encodeURIComponent(file.name)}"`,
+    );
+    res.send(file.buffer);
+  }
+}

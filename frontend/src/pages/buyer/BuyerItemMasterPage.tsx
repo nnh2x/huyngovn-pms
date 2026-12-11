@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   App as AntApp,
   Button,
@@ -10,7 +10,8 @@ import {
   Select,
   Space,
 } from 'antd';
-import { AppstoreOutlined, DeleteOutlined, EditOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, DeleteOutlined, EditOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, TagsOutlined, UploadOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
 import type { TableColumnsType } from 'antd';
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useItemsApi } from '../../api/items';
@@ -26,8 +27,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
 import { ItemMasterTab, ItemType } from '../../types/enums';
+import { useUploadMasterDataImportMutation } from '../../api/master-data-imports';
 
 export function BuyerItemMasterPage() {
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [uploadMasterDataImport, uploadState] = useUploadMasterDataImportMutation();
   const { listItemCategories, listItemCategoriesPaged, createItemCategory, updateItemCategory, deleteItemCategory } = useItemCategoriesApi();
   const { listUnitsOfMeasure } = useUnitsOfMeasureApi();
   const { listItemsPaged, createItem, updateItem, deleteItem } = useItemsApi();
@@ -142,6 +146,24 @@ export function BuyerItemMasterPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const onImportComplete = (event: Event) => {
+      if ((event as CustomEvent<{ entityType: string }>).detail.entityType === 'items') void load();
+    };
+    window.addEventListener('master-data-import-complete', onImportComplete);
+    return () => window.removeEventListener('master-data-import-complete', onImportComplete);
+  }, [load]);
+
+  async function onImportFile(file?: File): Promise<void> {
+    if (!file) return;
+    try {
+      const job = await uploadMasterDataImport({ entity: 'items', file }).unwrap();
+      message.success(`Import job ${job.id} queued`);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Could not upload import file');
+    }
+  }
 
   function resetItemForm() {
     setEditingItem(null);
@@ -473,7 +495,11 @@ export function BuyerItemMasterPage() {
 
       {tab === ItemMasterTab.Items ? (
         <Card title={t('itemsCatalog.catalog')} variant="borderless">
-          <MasterToolbar count={itemsTotal} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} onRefresh={() => void load()} refreshLoading={loading} />
+          <MasterToolbar count={itemsTotal} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} onRefresh={() => void load()} refreshLoading={loading} extra={<>
+            <Button icon={<UploadOutlined />} loading={uploadState.isLoading} onClick={() => importFileRef.current?.click()}>Import Excel</Button>
+            <Link to="/buyer/master/import-history">Import history</Link>
+            <input ref={importFileRef} hidden type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onImportFile(file); }} />
+          </>} />
           <EnterpriseTable<ItemMaster>
             columns={itemColumns}
             dataSource={items}
