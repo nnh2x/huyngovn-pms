@@ -29,6 +29,7 @@ export type ImportJob = {
   skippedRows: number;
   failedRows: number;
   createdBy: string;
+  createdByName?: string | null;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;

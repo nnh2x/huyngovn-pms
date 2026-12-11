@@ -5,6 +5,8 @@ export type NavItem = {
   to: string;
   labelKey: MessageKey;
   groupKey?: MessageKey;
+  /** Optional sub-section inside the master-data submenu (e.g. integration tools). */
+  sectionKey?: MessageKey;
   /** Decorative glyph for sidebar (Figma nav icons). */
   icon?: string;
 };
@@ -36,6 +38,7 @@ export const MASTER_NAV_ITEMS: NavItem[] = [
   { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/employee-delegations', labelKey: 'nav.employeeDelegations', groupKey: 'nav.group.master', icon: '↪' },
   { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/import-history', labelKey: 'nav.importHistory', groupKey: 'nav.group.master', sectionKey: 'nav.group.integration', icon: '▤' },
 ];
 
 export function navForPortal(portal: PortalRole): NavItem[] {
@@ -61,13 +64,16 @@ export function navForPortal(portal: PortalRole): NavItem[] {
     { to: '/buyer/budget', labelKey: 'nav.budget', groupKey: 'nav.group.finance', icon: '◎' },
     { to: '/buyer/reports', labelKey: 'nav.reports', groupKey: 'nav.group.finance', icon: '▨' },
     { to: '/buyer/master', labelKey: 'nav.group.master', groupKey: 'nav.group.master', icon: '▦' },
+    { to: '/buyer/master/integration', labelKey: 'nav.group.integration', groupKey: 'nav.group.integration', icon: '⚿' },
   ];
 }
 
 export function searchableNavForPortal(portal: PortalRole): NavItem[] {
   if (portal === 'supplier') return navForPortal('supplier');
   return [
-    ...navForPortal('buyer').filter((item) => item.to !== '/buyer/master'),
+    ...navForPortal('buyer').filter(
+      (item) => item.to !== '/buyer/master' && item.to !== '/buyer/master/integration',
+    ),
     ...MASTER_NAV_ITEMS,
   ];
 }
@@ -83,15 +89,19 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
           { key: 'procure', labelKey: 'nav.group.procure' },
           { key: 'finance', labelKey: 'nav.group.finance' },
           { key: 'master', labelKey: 'nav.group.master' },
+          { key: 'integration', labelKey: 'nav.group.integration' },
         ];
 
   return order
     .map((group) => {
       const groupItems =
         portal === 'buyer' && group.key === 'master'
-          ? MASTER_NAV_ITEMS
-          : items.filter((item) => item.to.startsWith('/buyer/master/') ? group.key === 'master' : true)
-              .filter((item) => groupKeyOf(item, portal) === group.key);
+          ? MASTER_NAV_ITEMS.filter((item) => !item.sectionKey)
+          : portal === 'buyer' && group.key === 'integration'
+            ? MASTER_NAV_ITEMS.filter(
+                (item) => item.sectionKey === 'nav.group.integration',
+              )
+            : items.filter((item) => groupKeyOf(item, portal) === group.key);
       return {
         key: group.key,
         labelKey: group.labelKey,
@@ -104,6 +114,7 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
 
 function groupKeyOf(item: NavItem, portal: PortalRole): string {
   if (portal === 'supplier') return 'workspace';
+  if (item.sectionKey === 'nav.group.integration') return 'integration';
   if (item.to.startsWith('/buyer/master')) return 'master';
   if (item.to === '/buyer/budget' || item.to === '/buyer/reports') return 'finance';
   if (item.to === '/buyer/dashboard') return 'workspace';
