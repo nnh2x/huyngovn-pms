@@ -59,7 +59,7 @@ export function CollapsibleSearchPanel({
                   <Space wrap>
                     {onReset ? (
                       <Button
-                        type="button"
+                        htmlType="button"
                         icon={<UndoOutlined />}
                         onClick={onReset}
                         disabled={loading}

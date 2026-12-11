@@ -12,7 +12,8 @@ import {
 import type { TableColumnsType } from 'antd';
 import { useAuditApi, type AuditEvent } from '../../api/audit';
 import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
-import { FilterBar } from '../../components/layout/FilterBar';
+import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../../components/ui/TableToolbar';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -74,6 +75,22 @@ export function BuyerReportsPage() {
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditResourceType, setAuditResourceType] = useState('');
   const [auditAction, setAuditAction] = useState('');
+  const [auditResourceDraft, setAuditResourceDraft] = useState('');
+  const [auditActionDraft, setAuditActionDraft] = useState('');
+
+  function applyAuditSearch() {
+    setAuditResourceType(auditResourceDraft);
+    setAuditAction(auditActionDraft);
+    setAuditPage(1);
+  }
+
+  function resetAuditSearch() {
+    setAuditResourceDraft('');
+    setAuditResourceType('');
+    setAuditActionDraft('');
+    setAuditAction('');
+    setAuditPage(1);
+  }
   const [auditLoading, setAuditLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -240,34 +257,42 @@ export function BuyerReportsPage() {
       ) : null}
 
       <Card title={t('reports.audit')} variant="borderless" style={{ marginTop: 16 }}>
-        <FilterBar>
-          <Input
-            allowClear
-            placeholder={t('reports.audit.resourcePh')}
-            value={auditResourceType}
-            onChange={(e) => {
-              setAuditPage(1);
-              setAuditResourceType(e.target.value);
-            }}
-            style={{ width: 180 }}
-          />
-          <Input
-            allowClear
-            placeholder={t('reports.audit.actionPh')}
-            value={auditAction}
-            onChange={(e) => {
-              setAuditPage(1);
-              setAuditAction(e.target.value);
-            }}
-            style={{ width: 180 }}
-          />
-          <Button
-            disabled={auditRows.length === 0}
-            onClick={downloadCsv}
-          >
-            {t('common.export')}
-          </Button>
-        </FilterBar>
+        <CollapsibleSearchPanel
+          onSearch={applyAuditSearch}
+          onReset={resetAuditSearch}
+          loading={auditLoading}
+        >
+          <SearchFilterForm>
+            <FilterField label={t('reports.audit.resourcePh')}>
+              <Input
+                allowClear
+                placeholder={t('reports.audit.resourcePh')}
+                value={auditResourceDraft}
+                onChange={(e) => setAuditResourceDraft(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label={t('reports.audit.actionPh')}>
+              <Input
+                allowClear
+                placeholder={t('reports.audit.actionPh')}
+                value={auditActionDraft}
+                onChange={(e) => setAuditActionDraft(e.target.value)}
+              />
+            </FilterField>
+          </SearchFilterForm>
+        </CollapsibleSearchPanel>
+        <TableToolbar
+          onRefresh={() => void loadAudit()}
+          refreshLoading={auditLoading}
+          extra={
+            <Button
+              disabled={auditRows.length === 0}
+              onClick={downloadCsv}
+            >
+              {t('common.export')}
+            </Button>
+          }
+        />
 
         <EnterpriseTable<AuditEvent>
           rowKey="id"

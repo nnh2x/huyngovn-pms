@@ -208,12 +208,22 @@ export function MasterDataEmployeesPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.employees')} error={error}>
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={`${t('master.field.code')} / ${t('master.field.name')} / Email`}
+      />
+      <MasterPanel title={t('master.employees')} error={error}>
       <Flex justify="space-between" align="center" wrap="wrap" gap="small" style={{ marginBottom: 16 }}>
         <Typography.Text type="secondary">
           {total} {t('common.records')}
         </Typography.Text>
         <Space wrap>
+          <RefreshButton onRefresh={() => void load()} loading={loading} />
           <IconActionButton icon={<ApartmentOutlined />} label={t('employees.addDepartment')} onClick={() => setDepartmentDrawerOpen(true)} />
           <IconActionButton
             type="primary"
@@ -427,6 +437,7 @@ export function MasterDataEmployeesPanel() {
           </Flex>
         </form>
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }

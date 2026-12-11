@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ListOrgUnitsQueryDto } from './dto/list-org-units-query.dto';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AssignEmployeeDto } from './dto/assign-employee.dto';
@@ -35,11 +35,9 @@ export class OrganizationController {
   @Roles('platform_admin', 'buyer', 'supplier')
   listUnits(
     @CurrentUser() user: RequestUser,
-    @Query() query: PaginationQueryDto,
-    @Query('tenantId') tenantId?: string,
-    @Query('search') search?: string,
+    @Query() query: ListOrgUnitsQueryDto,
   ) {
-    return this.org.listUnits(user, query, tenantId, search);
+    return this.org.listUnits(user, query, query.tenantId, query.search);
   }
 
   @Patch('units/:id')

@@ -5,6 +5,8 @@ import { useFiscalApi, type FiscalYear } from '../../api/fiscal';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { App as AntApp, Button, DatePicker, Drawer, Flex, Form, Input, Select } from 'antd';
+import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../ui/CollapsibleSearchPanel';
+import { RefreshButton } from '../ui/TableToolbar';
 import { AccountBookOutlined, CalendarOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -50,6 +52,8 @@ export function MasterDataFiscalBudgetPanel() {
   const [yearsPage, setYearsPage] = useState(1);
   const [yearsPageSize, setYearsPageSize] = useState(20);
   const [yearsTotal, setYearsTotal] = useState(0);
+  const [yearsKeywordDraft, setYearsKeywordDraft] = useState('');
+  const [yearsKeyword, setYearsKeyword] = useState('');
   const [fyCode, setFyCode] = useState('');
   const [fyStart, setFyStart] = useState('');
   const [fyEnd, setFyEnd] = useState('');
@@ -58,6 +62,9 @@ export function MasterDataFiscalBudgetPanel() {
   const [accountsPage, setAccountsPage] = useState(1);
   const [accountsPageSize, setAccountsPageSize] = useState(20);
   const [accountsTotal, setAccountsTotal] = useState(0);
+  const [acctKeywordDraft, setAcctKeywordDraft] = useState('');
+  const [acctKeyword, setAcctKeyword] = useState('');
+  const [draftPeriodId, setDraftPeriodId] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
@@ -89,7 +96,11 @@ export function MasterDataFiscalBudgetPanel() {
     setLoading(true);
     try {
       const [res, all] = await Promise.all([
-        listFiscalYearsPaged({ page: yearsPage, limit: yearsPageSize }),
+        listFiscalYearsPaged({
+          page: yearsPage,
+          limit: yearsPageSize,
+          search: yearsKeyword.trim() || undefined,
+        }),
         listFiscalYears(),
       ]);
       setYears(res.data);
@@ -97,11 +108,14 @@ export function MasterDataFiscalBudgetPanel() {
       setAllYears(all);
       if (res.data.length === 0 && res.meta.total > 0 && yearsPage > 1) setYearsPage(yearsPage - 1);
       const open = all.flatMap((yr) => yr.periods.filter((p) => p.status === 'open'));
-      if (open[0]) setPeriodId(open[0].id);
+      if (open[0]) {
+        setPeriodId(open[0].id);
+        setDraftPeriodId(open[0].id);
+      }
     } finally {
       setLoading(false);
     }
-  }, [token, yearsPage, yearsPageSize, listFiscalYearsPaged, listFiscalYears]);
+  }, [token, yearsPage, yearsPageSize, yearsKeyword, listFiscalYearsPaged, listFiscalYears]);
 
   // Fetch fiscal years when the Years tab opens (and once on a direct
   // deep link into Accounts, which needs the period list).
@@ -117,9 +131,9 @@ export function MasterDataFiscalBudgetPanel() {
 
   // Budget accounts are fetched only while the Accounts tab is open.
   useEffect(() => {
-    if (!token || !periodId || tab !== 'accounts') return;
+    if (!token || tab !== 'accounts') return;
     setAccountsLoading(true);
-    void listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize })
+    void listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize, search: acctKeyword.trim() || undefined })
       .then((res) => {
         setAccounts(res.data);
         setAccountsTotal(res.meta.total);
@@ -127,7 +141,7 @@ export function MasterDataFiscalBudgetPanel() {
       })
       .catch((e) => setError(String(e)))
       .finally(() => setAccountsLoading(false));
-  }, [token, periodId, tab, accountsPage, accountsPageSize, listBudgetAccountsPaged]);
+  }, [token, periodId, tab, accountsPage, accountsPageSize, acctKeyword, listBudgetAccountsPaged]);
 
   useEffect(() => {
     if (!token || tab !== 'accounts') return;
@@ -141,12 +155,37 @@ export function MasterDataFiscalBudgetPanel() {
   }, [token, tab, listOrgUnits, listCostCenters]);
 
   const reloadAccounts = useCallback(async () => {
-    if (!token || !periodId) return;
-    const res = await listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize });
+    if (!token) return;
+    const res = await listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize, search: acctKeyword.trim() || undefined });
     setAccounts(res.data);
     setAccountsTotal(res.meta.total);
     if (res.data.length === 0 && res.meta.total > 0 && accountsPage > 1) setAccountsPage(accountsPage - 1);
-  }, [token, periodId, accountsPage, accountsPageSize, listBudgetAccountsPaged]);
+  }, [token, periodId, accountsPage, accountsPageSize, acctKeyword, listBudgetAccountsPaged]);
+
+  function applySearch() {
+    if (tab === 'years') {
+      setYearsKeyword(yearsKeywordDraft.trim());
+      setYearsPage(1);
+    } else {
+      setPeriodId(draftPeriodId);
+      setAcctKeyword(acctKeywordDraft.trim());
+      setAccountsPage(1);
+    }
+  }
+
+  function resetSearch() {
+    if (tab === 'years') {
+      setYearsKeywordDraft('');
+      setYearsKeyword('');
+      setYearsPage(1);
+    } else {
+      setDraftPeriodId('');
+      setPeriodId('');
+      setAcctKeywordDraft('');
+      setAcctKeyword('');
+      setAccountsPage(1);
+    }
+  }
 
   function resetYearForm() {
     setEditingYear(null);
@@ -340,9 +379,48 @@ export function MasterDataFiscalBudgetPanel() {
         onChange={(id) => setTab(id as FiscalTab)}
       />
 
+      <CollapsibleSearchPanel
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={tab === 'years' ? loading : accountsLoading}
+      >
+        <SearchFilterForm>
+          {tab === 'years' ? (
+            <FilterField label={t('master.field.code')}>
+              <Input
+                allowClear
+                value={yearsKeywordDraft}
+                onChange={(e) => setYearsKeywordDraft(e.target.value)}
+                placeholder={t('master.field.code')}
+              />
+            </FilterField>
+          ) : (
+            <>
+              <FilterField label={t('fiscal.openPeriod')}>
+                <Select
+                  value={draftPeriodId || undefined}
+                  placeholder={t('budget.allPeriods')}
+                  allowClear
+                  onChange={(v) => setDraftPeriodId(v ?? '')}
+                  options={openPeriods.map((p) => ({ value: p.id, label: p.label }))}
+                />
+              </FilterField>
+              <FilterField label={t('common.search')}>
+                <Input
+                  allowClear
+                  value={acctKeywordDraft}
+                  onChange={(e) => setAcctKeywordDraft(e.target.value)}
+                  placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+                />
+              </FilterField>
+            </>
+          )}
+        </SearchFilterForm>
+      </CollapsibleSearchPanel>
+
       {tab === 'years' ? (
         <MasterPanel title={t('fiscal.years')} error={error}>
-          <MasterToolbar count={yearsTotal} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
+          <MasterToolbar count={yearsTotal} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} onRefresh={() => void reloadYears()} refreshLoading={loading} />
           <DataTable
             pagination={{ current: yearsPage, pageSize: yearsPageSize, total: yearsTotal }}
             onPageChange={(p, s) => {
@@ -365,9 +443,7 @@ export function MasterDataFiscalBudgetPanel() {
       ) : (
         <MasterPanel title={t('fiscal.accounts')} error={error}>
           <Flex align="flex-end" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
-            <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
-              <Select value={periodId} onChange={(v) => { setPeriodId(v); setAccountsPage(1); }} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
-            </Form.Item>
+            <RefreshButton onRefresh={() => void reloadAccounts()} loading={accountsLoading} />
             <IconActionButton
               type="primary"
               icon={<PlusOutlined />}

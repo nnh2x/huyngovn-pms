@@ -50,7 +50,7 @@ export class BudgetAccountsService {
     @InjectRepository(OrgUnit)
     private readonly orgUnits: Repository<OrgUnit>,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   async create(
     dto: CreateBudgetAccountDto,
@@ -112,15 +112,20 @@ export class BudgetAccountsService {
     assertTenantAccess(user.tenantId, user);
     const base = {
       tenantId: user.tenantId,
+      fiscalPeriodId: fiscalPeriodId,
       ...(fiscalPeriodId ? { fiscalPeriodId } : {}),
     };
+
     const q = search?.trim();
     const where = q
       ? [
-          { ...base, code: ILike(`%${q}%`) },
-          { ...base, name: ILike(`%${q}%`) },
-        ]
+        { ...base, code: ILike(`%${q}%`) },
+        { ...base, name: ILike(`%${q}%`) },
+      ]
       : base;
+
+    console.log("base", base)
+    console.log("where", where)
     if (query) {
       const { skip, take, page, limit } = paginationSkipTake(query);
       const [data, total] = await this.accounts.findAndCount({

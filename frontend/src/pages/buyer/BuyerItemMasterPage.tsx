@@ -21,6 +21,7 @@ import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { TabStrip } from '../../components/ui/TabStrip';
 import { IconActionButton, MasterToolbar } from '../../components/master-data/shared';
+import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
@@ -39,12 +40,16 @@ export function BuyerItemMasterPage() {
   const [itemsPage, setItemsPage] = useState(1);
   const [itemsPageSize, setItemsPageSize] = useState(20);
   const [itemsTotal, setItemsTotal] = useState(0);
+  const [itemsKeywordDraft, setItemsKeywordDraft] = useState('');
+  const [itemsKeyword, setItemsKeyword] = useState('');
   /** Full category list for form options / name resolution (tables are server-paged). */
   const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [categoryRows, setCategoryRows] = useState<ItemCategory[]>([]);
   const [catPage, setCatPage] = useState(1);
   const [catPageSize, setCatPageSize] = useState(20);
   const [catTotal, setCatTotal] = useState(0);
+  const [catKeywordDraft, setCatKeywordDraft] = useState('');
+  const [catKeyword, setCatKeyword] = useState('');
   const [uomOptions, setUomOptions] = useState<{ code: string; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,8 +83,16 @@ export function BuyerItemMasterPage() {
     setError(null);
     try {
       const [itemsRes, catRes, allCats, uoms] = await Promise.all([
-        listItemsPaged({ page: itemsPage, limit: itemsPageSize }),
-        listItemCategoriesPaged({ page: catPage, limit: catPageSize }),
+        listItemsPaged({
+          page: itemsPage,
+          limit: itemsPageSize,
+          search: itemsKeyword.trim() || undefined,
+        }),
+        listItemCategoriesPaged({
+          page: catPage,
+          limit: catPageSize,
+          search: catKeyword.trim() || undefined,
+        }),
         listItemCategories(),
         listUnitsOfMeasure(),
       ]);
@@ -102,7 +115,29 @@ export function BuyerItemMasterPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, itemsPage, itemsPageSize, catPage, catPageSize, listItemsPaged, listItemCategoriesPaged, listItemCategories, listUnitsOfMeasure]);
+  }, [session?.token, itemsPage, itemsPageSize, itemsKeyword, catPage, catPageSize, catKeyword, listItemsPaged, listItemCategoriesPaged, listItemCategories, listUnitsOfMeasure]);
+
+  function applySearch() {
+    if (tab === ItemMasterTab.Items) {
+      setItemsKeyword(itemsKeywordDraft.trim());
+      setItemsPage(1);
+    } else {
+      setCatKeyword(catKeywordDraft.trim());
+      setCatPage(1);
+    }
+  }
+
+  function resetSearch() {
+    if (tab === ItemMasterTab.Items) {
+      setItemsKeywordDraft('');
+      setItemsKeyword('');
+      setItemsPage(1);
+    } else {
+      setCatKeywordDraft('');
+      setCatKeyword('');
+      setCatPage(1);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -408,9 +443,37 @@ export function BuyerItemMasterPage() {
           style={{ marginBottom: 16 }}
         />
       ) : null}
+      <CollapsibleSearchPanel
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+      >
+        <SearchFilterForm>
+          {tab === ItemMasterTab.Items ? (
+            <FilterField label={t('common.search')}>
+              <Input
+                allowClear
+                value={itemsKeywordDraft}
+                onChange={(e) => setItemsKeywordDraft(e.target.value)}
+                placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+              />
+            </FilterField>
+          ) : (
+            <FilterField label={t('common.search')}>
+              <Input
+                allowClear
+                value={catKeywordDraft}
+                onChange={(e) => setCatKeywordDraft(e.target.value)}
+                placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+              />
+            </FilterField>
+          )}
+        </SearchFilterForm>
+      </CollapsibleSearchPanel>
+
       {tab === ItemMasterTab.Items ? (
         <Card title={t('itemsCatalog.catalog')} variant="borderless">
-          <MasterToolbar count={itemsTotal} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} />
+          <MasterToolbar count={itemsTotal} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} onRefresh={() => void load()} refreshLoading={loading} />
           <EnterpriseTable<ItemMaster>
             columns={itemColumns}
             dataSource={items}
@@ -433,7 +496,7 @@ export function BuyerItemMasterPage() {
 
       {tab === ItemMasterTab.Categories ? (
         <Card title={t('itemsCatalog.categories')} variant="borderless">
-          <MasterToolbar count={catTotal} onCreate={openCreateCategory} createLabel={t('itemsCatalog.addCategory')} />
+          <MasterToolbar count={catTotal} onCreate={openCreateCategory} createLabel={t('itemsCatalog.addCategory')} onRefresh={() => void load()} refreshLoading={loading} />
           <EnterpriseTable<ItemCategory>
             columns={categoryColumns}
             dataSource={categoryRows}

@@ -3,13 +3,14 @@ import { useBuyerSupplierDirectoryApi, type BuyerSupplierDirectoryEntry } from '
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useCallback, useEffect, useState } from 'react';
 import { App as AntApp, Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Typography } from 'antd';
-import { ArrowLeftOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, KeyOutlined, LinkOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, KeyOutlined, LinkOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory } from '../../types/item';
 import { formatDate } from '../../utils/format';
-import { FilterBar } from '../layout/FilterBar';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
+import { TableToolbar } from '../ui/TableToolbar';
 import { StatusTag } from '../layout/StatusTag';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
@@ -36,7 +37,7 @@ export function MasterDataSuppliersPanel() {
   const [viewing, setViewing] = useState<SupplierTableRow | null>(null);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [searchDraft, setSearchDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ export function MasterDataSuppliersPanel() {
       const res = await listMergedBuyerSuppliers({
         page,
         limit: pageSize,
-        search: debouncedSearch.trim() || undefined,
+        search: search.trim() || undefined,
       });
       setRows(res.data);
       setTotal(res.meta.total);
@@ -76,20 +77,22 @@ export function MasterDataSuppliersPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, debouncedSearch, listMergedBuyerSuppliers]);
+  }, [token, page, pageSize, search, listMergedBuyerSuppliers]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Debounce the search box into the server query (and restart paging).
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+  function applySearch() {
+    setSearch(searchDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setSearchDraft('');
+    setSearch('');
+    setPage(1);
+  }
 
   // Detail view fetches its row by id (it may not be on the current page).
   useEffect(() => {
@@ -486,17 +489,20 @@ export function MasterDataSuppliersPanel() {
         <ErrorState message={error} onRetry={() => void load()} style={{ marginBottom: 16 }} />
       ) : null}
 
+      <KeywordSearchPanel
+        value={searchDraft}
+        onChange={setSearchDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={t('suppliers.search')}
+      />
+
       <Card variant="borderless">
-        <FilterBar>
-          <Input.Search
-            allowClear
-            placeholder={t('suppliers.search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 240, maxWidth: 360 }}
-          />
-          <IconActionButton icon={<ReloadOutlined />} label={t('common.refresh')} onClick={() => void load()} />
-        </FilterBar>
+        <TableToolbar
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
         <EnterpriseTable<SupplierTableRow>
           rowKey="id"
           loading={loading}

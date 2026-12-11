@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Descriptions, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { App as AntApp, Descriptions, Flex, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
+import { RefreshButton } from '../ui/TableToolbar';
 import { EditOutlined, EyeOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import { useCurrenciesApi, type Currency, type CurrencyExchangeRate } from '../../api/currencies';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -13,7 +15,8 @@ export function MasterDataCurrenciesPanel() {
   const [currencyPage, setCurrencyPage] = useState(1), [currencyLimit, setCurrencyLimit] = useState(20), [currencyTotal, setCurrencyTotal] = useState(0);
   const [ratePage, setRatePage] = useState(1), [rateLimit, setRateLimit] = useState(20), [rateTotal, setRateTotal] = useState(0);
   const [baseCode, setBaseCode] = useState('EUR');
-  const [searchText, setSearchText] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState('');
   const [rateSearchText, setRateSearchText] = useState('');
   const [currencyModal, setCurrencyModal] = useState<Currency | 'new' | null>(null), [rateModal, setRateModal] = useState<CurrencyExchangeRate | 'new' | null>(null);
   const [viewCurrency, setViewCurrency] = useState<Currency | null>(null);
@@ -60,12 +63,12 @@ export function MasterDataCurrenciesPanel() {
   }
   async function saveCurrency() {
     const values = await currencyForm.validateFields(); setBusy(true);
-    try { if (currencyModal === 'new') await api.create(values); else if (currencyModal) await api.update(currencyModal.id, values); setCurrencyModal(null); message.success(t(currencyModal === 'new' ? 'common.createdSuccess' : 'common.updatedSuccess')); await load(1, currencyLimit, searchText); }
+    try { if (currencyModal === 'new') await api.create(values); else if (currencyModal) await api.update(currencyModal.id, values); setCurrencyModal(null); message.success(t(currencyModal === 'new' ? 'common.createdSuccess' : 'common.updatedSuccess')); await load(1, currencyLimit, keyword); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
   async function saveRate() {
     const values = await rateForm.validateFields(); setBusy(true);
-    try { if (rateModal === 'new') await api.createRate(values); else if (rateModal) await api.updateRate(rateModal.id, values); setRateModal(null); message.success(t(rateModal === 'new' ? 'common.createdSuccess' : 'common.updatedSuccess')); await load(currencyPage, currencyLimit, searchText); if (viewCurrency) { await searchCurrencyRates(viewCurrency.id, rateSearchText, ratePage, rateLimit); } }
+    try { if (rateModal === 'new') await api.createRate(values); else if (rateModal) await api.updateRate(rateModal.id, values); setRateModal(null); message.success(t(rateModal === 'new' ? 'common.createdSuccess' : 'common.updatedSuccess')); await load(currencyPage, currencyLimit, keyword); if (viewCurrency) { await searchCurrencyRates(viewCurrency.id, rateSearchText, ratePage, rateLimit); } }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
   async function syncFromProvider() {
@@ -73,18 +76,30 @@ export function MasterDataCurrenciesPanel() {
     try {
       const result = await api.sync(baseCode);
       message.success(`Đã lưu ${result.currencyCount} tiền tệ và ${result.rateCount} tỷ giá (${result.rateDate ?? 'ngày gần nhất'}) từ ${result.provider}.`);
-      await load(1, currencyLimit, searchText);
+      await load(1, currencyLimit, keyword);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
-  return <MasterPanel title={t('nav.currencies')} error={error}>
-    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-      <Input.Search aria-label="Tìm tiền tệ" placeholder="Tìm mã, tên hoặc ký hiệu" allowClear value={searchText} onChange={(e) => setSearchText(e.target.value)} onSearch={(value) => void load(1, currencyLimit, value)} style={{ width: 280 }} />
+  function applySearch() {
+    const next = keywordDraft.trim();
+    setKeyword(next);
+    void load(1, currencyLimit, next);
+  }
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    void load(1, currencyLimit, '');
+  }
+  return <>
+    <KeywordSearchPanel value={keywordDraft} onChange={setKeywordDraft} onSearch={applySearch} onReset={resetSearch} loading={loading} placeholder="Tìm mã, tên hoặc ký hiệu" />
+    <MasterPanel title={t('nav.currencies')} error={error}>
+    <Flex justify="flex-end" gap="small" wrap="wrap" style={{ marginBottom: 16 }}>
       <Input aria-label="Mã tiền cơ sở" value={baseCode} onChange={(e) => setBaseCode(e.target.value.toUpperCase())} maxLength={3} style={{ width: 100 }} />
       <IconActionButton icon={<SyncOutlined />} label="Đồng bộ danh mục & tỷ giá" loading={busy} onClick={() => void syncFromProvider()} />
+      <RefreshButton onRefresh={() => void load(currencyPage, currencyLimit, keyword)} loading={loading} />
       <IconActionButton type="primary" icon={<PlusOutlined />} label="Thêm tiền tệ" onClick={() => openCurrency('new')} />
-    </Space>
-    <DataTable headers={['Mã', 'Tên tiền tệ', 'Ký hiệu', 'Số lẻ', 'Trạng thái', '']} loading={loading} rows={currencies.map((c) => [c.code, c.name, c.symbol || '—', String(c.decimalPlaces), <Badge key={c.id} status={c.status} />, <Space key={`actions-${c.id}`}><IconActionButton size="small" icon={<EyeOutlined />} label="Xem chi tiết" onClick={() => void openCurrencyDetails(c)} /><IconActionButton size="small" icon={<EditOutlined />} label="Chỉnh sửa" onClick={() => openCurrency(c)} /></Space>])} pagination={{ current: currencyPage, pageSize: currencyLimit, total: currencyTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void load(page, size, searchText)} />
+    </Flex>
+    <DataTable headers={['Mã', 'Tên tiền tệ', 'Ký hiệu', 'Số lẻ', 'Trạng thái', '']} loading={loading} rows={currencies.map((c) => [c.code, c.name, c.symbol || '—', String(c.decimalPlaces), <Badge key={c.id} status={c.status} />, <Space key={`actions-${c.id}`}><IconActionButton size="small" icon={<EyeOutlined />} label="Xem chi tiết" onClick={() => void openCurrencyDetails(c)} /><IconActionButton size="small" icon={<EditOutlined />} label="Chỉnh sửa" onClick={() => openCurrency(c)} /></Space>])} pagination={{ current: currencyPage, pageSize: currencyLimit, total: currencyTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void load(page, size, keyword)} />
     <Modal
       title={viewCurrency ? `Chi tiết tiền tệ · ${viewCurrency.code}` : 'Chi tiết tiền tệ'}
       open={viewCurrency !== null}
@@ -130,5 +145,6 @@ export function MasterDataCurrenciesPanel() {
         <Form.Item name="rate" label="Tỷ giá (1 đơn vị tiền nguồn = bao nhiêu tiền đích)" rules={[{ required: true }]}><InputNumber min={0.0000000001} precision={10} style={{ width: '100%' }} /></Form.Item>
       </Form>
     </Modal>
-  </MasterPanel>;
+    </MasterPanel>
+  </>;
 }

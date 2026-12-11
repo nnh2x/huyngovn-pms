@@ -139,6 +139,7 @@ export function useApprovalWorkflowsApi() {
         page: number;
         limit: number;
         status?: string;
+        search?: string;
       }) =>
         settle(
           dispatch(

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card } from 'antd';
+import { Card } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { usePurchaseOrdersApi } from '../../api/purchase-orders';
 import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';

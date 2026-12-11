@@ -30,6 +30,7 @@ import { ApprovalStepsTree } from '../approval/ApprovalStepsTree';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { ApprovalDocumentType } from '../../types/enums';
 import { useToken, IconActionButton, MasterPanel, MasterToolbar, SectionTitle } from './shared';
+import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
 
 type WorkflowRow = Awaited<ReturnType<ReturnType<typeof useApprovalWorkflowsApi>['listApprovalWorkflows']>>[number];
 type WorkflowLevel = { stepIndex: number; approverUserIds: string[] };
@@ -58,6 +59,8 @@ export function MasterDataApprovalWorkflowsPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
   const [orgUnitId, setOrgUnitId] = useState<string | undefined>(undefined);
@@ -96,7 +99,12 @@ export function MasterDataApprovalWorkflowsPanel() {
     setLoading(true);
     try {
       const [workflowsRes, users, units, centers, profiles] = await Promise.all([
-        listApprovalWorkflowsPaged({ page, limit: pageSize, status: 'active' }),
+        listApprovalWorkflowsPaged({
+          page,
+          limit: pageSize,
+          status: 'active',
+          search: keyword.trim() || undefined,
+        }),
         listEmployeeDirectoryUsers(),
         listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
         listCostCenters().catch(() => [] as CostCenter[]),
@@ -119,7 +127,18 @@ export function MasterDataApprovalWorkflowsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, listApprovalWorkflowsPaged, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters, listEmployeeProfiles]);
+  }, [token, page, pageSize, keyword, listApprovalWorkflowsPaged, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters, listEmployeeProfiles]);
+
+  function applySearch() {
+    setKeyword(keywordDraft.trim());
+    setPage(1);
+  }
+
+  function resetSearch() {
+    setKeywordDraft('');
+    setKeyword('');
+    setPage(1);
+  }
 
   // When a department scope is chosen, approvers narrow to that
   // department's own members; global workflows keep the full list.
@@ -504,9 +523,20 @@ export function MasterDataApprovalWorkflowsPanel() {
   }
 
   return (
-    <MasterPanel title={t('master.workflows')} error={error}>
+    <>
+      <KeywordSearchPanel
+        value={keywordDraft}
+        onChange={setKeywordDraft}
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+        placeholder={t('master.field.name')}
+      />
+      <MasterPanel title={t('master.workflows')} error={error}>
       <MasterToolbar
         count={total}
+        onRefresh={() => void load()}
+        refreshLoading={loading}
         onCreate={openCreate}
         createLabel={t('workflows.createTitle')}
       />
@@ -860,6 +890,7 @@ export function MasterDataApprovalWorkflowsPanel() {
           </>
         ) : null}
       </Drawer>
-    </MasterPanel>
+      </MasterPanel>
+    </>
   );
 }
