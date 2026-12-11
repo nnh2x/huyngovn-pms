@@ -195,10 +195,10 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               NumberSequence,
               OutboxMessage,
               InAppNotification,
-    AiConversation,
-    AiMessage,
-    AiAgentRun,
-    AiToolExecution,
+              AiConversation,
+              AiMessage,
+              AiAgentRun,
+              AiToolExecution,
               StoredDocument,
               CompanyProfile,
               CompanyBankAccount,
@@ -309,7 +309,12 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
           autoLoadEntities: true,
           entities: [AppBootstrap],
           migrations: [`${__dirname}/database/migrations/*.{ts,js}`],
-          migrationsRun: false,
+          // Same table name as src/database/data-source.ts (CLI) so app-boot
+          // migrations and CLI migrations share one migration history.
+          migrationsTableName: 'typeorm_migrations',
+          // Deployed containers (Cloud Run) set MIGRATIONS_RUN=true so a fresh
+          // database is migrated on boot; local dev keeps manual migration:run.
+          migrationsRun: process.env.MIGRATIONS_RUN === 'true',
           synchronize: false,
         };
       },

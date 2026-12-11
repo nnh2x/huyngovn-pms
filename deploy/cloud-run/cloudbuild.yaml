@@ -1,0 +1,14 @@
+# Cloud Build config — used by deploy/cloud-run/deploy.sh (gcloud builds submit).
+# Substitution _IMAGE is required, e.g.
+#   ${_REGION}-docker.pkg.dev/${PROJECT_ID}/pms/pms-api:<git-sha>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - deploy/cloud-run/Dockerfile
+      - -t
+      - ${_IMAGE}
+      - .
+images:
+  - ${_IMAGE}

@@ -39,3 +39,4 @@ Branch: `feature/PMS-xxx-mo-ta-ngan` · Commit: `PMS-xxx: ...`
 
 - `AGENTS.md` — quy ước agent
 - `backend/README.md` — NestJS app (generated)
+- `deploy/cloud-run/README.md` — deploy backend lên Google Cloud Run (free tier) + Neon + Cloudflare Pages

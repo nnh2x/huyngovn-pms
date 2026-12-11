@@ -44,6 +44,7 @@ async function bootstrap(): Promise<void> {
   // console.log the swagger setup
   console.log(`Swagger setup: ${`http://localhost:${port}/${apiPrefix}/docs`}`);
 
-  await app.listen(port);
+  // Cloud Run / Render inject PORT and expect binding on 0.0.0.0.
+  await app.listen(port, '0.0.0.0');
 }
 void bootstrap();

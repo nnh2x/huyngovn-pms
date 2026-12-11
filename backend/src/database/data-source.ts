@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { AppBootstrap } from './entities/app-bootstrap.entity';
 import { RefreshSession } from './entities/refresh-session.entity';
@@ -218,6 +219,7 @@ export const AppDataSource = new DataSource({
     SupplierQuotationVersion,
     SupplierQuotationVersionLine,
   ],
-  migrations: ['src/database/migrations/*.ts'],
+  // Works for ts-node (src/**/*.ts) and compiled prod (dist/**/*.js).
+  migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
   migrationsTableName: 'typeorm_migrations',
 });

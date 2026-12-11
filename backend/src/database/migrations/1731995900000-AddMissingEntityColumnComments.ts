@@ -68,15 +68,19 @@ export class AddMissingEntityColumnComments1731995900000 implements MigrationInt
       `COMMENT ON COLUMN "currency_exchange_rates"."updated_at" IS 'Thời điểm cập nhật tỷ giá gần nhất.';`,
     );
     // Item master categories (quan hệ hàng hóa - nhóm hàng)
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."id" IS 'Định danh duy nhất của một quan hệ hàng hóa – nhóm hàng.';`,
-    );
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."item_master_id" IS 'Định danh hàng hóa trong danh mục được xếp vào nhóm hàng.';`,
-    );
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."category_id" IS 'Định danh nhóm hàng mà hàng hóa thuộc về.';`,
-    );
+    // NOTE: table is created by the NEXT migration (1731996000000), so guard
+    // for fresh-database installs; that migration applies these comments itself.
+    if (await queryRunner.hasTable('item_master_categories')) {
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."id" IS 'Định danh duy nhất của một quan hệ hàng hóa – nhóm hàng.';`,
+      );
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."item_master_id" IS 'Định danh hàng hóa trong danh mục được xếp vào nhóm hàng.';`,
+      );
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."category_id" IS 'Định danh nhóm hàng mà hàng hóa thuộc về.';`,
+      );
+    }
     // Tenant seed runs (lượt chạy dữ liệu mẫu)
     await queryRunner.query(
       `COMMENT ON COLUMN "tenant_seed_runs"."id" IS 'Định danh duy nhất của một lượt chạy dữ liệu mẫu.';`,
@@ -115,9 +119,14 @@ export class AddMissingEntityColumnComments1731995900000 implements MigrationInt
       `COMMENT ON COLUMN "tenant_seed_runs"."updated_at" IS 'Thời điểm cập nhật lượt chạy seed gần nhất.';`,
     );
     // Purchase requisitions (bổ sung cột tiền tệ/loại hình/hết hạn)
-    await queryRunner.query(
-      `COMMENT ON COLUMN "purchase_requisitions"."requisition_type" IS 'Loại yêu cầu mua hàng: hàng hóa (goods), dịch vụ (service) hoặc hỗn hợp cả hai (mixed).';`,
-    );
+    // requisition_type column is added by 1731996000000 — guard for fresh installs.
+    if (
+      await queryRunner.hasColumn('purchase_requisitions', 'requisition_type')
+    ) {
+      await queryRunner.query(
+        `COMMENT ON COLUMN "purchase_requisitions"."requisition_type" IS 'Loại yêu cầu mua hàng: hàng hóa (goods), dịch vụ (service) hoặc hỗn hợp cả hai (mixed).';`,
+      );
+    }
     await queryRunner.query(
       `COMMENT ON COLUMN "purchase_requisitions"."currency" IS 'Mã tiền tệ giao dịch của yêu cầu (giá trị trên các dòng tính theo tiền tệ này).';`,
     );
@@ -199,15 +208,17 @@ export class AddMissingEntityColumnComments1731995900000 implements MigrationInt
       `COMMENT ON COLUMN "currency_exchange_rates"."updated_at" IS NULL;`,
     );
     // Item master categories (quan hệ hàng hóa - nhóm hàng)
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."id" IS NULL;`,
-    );
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."item_master_id" IS NULL;`,
-    );
-    await queryRunner.query(
-      `COMMENT ON COLUMN "item_master_categories"."category_id" IS NULL;`,
-    );
+    if (await queryRunner.hasTable('item_master_categories')) {
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."id" IS NULL;`,
+      );
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."item_master_id" IS NULL;`,
+      );
+      await queryRunner.query(
+        `COMMENT ON COLUMN "item_master_categories"."category_id" IS NULL;`,
+      );
+    }
     // Tenant seed runs (lượt chạy dữ liệu mẫu)
     await queryRunner.query(
       `COMMENT ON COLUMN "tenant_seed_runs"."id" IS NULL;`,
@@ -246,9 +257,13 @@ export class AddMissingEntityColumnComments1731995900000 implements MigrationInt
       `COMMENT ON COLUMN "tenant_seed_runs"."updated_at" IS NULL;`,
     );
     // Purchase requisitions (bổ sung cột tiền tệ/loại hình/hết hạn)
-    await queryRunner.query(
-      `COMMENT ON COLUMN "purchase_requisitions"."requisition_type" IS NULL;`,
-    );
+    if (
+      await queryRunner.hasColumn('purchase_requisitions', 'requisition_type')
+    ) {
+      await queryRunner.query(
+        `COMMENT ON COLUMN "purchase_requisitions"."requisition_type" IS NULL;`,
+      );
+    }
     await queryRunner.query(
       `COMMENT ON COLUMN "purchase_requisitions"."currency" IS NULL;`,
     );
