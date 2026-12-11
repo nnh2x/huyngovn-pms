@@ -1,13 +1,13 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { JobHandlerRegistry } from '../background-jobs/job-handler.registry';
-import { MASTER_DATA_IMPORT_JOB_TYPE } from './master-data-import.types';
-import { MasterDataImportsService } from './master-data-imports.service';
+import { MASTER_DATA_IMPORT_JOB_TYPE } from './item-import.types';
+import { ItemImportService } from './item-import.service';
 
 /** Registers the master-data import handler with the generic job queue. */
 @Injectable()
-export class MasterDataImportHandler implements OnModuleInit {
+export class ItemImportHandler implements OnModuleInit {
   constructor(
-    private readonly imports: MasterDataImportsService,
+    private readonly imports: ItemImportService,
     private readonly handlers: JobHandlerRegistry,
   ) {}
 

@@ -17,11 +17,12 @@ import { assertTenantAccess } from '../tenants/tenant-access';
 import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
 import {
   MASTER_DATA_IMPORT_JOB_TYPE,
+  type ExistingItem,
   type ImportFileType,
-} from './master-data-import.types';
-import type { ExistingItem, ItemImportRow } from '../items/item-import.types';
-import { safeExcelValue } from './shared/excel-safety';
-import { ItemImportWriterService } from '../items/item-import-writer.service';
+  type ItemImportRow,
+} from './item-import.types';
+import { safeExcelValue } from './excel-safety';
+import { ItemImportWriterService } from './item-import-writer.service';
 import { JobsService } from '../background-jobs/jobs.service';
 
 const XLSX_MIME =
@@ -38,7 +39,7 @@ const SYSTEM_COLUMNS = new Set([
   'Processed At',
 ]);
 @Injectable()
-export class MasterDataImportsService {
+export class ItemImportService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly storage: S3ObjectStorage,

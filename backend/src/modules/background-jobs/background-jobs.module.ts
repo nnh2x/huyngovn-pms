@@ -8,7 +8,7 @@ import { JobHandlerRegistry } from './job-handler.registry';
 /**
  * Shared background-job provider. Any module that needs queued work imports
  * this module, calls JobsService.schedule() and registers a handler for its
- * job_type in JobHandlerRegistry (see MasterDataImportHandler).
+ * job_type in JobHandlerRegistry (see ItemImportHandler).
  */
 @Module({
   imports: [registerQueue(QUEUE_NAMES.backgroundJobs)],

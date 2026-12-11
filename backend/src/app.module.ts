@@ -56,8 +56,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
 import { AiModule } from './modules/ai/ai.module';
 import { TenantSeedModule } from './modules/tenant-seed/tenant-seed.module';
-import { MasterDataImportsModule } from './modules/master-data-imports/master-data-imports.module';
-import { MasterDataImportsWorkerModule } from './modules/master-data-imports/master-data-imports-worker.module';
+import { BackgroundJobsWorkerModule } from './modules/background-jobs/background-jobs-worker.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -359,12 +358,9 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     HealthModule,
     MetaModule,
     TenantSeedModule,
-    MasterDataImportsModule,
     // Queue processors run only in the worker process (see worker-main.ts);
     // register each new queue's worker module here.
-    ...(process.env.PMS_ROLE === 'worker'
-      ? [MasterDataImportsWorkerModule]
-      : []),
+    ...(process.env.PMS_ROLE === 'worker' ? [BackgroundJobsWorkerModule] : []),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
