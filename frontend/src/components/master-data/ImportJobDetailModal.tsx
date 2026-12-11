@@ -3,17 +3,31 @@ import {
   Alert,
   Button,
   Descriptions,
-  Drawer,
+  Modal,
   Progress,
   Space,
   Statistic,
   Table,
   Tabs,
+  Tag,
   Timeline,
   Typography,
   message,
 } from "antd";
+import {
+  CheckCircleFilled,
+  ClockCircleFilled,
+  CloseCircleFilled,
+  LoadingOutlined,
+} from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
+import {
+  formatDateTime,
+  formatRelativeTime,
+  jobStageLabel,
+  jobStatusDotColor,
+  jobStatusMeta,
+} from "../../utils/import-job-display";
 import {
   downloadMasterDataImportFile,
   useCancelMasterDataImportMutation,
@@ -35,7 +49,24 @@ const ACTIVE = new Set([
   "RETRYING",
 ]);
 
-export function ImportJobDetailDrawer({
+function eventDot(status: string) {
+  const color = jobStatusDotColor(status);
+  if (status === "COMPLETED")
+    return <CheckCircleFilled style={{ color, fontSize: 14 }} />;
+  if (status === "FAILED")
+    return <CloseCircleFilled style={{ color, fontSize: 14 }} />;
+  if (
+    status === "AWAITING_CONFIRMATION" ||
+    status === "RETRYING" ||
+    status === "PARTIALLY_COMPLETED"
+  )
+    return <ClockCircleFilled style={{ color, fontSize: 14 }} />;
+  if (ACTIVE.has(status))
+    return <LoadingOutlined spin style={{ color, fontSize: 14 }} />;
+  return undefined;
+}
+
+export function ImportJobDetailModal({
   jobId,
   open,
   onClose,
@@ -127,18 +158,40 @@ export function ImportJobDetailDrawer({
               { key: "id", label: "Job ID", children: job.id },
               { key: "file", label: "File", children: job.fileName },
               { key: "type", label: "Master Data", children: job.entityType },
-              { key: "status", label: "Status", children: job.status },
+              {
+                key: "status",
+                label: "Status",
+                children: (
+                  <Tag color={jobStatusMeta(job.status).color}>
+                    {jobStatusMeta(job.status).label}
+                  </Tag>
+                ),
+              },
               {
                 key: "created",
                 label: "Created",
-                children: new Date(job.createdAt).toLocaleString(),
+                children: (
+                  <Space size={4} wrap>
+                    <span>{formatDateTime(job.createdAt)}</span>
+                    <Typography.Text type="secondary">
+                      ({formatRelativeTime(job.createdAt)})
+                    </Typography.Text>
+                  </Space>
+                ),
               },
               {
                 key: "finished",
                 label: "Completed",
-                children: job.completedAt
-                  ? new Date(job.completedAt).toLocaleString()
-                  : "—",
+                children: job.completedAt ? (
+                  <Space size={4} wrap>
+                    <span>{formatDateTime(job.completedAt)}</span>
+                    <Typography.Text type="secondary">
+                      ({formatRelativeTime(job.completedAt)})
+                    </Typography.Text>
+                  </Space>
+                ) : (
+                  "—"
+                ),
               },
             ]}
           />
@@ -152,7 +205,7 @@ export function ImportJobDetailDrawer({
                   : "active"
             }
           />
-          <Space wrap>
+          <Space wrap size="large">
             <Statistic
               title="Processed"
               value={job.processedRows}
@@ -230,22 +283,41 @@ export function ImportJobDetailDrawer({
     },
     {
       key: "timeline",
-      label: "Processing Timeline",
-      children: (
-        <Timeline
-          items={(eventsQuery.data ?? []).map((event) => ({
-            children: (
-              <>
-                <strong>{event.status}</strong> · {event.stage}
-                <div>{event.message}</div>
-                <Typography.Text type="secondary">
-                  {new Date(event.createdAt).toLocaleString()}
-                </Typography.Text>
-              </>
-            ),
-          }))}
-        />
-      ),
+      label: "Activity Log",
+      children:
+        eventsQuery.isLoading && !eventsQuery.data ? (
+          <Typography.Text type="secondary">Loading log…</Typography.Text>
+        ) : (eventsQuery.data ?? []).length === 0 ? (
+          <Typography.Text type="secondary">No activity yet.</Typography.Text>
+        ) : (
+          <Timeline
+            items={(eventsQuery.data ?? []).map((event) => {
+              const stageLabel = jobStageLabel(event.stage);
+              const headline = event.message || stageLabel;
+              const meta = [
+                headline.toLowerCase() === stageLabel.toLowerCase()
+                  ? null
+                  : stageLabel,
+                formatRelativeTime(event.createdAt),
+                formatDateTime(event.createdAt),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return {
+                color: jobStatusDotColor(event.status),
+                dot: eventDot(event.status),
+                children: (
+                  <Space direction="vertical" size={0}>
+                    <Typography.Text strong={event.status === "FAILED"}>
+                      {headline}
+                    </Typography.Text>
+                    <Typography.Text type="secondary">{meta}</Typography.Text>
+                  </Space>
+                ),
+              };
+            })}
+          />
+        ),
     },
     {
       key: "changes",
@@ -337,25 +409,19 @@ export function ImportJobDetailDrawer({
         />
       ),
     },
-    {
-      key: "audit",
-      label: "Audit Log",
-      children: (
-        <Timeline
-          items={(eventsQuery.data ?? []).map((event) => ({
-            children: `${event.status}: ${event.message ?? event.stage} · ${new Date(event.createdAt).toLocaleString()}`,
-          }))}
-        />
-      ),
-    },
   ];
   return (
-    <Drawer
+    <Modal
       title="Master Data Import Job"
-      width="min(1100px, 94vw)"
+      width="90vw"
+      centered
+      footer={null}
       open={open}
-      onClose={onClose}
+      onCancel={onClose}
       destroyOnHidden
+      styles={{
+        body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto" },
+      }}
     >
       {jobQuery.isError ? (
         <Alert type="error" message="Could not load import job" />

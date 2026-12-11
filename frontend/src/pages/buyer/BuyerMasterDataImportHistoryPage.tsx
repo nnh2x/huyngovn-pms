@@ -5,6 +5,7 @@ import {
   Flex,
   Input,
   Popover,
+  Progress,
   Select,
   Space,
   Tag,
@@ -29,7 +30,12 @@ import {
 } from "../../components/ui/CollapsibleSearchPanel";
 import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { ImportJobDetailDrawer } from "../../components/master-data/ImportJobDetailDrawer";
+import { ImportJobDetailModal } from "../../components/master-data/ImportJobDetailModal";
+import {
+  formatDateTime,
+  formatRelativeTime,
+  jobStatusMeta,
+} from "../../utils/import-job-display";
 
 export function BuyerMasterDataImportHistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -92,35 +98,33 @@ export function BuyerMasterDataImportHistoryPage() {
         key: "status",
         width: 170,
         render: (status: string) => (
-          <Tag
-            color={
-              status === "COMPLETED"
-                ? "success"
-                : status === "FAILED"
-                  ? "error"
-                  : [
-                        "QUEUED",
-                        "VALIDATING",
-                        "PROCESSING",
-                        "RETRYING",
-                        "GENERATING_RESULT",
-                      ].includes(status)
-                    ? "processing"
-                    : "default"
-            }
-          >
-            {status}
+          <Tag color={jobStatusMeta(status).color}>
+            {jobStatusMeta(status).label}
           </Tag>
         ),
       },
       {
         title: "Progress",
         key: "progress",
-        width: 140,
+        width: 150,
         render: (_, job) => (
-          <>
-            {job.progress}% · {job.processedRows}/{job.totalRows}
-          </>
+          <Space direction="vertical" size={0} style={{ width: "100%" }}>
+            <Progress
+              size="small"
+              percent={job.progress}
+              showInfo={false}
+              status={
+                job.status === "FAILED"
+                  ? "exception"
+                  : job.status === "COMPLETED"
+                    ? "success"
+                    : undefined
+              }
+            />
+            <Typography.Text type="secondary">
+              {job.progress}% · {job.processedRows}/{job.totalRows} rows
+            </Typography.Text>
+          </Space>
         ),
       },
       {
@@ -159,7 +163,14 @@ export function BuyerMasterDataImportHistoryPage() {
         dataIndex: "createdAt",
         key: "createdAt",
         width: 170,
-        render: (date: string) => new Date(date).toLocaleString(),
+        render: (date: string) => (
+          <Space direction="vertical" size={0}>
+            <span>{formatDateTime(date)}</span>
+            <Typography.Text type="secondary">
+              {formatRelativeTime(date)}
+            </Typography.Text>
+          </Space>
+        ),
       },
       {
         title: "Completed",
@@ -167,7 +178,16 @@ export function BuyerMasterDataImportHistoryPage() {
         key: "completedAt",
         width: 170,
         render: (date: string | null) =>
-          date ? new Date(date).toLocaleString() : "—",
+          date ? (
+            <Space direction="vertical" size={0}>
+              <span>{formatDateTime(date)}</span>
+              <Typography.Text type="secondary">
+                {formatRelativeTime(date)}
+              </Typography.Text>
+            </Space>
+          ) : (
+            "—"
+          ),
       },
       {
         title: "Actions",
@@ -336,7 +356,7 @@ export function BuyerMasterDataImportHistoryPage() {
           }}
         />
       </div>
-      <ImportJobDetailDrawer
+      <ImportJobDetailModal
         jobId={detail}
         open={Boolean(detail)}
         onClose={() => {

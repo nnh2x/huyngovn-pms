@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge,
   Button,
-  List,
-  Popover,
   Progress,
   Space,
-  Tag,
   Typography,
 } from "antd";
-import { UnorderedListOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import {
-  useListMasterDataImportJobsQuery,
-  type ImportJob,
-} from "../../api/master-data-imports";
-import { ImportJobDetailDrawer } from "../master-data/ImportJobDetailDrawer";
+import { useListMasterDataImportJobsQuery } from "../../api/master-data-imports";
+import { ImportJobDetailModal } from "../master-data/ImportJobDetailModal";
+import { jobStatusMeta } from "../../utils/import-job-display";
 
 const ACTIVE = new Set([
   "QUEUED",
@@ -26,14 +19,16 @@ const ACTIVE = new Set([
   "RETRYING",
 ]);
 
+// Headless job tracker mounted in the header: polls import jobs, shows the
+// floating attention popup, and emits completion events for other pages.
+// (The header popover list was removed by design; use Import History.)
 export function ImportJobCenter() {
   const { session } = useAuth();
   const [interval, setIntervalMs] = useState(0);
-  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [completedJobId, setCompletedJobId] = useState<string | null>(null);
   const previous = useRef(new Map<string, string>());
-  const { data, isFetching, isError } = useListMasterDataImportJobsQuery(
+  const { data, isError } = useListMasterDataImportJobsQuery(
     { page: 1, limit: 12 },
     {
       skip: session?.portal !== "buyer",
@@ -96,100 +91,8 @@ export function ImportJobCenter() {
   }, [jobs]);
 
   if (session?.portal !== "buyer") return null;
-  const content = (
-    <div className="master-data-job-center">
-      <div className="master-data-job-center__head">
-        <strong>Import jobs</strong>
-        <Link to="/buyer/master/import-history">History</Link>
-      </div>
-      <List
-        size="small"
-        loading={isFetching && !jobs.length}
-        dataSource={jobs}
-        locale={{ emptyText: "No import jobs" }}
-        renderItem={(job: ImportJob) => (
-          <List.Item
-            actions={[
-              <Button
-                key="details"
-                type="link"
-                onClick={() => {
-                  setSelected(job.id);
-                  setOpen(true);
-                }}
-              >
-                Details
-              </Button>,
-            ]}
-          >
-            <List.Item.Meta
-              title={
-                <Space>
-                  <Typography.Text ellipsis style={{ maxWidth: 190 }}>
-                    {job.fileName}
-                  </Typography.Text>
-                  <Tag
-                    color={
-                      ACTIVE.has(job.status)
-                        ? "processing"
-                        : job.status === "COMPLETED"
-                          ? "success"
-                          : job.status === "FAILED"
-                            ? "error"
-                            : "default"
-                    }
-                  >
-                    {job.status}
-                  </Tag>
-                </Space>
-              }
-              description={
-                <>
-                  <Typography.Text type="secondary">
-                    {job.entityType} · {job.processedRows}/{job.totalRows} rows
-                  </Typography.Text>
-                  {ACTIVE.has(job.status) ? (
-                    <Progress size="small" percent={job.progress} showInfo />
-                  ) : null}
-                  {job.status === "AWAITING_CONFIRMATION" ? (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => {
-                        setSelected(job.id);
-                        setOpen(true);
-                      }}
-                    >
-                      Preview and confirm
-                    </Button>
-                  ) : null}
-                </>
-              }
-            />
-          </List.Item>
-        )}
-      />
-    </div>
-  );
   return (
     <>
-      <Popover
-        content={content}
-        trigger="click"
-        placement="bottomRight"
-        open={open && selected === null}
-        onOpenChange={setOpen}
-        title={null}
-      >
-        <Badge count={active.length} size="small">
-          <Button
-            type="text"
-            size="large"
-            aria-label="Import Job Center"
-            icon={<UnorderedListOutlined />}
-          />
-        </Badge>
-      </Popover>
       {attention.length && !popupHidden ? (
         <section
           className={`master-data-job-popup${popupMinimized ? " master-data-job-popup--minimized" : ""}`}
@@ -232,7 +135,7 @@ export function ImportJobCenter() {
                     {job.fileName}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {job.entityType} · {job.status}
+                    {job.entityType} · {jobStatusMeta(job.status).label}
                   </Typography.Text>
                   {ACTIVE.has(job.status) ? (
                     <Progress
@@ -250,7 +153,6 @@ export function ImportJobCenter() {
                           size="small"
                           onClick={() => {
                             setSelected(job.id);
-                            setOpen(true);
                           }}
                         >
                           Review and confirm
@@ -268,7 +170,6 @@ export function ImportJobCenter() {
                           size="small"
                           onClick={() => {
                             setSelected(job.id);
-                            setOpen(true);
                           }}
                         >
                           View summary
@@ -281,7 +182,6 @@ export function ImportJobCenter() {
                     size="small"
                     onClick={() => {
                       setSelected(job.id);
-                      setOpen(true);
                     }}
                   >
                     View details
@@ -297,12 +197,11 @@ export function ImportJobCenter() {
           ) : null}
         </section>
       ) : null}
-      <ImportJobDetailDrawer
+      <ImportJobDetailModal
         jobId={selected}
         open={Boolean(selected)}
         onClose={() => {
           setSelected(null);
-          setOpen(false);
         }}
       />
     </>
