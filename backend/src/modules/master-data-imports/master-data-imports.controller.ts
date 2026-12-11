@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -135,6 +136,42 @@ export class MasterDataImportsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.imports.files(id, user);
+  }
+
+  @Get('master-data/import-jobs/:jobId/files/:fileId/preview')
+  @Roles('buyer', 'platform_admin')
+  previewFile(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+    @Query('sheet') sheet: string | undefined,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.imports.previewFile(id, fileId, user, Number(sheet ?? 0));
+  }
+
+  @Put('master-data/import-jobs/:jobId/files/:fileId/preview')
+  @Roles('buyer', 'platform_admin')
+  updateFilePreview(
+    @Param('jobId', ParseUUIDPipe) id: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+    @Body()
+    body: {
+      sheet?: number;
+      cells?: Array<{ r: number; c: number; value: string }>;
+    },
+    @CurrentUser() user: RequestUser,
+  ) {
+    if (!Array.isArray(body?.cells) || body.cells.length > 5000)
+      throw new BadRequestException(
+        'cells must be an array of at most 5000 entries',
+      );
+    return this.imports.updateFilePreview(
+      id,
+      fileId,
+      user,
+      Number(body.sheet ?? 0),
+      body.cells,
+    );
   }
 
   @Get('master-data/import-jobs/:jobId/files/:fileId/download')

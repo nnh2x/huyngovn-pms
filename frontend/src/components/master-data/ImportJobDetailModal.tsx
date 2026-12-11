@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -18,8 +18,14 @@ import {
   CheckCircleFilled,
   ClockCircleFilled,
   CloseCircleFilled,
+  EyeOutlined,
   LoadingOutlined,
 } from "@ant-design/icons";
+const ImportFilePreviewModal = lazy(() =>
+  import("./ImportFilePreviewModal").then((m) => ({
+    default: m.ImportFilePreviewModal,
+  })),
+);
 import type { ColumnsType } from "antd/es/table";
 import {
   formatDateTime,
@@ -77,6 +83,7 @@ export function ImportJobDetailModal({
 }) {
   const id = jobId ?? "";
   const [previewState, setPreviewState] = useState({ id: "", page: 1 });
+  const [previewFile, setPreviewFile] = useState<ImportJobFile | null>(null);
   const previewPage = previewState.id === id ? previewState.page : 1;
   const setPreviewPage = (page: number) => setPreviewState({ id, page });
   const [jobPolling, setJobPolling] = useState(0);
@@ -391,18 +398,27 @@ export function ImportJobDetailModal({
             {
               title: "Action",
               render: (_, file) => (
-                <Button
-                  type="link"
-                  onClick={() =>
-                    void downloadMasterDataImportFile(
-                      id,
-                      file.id,
-                      file.originalFileName,
-                    ).catch((e) => message.error(String(e)))
-                  }
-                >
-                  Download
-                </Button>
+                <Space size={0}>
+                  <Button
+                    type="link"
+                    icon={<EyeOutlined />}
+                    onClick={() => setPreviewFile(file)}
+                  >
+                    Preview
+                  </Button>
+                  <Button
+                    type="link"
+                    onClick={() =>
+                      void downloadMasterDataImportFile(
+                        id,
+                        file.id,
+                        file.originalFileName,
+                      ).catch((e) => message.error(String(e)))
+                    }
+                  >
+                    Download
+                  </Button>
+                </Space>
               ),
             },
           ]}
@@ -411,6 +427,7 @@ export function ImportJobDetailModal({
     },
   ];
   return (
+    <>
     <Modal
       title="Master Data Import Job"
       width="90vw"
@@ -434,5 +451,15 @@ export function ImportJobDetailModal({
         <Tabs items={tabs} />
       )}
     </Modal>
+    {previewFile ? (
+      <Suspense fallback={null}>
+        <ImportFilePreviewModal
+          jobId={id}
+          file={previewFile}
+          onClose={() => setPreviewFile(null)}
+        />
+      </Suspense>
+    ) : null}
+    </>
   );
 }

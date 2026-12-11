@@ -45,6 +45,15 @@ export type ImportJobFile = {
   createdAt: string;
   expiresAt: string | null;
 };
+export type ImportFilePreviewData = {
+  fileName: string;
+  sheetName: string;
+  sheets: string[];
+  headers: string[];
+  rows: string[][];
+  totalRows: number;
+  truncated: boolean;
+};
 export type ImportJobRow = {
   rowNumber: number;
   sourceData: Record<string, unknown>;
@@ -114,6 +123,18 @@ const masterDataImportsApi = baseApi.injectEndpoints({
     getMasterDataImportFiles: build.query<ImportJobFile[], string>({
       query: (id) => ({ url: `/master-data/import-jobs/${id}/files` }),
     }),
+    getMasterDataImportFilePreview: build.query<
+      ImportFilePreviewData,
+      { jobId: string; fileId: string; sheet?: number }
+    >({
+      query: ({ jobId, fileId, sheet }) => ({
+        url: `/master-data/import-jobs/${jobId}/files/${fileId}/preview`,
+        params: sheet ? { sheet } : undefined,
+      }),
+      providesTags: (_r, _e, { jobId }) => [
+        { type: "MasterDataImportJob", id: jobId },
+      ],
+    }),
     uploadMasterDataImport: build.mutation<ImportJob, { entity: string; file: File }>({
       query: ({ entity, file }) => {
         const body = new FormData();
@@ -155,6 +176,7 @@ export const {
   useGetMasterDataImportPreviewQuery,
   useGetMasterDataImportEventsQuery,
   useGetMasterDataImportFilesQuery,
+  useGetMasterDataImportFilePreviewQuery,
   useUploadMasterDataImportMutation,
   useConfirmMasterDataImportMutation,
   useCancelMasterDataImportMutation,

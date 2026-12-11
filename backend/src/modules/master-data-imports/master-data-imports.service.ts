@@ -511,6 +511,156 @@ export class MasterDataImportsService implements OnModuleInit, OnModuleDestroy {
     return { name: file.original_file_name, mimeType: file.mime_type, buffer };
   }
 
+  async previewFile(
+    id: string,
+    fileId: string,
+    user: RequestUser,
+    sheetIndex = 0,
+  ) {
+    const { buffer, name } = await this.download(id, fileId, user);
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(toExcelBuffer(buffer));
+    } catch {
+      throw new BadRequestException(
+        'Workbook could not be parsed as a valid Excel file',
+      );
+    }
+    const sheets = workbook.worksheets;
+    if (!sheets.length)
+      throw new BadRequestException('Workbook has no worksheet');
+    const activeIndex = Math.min(
+      Math.max(0, Number.isFinite(sheetIndex) ? sheetIndex : 0),
+      sheets.length - 1,
+    );
+    const sheet = sheets[activeIndex];
+    const columnCount = Math.min(sheet.columnCount || 0, 32);
+    const headers: string[] = [];
+    for (let c = 1; c <= columnCount; c++)
+      headers.push(sheet.getRow(1).getCell(c).text.trim());
+    const rows: string[][] = [];
+    let totalRows = 0;
+    let truncated = false;
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      totalRows++;
+      if (rows.length >= 100) {
+        truncated = true;
+        return;
+      }
+      const values: string[] = [];
+      for (let c = 1; c <= columnCount; c++)
+        values.push(row.getCell(c).text.trim().slice(0, 200));
+      if (values.some((value) => value !== '')) rows.push(values);
+    });
+    return {
+      fileName: name,
+      sheetName: sheet.name,
+      sheets: sheets.map((s) => s.name),
+      headers,
+      rows,
+      totalRows,
+      truncated,
+    };
+  }
+
+  async updateFilePreview(
+    id: string,
+    fileId: string,
+    user: RequestUser,
+    sheetIndex: number,
+    cells: Array<{ r: number; c: number; value: string }>,
+  ) {
+    const job = await this.get(id, user);
+    const [file] = await this.db.query(
+      'SELECT * FROM master_data_import_job_files WHERE id=$1 AND import_job_id=$2 AND tenant_id=$3',
+      [fileId, id, job.tenantId],
+    );
+    if (!file) throw new NotFoundException('Import file not found');
+    if (file.file_type !== 'ORIGINAL')
+      throw new BadRequestException(
+        'Only the uploaded original file can be edited',
+      );
+    const buffer = await this.storage.get(file.storage_key);
+    if (this.storage.checksum(buffer) !== file.checksum)
+      throw new ConflictException(
+        'Stored import file failed its integrity check',
+      );
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(toExcelBuffer(buffer));
+    } catch {
+      throw new BadRequestException(
+        'Workbook could not be parsed as a valid Excel file',
+      );
+    }
+    const sheets = workbook.worksheets;
+    if (!sheets.length)
+      throw new BadRequestException('Workbook has no worksheet');
+    const activeIndex = Math.min(
+      Math.max(0, Number.isFinite(sheetIndex) ? sheetIndex : 0),
+      sheets.length - 1,
+    );
+    const sheet = sheets[activeIndex];
+    for (const cell of cells) {
+      if (
+        !Number.isInteger(cell.r) ||
+        !Number.isInteger(cell.c) ||
+        cell.r < 0 ||
+        cell.c < 0 ||
+        cell.r > 10000 ||
+        cell.c > 31
+      )
+        throw new BadRequestException(
+          'Invalid cell coordinates in preview save',
+        );
+      sheet.getCell(cell.r + 1, cell.c + 1).value =
+        cell.value === '' ? null : cell.value;
+    }
+    const updated = Buffer.from(await workbook.xlsx.writeBuffer());
+    const checksum = this.storage.checksum(updated);
+    await this.storage.put(file.storage_key, updated, XLSX_MIME);
+    await this.db.transaction(async (manager) => {
+      await manager.query(
+        'UPDATE master_data_import_job_files SET file_size=$2,checksum=$3 WHERE id=$1',
+        [fileId, updated.length, checksum],
+      );
+      const staleRows = await manager.query(
+        `SELECT storage_key FROM master_data_import_job_files
+         WHERE import_job_id=$1 AND file_type<>'ORIGINAL'`,
+        [id],
+      );
+      await manager.query(
+        `DELETE FROM master_data_import_job_files
+         WHERE import_job_id=$1 AND file_type<>'ORIGINAL'`,
+        [id],
+      );
+      await manager.query(
+        'DELETE FROM master_data_import_job_rows WHERE import_job_id=$1',
+        [id],
+      );
+      await manager.query(
+        `UPDATE master_data_import_jobs SET status='QUEUED',stage='upload_received',next_action='VALIDATE',
+         queue_generation=queue_generation+1,preview_version=preview_version+1,progress=0,total_rows=0,
+         processed_rows=0,inserted_rows=0,updated_rows=0,skipped_rows=0,failed_rows=0,
+         error_code=NULL,error_message=NULL,started_at=NULL,completed_at=NULL,updated_at=now()
+         WHERE id=$1`,
+        [id],
+      );
+      await manager.query(
+        `INSERT INTO master_data_import_job_events (tenant_id,import_job_id,status,stage,message)
+         VALUES ($1,$2,'QUEUED','upload_received','File edited in preview; validation will rerun')`,
+        [job.tenantId, id],
+      );
+      for (const row of staleRows) {
+        if (row?.storage_key)
+          await this.storage.delete(row.storage_key).catch(() => undefined);
+      }
+    });
+    await this.schedule(id, 'validate');
+    return this.previewFile(id, fileId, user, activeIndex);
+  }
+
   async validate(jobId: string, tenantId: string) {
     return this.withJobLock(jobId, () => this.validateLocked(jobId, tenantId));
   }
