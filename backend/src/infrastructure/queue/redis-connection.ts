@@ -1,7 +1,7 @@
 import type { ConnectionOptions } from 'bullmq';
 
 export function redisConnection(
-  url = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
+  url = process.env.REDIS_URL ?? 'redis://127.0.0.1:16379',
 ): ConnectionOptions {
   const parsed = new URL(url);
   return {
