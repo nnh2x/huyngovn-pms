@@ -12,18 +12,17 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
-import type { RequestUser } from '../auth/jwt.strategy';
-import { assertTenantAccess } from '../tenants/tenant-access';
-import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
-import {
-  MASTER_DATA_IMPORT_JOB_TYPE,
-  type ExistingItem,
-  type ImportFileType,
-  type ItemImportRow,
-} from './item-import.types';
-import { safeExcelValue } from './excel-safety';
-import { ItemImportWriterService } from './item-import-writer.service';
-import { JobsService } from '../background-jobs/jobs.service';
+import type { RequestUser } from '../../auth/jwt.strategy';
+import { assertTenantAccess } from '../../tenants/tenant-access';
+import { S3ObjectStorage } from '../../../infrastructure/storage/s3-object-storage.service';
+import { MASTER_DATA_IMPORT_JOB_TYPE } from '../master-data-import.types';
+import type {
+  ExistingItem,
+  ItemImportRow,
+} from '../../items/item-import.types';
+import { safeExcelValue } from '../shared/excel-safety';
+import { ItemImportWriterService } from '../../items/item-import-writer.service';
+import { JobsService } from '../../background-jobs/jobs.service';
 
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -227,9 +226,12 @@ export class ItemImportService {
       throw new ConflictException(
         'Job is no longer awaiting confirmation or its preview changed',
       );
-    await this.db.query(
-      `INSERT INTO job_events (tenant_id,job_id,status,stage,message) VALUES ($1,$2,'QUEUED','execution_queued','Execution confirmed')`,
-      [tenantId, id],
+    await this.jobs.logEvent(
+      tenantId,
+      id,
+      'QUEUED',
+      'execution_queued',
+      'Execution confirmed',
     );
     void this.jobs.schedule(id, 'execute');
     return this.jobs.get(id, user);
@@ -631,7 +633,7 @@ export class ItemImportService {
         row.error ?? '',
       ]);
     const previewBytes = Buffer.from(await preview.xlsx.writeBuffer());
-    await this.saveArtifact(
+    await this.jobs.saveArtifact(
       jobId,
       tenantId,
       'PREVIEW',
@@ -657,7 +659,7 @@ export class ItemImportService {
         row.error ?? '',
       ]);
     const validationBytes = Buffer.from(await validation.xlsx.writeBuffer());
-    await this.saveArtifact(
+    await this.jobs.saveArtifact(
       jobId,
       tenantId,
       'VALIDATION',
@@ -666,100 +668,14 @@ export class ItemImportService {
     );
   }
 
-  private async saveArtifact(
-    jobId: string,
-    tenantId: string,
-    fileType: ImportFileType,
-    fileName: string,
-    bytes: Buffer,
-  ) {
-    const key = `${tenantId}/items/${jobId}/${fileType}.xlsx`;
-    await this.storage.put(key, bytes, XLSX_MIME);
-    const [job] = await this.db.query(
-      'SELECT expires_at FROM jobs WHERE id=$1',
-      [jobId],
-    );
-    await this.db.query(
-      `INSERT INTO job_files (tenant_id,job_id,file_type,original_file_name,storage_key,mime_type,file_size,checksum,expires_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (job_id,file_type) DO UPDATE
-      SET original_file_name=EXCLUDED.original_file_name,storage_key=EXCLUDED.storage_key,file_size=EXCLUDED.file_size,checksum=EXCLUDED.checksum,expires_at=EXCLUDED.expires_at,created_at=now()`,
-      [
-        tenantId,
-        jobId,
-        fileType,
-        fileName,
-        key,
-        XLSX_MIME,
-        bytes.length,
-        this.storage.checksum(bytes),
-        job.expires_at,
-      ],
-    );
-  }
-
   async execute(jobId: string, tenantId: string) {
     return this.jobs.withJobLock(jobId, () =>
-      this.executeLocked(jobId, tenantId),
-    );
-  }
-
-  private async executeLocked(jobId: string, tenantId: string) {
-    const [job] = await this.db.query(
-      `UPDATE jobs SET status='PROCESSING',stage='upserting',progress=0,processed_rows=0,started_at=COALESCE(started_at,now()),updated_at=now()
-      WHERE id=$1 AND tenant_id=$2 AND status IN ('QUEUED','RETRYING','PROCESSING','GENERATING_RESULT') AND next_action='EXECUTE' RETURNING *`,
-      [jobId, tenantId],
-    );
-    if (!job) return;
-    const rows = await this.db.query(
-      "SELECT * FROM import_job_rows WHERE job_id=$1 AND status='PREVIEW' ORDER BY row_number",
-      [jobId],
-    );
-    const batchSize = Math.max(
-      1,
-      Math.min(500, Number(process.env.MASTER_DATA_IMPORT_BATCH_SIZE ?? 100)),
-    );
-    for (let i = 0; i < rows.length; i += batchSize) {
-      const batch = rows.slice(i, i + batchSize);
-      for (const row of batch)
-        await this.itemWriter.applyRow(row.id, tenantId, jobId);
-      await this.jobs.syncJobCounters(jobId);
-    }
-    // Recompute counters from rows even when a retry found no PREVIEW rows
-    // left (a previous attempt already applied them).
-    await this.jobs.syncJobCounters(jobId);
-    await this.db.query(
-      "UPDATE jobs SET status='GENERATING_RESULT',stage='generating_result',updated_at=now() WHERE id=$1",
-      [jobId],
-    );
-    await this.db.query(
-      "INSERT INTO job_events (tenant_id,job_id,status,stage,message) VALUES ($1,$2,'GENERATING_RESULT','generating_result','Generating result file')",
-      [tenantId, jobId],
-    );
-    await this.generateArtifacts(jobId, tenantId);
-    const [summary] = await this.db.query(
-      'SELECT failed_rows,processed_rows,inserted_rows,updated_rows,skipped_rows,total_rows FROM jobs WHERE id=$1',
-      [jobId],
-    );
-    const terminal = Number(summary.failed_rows)
-      ? Number(summary.processed_rows)
-        ? 'PARTIALLY_COMPLETED'
-        : 'FAILED'
-      : 'COMPLETED';
-    await this.db.query(
-      'UPDATE jobs SET status=$2,stage=$2,progress=100,completed_at=now(),updated_at=now() WHERE id=$1',
-      [jobId, terminal],
-    );
-    await this.db.query(
-      'INSERT INTO job_events (tenant_id,job_id,status,stage,message) VALUES ($1,$2,$3,$3,$4)',
-      [tenantId, jobId, terminal, 'Import finished'],
-    );
-    await this.jobs.notifyJob(
-      jobId,
-      tenantId,
-      terminal === 'COMPLETED'
-        ? 'master_data_import.completed'
-        : 'master_data_import.failed',
-      `Import ${terminal.toLowerCase().replace('_', ' ')}`,
+      this.jobs.executeImportJob(jobId, tenantId, {
+        applyRow: (row) => this.itemWriter.applyRow(row.id, tenantId, jobId),
+        generateArtifacts: (jobId, tenantId) =>
+          this.generateArtifacts(jobId, tenantId),
+        notifyRoute: '/buyer/master/items',
+      }),
     );
   }
 
@@ -814,7 +730,7 @@ export class ItemImportService {
       ]);
     }
     const resultBytes = Buffer.from(await result.xlsx.writeBuffer());
-    await this.saveArtifact(
+    await this.jobs.saveArtifact(
       jobId,
       tenantId,
       'RESULT',
@@ -850,7 +766,7 @@ export class ItemImportService {
         ]);
       }
       const bytes = Buffer.from(await wb.xlsx.writeBuffer());
-      await this.saveArtifact(
+      await this.jobs.saveArtifact(
         jobId,
         tenantId,
         'ERROR',

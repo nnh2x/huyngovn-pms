@@ -22,12 +22,12 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { JobsService } from '../background-jobs/jobs.service';
-import { ItemImportService } from './item-import.service';
+import { ItemImportService } from './items/item-import.service';
 
 @ApiTags('item-imports')
 @ApiBearerAuth()
 @Controller()
-export class ItemImportsController {
+export class MasterDataImportsController {
   constructor(
     private readonly imports: ItemImportService,
     private readonly jobs: JobsService,

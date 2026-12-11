@@ -291,6 +291,135 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       );
   }
 
+  /** Appends one entry to the job's persistent log (job_events). */
+  async logEvent(
+    tenantId: string,
+    jobId: string,
+    status: string,
+    stage: string,
+    message: string,
+  ) {
+    await this.db.query(
+      'INSERT INTO job_events (tenant_id,job_id,status,stage,message) VALUES ($1,$2,$3,$4,$5)',
+      [tenantId, jobId, status, stage, message],
+    );
+  }
+
+  /** Stores a generated artifact workbook and upserts its job_files row. */
+  async saveArtifact(
+    jobId: string,
+    tenantId: string,
+    fileType: string,
+    fileName: string,
+    bytes: Buffer,
+  ) {
+    const mimeType =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const key = `${tenantId}/${jobId}/${fileType}.xlsx`;
+    await this.storage.put(key, bytes, mimeType);
+    const [job] = await this.db.query(
+      'SELECT expires_at FROM jobs WHERE id=$1',
+      [jobId],
+    );
+    await this.db.query(
+      `INSERT INTO job_files (tenant_id,job_id,file_type,original_file_name,storage_key,mime_type,file_size,checksum,expires_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (job_id,file_type) DO UPDATE
+      SET original_file_name=EXCLUDED.original_file_name,storage_key=EXCLUDED.storage_key,file_size=EXCLUDED.file_size,checksum=EXCLUDED.checksum,expires_at=EXCLUDED.expires_at,created_at=now()`,
+      [
+        tenantId,
+        jobId,
+        fileType,
+        fileName,
+        key,
+        mimeType,
+        bytes.length,
+        this.storage.checksum(bytes),
+        job.expires_at,
+      ],
+    );
+  }
+
+  /**
+   * Generic import execution pipeline shared by every importable entity:
+   * PROCESSING transition -> batched row application via the entity hook ->
+   * counter sync -> artifact generation hook -> terminal status + log +
+   * notification. Entity logic is only `applyRow` and `generateArtifacts`.
+   */
+  async executeImportJob(
+    jobId: string,
+    tenantId: string,
+    hooks: {
+      applyRow(row: { id: string }): Promise<void>;
+      generateArtifacts(jobId: string, tenantId: string): Promise<void>;
+      notifyRoute?: string;
+    },
+  ) {
+    const [job] = await this.db.query(
+      `UPDATE jobs SET status='PROCESSING',stage='upserting',progress=0,processed_rows=0,started_at=COALESCE(started_at,now()),updated_at=now()
+      WHERE id=$1 AND tenant_id=$2 AND status IN ('QUEUED','RETRYING','PROCESSING','GENERATING_RESULT') AND next_action='EXECUTE' RETURNING *`,
+      [jobId, tenantId],
+    );
+    if (!job) return;
+    const rows = await this.db.query(
+      "SELECT * FROM import_job_rows WHERE job_id=$1 AND status='PREVIEW' ORDER BY row_number",
+      [jobId],
+    );
+    const batchSize = Math.max(
+      1,
+      Math.min(
+        500,
+        Number(
+          process.env.BACKGROUND_JOB_BATCH_SIZE ??
+            process.env.MASTER_DATA_IMPORT_BATCH_SIZE ??
+            100,
+        ),
+      ),
+    );
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const batch = rows.slice(i, i + batchSize);
+      for (const row of batch) await hooks.applyRow(row);
+      await this.syncJobCounters(jobId);
+    }
+    // Recompute counters from rows even when a retry found no PREVIEW rows
+    // left (a previous attempt already applied them).
+    await this.syncJobCounters(jobId);
+    await this.db.query(
+      "UPDATE jobs SET status='GENERATING_RESULT',stage='generating_result',updated_at=now() WHERE id=$1",
+      [jobId],
+    );
+    await this.logEvent(
+      tenantId,
+      jobId,
+      'GENERATING_RESULT',
+      'generating_result',
+      'Generating result file',
+    );
+    await hooks.generateArtifacts(jobId, tenantId);
+    const [summary] = await this.db.query(
+      'SELECT failed_rows,processed_rows FROM jobs WHERE id=$1',
+      [jobId],
+    );
+    const terminal = Number(summary.failed_rows)
+      ? Number(summary.processed_rows)
+        ? 'PARTIALLY_COMPLETED'
+        : 'FAILED'
+      : 'COMPLETED';
+    await this.db.query(
+      'UPDATE jobs SET status=$2,stage=$2,progress=100,completed_at=now(),updated_at=now() WHERE id=$1',
+      [jobId, terminal],
+    );
+    await this.logEvent(tenantId, jobId, terminal, terminal, 'Import finished');
+    await this.notifyJob(
+      jobId,
+      tenantId,
+      terminal === 'COMPLETED'
+        ? `${job.job_type}.completed`
+        : `${job.job_type}.failed`,
+      `Import ${terminal.toLowerCase().replace('_', ' ')}`,
+      hooks.notifyRoute,
+    );
+  }
+
   async list(user: RequestUser, query: Record<string, string>) {
     const tenantId = this.tenant(user);
     const page = Math.max(1, Number(query.page) || 1);
