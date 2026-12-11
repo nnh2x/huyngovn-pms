@@ -12,6 +12,12 @@ import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.
 import { CostCenter } from '../../database/entities/cost-center.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { User } from '../../database/entities/user.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertNoCategoryCycle } from '../item-categories/category-hierarchy';
@@ -77,9 +83,22 @@ export class CostCentersService {
     return saved;
   }
 
-  async list(user: RequestUser): Promise<CostCenter[]> {
+  async list(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<CostCenter[] | PaginatedResult<CostCenter>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.centers.findAndCount({
+        where: { tenantId: user.tenantId },
+        order: { code: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.centers.find({
       where: { tenantId: user.tenantId },
       order: { code: 'ASC' },

@@ -9,6 +9,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UnitOfMeasure } from '../../database/entities/unit-of-measure.entity';
 import { UomConversion } from '../../database/entities/uom-conversion.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -59,9 +65,22 @@ export class UnitsOfMeasureService {
     return saved;
   }
 
-  async listUnits(user: RequestUser): Promise<UnitOfMeasure[]> {
+  async listUnits(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<UnitOfMeasure[] | PaginatedResult<UnitOfMeasure>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.units.findAndCount({
+        where: { tenantId: user.tenantId },
+        order: { code: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.units.find({
       where: { tenantId: user.tenantId },
       order: { code: 'ASC' },
@@ -138,9 +157,22 @@ export class UnitsOfMeasureService {
     return { id, deleted: true };
   }
 
-  async listConversions(user: RequestUser): Promise<UomConversion[]> {
+  async listConversions(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<UomConversion[] | PaginatedResult<UomConversion>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.conversions.findAndCount({
+        where: { tenantId: user.tenantId },
+        order: { createdAt: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.conversions.find({
       where: { tenantId: user.tenantId },
       order: { createdAt: 'ASC' },

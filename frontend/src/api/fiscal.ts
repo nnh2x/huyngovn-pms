@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type FiscalPeriod = {
@@ -29,6 +30,13 @@ const fiscalApi = baseApi.injectEndpoints({
       query: () => ({ url: '/fiscal/years' }),
       providesTags: [{ type: 'FiscalYear', id: 'LIST' }],
     }),
+    listFiscalYearsPaged: build.query<
+      Paginated<FiscalYear>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/fiscal/years', params }),
+      providesTags: [{ type: 'FiscalYear', id: 'LIST' }],
+    }),
     createFiscalYear: build.mutation<FiscalYear, CreateFiscalYearBody>({
       query: (body) => ({ url: '/fiscal/years', method: 'POST', body }),
       invalidatesTags: [{ type: 'FiscalYear', id: 'LIST' }],
@@ -53,6 +61,8 @@ export function useFiscalApi() {
     () => ({
       listFiscalYears: () =>
         settle(dispatch(fiscalApi.endpoints.listFiscalYears.initiate())),
+      listFiscalYearsPaged: (params: { page: number; limit: number }) =>
+        settle(dispatch(fiscalApi.endpoints.listFiscalYearsPaged.initiate(params))),
       createFiscalYear: (body: CreateFiscalYearBody) =>
         settle(dispatch(fiscalApi.endpoints.createFiscalYear.initiate(body))),
       updateFiscalYear: (

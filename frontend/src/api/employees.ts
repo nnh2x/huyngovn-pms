@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type EmployeeProfileRow = {
@@ -60,6 +61,13 @@ const employeesApi = baseApi.injectEndpoints({
       query: () => ({ url: '/employees/profiles' }),
       providesTags: [{ type: 'Employee', id: 'LIST' }],
     }),
+    listEmployeeProfilesPaged: build.query<
+      Paginated<EmployeeProfileRow>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/employees/profiles', params }),
+      providesTags: [{ type: 'Employee', id: 'LIST' }],
+    }),
     listEmployeeDirectoryUsers: build.query<TenantDirectoryUser[], void>({
       query: () => ({ url: '/employees/directory-users' }),
       providesTags: [{ type: 'Employee', id: 'DIRECTORY' }],
@@ -74,6 +82,13 @@ const employeesApi = baseApi.injectEndpoints({
     }),
     listApprovalDelegations: build.query<ApprovalDelegationRow[], void>({
       query: () => ({ url: '/employees/delegations' }),
+      providesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
+    }),
+    listApprovalDelegationsPaged: build.query<
+      Paginated<ApprovalDelegationRow>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/employees/delegations', params }),
       providesTags: [{ type: 'ApprovalDelegation', id: 'LIST' }],
     }),
     createApprovalDelegation: build.mutation<unknown, CreateDelegationBody>({
@@ -126,6 +141,10 @@ export function useEmployeesApi() {
     () => ({
       listEmployeeProfiles: () =>
         settle(dispatch(employeesApi.endpoints.listEmployeeProfiles.initiate())),
+      listEmployeeProfilesPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(employeesApi.endpoints.listEmployeeProfilesPaged.initiate(params)),
+        ),
       listEmployeeDirectoryUsers: () =>
         settle(
           dispatch(employeesApi.endpoints.listEmployeeDirectoryUsers.initiate()),
@@ -137,6 +156,12 @@ export function useEmployeesApi() {
       listApprovalDelegations: () =>
         settle(
           dispatch(employeesApi.endpoints.listApprovalDelegations.initiate()),
+        ),
+      listApprovalDelegationsPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(
+            employeesApi.endpoints.listApprovalDelegationsPaged.initiate(params),
+          ),
         ),
       createApprovalDelegation: (body: CreateDelegationBody) =>
         settle(

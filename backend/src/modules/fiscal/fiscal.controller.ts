@@ -10,6 +10,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -34,8 +38,14 @@ export class FiscalController {
 
   @Get('years')
   @Roles('buyer', 'platform_admin')
-  listYears(@CurrentUser() user: RequestUser) {
-    return this.fiscal.listYears(user);
+  listYears(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.fiscal.listYears(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Get('years/:id')

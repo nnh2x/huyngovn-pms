@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type UnitOfMeasure = {
@@ -27,6 +28,13 @@ const unitsOfMeasureApi = baseApi.injectEndpoints({
       query: () => ({ url: '/units-of-measure' }),
       providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
     }),
+    listUnitsOfMeasurePaged: build.query<
+      Paginated<UnitOfMeasure>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/units-of-measure', params }),
+      providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+    }),
     createUnitOfMeasure: build.mutation<UnitOfMeasure, CreateUomBody>({
       query: (body) => ({ url: '/units-of-measure', method: 'POST', body }),
       invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
@@ -44,6 +52,13 @@ const unitsOfMeasureApi = baseApi.injectEndpoints({
     }),
     listUomConversions: build.query<UomConversion[], void>({
       query: () => ({ url: '/units-of-measure/conversions' }),
+      providesTags: [{ type: 'UomConversion', id: 'LIST' }],
+    }),
+    listUomConversionsPaged: build.query<
+      Paginated<UomConversion>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/units-of-measure/conversions', params }),
       providesTags: [{ type: 'UomConversion', id: 'LIST' }],
     }),
     createUomConversion: build.mutation<UomConversion, CreateConversionBody>({
@@ -71,6 +86,10 @@ export function useUnitsOfMeasureApi() {
     () => ({
       listUnitsOfMeasure: () =>
         settle(dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasure.initiate())),
+      listUnitsOfMeasurePaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasurePaged.initiate(params)),
+        ),
       createUnitOfMeasure: (body: CreateUomBody) =>
         settle(
           dispatch(unitsOfMeasureApi.endpoints.createUnitOfMeasure.initiate(body)),
@@ -83,6 +102,10 @@ export function useUnitsOfMeasureApi() {
         ),
       listUomConversions: () =>
         settle(dispatch(unitsOfMeasureApi.endpoints.listUomConversions.initiate())),
+      listUomConversionsPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.listUomConversionsPaged.initiate(params)),
+        ),
       createUomConversion: (body: CreateConversionBody) =>
         settle(
           dispatch(unitsOfMeasureApi.endpoints.createUomConversion.initiate(body)),

@@ -12,6 +12,12 @@ import { ApprovalWorkflowStep } from '../../database/entities/approval-workflow-
 import { CostCenter } from '../../database/entities/cost-center.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { User } from '../../database/entities/user.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -279,10 +285,32 @@ export class ApprovalWorkflowsService {
     }
   }
 
-  async list(user: RequestUser): Promise<ApprovalWorkflowDefinition[]> {
+  async list(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+    status?: string,
+  ): Promise<
+    ApprovalWorkflowDefinition[] | PaginatedResult<ApprovalWorkflowDefinition>
+  > {
     const tenantId = this.requireTenant(user);
+    const where = {
+      tenantId,
+      ...(status
+        ? { status: status as ApprovalWorkflowDefinition['status'] }
+        : {}),
+    };
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.definitions.findAndCount({
+        where,
+        order: { documentType: 'ASC', name: 'ASC', version: 'DESC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.definitions.find({
-      where: { tenantId },
+      where,
       order: { documentType: 'ASC', name: 'ASC', version: 'DESC' },
     });
   }

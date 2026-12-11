@@ -3,12 +3,17 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class PaginationQueryDto {
+  // No initializers on purpose: `undefined` means "not requested", which
+  // lets list endpoints distinguish "return everything" (dropdown/lookup
+  // callers) from an explicit `?page=&limit=` request (paginated tables).
+  // `paginationSkipTake` still defaults an explicit request to page 1 /
+  // limit 20, so always-paginated endpoints are unaffected.
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page?: number = 1;
+  page?: number;
 
   @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 200 })
   @IsOptional()
@@ -16,7 +21,12 @@ export class PaginationQueryDto {
   @IsInt()
   @Min(1)
   @Max(200)
-  limit?: number = 20;
+  limit?: number;
+}
+
+/** True when the caller explicitly asked for a page (`?page=` or `?limit=`). */
+export function isPaginatedQuery(query: PaginationQueryDto): boolean {
+  return query.page !== undefined || query.limit !== undefined;
 }
 
 export function paginationSkipTake(query: PaginationQueryDto): {

@@ -7,8 +7,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -30,8 +35,8 @@ export class ItemsController {
 
   @Get()
   @Roles('buyer', 'supplier', 'platform_admin')
-  list(@CurrentUser() user: RequestUser) {
-    return this.items.list(user);
+  list(@CurrentUser() user: RequestUser, @Query() query: PaginationQueryDto) {
+    return this.items.list(user, isPaginatedQuery(query) ? query : undefined);
   }
 
   @Get(':id')

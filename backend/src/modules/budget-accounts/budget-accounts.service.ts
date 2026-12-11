@@ -14,6 +14,12 @@ import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
 import { ItemCategory } from '../../database/entities/item-category.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -99,14 +105,26 @@ export class BudgetAccountsService {
   async list(
     user: RequestUser,
     fiscalPeriodId?: string,
-  ): Promise<BudgetAccount[]> {
+    query?: PaginationQueryDto,
+  ): Promise<BudgetAccount[] | PaginatedResult<BudgetAccount>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    const where = {
+      tenantId: user.tenantId,
+      ...(fiscalPeriodId ? { fiscalPeriodId } : {}),
+    };
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.accounts.findAndCount({
+        where,
+        order: { code: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.accounts.find({
-      where: {
-        tenantId: user.tenantId,
-        ...(fiscalPeriodId ? { fiscalPeriodId } : {}),
-      },
+      where,
       order: { code: 'ASC' },
     });
   }

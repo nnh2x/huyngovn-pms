@@ -103,7 +103,8 @@ export class ProcurementToolsService implements OnModuleInit {
   private async labels(user: RequestUser): Promise<Map<string, string>> {
     const map = new Map<string, string>();
     try {
-      const links = await this.buyerSuppliers.listForBuyer(user);
+      const linksResult = await this.buyerSuppliers.listForBuyer(user);
+      const links = Array.isArray(linksResult) ? linksResult : linksResult.data;
       for (const l of links) {
         map.set(
           l.supplierTenantId,

@@ -7,12 +7,15 @@ import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 export function MasterDataEmployeeDelegationsPanel() {
-  const { listEmployeeDirectoryUsers, listApprovalDelegations, createApprovalDelegation, updateApprovalDelegation, deleteApprovalDelegation } = useEmployeesApi();
+  const { listEmployeeDirectoryUsers, listApprovalDelegationsPaged, createApprovalDelegation, updateApprovalDelegation, deleteApprovalDelegation } = useEmployeesApi();
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
-  const [delegations, setDelegations] = useState<Awaited<ReturnType<typeof listApprovalDelegations>>>([]);
+  const [delegations, setDelegations] = useState<ApprovalDelegationRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [delegatorId, setDelegatorId] = useState('');
   const [delegateId, setDelegateId] = useState('');
   const [delegationStart, setDelegationStart] = useState('');
@@ -27,16 +30,18 @@ export function MasterDataEmployeeDelegationsPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [directory, rows] = await Promise.all([
+      const [directory, res] = await Promise.all([
         listEmployeeDirectoryUsers(),
-        listApprovalDelegations(),
+        listApprovalDelegationsPaged({ page, limit: pageSize }),
       ]);
       setUsers(directory);
-      setDelegations(rows);
+      setDelegations(res.data);
+      setTotal(res.meta.total);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
     } finally {
       setLoading(false);
     }
-  }, [token, listEmployeeDirectoryUsers, listApprovalDelegations]);
+  }, [token, page, pageSize, listEmployeeDirectoryUsers, listApprovalDelegationsPaged]);
 
   useEffect(() => {
     void load().catch((err) => setError(String(err)));
@@ -98,7 +103,8 @@ export function MasterDataEmployeeDelegationsPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeDrawer();
-      await load();
+      if (!editing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delegation failed');
     } finally {
@@ -123,8 +129,13 @@ export function MasterDataEmployeeDelegationsPanel() {
 
   return (
     <MasterPanel title={t('master.employeeDelegations')} error={error}>
-      <MasterToolbar count={delegations.length} onCreate={openCreate} createLabel={t('delegations.add')} />
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('delegations.add')} />
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[
           t('delegations.delegator'),
           t('delegations.delegate'),

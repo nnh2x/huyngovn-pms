@@ -10,6 +10,12 @@ import { DataSource, In, Repository } from 'typeorm';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
 import { FiscalYear } from '../../database/entities/fiscal-year.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -71,9 +77,23 @@ export class FiscalService {
     return this.getYear(saved.id, user);
   }
 
-  async listYears(user: RequestUser): Promise<FiscalYear[]> {
+  async listYears(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<FiscalYear[] | PaginatedResult<FiscalYear>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.years.findAndCount({
+        where: { tenantId: user.tenantId },
+        relations: { periods: true },
+        order: { code: 'DESC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.years.find({
       where: { tenantId: user.tenantId },
       relations: { periods: true },

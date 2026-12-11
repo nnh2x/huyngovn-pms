@@ -27,16 +27,24 @@ import type { ItemCategory, ItemMaster } from '../../types/item';
 import { ItemMasterTab, ItemType } from '../../types/enums';
 
 export function BuyerItemMasterPage() {
-  const { listItemCategories, createItemCategory, updateItemCategory, deleteItemCategory } = useItemCategoriesApi();
+  const { listItemCategories, listItemCategoriesPaged, createItemCategory, updateItemCategory, deleteItemCategory } = useItemCategoriesApi();
   const { listUnitsOfMeasure } = useUnitsOfMeasureApi();
-  const { listItems, createItem, updateItem, deleteItem } = useItemsApi();
+  const { listItemsPaged, createItem, updateItem, deleteItem } = useItemsApi();
 
   const { session } = useAuth();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
   const [tab, setTab] = useState<ItemMasterTab>(ItemMasterTab.Items);
   const [items, setItems] = useState<ItemMaster[]>([]);
+  const [itemsPage, setItemsPage] = useState(1);
+  const [itemsPageSize, setItemsPageSize] = useState(20);
+  const [itemsTotal, setItemsTotal] = useState(0);
+  /** Full category list for form options / name resolution (tables are server-paged). */
   const [categories, setCategories] = useState<ItemCategory[]>([]);
+  const [categoryRows, setCategoryRows] = useState<ItemCategory[]>([]);
+  const [catPage, setCatPage] = useState(1);
+  const [catPageSize, setCatPageSize] = useState(20);
+  const [catTotal, setCatTotal] = useState(0);
   const [uomOptions, setUomOptions] = useState<{ code: string; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,13 +77,19 @@ export function BuyerItemMasterPage() {
     setLoading(true);
     setError(null);
     try {
-      const [itemRows, catRows, uoms] = await Promise.all([
-        listItems(),
+      const [itemsRes, catRes, allCats, uoms] = await Promise.all([
+        listItemsPaged({ page: itemsPage, limit: itemsPageSize }),
+        listItemCategoriesPaged({ page: catPage, limit: catPageSize }),
         listItemCategories(),
         listUnitsOfMeasure(),
       ]);
-      setItems(itemRows);
-      setCategories(catRows);
+      setItems(itemsRes.data);
+      setItemsTotal(itemsRes.meta.total);
+      if (itemsRes.data.length === 0 && itemsRes.meta.total > 0 && itemsPage > 1) setItemsPage(itemsPage - 1);
+      setCategoryRows(catRes.data);
+      setCatTotal(catRes.meta.total);
+      if (catRes.data.length === 0 && catRes.meta.total > 0 && catPage > 1) setCatPage(catPage - 1);
+      setCategories(allCats);
       const activeUoms = uoms.filter((u) => u.status === 'active');
       setUomOptions(activeUoms.map((u) => ({ code: u.code, name: u.name })));
       if (activeUoms[0]) {
@@ -88,7 +102,7 @@ export function BuyerItemMasterPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, listItems, listItemCategories, listUnitsOfMeasure]);
+  }, [session?.token, itemsPage, itemsPageSize, catPage, catPageSize, listItemsPaged, listItemCategoriesPaged, listItemCategories, listUnitsOfMeasure]);
 
   useEffect(() => {
     void load();
@@ -149,7 +163,8 @@ export function BuyerItemMasterPage() {
         message.success(t('common.createdSuccess'));
       }
       closeItemDrawer();
-      await load();
+      if (!editingItem && itemsPage !== 1) setItemsPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -218,7 +233,8 @@ export function BuyerItemMasterPage() {
         message.success(t('common.createdSuccess'));
       }
       closeCategoryDrawer();
-      await load();
+      if (!editingCategory && catPage !== 1) setCatPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -394,12 +410,20 @@ export function BuyerItemMasterPage() {
       ) : null}
       {tab === ItemMasterTab.Items ? (
         <Card title={t('itemsCatalog.catalog')} variant="borderless">
-          <MasterToolbar count={items.length} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} />
+          <MasterToolbar count={itemsTotal} onCreate={openCreateItem} createLabel={t('itemsCatalog.addItem')} />
           <EnterpriseTable<ItemMaster>
             columns={itemColumns}
             dataSource={items}
             rowKey="id"
-            pagination={false}
+            pagination={{
+              current: itemsPage,
+              pageSize: itemsPageSize,
+              total: itemsTotal,
+              onChange: (p, s) => {
+                setItemsPage(p);
+                setItemsPageSize(s);
+              },
+            }}
             size="small"
             loading={loading}
             emptyText={t('common.empty')}
@@ -409,12 +433,20 @@ export function BuyerItemMasterPage() {
 
       {tab === ItemMasterTab.Categories ? (
         <Card title={t('itemsCatalog.categories')} variant="borderless">
-          <MasterToolbar count={categories.length} onCreate={openCreateCategory} createLabel={t('itemsCatalog.addCategory')} />
+          <MasterToolbar count={catTotal} onCreate={openCreateCategory} createLabel={t('itemsCatalog.addCategory')} />
           <EnterpriseTable<ItemCategory>
             columns={categoryColumns}
-            dataSource={categories}
+            dataSource={categoryRows}
             rowKey="id"
-            pagination={false}
+            pagination={{
+              current: catPage,
+              pageSize: catPageSize,
+              total: catTotal,
+              onChange: (p, s) => {
+                setCatPage(p);
+                setCatPageSize(s);
+              },
+            }}
             size="small"
             loading={loading}
             emptyText={t('common.empty')}

@@ -15,13 +15,16 @@ import { useToken, IconActionButton, MasterPanel, DataTable } from './shared';
  * inline forms under the table.
  */
 export function MasterDataEmployeesPanel() {
-  const { listEmployeeProfiles, listEmployeeDirectoryUsers, createDirectoryUser, upsertEmployeeProfile, setEmployeeAccountStatus } = useEmployeesApi();
+  const { listEmployeeProfilesPaged, listEmployeeDirectoryUsers, createDirectoryUser, upsertEmployeeProfile, setEmployeeAccountStatus } = useEmployeesApi();
   const { listOrgUnits, createOrgUnit, assignMembership, listMemberships, removeMembership } = useOrganizationApi();
 
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfiles>>>([]);
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof listEmployeeProfilesPaged>>['data']>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [users, setUsers] = useState<Awaited<ReturnType<typeof listEmployeeDirectoryUsers>>>([]);
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [userId, setUserId] = useState('');
@@ -53,13 +56,15 @@ export function MasterDataEmployeesPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [profiles, directory, units, memberships] = await Promise.all([
-        listEmployeeProfiles(),
+      const [profilesRes, directory, units, memberships] = await Promise.all([
+        listEmployeeProfilesPaged({ page, limit: pageSize }),
         listEmployeeDirectoryUsers(),
         listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
         listMemberships().catch(() => [] as OrgMembership[]),
       ]);
-      setRows(profiles);
+      setRows(profilesRes.data);
+      setTotal(profilesRes.meta.total);
+      if (profilesRes.data.length === 0 && profilesRes.meta.total > 0 && page > 1) setPage(page - 1);
       setUsers(directory);
       setOrgUnits(units.data);
       setMembershipByUserId(
@@ -70,7 +75,7 @@ export function MasterDataEmployeesPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, listEmployeeProfiles, listEmployeeDirectoryUsers, listOrgUnits, listMemberships]);
+  }, [token, page, pageSize, listEmployeeProfilesPaged, listEmployeeDirectoryUsers, listOrgUnits, listMemberships]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -134,7 +139,8 @@ export function MasterDataEmployeesPanel() {
       }
       closeEmployeeDrawer();
       message.success(t('common.saved'));
-      await load();
+      if (!editing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -186,7 +192,7 @@ export function MasterDataEmployeesPanel() {
     <MasterPanel title={t('master.employees')} error={error}>
       <Flex justify="space-between" align="center" wrap="wrap" gap="small" style={{ marginBottom: 16 }}>
         <Typography.Text type="secondary">
-          {rows.length} {t('common.records')}
+          {total} {t('common.records')}
         </Typography.Text>
         <Space wrap>
           <IconActionButton icon={<ApartmentOutlined />} label={t('employees.addDepartment')} onClick={() => setDepartmentDrawerOpen(true)} />
@@ -203,6 +209,11 @@ export function MasterDataEmployeesPanel() {
       </Flex>
 
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[
           t('master.field.code'),
           t('master.field.name'),

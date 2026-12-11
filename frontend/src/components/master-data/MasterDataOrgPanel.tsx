@@ -13,7 +13,12 @@ export function MasterDataOrgPanel() {
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listOrgUnits>>['data']>([]);
+  const [rows, setRows] = useState<OrgUnit[]>([]);
+  /** Lookup list for the parent select (the table itself is server-paged). */
+  const [lookups, setLookups] = useState<OrgUnit[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [type, setType] = useState<OrgUnitType>(OrgUnitType.Department);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -28,12 +33,18 @@ export function MasterDataOrgPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const res = await listOrgUnits({ limit: 100 });
+      const [res, lookupRes] = await Promise.all([
+        listOrgUnits({ page, limit: pageSize }),
+        listOrgUnits({ page: 1, limit: 200 }),
+      ]);
       setRows(res.data);
+      setTotal(res.meta.total);
+      setLookups(lookupRes.data);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
     } finally {
       setLoading(false);
     }
-  }, [token, listOrgUnits]);
+  }, [token, page, pageSize, listOrgUnits]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -87,7 +98,8 @@ export function MasterDataOrgPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeDrawer();
-      await load();
+      if (!editing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -112,8 +124,13 @@ export function MasterDataOrgPanel() {
 
   return (
     <MasterPanel title={t('master.org')} error={error}>
-      <MasterToolbar count={rows.length} onCreate={openCreate} createLabel={t('org.addUnit')} />
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('org.addUnit')} />
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[
           t('employees.department'),
           t('master.field.code'),
@@ -167,7 +184,7 @@ export function MasterDataOrgPanel() {
                 allowClear
                 placeholder={t('employees.parentUnit')}
                 style={{ width: '100%' }}
-                options={rows
+                options={lookups
                   .filter((r) => r.id !== editing?.id)
                   .map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))}
               />

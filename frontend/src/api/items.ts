@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ItemMaster } from '../types/item';
+import type { Paginated } from '../types/purchase-requisition';
 import { baseApi, settle } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
@@ -28,6 +29,10 @@ const itemsApi = baseApi.injectEndpoints({
       query: () => ({ url: '/items' }),
       providesTags: [{ type: 'Item', id: 'LIST' }],
     }),
+    listItemsPaged: build.query<Paginated<ItemMaster>, { page: number; limit: number }>({
+      query: (params) => ({ url: '/items', params }),
+      providesTags: [{ type: 'Item', id: 'LIST' }],
+    }),
     createItem: build.mutation<ItemMaster, CreateItemBody>({
       query: (body) => ({ url: '/items', method: 'POST', body }),
       invalidatesTags: [{ type: 'Item', id: 'LIST' }],
@@ -48,6 +53,8 @@ export function useItemsApi() {
   return useMemo(
     () => ({
       listItems: () => settle(dispatch(itemsApi.endpoints.listItems.initiate())),
+      listItemsPaged: (params: { page: number; limit: number }) =>
+        settle(dispatch(itemsApi.endpoints.listItemsPaged.initiate(params))),
       createItem: (body: CreateItemBody) =>
         settle(dispatch(itemsApi.endpoints.createItem.initiate(body))),
       updateItem: (id: string, body: UpdateItemBody) =>

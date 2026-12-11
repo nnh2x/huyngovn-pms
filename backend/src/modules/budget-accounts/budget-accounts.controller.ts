@@ -10,6 +10,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -48,8 +52,13 @@ export class BudgetAccountsController {
   list(
     @CurrentUser() user: RequestUser,
     @Query('fiscalPeriodId') fiscalPeriodId?: string,
+    @Query() query?: PaginationQueryDto,
   ) {
-    return this.budgets.list(user, fiscalPeriodId);
+    return this.budgets.list(
+      user,
+      fiscalPeriodId,
+      query && isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Get(':id/revisions')

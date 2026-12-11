@@ -22,10 +22,10 @@ type FiscalTab = 'years' | 'accounts';
  * own toolbar create button, edit/delete row actions and Drawer form.
  */
 export function MasterDataFiscalBudgetPanel() {
-  const { listBudgetAccounts, createBudgetAccount, allocateBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
+  const { listBudgetAccountsPaged, createBudgetAccount, allocateBudgetAccount, updateBudgetAccount, deleteBudgetAccount } = useBudgetAccountsApi();
   const { listCostCenters } = useCostCentersApi();
   const { listOrgUnits } = useOrganizationApi();
-  const { listFiscalYears, createFiscalYear, updateFiscalYear, deleteFiscalYear } = useFiscalApi();
+  const { listFiscalYears, listFiscalYearsPaged, createFiscalYear, updateFiscalYear, deleteFiscalYear } = useFiscalApi();
 
   const token = useToken();
   const { t, locale } = useI18n();
@@ -44,14 +44,20 @@ export function MasterDataFiscalBudgetPanel() {
       { replace: true },
     );
   const yearsLoadedRef = useRef(false);
-  const [years, setYears] = useState<Awaited<ReturnType<typeof listFiscalYears>>>(
-    [] as Awaited<ReturnType<typeof listFiscalYears>>,
-  );
+  const [years, setYears] = useState<FiscalYear[]>([]);
+  /** Full year list for the open-period select (tables are server-paged). */
+  const [allYears, setAllYears] = useState<FiscalYear[]>([]);
+  const [yearsPage, setYearsPage] = useState(1);
+  const [yearsPageSize, setYearsPageSize] = useState(20);
+  const [yearsTotal, setYearsTotal] = useState(0);
   const [fyCode, setFyCode] = useState('');
   const [fyStart, setFyStart] = useState('');
   const [fyEnd, setFyEnd] = useState('');
   const [periodId, setPeriodId] = useState('');
-  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof listBudgetAccounts>>>([]);
+  const [accounts, setAccounts] = useState<BudgetAccount[]>([]);
+  const [accountsPage, setAccountsPage] = useState(1);
+  const [accountsPageSize, setAccountsPageSize] = useState(20);
+  const [accountsTotal, setAccountsTotal] = useState(0);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
@@ -82,14 +88,20 @@ export function MasterDataFiscalBudgetPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const y = await listFiscalYears();
-      setYears(y);
-      const open = y.flatMap((yr) => yr.periods.filter((p) => p.status === 'open'));
+      const [res, all] = await Promise.all([
+        listFiscalYearsPaged({ page: yearsPage, limit: yearsPageSize }),
+        listFiscalYears(),
+      ]);
+      setYears(res.data);
+      setYearsTotal(res.meta.total);
+      setAllYears(all);
+      if (res.data.length === 0 && res.meta.total > 0 && yearsPage > 1) setYearsPage(yearsPage - 1);
+      const open = all.flatMap((yr) => yr.periods.filter((p) => p.status === 'open'));
       if (open[0]) setPeriodId(open[0].id);
     } finally {
       setLoading(false);
     }
-  }, [token, listFiscalYears]);
+  }, [token, yearsPage, yearsPageSize, listFiscalYearsPaged, listFiscalYears]);
 
   // Fetch fiscal years when the Years tab opens (and once on a direct
   // deep link into Accounts, which needs the period list).
@@ -107,11 +119,15 @@ export function MasterDataFiscalBudgetPanel() {
   useEffect(() => {
     if (!token || !periodId || tab !== 'accounts') return;
     setAccountsLoading(true);
-    void listBudgetAccounts(periodId)
-      .then(setAccounts)
+    void listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize })
+      .then((res) => {
+        setAccounts(res.data);
+        setAccountsTotal(res.meta.total);
+        if (res.data.length === 0 && res.meta.total > 0 && accountsPage > 1) setAccountsPage(accountsPage - 1);
+      })
       .catch((e) => setError(String(e)))
       .finally(() => setAccountsLoading(false));
-  }, [token, periodId, tab, listBudgetAccounts]);
+  }, [token, periodId, tab, accountsPage, accountsPageSize, listBudgetAccountsPaged]);
 
   useEffect(() => {
     if (!token || tab !== 'accounts') return;
@@ -126,8 +142,11 @@ export function MasterDataFiscalBudgetPanel() {
 
   const reloadAccounts = useCallback(async () => {
     if (!token || !periodId) return;
-    setAccounts(await listBudgetAccounts(periodId));
-  }, [token, periodId, listBudgetAccounts]);
+    const res = await listBudgetAccountsPaged({ fiscalPeriodId: periodId, page: accountsPage, limit: accountsPageSize });
+    setAccounts(res.data);
+    setAccountsTotal(res.meta.total);
+    if (res.data.length === 0 && res.meta.total > 0 && accountsPage > 1) setAccountsPage(accountsPage - 1);
+  }, [token, periodId, accountsPage, accountsPageSize, listBudgetAccountsPaged]);
 
   function resetYearForm() {
     setEditingYear(null);
@@ -175,7 +194,8 @@ export function MasterDataFiscalBudgetPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeYearDrawer();
-      await reloadYears();
+      if (!editingYear && yearsPage !== 1) setYearsPage(1);
+      else await reloadYears();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fiscal year failed');
     } finally {
@@ -275,7 +295,8 @@ export function MasterDataFiscalBudgetPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeAccountDrawer();
-      await reloadAccounts();
+      if (!editingAccount && accountsPage !== 1) setAccountsPage(1);
+      else await reloadAccounts();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -298,7 +319,7 @@ export function MasterDataFiscalBudgetPanel() {
     });
   }
 
-  const openPeriods = years.flatMap((y) =>
+  const openPeriods = allYears.flatMap((y) =>
     y.periods
       .filter((p) => p.status === 'open')
       .map((p) => ({ id: p.id, label: `${y.code} · ${p.granularity === 'quarter' ? `Q${p.periodIndex}` : `P${p.periodIndex}`}` })),
@@ -321,8 +342,13 @@ export function MasterDataFiscalBudgetPanel() {
 
       {tab === 'years' ? (
         <MasterPanel title={t('fiscal.years')} error={error}>
-          <MasterToolbar count={years.length} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
+          <MasterToolbar count={yearsTotal} onCreate={openCreateYear} createLabel={t('fiscal.addYear')} />
           <DataTable
+            pagination={{ current: yearsPage, pageSize: yearsPageSize, total: yearsTotal }}
+            onPageChange={(p, s) => {
+              setYearsPage(p);
+              setYearsPageSize(s);
+            }}
             headers={[t('master.field.yearCode'), t('fiscal.periods'), '']}
             loading={loading}
             rows={years.map((y) => [
@@ -340,7 +366,7 @@ export function MasterDataFiscalBudgetPanel() {
         <MasterPanel title={t('fiscal.accounts')} error={error}>
           <Flex align="flex-end" wrap="wrap" gap="middle" style={{ marginBottom: 16 }}>
             <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
-              <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
+              <Select value={periodId} onChange={(v) => { setPeriodId(v); setAccountsPage(1); }} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
             </Form.Item>
             <IconActionButton
               type="primary"
@@ -351,6 +377,11 @@ export function MasterDataFiscalBudgetPanel() {
             />
           </Flex>
           <DataTable
+            pagination={{ current: accountsPage, pageSize: accountsPageSize, total: accountsTotal }}
+            onPageChange={(p, s) => {
+              setAccountsPage(p);
+              setAccountsPageSize(s);
+            }}
             headers={[
               t('master.field.budgetCode'),
               t('master.field.name'),

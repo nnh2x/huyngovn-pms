@@ -8,12 +8,15 @@ import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 export function MasterDataLocationsPanel() {
-  const { listDeliveryLocations, createDeliveryLocation, updateDeliveryLocation, deleteDeliveryLocation } = useDeliveryLocationsApi();
+  const { listDeliveryLocationsPaged, createDeliveryLocation, updateDeliveryLocation, deleteDeliveryLocation } = useDeliveryLocationsApi();
 
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listDeliveryLocations>>>([]);
+  const [rows, setRows] = useState<DeliveryLocationListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -28,11 +31,14 @@ export function MasterDataLocationsPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      setRows(await listDeliveryLocations());
+      const res = await listDeliveryLocationsPaged({ page, limit: pageSize });
+      setRows(res.data);
+      setTotal(res.meta.total);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
     } finally {
       setLoading(false);
     }
-  }, [token, listDeliveryLocations]);
+  }, [token, page, pageSize, listDeliveryLocationsPaged]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
@@ -88,7 +94,8 @@ export function MasterDataLocationsPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeDrawer();
-      await load();
+      if (!editing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -113,8 +120,13 @@ export function MasterDataLocationsPanel() {
 
   return (
     <MasterPanel title={t('master.locations')} error={error}>
-      <MasterToolbar count={rows.length} onCreate={openCreate} createLabel={t('locations.add')} />
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('locations.add')} />
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[
           t('master.field.code'),
           t('master.field.name'),

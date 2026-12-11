@@ -7,7 +7,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SupplierPortalRoles } from '../../common/decorators/supplier-portal-roles.decorator';
@@ -37,8 +42,33 @@ export class BuyerSuppliersController {
 
   @Get('directory')
   @Roles('buyer', 'platform_admin')
-  listDirectory(@CurrentUser() user: RequestUser) {
-    return this.buyerSuppliers.listDirectory(user);
+  listDirectory(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.buyerSuppliers.listDirectory(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
+  }
+
+  @Get('merged')
+  @Roles('buyer', 'platform_admin')
+  listMerged(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+    @Query('search') search?: string,
+  ) {
+    return this.buyerSuppliers.listMerged(user, query, search);
+  }
+
+  @Get('merged/:id')
+  @Roles('buyer', 'platform_admin')
+  getMerged(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.buyerSuppliers.getMerged(user, id);
   }
 
   @Patch('directory/:id')
@@ -86,8 +116,14 @@ export class BuyerSuppliersController {
 
   @Get('me/buyer')
   @Roles('buyer', 'platform_admin')
-  listForBuyer(@CurrentUser() user: RequestUser) {
-    return this.buyerSuppliers.listForBuyer(user);
+  listForBuyer(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.buyerSuppliers.listForBuyer(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Get('me/supplier')

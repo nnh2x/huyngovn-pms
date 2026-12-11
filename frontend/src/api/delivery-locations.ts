@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type DeliveryLocationListItem = {
@@ -33,6 +34,13 @@ const deliveryLocationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listDeliveryLocations: build.query<DeliveryLocationListItem[], void>({
       query: () => ({ url: '/delivery-locations' }),
+      providesTags: [{ type: 'DeliveryLocation', id: 'LIST' }],
+    }),
+    listDeliveryLocationsPaged: build.query<
+      Paginated<DeliveryLocationListItem>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/delivery-locations', params }),
       providesTags: [{ type: 'DeliveryLocation', id: 'LIST' }],
     }),
     listActiveDeliveryLocations: build.query<DeliveryLocationListItem[], void>({
@@ -81,6 +89,12 @@ export function useDeliveryLocationsApi() {
         settle(
           dispatch(
             deliveryLocationsApi.endpoints.listDeliveryLocations.initiate(),
+          ),
+        ),
+      listDeliveryLocationsPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(
+            deliveryLocationsApi.endpoints.listDeliveryLocationsPaged.initiate(params),
           ),
         ),
       listActiveDeliveryLocations: () =>

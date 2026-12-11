@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type CostCenter = {
@@ -17,6 +18,13 @@ const costCentersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listCostCenters: build.query<CostCenter[], void>({
       query: () => ({ url: '/cost-centers' }),
+      providesTags: [{ type: 'CostCenter', id: 'LIST' }],
+    }),
+    listCostCentersPaged: build.query<
+      Paginated<CostCenter>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/cost-centers', params }),
       providesTags: [{ type: 'CostCenter', id: 'LIST' }],
     }),
     createCostCenter: build.mutation<CostCenter, CreateCostCenterBody>({
@@ -43,6 +51,10 @@ export function useCostCentersApi() {
     () => ({
       listCostCenters: () =>
         settle(dispatch(costCentersApi.endpoints.listCostCenters.initiate())),
+      listCostCentersPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(costCentersApi.endpoints.listCostCentersPaged.initiate(params)),
+        ),
       createCostCenter: (body: CreateCostCenterBody) =>
         settle(dispatch(costCentersApi.endpoints.createCostCenter.initiate(body))),
       updateCostCenter: (

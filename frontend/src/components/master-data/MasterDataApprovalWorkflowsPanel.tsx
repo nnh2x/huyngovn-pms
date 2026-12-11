@@ -46,7 +46,7 @@ const DOC_LABEL_KEYS: Record<string, MessageKey> = {
  * All API calls and state logic are unchanged from the previous layout.
  */
 export function MasterDataApprovalWorkflowsPanel() {
-  const { listApprovalWorkflows, createApprovalWorkflow, updateApprovalWorkflow, activateApprovalWorkflow, getApprovalWorkflow, newVersionApprovalWorkflow, matchApprovalWorkflow } = useApprovalWorkflowsApi();
+  const { listApprovalWorkflowsPaged, createApprovalWorkflow, updateApprovalWorkflow, activateApprovalWorkflow, getApprovalWorkflow, newVersionApprovalWorkflow, matchApprovalWorkflow } = useApprovalWorkflowsApi();
   const { listEmployeeDirectoryUsers, listEmployeeProfiles } = useEmployeesApi();
   const { listOrgUnits, listMemberships } = useOrganizationApi();
   const { listCostCenters } = useCostCentersApi();
@@ -55,6 +55,9 @@ export function MasterDataApprovalWorkflowsPanel() {
   const { t, locale } = useI18n();
   const { message } = AntApp.useApp();
   const [rows, setRows] = useState<WorkflowRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
   const [orgUnitId, setOrgUnitId] = useState<string | undefined>(undefined);
@@ -92,14 +95,16 @@ export function MasterDataApprovalWorkflowsPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [workflows, users, units, centers, profiles] = await Promise.all([
-        listApprovalWorkflows(),
+      const [workflowsRes, users, units, centers, profiles] = await Promise.all([
+        listApprovalWorkflowsPaged({ page, limit: pageSize, status: 'active' }),
         listEmployeeDirectoryUsers(),
         listOrgUnits({ limit: 100 }).catch(() => ({ data: [] as OrgUnit[] })),
         listCostCenters().catch(() => [] as CostCenter[]),
         listEmployeeProfiles().catch(() => []),
       ]);
-      setRows(workflows);
+      setRows(workflowsRes.data);
+      setTotal(workflowsRes.meta.total);
+      if (workflowsRes.data.length === 0 && workflowsRes.meta.total > 0 && page > 1) setPage(page - 1);
       setOrgUnits(units.data);
       setCostCenters(centers);
       setProfileByUserId(
@@ -114,7 +119,7 @@ export function MasterDataApprovalWorkflowsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, listApprovalWorkflows, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters, listEmployeeProfiles]);
+  }, [token, page, pageSize, listApprovalWorkflowsPaged, listEmployeeDirectoryUsers, listOrgUnits, listCostCenters, listEmployeeProfiles]);
 
   // When a department scope is chosen, approvers narrow to that
   // department's own members; global workflows keep the full list.
@@ -261,9 +266,11 @@ export function MasterDataApprovalWorkflowsPanel() {
         }
         message.success(t('common.createdSuccess'));
       }
+      const wasEditing = editingId;
       resetForm();
       setFormDrawerOpen(false);
-      await load();
+      if (!wasEditing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -297,8 +304,11 @@ export function MasterDataApprovalWorkflowsPanel() {
       const msg = err instanceof Error ? err.message : 'New version failed';
       // A draft for this lineage already exists: open it for editing
       // instead of surfacing a dead-end error.
-      const existingDraft = rows.find(
-        (r) => r.status === 'draft' && r.name === record.name && r.documentType === record.documentType,
+      // The table only holds active workflows now — look the draft up
+      // server-side instead of searching the loaded page.
+      const drafts = await listApprovalWorkflowsPaged({ page: 1, limit: 200, status: 'draft' }).catch(() => null);
+      const existingDraft = drafts?.data.find(
+        (r) => r.name === record.name && r.documentType === record.documentType,
       );
       if (msg.includes('draft version already exists') && existingDraft) {
         setError(null);
@@ -493,12 +503,10 @@ export function MasterDataApprovalWorkflowsPanel() {
     }
   }
 
-  const activeRows = rows.filter((row) => row.status === 'active');
-
   return (
     <MasterPanel title={t('master.workflows')} error={error}>
       <MasterToolbar
-        count={activeRows.length}
+        count={total}
         onCreate={openCreate}
         createLabel={t('workflows.createTitle')}
       />
@@ -525,9 +533,17 @@ export function MasterDataApprovalWorkflowsPanel() {
             );
           },
         }}
-        dataSource={activeRows}
+        dataSource={rows}
         rowKey="id"
-        pagination={activeRows.length > 20 ? { pageSize: 20 } : false}
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          onChange: (p, s) => {
+            setPage(p);
+            setPageSize(s);
+          },
+        }}
         size="small"
         scroll={{ x: undefined }}
         emptyText={t('master.empty')}

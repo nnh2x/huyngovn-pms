@@ -1,7 +1,7 @@
-import { useBuyerSuppliersApi, type BuyerSupplierLink } from '../../api/buyer-suppliers';
+import { useBuyerSuppliersApi, type BuyerSupplierLink, type MergedBuyerSupplierRow } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi, type BuyerSupplierDirectoryEntry } from '../../api/buyer-supplier-directory';
 import { useItemCategoriesApi } from '../../api/item-categories';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { App as AntApp, Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Typography } from 'antd';
 import { ArrowLeftOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, KeyOutlined, LinkOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
@@ -17,13 +17,11 @@ import { ErrorState } from '../ui/ErrorState';
 import { PageHeader } from '../ui/PageHeader';
 import { useToken, IconActionButton, SectionTitle } from './shared';
 
-type SupplierTableRow =
-  | (BuyerSupplierLink & Omit<Partial<BuyerSupplierDirectoryEntry>, 'status'> & { rowType: 'link'; directoryProfileId?: string; directoryStatus?: string })
-  | (BuyerSupplierDirectoryEntry & { rowType: 'directory' });
+type SupplierTableRow = MergedBuyerSupplierRow;
 
 export function MasterDataSuppliersPanel() {
-  const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
-  const { listBuyerSupplierDirectory, createBuyerSupplierDirectoryEntry, updateBuyerSupplierDirectoryEntry, deleteBuyerSupplierDirectoryEntry, approveBuyerSupplierDirectoryEntry, reissueInitialSupplierPassword } = useBuyerSupplierDirectoryApi();
+  const { listMergedBuyerSuppliers, getMergedBuyerSupplier, inviteBuyerSupplier, updateBuyerSupplierCategories, updateBuyerSupplierStatus } = useBuyerSuppliersApi();
+  const { createBuyerSupplierDirectoryEntry, updateBuyerSupplierDirectoryEntry, deleteBuyerSupplierDirectoryEntry, approveBuyerSupplierDirectoryEntry, reissueInitialSupplierPassword } = useBuyerSupplierDirectoryApi();
   const { listItemCategories } = useItemCategoriesApi();
 
   const token = useToken();
@@ -31,10 +29,14 @@ export function MasterDataSuppliersPanel() {
   const navigate = useNavigate();
   const { id: detailId } = useParams();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<BuyerSupplierLink[]>([]);
-  const [directoryEntries, setDirectoryEntries] = useState<BuyerSupplierDirectoryEntry[]>([]);
+  const [rows, setRows] = useState<SupplierTableRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [viewing, setViewing] = useState<SupplierTableRow | null>(null);
   const [categories, setCategories] = useState<ItemCategory[]>([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -60,23 +62,57 @@ export function MasterDataSuppliersPanel() {
     setLoading(true);
     setError(null);
     try {
-      const [links, directory] = await Promise.all([
-        listBuyerSuppliers(),
-        listBuyerSupplierDirectory(),
-      ]);
-      setRows(links);
-      setDirectoryEntries(directory);
+      const res = await listMergedBuyerSuppliers({
+        page,
+        limit: pageSize,
+        search: debouncedSearch.trim() || undefined,
+      });
+      setRows(res.data);
+      setTotal(res.meta.total);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [token, listBuyerSuppliers, listBuyerSupplierDirectory]);
+  }, [token, page, pageSize, debouncedSearch, listMergedBuyerSuppliers]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Debounce the search box into the server query (and restart paging).
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Detail view fetches its row by id (it may not be on the current page).
+  useEffect(() => {
+    if (!detailId) {
+      setViewing(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    void getMergedBuyerSupplier(detailId)
+      .then((row) => {
+        if (!cancelled) setViewing(row);
+      })
+      .catch(() => {
+        if (!cancelled) setViewing(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailId, getMergedBuyerSupplier]);
 
   useEffect(() => {
     if (!token) return;
@@ -84,33 +120,6 @@ export function MasterDataSuppliersPanel() {
       .then(setCategories)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load categories'));
   }, [token, listItemCategories]);
-
-  const filtered = useMemo(() => {
-    const directoryByTaxId = new Map(directoryEntries.map((entry) => [entry.taxId, entry]));
-    const linkedTaxIds = new Set(rows.map((row) => row.taxId).filter(Boolean));
-    const allRows: SupplierTableRow[] = [
-      ...rows.map((row) => {
-        const profile = directoryByTaxId.get(row.taxId ?? '');
-        return { ...profile, ...row, rowType: 'link' as const, directoryProfileId: profile?.id, directoryStatus: profile?.status };
-      }),
-      ...directoryEntries.filter((row) => !linkedTaxIds.has(row.taxId)).map((row) => ({ ...row, rowType: 'directory' as const })),
-    ];
-    const q = search.trim().toLowerCase();
-    if (!q) return allRows;
-    return allRows.filter((row) => {
-      const haystack = [
-        row.legalName,
-        row.taxId,
-        row.rowType === 'link' ? row.supplierTenantId : '',
-        row.categories.join(' '),
-        row.contactEmail,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [rows, directoryEntries, search]);
 
   function showInitialCredentials(credentials: { supplierEmail: string; initialPassword: string }): void {
     Modal.success({
@@ -295,9 +304,11 @@ export function MasterDataSuppliersPanel() {
       } else if (editing) {
         await updateBuyerSupplierCategories(editing.id, selectedCategories);
       }
+      const wasCreate = drawer === 'create' || drawer === 'invite';
       closeDrawer();
       message.success(t('common.saved'));
-      await load();
+      if (wasCreate && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -426,10 +437,6 @@ export function MasterDataSuppliersPanel() {
       disabled: category.status !== 'active',
     }));
 
-  const viewing = detailId
-    ? filtered.find((row) => row.id === detailId || (row.rowType === 'link' && row.directoryProfileId === detailId))
-    : null;
-
   if (detailId) {
     return viewing ? <div className="ws-list">
       <PageHeader
@@ -494,7 +501,16 @@ export function MasterDataSuppliersPanel() {
           rowKey="id"
           loading={loading}
           columns={columns}
-          dataSource={filtered}
+          dataSource={rows}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            onChange: (p, s) => {
+              setPage(p);
+              setPageSize(s);
+            },
+          }}
           emptyText={t('suppliers.empty')}
         />
       </Card>

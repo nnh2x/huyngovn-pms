@@ -8,6 +8,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ItemCategory } from '../../database/entities/item-category.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -65,9 +71,22 @@ export class ItemCategoriesService {
     return saved;
   }
 
-  async list(user: RequestUser): Promise<ItemCategory[]> {
+  async list(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<ItemCategory[] | PaginatedResult<ItemCategory>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [data, total] = await this.categories.findAndCount({
+        where: { tenantId: user.tenantId },
+        order: { code: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(data, total, page, limit);
+    }
     return this.categories.find({
       where: { tenantId: user.tenantId },
       order: { code: 'ASC' },

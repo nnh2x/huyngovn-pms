@@ -8,13 +8,21 @@ import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, IconActionButton, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
 
 export function MasterDataUomPanel() {
-  const { listUnitsOfMeasure, createUnitOfMeasure, updateUnitOfMeasure, deleteUnitOfMeasure, listUomConversions, createUomConversion, deleteUomConversion } = useUnitsOfMeasureApi();
+  const { listUnitsOfMeasure, listUnitsOfMeasurePaged, createUnitOfMeasure, updateUnitOfMeasure, deleteUnitOfMeasure, listUomConversionsPaged, createUomConversion, deleteUomConversion } = useUnitsOfMeasureApi();
 
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listUnitsOfMeasure>>>([]);
-  const [conversions, setConversions] = useState<Awaited<ReturnType<typeof listUomConversions>>>([]);
+  const [rows, setRows] = useState<UnitOfMeasure[]>([]);
+  /** Full unit list for conversion selects / code labels (tables are server-paged). */
+  const [unitLookups, setUnitLookups] = useState<UnitOfMeasure[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [conversions, setConversions] = useState<Awaited<ReturnType<typeof listUomConversionsPaged>>['data']>([]);
+  const [convPage, setConvPage] = useState(1);
+  const [convPageSize, setConvPageSize] = useState(20);
+  const [convTotal, setConvTotal] = useState(0);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [fromUomId, setFromUomId] = useState('');
@@ -31,27 +39,33 @@ export function MasterDataUomPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [units, conv] = await Promise.all([
+      const [unitsRes, convRes, allUnits] = await Promise.all([
+        listUnitsOfMeasurePaged({ page, limit: pageSize }),
+        listUomConversionsPaged({ page: convPage, limit: convPageSize }),
         listUnitsOfMeasure(),
-        listUomConversions(),
       ]);
-      setRows(units);
-      setConversions(conv);
+      setRows(unitsRes.data);
+      setTotal(unitsRes.meta.total);
+      setConversions(convRes.data);
+      setConvTotal(convRes.meta.total);
+      setUnitLookups(allUnits);
+      if (unitsRes.data.length === 0 && unitsRes.meta.total > 0 && page > 1) setPage(page - 1);
+      if (convRes.data.length === 0 && convRes.meta.total > 0 && convPage > 1) setConvPage(convPage - 1);
     } finally {
       setLoading(false);
     }
-  }, [token, listUnitsOfMeasure, listUomConversions]);
+  }, [token, page, pageSize, convPage, convPageSize, listUnitsOfMeasurePaged, listUomConversionsPaged, listUnitsOfMeasure]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
   }, [load]);
 
   useEffect(() => {
-    if (!fromUomId && rows[0]) setFromUomId(rows[0].id);
-    if (!toUomId && rows[1]) setToUomId(rows[1].id);
-  }, [rows, fromUomId, toUomId]);
+    if (!fromUomId && unitLookups[0]) setFromUomId(unitLookups[0].id);
+    if (!toUomId && unitLookups[1]) setToUomId(unitLookups[1].id);
+  }, [unitLookups, fromUomId, toUomId]);
 
-  const codeById = (id: string) => rows.find((r) => r.id === id)?.code ?? id.slice(0, 8);
+  const codeById = (id: string) => unitLookups.find((r) => r.id === id)?.code ?? id.slice(0, 8);
 
   function resetUnitForm() {
     setEditingUnit(null);
@@ -89,7 +103,8 @@ export function MasterDataUomPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeUnitDrawer();
-      await load();
+      if (!editingUnit && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -165,7 +180,7 @@ export function MasterDataUomPanel() {
   return (
     <MasterPanel title={t('master.uom')} error={error}>
       <MasterToolbar
-        count={rows.length}
+        count={total}
         onCreate={openCreateUnit}
         createLabel={t('uom.addUnit')}
         extra={
@@ -173,6 +188,11 @@ export function MasterDataUomPanel() {
         }
       />
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[t('master.field.code'), t('master.field.name'), t('common.status'), '']}
         loading={loading}
         rows={rows.map((r) => [
@@ -199,6 +219,11 @@ export function MasterDataUomPanel() {
       <SectionTitle>{t('uom.conversions')}</SectionTitle>
       <DataTable
         className="enterprise-table--secondary"
+        pagination={{ current: convPage, pageSize: convPageSize, total: convTotal }}
+        onPageChange={(p, s) => {
+          setConvPage(p);
+          setConvPageSize(s);
+        }}
         headers={[t('master.field.fromUom'), t('master.field.toUom'), t('master.field.factor'), '']}
         loading={loading}
         rows={conversions.map((c) => [
@@ -249,10 +274,10 @@ export function MasterDataUomPanel() {
         <form onSubmit={(e) => void submitConversion(e)}>
           <Form layout="vertical" component={false}>
             <Form.Item label={t('master.field.fromUom')} required>
-              <Select value={fromUomId} onChange={setFromUomId} style={{ width: '100%' }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+              <Select value={fromUomId} onChange={setFromUomId} style={{ width: '100%' }} options={unitLookups.map((r) => ({ value: r.id, label: r.code }))} />
             </Form.Item>
             <Form.Item label={t('master.field.toUom')} required>
-              <Select value={toUomId} onChange={setToUomId} style={{ width: '100%' }} options={rows.map((r) => ({ value: r.id, label: r.code }))} />
+              <Select value={toUomId} onChange={setToUomId} style={{ width: '100%' }} options={unitLookups.map((r) => ({ value: r.id, label: r.code }))} />
             </Form.Item>
             <Form.Item label={t('master.field.factor')} required>
               <InputNumber min={0} value={Number(factor) || 0} onChange={(v) => setFactor(v != null ? String(v) : '1')} style={{ width: '100%' }} />

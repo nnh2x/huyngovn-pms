@@ -6,8 +6,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -33,8 +38,16 @@ export class ApprovalWorkflowsController {
 
   @Get()
   @Roles('buyer', 'platform_admin')
-  list(@CurrentUser() user: RequestUser) {
-    return this.service.list(user);
+  list(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+    @Query('status') status?: string,
+  ) {
+    return this.service.list(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+      status,
+    );
   }
 
   @Post('match')

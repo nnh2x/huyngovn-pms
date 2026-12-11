@@ -7,8 +7,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -34,14 +39,26 @@ export class UnitsOfMeasureController {
 
   @Get()
   @Roles('buyer', 'supplier', 'platform_admin')
-  listUnits(@CurrentUser() user: RequestUser) {
-    return this.uom.listUnits(user);
+  listUnits(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.uom.listUnits(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Get('conversions')
   @Roles('buyer', 'supplier', 'platform_admin')
-  listConversions(@CurrentUser() user: RequestUser) {
-    return this.uom.listConversions(user);
+  listConversions(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.uom.listConversions(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Post('conversions')

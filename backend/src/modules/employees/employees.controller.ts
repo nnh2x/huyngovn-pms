@@ -7,8 +7,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  PaginationQueryDto,
+  isPaginatedQuery,
+} from '../../common/dto/pagination-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -26,8 +31,14 @@ export class EmployeesController {
 
   @Get('profiles')
   @Roles('platform_admin', 'buyer')
-  listProfiles(@CurrentUser() user: RequestUser) {
-    return this.employees.listProfiles(user);
+  listProfiles(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.employees.listProfiles(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Get('directory-users')
@@ -66,8 +77,14 @@ export class EmployeesController {
 
   @Get('delegations')
   @Roles('platform_admin', 'buyer')
-  listDelegations(@CurrentUser() user: RequestUser) {
-    return this.employees.listDelegations(user);
+  listDelegations(
+    @CurrentUser() user: RequestUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.employees.listDelegations(
+      user,
+      isPaginatedQuery(query) ? query : undefined,
+    );
   }
 
   @Patch('delegations/:id')

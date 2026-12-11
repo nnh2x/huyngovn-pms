@@ -30,6 +30,12 @@ import {
 import type { InviteSupplierDto } from './dto/invite-supplier.dto';
 import type { CreateDirectoryEntryDto } from './dto/create-directory-entry.dto';
 import type { UpdateDirectoryEntryDto } from './dto/update-directory-entry.dto';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 
 type BuyerSupplierDirectoryRecord = Pick<
   SupplierProfile,
@@ -58,6 +64,40 @@ export type ApprovedSupplierDirectoryRecord = BuyerSupplierDirectoryRecord & {
   supplierEmail: string;
   initialPassword: string;
 };
+
+export type BuyerSupplierLinkView = Pick<
+  BuyerSupplierRelationship,
+  | 'id'
+  | 'buyerTenantId'
+  | 'supplierTenantId'
+  | 'supplierProfileId'
+  | 'status'
+  | 'categories'
+  | 'createdAt'
+  | 'updatedAt'
+> & {
+  legalName: string;
+  taxId: string;
+  supplierTenantName: string;
+  supplierTenantSlug: string;
+};
+
+/**
+ * One row of the merged Suppliers master-data table: linked suppliers
+ * enriched with their directory profile, plus directory entries that are
+ * not linked yet. Mirrors the shape the frontend table has always used.
+ */
+export type MergedBuyerSupplierRow =
+  | (BuyerSupplierLinkView &
+      Omit<
+        Partial<BuyerSupplierDirectoryRecord>,
+        'status' | 'id' | 'buyerTenantId' | 'createdAt' | 'updatedAt'
+      > & {
+        rowType: 'link';
+        directoryProfileId?: string;
+        directoryStatus?: SupplierProfile['status'];
+      })
+  | (BuyerSupplierDirectoryRecord & { rowType: 'directory' });
 
 @Injectable()
 export class BuyerSuppliersService {
@@ -133,13 +173,39 @@ export class BuyerSuppliersService {
 
   async listDirectory(
     user: RequestUser,
-  ): Promise<BuyerSupplierDirectoryRecord[]> {
+    query?: PaginationQueryDto,
+  ): Promise<
+    | BuyerSupplierDirectoryRecord[]
+    | PaginatedResult<BuyerSupplierDirectoryRecord>
+  > {
     const buyerTenantId = this.requireBuyerTenant(user);
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [profiles, total] = await this.supplierProfiles.findAndCount({
+        where: { buyerTenantId },
+        relations: { categoryRows: true },
+        order: { createdAt: 'DESC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(
+        await this.mapDirectoryProfiles(profiles),
+        total,
+        page,
+        limit,
+      );
+    }
     const profiles = await this.supplierProfiles.find({
       where: { buyerTenantId },
       relations: { categoryRows: true },
       order: { createdAt: 'DESC' },
     });
+    return this.mapDirectoryProfiles(profiles);
+  }
+
+  private async mapDirectoryProfiles(
+    profiles: SupplierProfile[],
+  ): Promise<BuyerSupplierDirectoryRecord[]> {
     const pendingProfileIds = profiles.map((profile) => profile.id);
     const pendingUsers = pendingProfileIds.length
       ? await this.dataSource.getRepository(User).find({
@@ -571,35 +637,40 @@ export class BuyerSuppliersService {
     return saved;
   }
 
-  async listForBuyer(user: RequestUser): Promise<
-    Array<
-      Pick<
-        BuyerSupplierRelationship,
-        | 'id'
-        | 'buyerTenantId'
-        | 'supplierTenantId'
-        | 'supplierProfileId'
-        | 'status'
-        | 'categories'
-        | 'createdAt'
-        | 'updatedAt'
-      > & {
-        legalName: string;
-        taxId: string;
-        supplierTenantName: string;
-        supplierTenantSlug: string;
-      }
-    >
-  > {
+  async listForBuyer(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<BuyerSupplierLinkView[] | PaginatedResult<BuyerSupplierLinkView>> {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
       throw new ForbiddenException();
     }
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [links, total] = await this.links.findAndCount({
+        where: { buyerTenantId: user.tenantId },
+        order: { createdAt: 'DESC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(
+        await this.toLinkViews(links),
+        total,
+        page,
+        limit,
+      );
+    }
     const links = await this.links.find({
       where: { buyerTenantId: user.tenantId },
       order: { createdAt: 'DESC' },
     });
+    return this.toLinkViews(links);
+  }
+
+  private async toLinkViews(
+    links: BuyerSupplierRelationship[],
+  ): Promise<BuyerSupplierLinkView[]> {
     if (links.length === 0) return [];
     const profiles = await this.supplierProfiles.find({
       where: { id: In(links.map((link) => link.supplierProfileId)) },
@@ -627,6 +698,92 @@ export class BuyerSuppliersService {
         supplierTenantSlug: tenant?.slug ?? '',
       };
     });
+  }
+
+  /**
+   * Merged links + unlinked directory entries for the Suppliers master
+   * table, with the same ordering/search the frontend used to apply
+   * client-side, sliced to the requested page.
+   */
+  async listMerged(
+    user: RequestUser,
+    query: PaginationQueryDto,
+    search?: string,
+  ): Promise<PaginatedResult<MergedBuyerSupplierRow>> {
+    const { skip, take, page, limit } = paginationSkipTake(query);
+    const [links, directory] = await Promise.all([
+      this.listForBuyer(user),
+      this.listDirectory(user),
+    ]);
+    const linkRows = Array.isArray(links) ? links : links.data;
+    const directoryRows = Array.isArray(directory) ? directory : directory.data;
+    let merged = this.mergeSupplierRows(linkRows, directoryRows);
+    const q = search?.trim().toLowerCase();
+    if (q) {
+      merged = merged.filter((row) => {
+        const haystack = [
+          row.legalName,
+          row.taxId,
+          row.rowType === 'link' ? row.supplierTenantId : '',
+          row.categories.join(' '),
+          row.contactEmail,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+    return toPaginatedResult(
+      merged.slice(skip, skip + take),
+      merged.length,
+      page,
+      limit,
+    );
+  }
+
+  async getMerged(
+    user: RequestUser,
+    id: string,
+  ): Promise<MergedBuyerSupplierRow> {
+    const [links, directory] = await Promise.all([
+      this.listForBuyer(user),
+      this.listDirectory(user),
+    ]);
+    const linkRows = Array.isArray(links) ? links : links.data;
+    const directoryRows = Array.isArray(directory) ? directory : directory.data;
+    const merged = this.mergeSupplierRows(linkRows, directoryRows);
+    const row = merged.find(
+      (r) =>
+        r.id === id || (r.rowType === 'link' && r.directoryProfileId === id),
+    );
+    if (!row) throw new NotFoundException('Supplier not found');
+    return row;
+  }
+
+  private mergeSupplierRows(
+    links: BuyerSupplierLinkView[],
+    directory: BuyerSupplierDirectoryRecord[],
+  ): MergedBuyerSupplierRow[] {
+    const directoryByTaxId = new Map(
+      directory.map((entry) => [entry.taxId, entry]),
+    );
+    const linkedTaxIds = new Set(links.map((row) => row.taxId).filter(Boolean));
+    return [
+      ...links.map((row) => {
+        const profile = directoryByTaxId.get(row.taxId ?? '');
+        return {
+          ...profile,
+          ...row,
+          rowType: 'link' as const,
+          directoryProfileId: profile?.id,
+          directoryStatus: profile?.status,
+        };
+      }),
+      ...directory
+        .filter((row) => !linkedTaxIds.has(row.taxId))
+        .map((row) => ({ ...row, rowType: 'directory' as const })),
+    ];
   }
 
   async listForSupplier(

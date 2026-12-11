@@ -7,12 +7,17 @@ import { confirmDialog } from '../ui/ConfirmDialog';
 import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 export function MasterDataCostCentersPanel() {
-  const { listCostCenters, createCostCenter, updateCostCenter, deleteCostCenter } = useCostCentersApi();
+  const { listCostCenters, listCostCentersPaged, createCostCenter, updateCostCenter, deleteCostCenter } = useCostCentersApi();
 
   const token = useToken();
   const { t } = useI18n();
   const { message } = AntApp.useApp();
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof listCostCenters>>>([]);
+  const [rows, setRows] = useState<CostCenter[]>([]);
+  /** Full list for parent labels/options (the table itself is server-paged). */
+  const [lookups, setLookups] = useState<CostCenter[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState<string | undefined>(undefined);
@@ -26,18 +31,25 @@ export function MasterDataCostCentersPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      setRows(await listCostCenters());
+      const [res, all] = await Promise.all([
+        listCostCentersPaged({ page, limit: pageSize }),
+        listCostCenters(),
+      ]);
+      setRows(res.data);
+      setTotal(res.meta.total);
+      setLookups(all);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
     } finally {
       setLoading(false);
     }
-  }, [token, listCostCenters]);
+  }, [token, page, pageSize, listCostCentersPaged, listCostCenters]);
 
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
   }, [load]);
 
   const parentLabel = (id: string | null) =>
-    id ? rows.find((r) => r.id === id)?.name ?? '—' : '—';
+    id ? lookups.find((r) => r.id === id)?.name ?? '—' : '—';
 
   function resetForm() {
     setEditing(null);
@@ -84,7 +96,8 @@ export function MasterDataCostCentersPanel() {
         message.success(t('common.createdSuccess'));
       }
       closeDrawer();
-      await load();
+      if (!editing && page !== 1) setPage(1);
+      else await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -109,8 +122,13 @@ export function MasterDataCostCentersPanel() {
 
   return (
     <MasterPanel title={t('master.costCenters')} error={error}>
-      <MasterToolbar count={rows.length} onCreate={openCreate} createLabel={t('costCenters.add')} />
+      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('costCenters.add')} />
       <DataTable
+        pagination={{ current: page, pageSize, total }}
+        onPageChange={(p, s) => {
+          setPage(p);
+          setPageSize(s);
+        }}
         headers={[
           t('master.field.code'),
           t('master.field.name'),
@@ -153,7 +171,7 @@ export function MasterDataCostCentersPanel() {
                 allowClear
                 placeholder={t('employees.parentUnit')}
                 style={{ width: '100%' }}
-                options={rows
+                options={lookups
                   .filter((r) => r.id !== editing?.id)
                   .map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))}
               />

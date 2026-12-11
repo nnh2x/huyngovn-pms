@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ItemCategory } from '../types/item';
+import type { Paginated } from '../types/purchase-requisition';
 import { baseApi, settle } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
@@ -9,6 +10,13 @@ const itemCategoriesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listItemCategories: build.query<ItemCategory[], void>({
       query: () => ({ url: '/item-categories' }),
+      providesTags: [{ type: 'ItemCategory', id: 'LIST' }],
+    }),
+    listItemCategoriesPaged: build.query<
+      Paginated<ItemCategory>,
+      { page: number; limit: number }
+    >({
+      query: (params) => ({ url: '/item-categories', params }),
       providesTags: [{ type: 'ItemCategory', id: 'LIST' }],
     }),
     createItemCategory: build.mutation<ItemCategory, CreateItemCategoryBody>({
@@ -35,6 +43,10 @@ export function useItemCategoriesApi() {
     () => ({
       listItemCategories: () =>
         settle(dispatch(itemCategoriesApi.endpoints.listItemCategories.initiate())),
+      listItemCategoriesPaged: (params: { page: number; limit: number }) =>
+        settle(
+          dispatch(itemCategoriesApi.endpoints.listItemCategoriesPaged.initiate(params)),
+        ),
       createItemCategory: (body: CreateItemCategoryBody) =>
         settle(
           dispatch(itemCategoriesApi.endpoints.createItemCategory.initiate(body)),

@@ -12,6 +12,12 @@ import { In, Repository } from 'typeorm';
 import { ApprovalDelegation } from '../../database/entities/approval-delegation.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { User } from '../../database/entities/user.entity';
+import {
+  PaginationQueryDto,
+  paginationSkipTake,
+  toPaginatedResult,
+  type PaginatedResult,
+} from '../../common/dto/pagination-query.dto';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
 import type { RequestUser } from '../auth/jwt.strategy';
@@ -72,14 +78,14 @@ export class EmployeesService {
     return user.tenantId;
   }
 
-  async listProfiles(user: RequestUser): Promise<EmployeeProfileListItem[]> {
+  async listProfiles(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<
+    EmployeeProfileListItem[] | PaginatedResult<EmployeeProfileListItem>
+  > {
     const tenantId = this.requireTenant(user);
-    const rows = await this.profiles.find({
-      where: { tenantId },
-      relations: { user: true },
-      order: { employeeCode: 'ASC' },
-    });
-    return rows.map((p) => ({
+    const mapRow = (p: EmployeeProfile): EmployeeProfileListItem => ({
       id: p.id,
       userId: p.userId,
       employeeCode: p.employeeCode,
@@ -89,7 +95,24 @@ export class EmployeesService {
       email: p.user.email,
       role: p.user.role,
       accountStatus: p.user.accountStatus,
-    }));
+    });
+    if (query) {
+      const { skip, take, page, limit } = paginationSkipTake(query);
+      const [rows, total] = await this.profiles.findAndCount({
+        where: { tenantId },
+        relations: { user: true },
+        order: { employeeCode: 'ASC' },
+        skip,
+        take,
+      });
+      return toPaginatedResult(rows.map(mapRow), total, page, limit);
+    }
+    const rows = await this.profiles.find({
+      where: { tenantId },
+      relations: { user: true },
+      order: { employeeCode: 'ASC' },
+    });
+    return rows.map(mapRow);
   }
 
   async listDirectoryUsers(user: RequestUser): Promise<TenantDirectoryUser[]> {
@@ -221,13 +244,31 @@ export class EmployeesService {
     return { id: target.id, accountStatus: target.accountStatus };
   }
 
-  async listDelegations(user: RequestUser): Promise<DelegationListItem[]> {
+  async listDelegations(
+    user: RequestUser,
+    query?: PaginationQueryDto,
+  ): Promise<DelegationListItem[] | PaginatedResult<DelegationListItem>> {
     const tenantId = this.requireTenant(user);
-    const rows = await this.delegations.find({
-      where: { tenantId },
-      order: { startsAt: 'DESC' },
-    });
-    if (rows.length === 0) return [];
+    const { skip, take, page, limit } = query
+      ? paginationSkipTake(query)
+      : { skip: 0, take: 0, page: 1, limit: 20 };
+    const [rows, total] = query
+      ? await this.delegations.findAndCount({
+          where: { tenantId },
+          order: { startsAt: 'DESC' },
+          skip,
+          take,
+        })
+      : [
+          await this.delegations.find({
+            where: { tenantId },
+            order: { startsAt: 'DESC' },
+          }),
+          0,
+        ];
+    if (rows.length === 0) {
+      return query ? toPaginatedResult([], total, page, limit) : [];
+    }
     const userIds = new Set<string>();
     for (const row of rows) {
       userIds.add(row.delegatorUserId);
@@ -237,7 +278,7 @@ export class EmployeesService {
       where: { id: In([...userIds]) },
     });
     const emailById = new Map(directory.map((u) => [u.id, u.email]));
-    return rows.map((row) => ({
+    const mapped = rows.map((row) => ({
       id: row.id,
       delegatorUserId: row.delegatorUserId,
       delegateUserId: row.delegateUserId,
@@ -247,6 +288,7 @@ export class EmployeesService {
       endsAt: row.endsAt.toISOString(),
       scope: row.scope,
     }));
+    return query ? toPaginatedResult(mapped, total, page, limit) : mapped;
   }
 
   async createDelegation(dto: CreateDelegationDto, actor: RequestUser) {
@@ -311,7 +353,8 @@ export class EmployeesService {
       resourceType: 'approval_delegation',
       resourceId: saved.id,
     });
-    const all = await this.listDelegations(actor);
+    const allResult = await this.listDelegations(actor);
+    const all = Array.isArray(allResult) ? allResult : allResult.data;
     return (
       all.find((d) => d.id === saved.id) ??
       (saved as unknown as DelegationListItem)

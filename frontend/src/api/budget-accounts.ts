@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle, withQuery } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type BudgetAccount = {
@@ -35,6 +36,19 @@ const budgetAccountsApi = baseApi.injectEndpoints({
     listBudgetAccounts: build.query<BudgetAccount[], string | undefined>({
       query: (fiscalPeriodId) => ({
         url: withQuery('/budget-accounts', { fiscalPeriodId }),
+      }),
+      providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+    }),
+    listBudgetAccountsPaged: build.query<
+      Paginated<BudgetAccount>,
+      { fiscalPeriodId?: string; page: number; limit: number }
+    >({
+      query: (params) => ({
+        url: withQuery('/budget-accounts', {
+          fiscalPeriodId: params.fiscalPeriodId,
+          page: params.page,
+          limit: params.limit,
+        }),
       }),
       providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
     }),
@@ -93,6 +107,16 @@ export function useBudgetAccountsApi() {
             budgetAccountsApi.endpoints.listBudgetAccounts.initiate(
               fiscalPeriodId,
             ),
+          ),
+        ),
+      listBudgetAccountsPaged: (params: {
+        fiscalPeriodId?: string;
+        page: number;
+        limit: number;
+      }) =>
+        settle(
+          dispatch(
+            budgetAccountsApi.endpoints.listBudgetAccountsPaged.initiate(params),
           ),
         ),
       allocateBudgetAccount: (id: string, amount: string) =>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { baseApi, settle } from './baseApi';
+import type { Paginated } from '../types/purchase-requisition';
 import { useAppDispatch } from '../store/hooks';
 
 export type ApprovalWorkflowRow = {
@@ -58,6 +59,13 @@ const approvalWorkflowsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listApprovalWorkflows: build.query<ApprovalWorkflowRow[], void>({
       query: () => ({ url: '/approval-workflows' }),
+      providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+    }),
+    listApprovalWorkflowsPaged: build.query<
+      Paginated<ApprovalWorkflowRow>,
+      { page: number; limit: number; status?: string }
+    >({
+      query: (params) => ({ url: '/approval-workflows', params }),
       providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
     }),
     getApprovalWorkflow: build.query<ApprovalWorkflowDetail, string>({
@@ -125,6 +133,18 @@ export function useApprovalWorkflowsApi() {
         settle(
           dispatch(
             approvalWorkflowsApi.endpoints.listApprovalWorkflows.initiate(),
+          ),
+        ),
+      listApprovalWorkflowsPaged: (params: {
+        page: number;
+        limit: number;
+        status?: string;
+      }) =>
+        settle(
+          dispatch(
+            approvalWorkflowsApi.endpoints.listApprovalWorkflowsPaged.initiate(
+              params,
+            ),
           ),
         ),
       createApprovalWorkflow: (body: CreateApprovalWorkflowBody) =>
