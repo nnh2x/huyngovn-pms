@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Button, Descriptions, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { App as AntApp, Descriptions, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
+import { EditOutlined, EyeOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import { useCurrenciesApi, type Currency, type CurrencyExchangeRate } from '../../api/currencies';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
-import { useToken, MasterPanel, DataTable, SectionTitle } from './shared';
+import { useToken, IconActionButton, MasterPanel, DataTable, SectionTitle } from './shared';
 
 export function MasterDataCurrenciesPanel() {
   const api = useCurrenciesApi(), token = useToken(), { t } = useI18n(), { message } = AntApp.useApp();
@@ -80,10 +81,10 @@ export function MasterDataCurrenciesPanel() {
     <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
       <Input.Search aria-label="Tìm tiền tệ" placeholder="Tìm mã, tên hoặc ký hiệu" allowClear value={searchText} onChange={(e) => setSearchText(e.target.value)} onSearch={(value) => void load(1, currencyLimit, value)} style={{ width: 280 }} />
       <Input aria-label="Mã tiền cơ sở" value={baseCode} onChange={(e) => setBaseCode(e.target.value.toUpperCase())} maxLength={3} style={{ width: 100 }} />
-      <Button loading={busy} onClick={() => void syncFromProvider()}>Đồng bộ danh mục & tỷ giá</Button>
-      <Button type="primary" onClick={() => openCurrency('new')}>Thêm tiền tệ</Button>
+      <IconActionButton icon={<SyncOutlined />} label="Đồng bộ danh mục & tỷ giá" loading={busy} onClick={() => void syncFromProvider()} />
+      <IconActionButton type="primary" icon={<PlusOutlined />} label="Thêm tiền tệ" onClick={() => openCurrency('new')} />
     </Space>
-    <DataTable headers={['Mã', 'Tên tiền tệ', 'Ký hiệu', 'Số lẻ', 'Trạng thái', '']} loading={loading} rows={currencies.map((c) => [c.code, c.name, c.symbol || '—', String(c.decimalPlaces), <Badge key={c.id} status={c.status} />, <Space key={`actions-${c.id}`}><Button type="link" onClick={() => void openCurrencyDetails(c)}>Xem chi tiết</Button><Button onClick={() => openCurrency(c)}>Chỉnh sửa</Button></Space>])} pagination={{ current: currencyPage, pageSize: currencyLimit, total: currencyTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void load(page, size, searchText)} />
+    <DataTable headers={['Mã', 'Tên tiền tệ', 'Ký hiệu', 'Số lẻ', 'Trạng thái', '']} loading={loading} rows={currencies.map((c) => [c.code, c.name, c.symbol || '—', String(c.decimalPlaces), <Badge key={c.id} status={c.status} />, <Space key={`actions-${c.id}`}><IconActionButton size="small" icon={<EyeOutlined />} label="Xem chi tiết" onClick={() => void openCurrencyDetails(c)} /><IconActionButton size="small" icon={<EditOutlined />} label="Chỉnh sửa" onClick={() => openCurrency(c)} /></Space>])} pagination={{ current: currencyPage, pageSize: currencyLimit, total: currencyTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void load(page, size, searchText)} />
     <Modal
       title={viewCurrency ? `Chi tiết tiền tệ · ${viewCurrency.code}` : 'Chi tiết tiền tệ'}
       open={viewCurrency !== null}
@@ -108,9 +109,9 @@ export function MasterDataCurrenciesPanel() {
         <SectionTitle>Giá trị quy đổi song song</SectionTitle>
         <Space style={{ width: '100%', justifyContent: 'flex-end', marginBottom: 12 }}>
           <Input.Search aria-label="Tìm tỷ giá" placeholder="Tìm tiền nguồn, tiền đích, tỷ giá, ngày hoặc nguồn" allowClear value={rateSearchText} onChange={(e) => setRateSearchText(e.target.value)} onSearch={(value) => void searchCurrencyRates(viewCurrency.id, value, 1, rateLimit)} style={{ width: 420 }} />
-          <Button type="primary" disabled={currencies.filter((c) => c.status === 'active').length < 2} onClick={() => openRate('new', viewCurrency.id)}>Thêm tỷ giá</Button>
+          <IconActionButton type="primary" icon={<PlusOutlined />} label="Thêm tỷ giá" disabled={currencies.filter((c) => c.status === 'active').length < 2} onClick={() => openRate('new', viewCurrency.id)} />
         </Space>
-        <DataTable headers={['Tiền nguồn', 'Tiền đích', 'Tỷ giá', 'Ngày tỷ giá', 'Nguồn', '']} loading={loadingRates} rows={relatedRates.map((r) => [currencyLabel(r.fromCurrencyId), currencyLabel(r.toCurrencyId), r.rate, r.rateDate, r.source === 'frankfurter' ? 'Frankfurter' : 'Thủ công', <Button key={`edit-${r.id}`} onClick={() => openRate(r)}>Chỉnh sửa</Button>])} pagination={{ current: ratePage, pageSize: rateLimit, total: rateTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void searchCurrencyRates(viewCurrency.id, rateSearchText, page, size)} />
+        <DataTable headers={['Tiền nguồn', 'Tiền đích', 'Tỷ giá', 'Ngày tỷ giá', 'Nguồn', '']} loading={loadingRates} rows={relatedRates.map((r) => [currencyLabel(r.fromCurrencyId), currencyLabel(r.toCurrencyId), r.rate, r.rateDate, r.source === 'frankfurter' ? 'Frankfurter' : 'Thủ công', <IconActionButton key={`edit-${r.id}`} size="small" icon={<EditOutlined />} label="Chỉnh sửa" onClick={() => openRate(r)} />])} pagination={{ current: ratePage, pageSize: rateLimit, total: rateTotal, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }} onPageChange={(page, size) => void searchCurrencyRates(viewCurrency.id, rateSearchText, page, size)} />
       </>}
     </Modal>
     <Modal title={currencyModal === 'new' ? 'Thêm tiền tệ' : 'Chỉnh sửa tiền tệ'} open={currencyModal !== null} centered onCancel={() => setCurrencyModal(null)} onOk={() => void saveCurrency()} confirmLoading={busy} destroyOnHidden>

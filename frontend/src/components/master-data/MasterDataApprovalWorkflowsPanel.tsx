@@ -21,7 +21,7 @@ import {
   Steps,
   Typography,
 } from 'antd';
-import { DeleteOutlined, DownOutlined, EditOutlined, EyeOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownOutlined, EditOutlined, EyeOutlined, FileAddOutlined, PlayCircleOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { MessageKey } from '../../i18n/messages';
@@ -29,7 +29,7 @@ import { Badge } from '../ui/Badge';
 import { ApprovalStepsTree } from '../approval/ApprovalStepsTree';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { ApprovalDocumentType } from '../../types/enums';
-import { useToken, MasterPanel, MasterToolbar, SectionTitle } from './shared';
+import { useToken, IconActionButton, MasterPanel, MasterToolbar, SectionTitle } from './shared';
 
 type WorkflowRow = Awaited<ReturnType<ReturnType<typeof useApprovalWorkflowsApi>['listApprovalWorkflows']>>[number];
 type WorkflowLevel = { stepIndex: number; approverUserIds: string[] };
@@ -409,47 +409,42 @@ export function MasterDataApprovalWorkflowsPanel() {
     {
       title: t('common.actions'),
       key: 'actions',
-      width: 260,
+      width: 140,
       align: 'right',
       render: (_, record) => (
         <Space size="small">
-          <Button size="small" icon={<EyeOutlined />} onClick={() => setDetailId(record.id)}>
-            {t('workflows.stepsView')}
-          </Button>
+          <IconActionButton size="small" icon={<EyeOutlined />} label={t('workflows.stepsView')} onClick={() => setDetailId(record.id)} />
           {record.status === 'draft' ? (
             <>
-              <Button size="small" icon={<EditOutlined />} disabled={busy} onClick={() => void startEdit(record.id)}>
-                {t('common.edit')}
-              </Button>
-              <Button
+              <IconActionButton size="small" icon={<EditOutlined />} label={t('common.edit')} disabled={busy} onClick={() => void startEdit(record.id)} />
+              <IconActionButton
                 size="small"
                 type="primary"
+                icon={<PlayCircleOutlined />}
+                label={t('workflows.activate')}
                 disabled={busy}
                 onClick={() => void activate(record.id)}
-              >
-                {t('workflows.activate')}
-              </Button>
+              />
             </>
           ) : null}
           {record.status === 'active' ? (
-            <Button
+            <IconActionButton
               size="small"
               type="primary"
               icon={<EditOutlined />}
+              label={t('common.edit')}
               disabled={busy}
               onClick={() => void startEdit(record.id)}
-            >
-              {t('common.edit')}
-            </Button>
+            />
           ) : null}
           {record.status === 'retired' ? (
-            <Button
+            <IconActionButton
               size="small"
+              icon={<FileAddOutlined />}
+              label={t('workflows.newVersion')}
               disabled={busy}
               onClick={() => void bumpVersion(record)}
-            >
-              {t('workflows.newVersion')}
-            </Button>
+            />
           ) : null}
         </Space>
       ),
@@ -703,16 +698,17 @@ export function MasterDataApprovalWorkflowsPanel() {
                       <Button type="text" danger icon={<DeleteOutlined />} disabled={step.approverUserIds.length <= 1} aria-label={t('workflows.removeApprover')} onClick={() => setSteps((current) => current.map((level, levelIndex) => levelIndex === idx ? { ...level, approverUserIds: level.approverUserIds.filter((_, idIndex) => idIndex !== approverIndex) } : level))} />
                     </Flex>
                   ))}
-                  <Button type="dashed" icon={<PlusOutlined />} onClick={() => setSteps((current) => current.map((level, levelIndex) => levelIndex === idx ? { ...level, approverUserIds: [...level.approverUserIds, ''] } : level))}>{t('workflows.addApprover')}</Button>
+                  <IconActionButton type="dashed" icon={<PlusOutlined />} label={t('workflows.addApprover')} onClick={() => setSteps((current) => current.map((level, levelIndex) => levelIndex === idx ? { ...level, approverUserIds: [...level.approverUserIds, ''] } : level))} />
                 </Flex>
               ),
             }))}
           />
 
           <Flex justify="space-between" wrap="wrap" gap="small">
-            <Button
+            <IconActionButton
               type="dashed"
               icon={<PlusOutlined />}
+              label={t('workflows.addStep')}
               onClick={() =>
                 setSteps((s) => [
                   ...s,
@@ -722,9 +718,7 @@ export function MasterDataApprovalWorkflowsPanel() {
                   },
                 ])
               }
-            >
-              {t('workflows.addStep')}
-            </Button>
+            />
             <Space>
               <Button htmlType="button" disabled={busy} onClick={closeForm}>
                 {t('common.cancel')}

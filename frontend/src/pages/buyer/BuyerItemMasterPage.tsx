@@ -10,7 +10,7 @@ import {
   Select,
   Space,
 } from 'antd';
-import { AppstoreOutlined, DeleteOutlined, EditOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, DeleteOutlined, EditOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useItemsApi } from '../../api/items';
@@ -20,7 +20,7 @@ import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { TabStrip } from '../../components/ui/TabStrip';
-import { MasterToolbar } from '../../components/master-data/shared';
+import { IconActionButton, MasterToolbar } from '../../components/master-data/shared';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemCategory, ItemMaster } from '../../types/item';
@@ -299,30 +299,33 @@ export function BuyerItemMasterPage() {
       {
         title: t('common.actions'),
         key: 'actions',
-        width: 280,
+        width: 120,
         align: 'right',
         render: (_, row) => (
           <Space size="small" wrap>
-            <Button
+            <IconActionButton
               size="small"
               icon={<EditOutlined />}
+              label={t('common.edit')}
               disabled={busy}
               onClick={() => openEditItem(row)}
-            >
-              {t('common.edit')}
-            </Button>
-            <Button size="small" disabled={busy} onClick={() => void toggleItemStatus(row)}>
-              {row.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
-            </Button>
-            <Button
+            />
+            <IconActionButton
+              size="small"
+              icon={row.status === 'active' ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+              label={row.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
+              danger={row.status === 'active'}
+              disabled={busy}
+              onClick={() => void toggleItemStatus(row)}
+            />
+            <IconActionButton
               size="small"
               danger
               icon={<DeleteOutlined />}
+              label={t('suppliers.delete')}
               disabled={busy}
               onClick={() => removeItem(row)}
-            >
-              {t('suppliers.delete')}
-            </Button>
+            />
           </Space>
         ),
       },
@@ -348,27 +351,25 @@ export function BuyerItemMasterPage() {
       {
         title: t('common.actions'),
         key: 'actions',
-        width: 200,
+        width: 90,
         align: 'right',
         render: (_, row) => (
           <Space size="small">
-            <Button
+            <IconActionButton
               size="small"
               icon={<EditOutlined />}
+              label={t('common.edit')}
               disabled={busy}
               onClick={() => openEditCategory(row)}
-            >
-              {t('common.edit')}
-            </Button>
-            <Button
+            />
+            <IconActionButton
               size="small"
               danger
               icon={<DeleteOutlined />}
+              label={t('suppliers.delete')}
               disabled={busy}
               onClick={() => removeCategory(row)}
-            >
-              {t('suppliers.delete')}
-            </Button>
+            />
           </Space>
         ),
       },

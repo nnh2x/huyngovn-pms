@@ -2,12 +2,12 @@ import { useEmployeesApi } from '../../api/employees';
 import { useOrganizationApi, type OrgMembership, type OrgUnit } from '../../api/organization';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Alert, App as AntApp, Button, Drawer, Flex, Form, Input, Segmented, Select, Space, Typography } from 'antd';
-import { ApartmentOutlined, PlusOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, EditOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
 import { OrgUnitType } from '../../types/enums';
-import { useToken, MasterPanel, DataTable } from './shared';
+import { useToken, IconActionButton, MasterPanel, DataTable } from './shared';
 
 /**
  * Employees master data — template pattern: toolbar actions on top,
@@ -189,19 +189,16 @@ export function MasterDataEmployeesPanel() {
           {rows.length} {t('common.records')}
         </Typography.Text>
         <Space wrap>
-          <Button icon={<ApartmentOutlined />} onClick={() => setDepartmentDrawerOpen(true)}>
-            {t('employees.addDepartment')}
-          </Button>
-          <Button
+          <IconActionButton icon={<ApartmentOutlined />} label={t('employees.addDepartment')} onClick={() => setDepartmentDrawerOpen(true)} />
+          <IconActionButton
             type="primary"
             icon={<PlusOutlined />}
+            label={t('employees.addEmployee')}
             onClick={() => {
               setEditing(null);
               setEmployeeDrawerOpen(true);
             }}
-          >
-            {t('employees.addEmployee')}
-          </Button>
+          />
         </Space>
       </Flex>
 
@@ -222,16 +219,17 @@ export function MasterDataEmployeesPanel() {
           r.jobTitle ?? '—',
           <Badge key={`${r.id}-st`} status={r.accountStatus} />,
           <Space key={`${r.id}-actions`} size="small">
-            <Button
+            <IconActionButton
               size="small"
+              icon={<EditOutlined />}
+              label={t('common.edit')}
               disabled={busy}
               onClick={() => openEditEmployee(r)}
-            >
-              {t('common.edit')}
-            </Button>
-            <Button
+            />
+            <IconActionButton
               size="small"
-              type="default"
+              icon={r.accountStatus === 'active' ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+              label={r.accountStatus === 'active' ? t('employees.deactivate') : t('employees.activate')}
               danger={r.accountStatus === 'active'}
               disabled={busy}
               onClick={() => {
@@ -248,9 +246,7 @@ export function MasterDataEmployeesPanel() {
                   void toggleStatus(r.userId, r.accountStatus);
                 }
               }}
-            >
-              {r.accountStatus === 'active' ? t('employees.deactivate') : t('employees.activate')}
-            </Button>
+            />
           </Space>,
         ])}
       />

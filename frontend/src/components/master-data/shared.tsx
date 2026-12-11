@@ -1,6 +1,6 @@
 import { useAuth } from '../../context/AuthContext';
 import { type FormEvent, type ReactNode } from 'react';
-import { Button, Card, Flex, Form, Space, Typography } from 'antd';
+import { Button, Card, Flex, Form, Space, Tooltip, Typography, type ButtonProps } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType, TablePaginationConfig } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -94,6 +94,46 @@ export function MiniForm({
 }
 
 /**
+ * Icon-only action button (row / toolbar actions on master-data screens):
+ * the label moves to a Tooltip + `aria-label`, so the button stays
+ * discoverable and accessible without taking up table width.
+ */
+export function IconActionButton({
+  label,
+  icon,
+  onClick,
+  size,
+  type,
+  danger = false,
+  disabled = false,
+  loading = false,
+}: {
+  label: string;
+  icon: ReactNode;
+  onClick?: () => void;
+  size?: ButtonProps['size'];
+  type?: ButtonProps['type'];
+  danger?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <Tooltip title={label}>
+      <Button
+        size={size}
+        type={type}
+        danger={danger}
+        disabled={disabled}
+        loading={loading}
+        icon={icon}
+        aria-label={label}
+        onClick={onClick}
+      />
+    </Tooltip>
+  );
+}
+
+/**
  * Standard master-data toolbar: record count on the left, create action
  * (opens a Drawer) on the right. Mirrors the template PageContainer
  * `extra` slot used across master panels.
@@ -124,9 +164,7 @@ export function MasterToolbar({
       <Space wrap>
         {extra}
         {onCreate && createLabel ? (
-          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
-            {createLabel}
-          </Button>
+          <IconActionButton type="primary" icon={<PlusOutlined />} label={createLabel} onClick={onCreate} />
         ) : null}
       </Space>
     </Flex>
@@ -151,14 +189,10 @@ export function RowActions({
   return (
     <Space size="small" wrap>
       {onEdit ? (
-        <Button size="small" icon={<EditOutlined />} onClick={onEdit}>
-          {editLabel ?? t('common.edit')}
-        </Button>
+        <IconActionButton size="small" icon={<EditOutlined />} label={editLabel ?? t('common.edit')} onClick={onEdit} />
       ) : null}
       {onDelete ? (
-        <Button size="small" danger icon={<DeleteOutlined />} onClick={onDelete}>
-          {deleteLabel ?? t('suppliers.delete')}
-        </Button>
+        <IconActionButton size="small" danger icon={<DeleteOutlined />} label={deleteLabel ?? t('suppliers.delete')} onClick={onDelete} />
       ) : null}
       {children}
     </Space>

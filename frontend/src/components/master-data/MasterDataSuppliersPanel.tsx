@@ -3,7 +3,7 @@ import { useBuyerSupplierDirectoryApi, type BuyerSupplierDirectoryEntry } from '
 import { useItemCategoriesApi } from '../../api/item-categories';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App as AntApp, Button, Card, Descriptions, Drawer, Form, Input, Modal, Select, Space, Typography } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, KeyOutlined, LinkOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -15,7 +15,7 @@ import { confirmDialog } from '../ui/ConfirmDialog';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { ErrorState } from '../ui/ErrorState';
 import { PageHeader } from '../ui/PageHeader';
-import { useToken, SectionTitle } from './shared';
+import { useToken, IconActionButton, SectionTitle } from './shared';
 
 type SupplierTableRow =
   | (BuyerSupplierLink & Omit<Partial<BuyerSupplierDirectoryEntry>, 'status'> & { rowType: 'link'; directoryProfileId?: string; directoryStatus?: string })
@@ -381,45 +381,36 @@ export function MasterDataSuppliersPanel() {
     {
       title: '',
       key: 'actions',
-      width: 330,
+      width: 190,
       render: (_, row) => (
         <Space size="small" wrap>
-          <Button
+          <IconActionButton
             size="small"
+            icon={<EyeOutlined />}
+            label={t('suppliers.viewDetails')}
             onClick={() => navigate(`/buyer/master/suppliers/${row.rowType === 'link' ? row.directoryProfileId ?? row.id : row.id}`)}
-          >
-            {t('suppliers.viewDetails')}
-          </Button>
+          />
           {row.rowType === 'link' ? (
-            <Button size="small" onClick={() => openEdit(row)}>
-              {t('suppliers.edit')}
-            </Button>
+            <IconActionButton size="small" icon={<EditOutlined />} label={t('suppliers.edit')} onClick={() => openEdit(row)} />
           ) : (
             <>
-              <Button size="small" onClick={() => openEditDirectory(row)}>
-                {t('suppliers.edit')}
-              </Button>
+              <IconActionButton size="small" icon={<EditOutlined />} label={t('suppliers.edit')} onClick={() => openEditDirectory(row)} />
               {row.status === 'draft' ? (
-                <Button size="small" type="primary" onClick={() => approveSupplier(row)}>
-                  {t('suppliers.approve')}
-                </Button>
+                <IconActionButton size="small" type="primary" icon={<CheckOutlined />} label={t('suppliers.approve')} onClick={() => approveSupplier(row)} />
               ) : null}
               {row.status === 'draft' || row.status === 'rejected' ? (
-                <Button
+                <IconActionButton
                   size="small"
                   danger
                   icon={<DeleteOutlined />}
+                  label={t('suppliers.delete')}
                   onClick={() => deleteDirectory(row)}
-                >
-                  {t('suppliers.delete')}
-                </Button>
+                />
               ) : null}
             </>
           )}
           {row.initialPasswordPending ? (
-            <Button size="small" onClick={() => reissuePassword(row)}>
-              {t('suppliers.reissuePassword')}
-            </Button>
+            <IconActionButton size="small" icon={<KeyOutlined />} label={t('suppliers.reissuePassword')} onClick={() => reissuePassword(row)} />
           ) : null}
         </Space>
       ),
@@ -445,7 +436,7 @@ export function MasterDataSuppliersPanel() {
         kicker={t('kicker.suppliers')}
         title={viewing.legalName || t('suppliers.viewDetails')}
         description={t('suppliers.viewDetails')}
-        actions={<Button onClick={() => navigate('/buyer/master/suppliers')}>{t('common.back')}</Button>}
+        actions={<IconActionButton icon={<ArrowLeftOutlined />} label={t('common.back')} onClick={() => navigate('/buyer/master/suppliers')} />}
       />
       <Card variant="borderless">
         <Descriptions bordered column={1} size="small">
@@ -465,7 +456,7 @@ export function MasterDataSuppliersPanel() {
         </Descriptions>
       </Card>
     </div> : <div className="ws-list">
-      <PageHeader title={t('suppliers.viewDetails')} actions={<Button onClick={() => navigate('/buyer/master/suppliers')}>{t('common.back')}</Button>} />
+      <PageHeader title={t('suppliers.viewDetails')} actions={<IconActionButton icon={<ArrowLeftOutlined />} label={t('common.back')} onClick={() => navigate('/buyer/master/suppliers')} />} />
       <Card variant="borderless"><Typography.Text type="secondary">{loading ? t('common.loading') : t('suppliers.empty')}</Typography.Text></Card>
     </div>;
   }
@@ -478,8 +469,8 @@ export function MasterDataSuppliersPanel() {
         description={t('suppliers.desc')}
         actions={(
           <Space>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('suppliers.create')}</Button>
-            <Button onClick={openInvite}>{t('suppliers.linkExisting')}</Button>
+            <IconActionButton type="primary" icon={<PlusOutlined />} label={t('suppliers.create')} onClick={openCreate} />
+            <IconActionButton icon={<LinkOutlined />} label={t('suppliers.linkExisting')} onClick={openInvite} />
           </Space>
         )}
       />
@@ -497,7 +488,7 @@ export function MasterDataSuppliersPanel() {
             onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 240, maxWidth: 360 }}
           />
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
+          <IconActionButton icon={<ReloadOutlined />} label={t('common.refresh')} onClick={() => void load()} />
         </FilterBar>
         <EnterpriseTable<SupplierTableRow>
           rowKey="id"
@@ -618,8 +609,10 @@ export function MasterDataSuppliersPanel() {
           ) : null}
         </Form>
         {drawer === 'edit' && editing?.status === 'active' ? (
-          <Button
+          <IconActionButton
             danger
+            icon={<PauseCircleOutlined />}
+            label={t('suppliers.suspend')}
             disabled={busy}
             onClick={() =>
               confirmDialog({
@@ -631,14 +624,10 @@ export function MasterDataSuppliersPanel() {
                 onOk: () => changeStatus('suspend'),
               })
             }
-          >
-            {t('suppliers.suspend')}
-          </Button>
+          />
         ) : null}
         {drawer === 'edit' && editing?.status === 'suspended' ? (
-          <Button disabled={busy} onClick={() => void changeStatus('activate')}>
-            {t('suppliers.activate')}
-          </Button>
+          <IconActionButton icon={<PlayCircleOutlined />} label={t('suppliers.activate')} disabled={busy} onClick={() => void changeStatus('activate')} />
         ) : null}
       </Drawer>
     </div>

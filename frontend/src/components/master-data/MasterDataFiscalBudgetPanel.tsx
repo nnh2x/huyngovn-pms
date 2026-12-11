@@ -11,7 +11,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import { formatMoney } from '../../utils/format';
 import { TabStrip } from '../ui/TabStrip';
 import { confirmDialog } from '../ui/ConfirmDialog';
-import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
+import { useToken, IconActionButton, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
 
 type OverspendPolicy = 'block' | 'warn' | 'allow_with_approval';
 type FiscalTab = 'years' | 'accounts';
@@ -342,14 +342,13 @@ export function MasterDataFiscalBudgetPanel() {
             <Form.Item label={t('fiscal.openPeriod')} style={{ marginBottom: 0, minWidth: 260 }}>
               <Select value={periodId} onChange={setPeriodId} options={openPeriods.map((p) => ({ value: p.id, label: p.label }))} />
             </Form.Item>
-            <Button
+            <IconActionButton
               type="primary"
               icon={<PlusOutlined />}
+              label={t('fiscal.addAccount')}
               disabled={!periodId}
               onClick={openCreateAccount}
-            >
-              {t('fiscal.addAccount')}
-            </Button>
+            />
           </Flex>
           <DataTable
             headers={[

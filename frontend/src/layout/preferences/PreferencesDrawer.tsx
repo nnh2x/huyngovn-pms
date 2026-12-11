@@ -234,7 +234,7 @@ export function PreferencesDrawer() {
       <Drawer
         title={t('prefs.title')}
         placement="right"
-        width={isMobile ? '100vw' : 360}
+        width={isMobile ? '100vw' : 620}
         open={open}
         onClose={() => setOpen(false)}
         extra={

@@ -1,10 +1,11 @@
 import { useUnitsOfMeasureApi, type UnitOfMeasure } from '../../api/units-of-measure';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { App as AntApp, Button, Drawer, Flex, Form, Input, InputNumber, Select } from 'antd';
+import { PauseCircleOutlined, PlayCircleOutlined, SwapOutlined } from '@ant-design/icons';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { Badge } from '../ui/Badge';
 import { confirmDialog } from '../ui/ConfirmDialog';
-import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
+import { useToken, IconActionButton, MasterPanel, MasterToolbar, RowActions, DataTable, SectionTitle } from './shared';
 
 export function MasterDataUomPanel() {
   const { listUnitsOfMeasure, createUnitOfMeasure, updateUnitOfMeasure, deleteUnitOfMeasure, listUomConversions, createUomConversion, deleteUomConversion } = useUnitsOfMeasureApi();
@@ -168,9 +169,7 @@ export function MasterDataUomPanel() {
         onCreate={openCreateUnit}
         createLabel={t('uom.addUnit')}
         extra={
-          <Button onClick={() => setConversionDrawerOpen(true)}>
-            {t('uom.addConversion')}
-          </Button>
+          <IconActionButton icon={<SwapOutlined />} label={t('uom.addConversion')} onClick={() => setConversionDrawerOpen(true)} />
         }
       />
       <DataTable
@@ -185,14 +184,14 @@ export function MasterDataUomPanel() {
             onEdit={() => openEditUnit(r)}
             onDelete={() => removeUnit(r)}
           >
-            <Button
+            <IconActionButton
               size="small"
-              type="default"
+              icon={r.status === 'active' ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+              label={r.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
+              danger={r.status === 'active'}
               disabled={busy}
               onClick={() => void toggleUom(r.id, r.status)}
-            >
-              {r.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
-            </Button>
+            />
           </RowActions>,
         ])}
       />
