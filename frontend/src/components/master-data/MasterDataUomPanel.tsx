@@ -240,7 +240,6 @@ export function MasterDataUomPanel() {
       />
       <MasterPanel title={t('master.uom')} error={error}>
       <MasterToolbar
-        count={total}
         onRefresh={() => void load()}
         refreshLoading={loading}
         onCreate={openCreateUnit}

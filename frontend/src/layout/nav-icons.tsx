@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ApartmentOutlined,
+  ApiOutlined,
   AuditOutlined,
   BankOutlined,
   BarChartOutlined,
@@ -12,6 +13,7 @@ import {
   FileSearchOutlined,
   FileTextOutlined,
   FormOutlined,
+  HistoryOutlined,
   FundOutlined,
   GoldOutlined,
   InboxOutlined,
@@ -52,6 +54,8 @@ const ICON_BY_PATH: Record<string, ReactNode> = {
   '/buyer/master/suppliers': <TeamOutlined />,
   '/buyer/master/currencies': <DollarOutlined />,
   '/buyer/master/employee-delegations': <UserSwitchOutlined />,
+  '/buyer/master/import-history': <HistoryOutlined />,
+  '/buyer/master/integration': <ApiOutlined />,
   '/buyer/budget': <FundOutlined />,
   '/buyer/reports': <BarChartOutlined />,
   '/supplier/dashboard': <DashboardOutlined />,

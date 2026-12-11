@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import {
   Button,
   DatePicker,
-  Flex,
   Input,
   Popover,
   Progress,
@@ -11,7 +10,6 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
 import type { TableColumnsType } from "antd";
 import dayjs from "dayjs";
 import { useSearchParams } from "react-router-dom";
@@ -29,7 +27,8 @@ import {
   SearchFilterForm,
 } from "../../components/ui/CollapsibleSearchPanel";
 import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
-import { PageHeader } from "../../components/ui/PageHeader";
+import { MasterPanel, MasterToolbar } from "../../components/master-data/shared";
+import { useI18n } from "../../i18n/LocaleProvider";
 import { ImportJobDetailModal } from "../../components/master-data/ImportJobDetailModal";
 import {
   formatDateTime,
@@ -38,6 +37,7 @@ import {
 } from "../../utils/import-job-display";
 
 export function BuyerMasterDataImportHistoryPage() {
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState({
     search: "",
@@ -95,15 +95,15 @@ export function BuyerMasterDataImportHistoryPage() {
         ellipsis: true,
       },
       {
-        title: "Master Data",
+        title: t('importHistory.entity'),
         dataIndex: "entityType",
         key: "entityType",
         width: 130,
       },
-      { title: "File", dataIndex: "fileName", key: "fileName", ellipsis: true },
-      { title: "Mode", dataIndex: "importMode", key: "importMode", width: 100 },
+      { title: t('importHistory.file'), dataIndex: "fileName", key: "fileName", ellipsis: true },
+      { title: t('importHistory.mode'), dataIndex: "importMode", key: "importMode", width: 100 },
       {
-        title: "Status",
+        title: t('common.status'),
         dataIndex: "status",
         key: "status",
         width: 170,
@@ -114,7 +114,7 @@ export function BuyerMasterDataImportHistoryPage() {
         ),
       },
       {
-        title: "Progress",
+        title: t('importHistory.progress'),
         key: "progress",
         width: 150,
         render: (_, job) => (
@@ -132,82 +132,72 @@ export function BuyerMasterDataImportHistoryPage() {
               }
             />
             <Typography.Text type="secondary">
-              {job.progress}% · {job.processedRows}/{job.totalRows} rows
+              {job.progress}% · {job.processedRows}/{job.totalRows}
             </Typography.Text>
           </Space>
         ),
       },
       {
-        title: "Inserted",
+        title: t('importHistory.inserted'),
         dataIndex: "insertedRows",
         key: "insertedRows",
         width: 90,
       },
       {
-        title: "Updated",
+        title: t('importHistory.updated'),
         dataIndex: "updatedRows",
         key: "updatedRows",
         width: 90,
       },
       {
-        title: "Skipped",
+        title: t('importHistory.skipped'),
         dataIndex: "skippedRows",
         key: "skippedRows",
         width: 90,
       },
       {
-        title: "Errors",
+        title: t('importHistory.errors'),
         dataIndex: "failedRows",
         key: "failedRows",
         width: 80,
       },
       {
-        title: "Created by",
-        dataIndex: "createdBy",
+        title: t('importHistory.createdBy'),
+        dataIndex: "createdByName",
         key: "createdBy",
         width: 180,
         ellipsis: true,
+        render: (_, job) => job.createdByName ?? job.createdBy,
       },
       {
-        title: "Created",
+        title: t('common.created'),
         dataIndex: "createdAt",
         key: "createdAt",
-        width: 170,
-        render: (date: string) => (
-          <Space direction="vertical" size={0}>
-            <span>{formatDateTime(date)}</span>
-            <Typography.Text type="secondary">
-              {formatRelativeTime(date)}
-            </Typography.Text>
-          </Space>
-        ),
+        width: 210,
+        ellipsis: true,
+        render: (date: string) =>
+          `${formatDateTime(date)} (${formatRelativeTime(date)})`,
       },
       {
-        title: "Completed",
+        title: t('importHistory.completed'),
         dataIndex: "completedAt",
         key: "completedAt",
-        width: 170,
+        width: 210,
+        ellipsis: true,
         render: (date: string | null) =>
-          date ? (
-            <Space direction="vertical" size={0}>
-              <span>{formatDateTime(date)}</span>
-              <Typography.Text type="secondary">
-                {formatRelativeTime(date)}
-              </Typography.Text>
-            </Space>
-          ) : (
-            "—"
-          ),
+          date
+            ? `${formatDateTime(date)} (${formatRelativeTime(date)})`
+            : "—",
       },
       {
-        title: "Actions",
+        title: t('common.actions'),
         key: "actions",
         fixed: "right",
         width: 300,
         render: (_, job) => (
           <Space wrap size={4}>
             <Button type="link" size="small" onClick={() => openDetail(job.id)}>
-              Detail
+              {t('importHistory.detail')}
             </Button>
             {["QUEUED", "VALIDATING", "AWAITING_CONFIRMATION"].includes(
               job.status,
@@ -236,7 +226,7 @@ export function BuyerMasterDataImportHistoryPage() {
         ),
       },
     ],
-    [cancel, retry, openDetail],
+    [cancel, retry, openDetail, t],
   );
   function search() {
     setPage(1);
@@ -249,25 +239,20 @@ export function BuyerMasterDataImportHistoryPage() {
   }
   return (
     <div className="ws-list ws-list--fill">
-      <PageHeader
-        title="Master Data Import History"
-        description="Validation and execution jobs for master data"
-        back
-      />
       <CollapsibleSearchPanel
         onSearch={search}
         onReset={reset}
         loading={isFetching}
       >
         <SearchFilterForm>
-          <FilterField label="File name / Job ID">
+          <FilterField label={t('importHistory.fileOrJobId')}>
             <Input
               allowClear
               value={draft.search}
               onChange={(e) => setDraft({ ...draft, search: e.target.value })}
             />
           </FilterField>
-          <FilterField label="Entity type">
+          <FilterField label={t('importHistory.entityType')}>
             <Select
               value={entityType}
               options={[
@@ -287,7 +272,7 @@ export function BuyerMasterDataImportHistoryPage() {
               }}
             />
           </FilterField>
-          <FilterField label="Status">
+          <FilterField label={t('common.status')}>
             <Select
               allowClear
               value={draft.status || undefined}
@@ -309,7 +294,7 @@ export function BuyerMasterDataImportHistoryPage() {
               ].map((value) => ({ value, label: value }))}
             />
           </FilterField>
-          <FilterField label="Import mode">
+          <FilterField label={t('importHistory.mode')}>
             <Select
               allowClear
               value={draft.mode || undefined}
@@ -317,15 +302,16 @@ export function BuyerMasterDataImportHistoryPage() {
               options={[{ value: "UPSERT", label: "Upsert" }]}
             />
           </FilterField>
-          <FilterField label="Created by user ID">
+          <FilterField label={t('importHistory.createdByUserId')}>
             <Input
               allowClear
               value={draft.userId}
               onChange={(e) => setDraft({ ...draft, userId: e.target.value })}
             />
           </FilterField>
-          <FilterField label="Date range">
+          <FilterField label={t('importHistory.dateRange')}>
             <DatePicker.RangePicker
+              placeholder={[t('importHistory.startDate'), t('importHistory.endDate')]}
               value={
                 draft.dates
                   ? [dayjs(draft.dates[0]), dayjs(draft.dates[1])]
@@ -347,23 +333,8 @@ export function BuyerMasterDataImportHistoryPage() {
           </FilterField>
         </SearchFilterForm>
       </CollapsibleSearchPanel>
-      <div className="ws-list__table-card">
-        <Flex
-          justify="space-between"
-          align="center"
-          style={{ marginBottom: 8 }}
-        >
-          <Typography.Text type="secondary">
-            {data?.total ?? 0} import jobs
-          </Typography.Text>
-          <Button
-            icon={<ReloadOutlined />}
-            loading={isFetching}
-            onClick={() => void refetch()}
-          >
-            Refresh
-          </Button>
-        </Flex>
+      <MasterPanel title={t('nav.importHistory')} error={null}>
+        <MasterToolbar count={data?.total ?? 0} onRefresh={() => void refetch()} refreshLoading={isFetching} />
         <EnterpriseTable<ImportJob>
           rowKey="id"
           columns={columns}
@@ -378,7 +349,7 @@ export function BuyerMasterDataImportHistoryPage() {
             onChange: setPage,
           }}
         />
-      </div>
+      </MasterPanel>
       <ImportJobDetailModal
         jobId={detail}
         open={Boolean(detail)}
@@ -398,6 +369,7 @@ export function BuyerMasterDataImportHistoryPage() {
 }
 
 function ImportFilesAction({ job }: { job: ImportJob }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const { data = [] } = useGetMasterDataImportFilesQuery(job.id, { skip: !open });
   const content = (
@@ -424,7 +396,7 @@ function ImportFilesAction({ job }: { job: ImportJob }) {
       content={content}
     >
       <Button type="link" size="small">
-        Files
+        {t('importHistory.files')}
       </Button>
     </Popover>
   );

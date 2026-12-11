@@ -1038,7 +1038,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const filters: unknown[] = [tenantId];
-    let where = 'tenant_id=$1';
+    let where = 'j.tenant_id=$1';
     for (const [field, value] of [
       ['entity_type', query.entityType],
       ['status', query.status],
@@ -1048,28 +1048,28 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     ] as const) {
       if (value) {
         filters.push(value);
-        where += ` AND ${field}=$${filters.length}`;
+        where += ` AND j.${field}=$${filters.length}`;
       }
     }
     if (query.search) {
       filters.push(`%${query.search}%`);
-      where += ` AND file_name ILIKE $${filters.length}`;
+      where += ` AND j.file_name ILIKE $${filters.length}`;
     }
     if (query.from) {
       filters.push(query.from);
-      where += ` AND created_at >= $${filters.length}::date`;
+      where += ` AND j.created_at >= $${filters.length}::date`;
     }
     if (query.to) {
       filters.push(query.to);
-      where += ` AND created_at < ($${filters.length}::date + interval '1 day')`;
+      where += ` AND j.created_at < ($${filters.length}::date + interval '1 day')`;
     }
     const [count] = await this.db.query(
-      `SELECT count(*)::int AS total FROM jobs WHERE ${where}`,
+      `SELECT count(*)::int AS total FROM jobs j WHERE ${where}`,
       filters,
     );
     filters.push(limit, (page - 1) * limit);
     const data = await this.db.query(
-      `SELECT * FROM jobs WHERE ${where} ORDER BY created_at DESC LIMIT $${filters.length - 1} OFFSET $${filters.length}`,
+      `SELECT j.*,u.email AS created_by_email FROM jobs j LEFT JOIN users u ON u.id=j.created_by WHERE ${where} ORDER BY j.created_at DESC LIMIT $${filters.length - 1} OFFSET $${filters.length}`,
       filters,
     );
     return {
@@ -1108,6 +1108,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       skippedRows: row.skipped_rows,
       failedRows: row.failed_rows,
       createdBy: row.created_by,
+      createdByName: row.created_by_email ?? null,
       createdAt: row.created_at,
       startedAt: row.started_at,
       completedAt: row.completed_at,

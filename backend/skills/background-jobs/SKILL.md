@@ -177,6 +177,11 @@ Example: delivery locations next; PR/PO later follows the same steps.
   (default 8080) — sharing the API's `PORT` crashes it; production uses
   the platform-injected `PORT`. `start:worker` must point at
   `dist/worker-main.js` (extensionless entry fails to resolve).
+- **Webhook keys are reserved, not implemented:** `WEBHOOK_SECRET` exists
+  in `.env.example` (empty) and local `backend/.env` (generated) for future
+  HMAC signing of outbound webhook payloads delivered as background jobs.
+  Generate with `openssl rand -hex 32`; never commit a real value, and do
+  not build webhook delivery until a feature needs it.
 - **Startup order**: build to a complete `dist`, start API, wait for
   health, then start the worker. Starting the worker while
   `nest start --watch` is mid-compile (or running a manual build

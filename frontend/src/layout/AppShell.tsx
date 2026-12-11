@@ -192,17 +192,37 @@ export function AppShell({
     }
     const result: MenuProps['items'] = [];
     for (const [group, groupItems] of byGroup) {
+      const integrationItem = groupItems.find(
+        (item) => item.to === '/buyer/master/integration',
+      );
+      if (integrationItem) {
+        result.push({
+          key: '/buyer/master/integration',
+          icon: navIconForPath('/buyer/master/integration'),
+          label: t(integrationItem.labelKey),
+          children: MASTER_NAV_ITEMS.filter(
+            (sub) => sub.sectionKey === 'nav.group.integration',
+          ).map((sub) => ({
+            key: sub.to,
+            icon: navIconForPath(sub.to),
+            label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+          })),
+        });
+        continue;
+      }
       const masterItem = groupItems.find((item) => item.to === MASTER_MENU_KEY);
       if (masterItem) {
         result.push({
           key: MASTER_MENU_KEY,
           icon: navIconForPath(MASTER_MENU_KEY),
           label: t(masterItem.labelKey),
-          children: MASTER_NAV_ITEMS.map((sub) => ({
-            key: sub.to,
-            icon: navIconForPath(sub.to),
-            label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
-          })),
+          children: MASTER_NAV_ITEMS.filter((sub) => !sub.sectionKey).map(
+            (sub) => ({
+              key: sub.to,
+              icon: navIconForPath(sub.to),
+              label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+            }),
+          ),
         });
         continue;
       }
@@ -219,9 +239,19 @@ export function AppShell({
 
   useEffect(() => {
     if (location.pathname.startsWith(`${MASTER_MENU_KEY}/`)) {
-      setOpenKeys((prev) =>
-        prev.includes(MASTER_MENU_KEY) ? prev : [...prev, MASTER_MENU_KEY],
+      const section = MASTER_NAV_ITEMS.find(
+        (item) =>
+          item.sectionKey &&
+          (location.pathname === item.to ||
+            location.pathname.startsWith(`${item.to}/`)),
       );
+      const keysToAdd = section
+        ? ['/buyer/master/integration']
+        : [MASTER_MENU_KEY];
+      setOpenKeys((prev) => {
+        const missing = keysToAdd.filter((key) => !prev.includes(key));
+        return missing.length ? [...prev, ...missing] : prev;
+      });
     }
   }, [location.pathname]);
 
