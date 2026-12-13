@@ -1,0 +1,435 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Button, Checkbox, DatePicker, Input, InputNumber, Popconfirm, Radio, Rate,
+  Select, Space, Table, Typography, Upload,
+} from 'antd';
+import {
+  DeleteOutlined, DownloadOutlined, PaperClipOutlined, PlusOutlined, UploadOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { http } from '../../api/client';
+import { useI18n } from '../../i18n/LocaleProvider';
+import { downloadInformationFile, uploadInformationAttachment } from '../../api/information-survey';
+import type {
+  DirectoryOption, InformationAttachment, InformationFormField, InformationFormSchema,
+  InformationFormSection,
+} from '../../types/information-survey';
+import {
+  formatAnswerValueClient, isEmptyValue, isFieldRequired, isFieldVisible, isSectionVisible,
+} from '../../utils/dynamic-form';
+
+type Answers = Record<string, unknown>;
+
+export type DynamicFormRendererProps = {
+  schema: InformationFormSchema;
+  answers: Answers;
+  onChange?: (next: Answers) => void;
+  mode?: 'edit' | 'readonly';
+  disabled?: boolean;
+  fieldErrors?: Record<string, string>;
+  highlightFields?: string[];
+  /** assignment id enables real uploads; omit in preview */
+  assignmentId?: string;
+  /** Buyer tenant of the assignment (supplier cross-tenant selector lookups). */
+  tenantId?: string;
+  attachmentsByField?: Record<string, InformationAttachment[]>;
+  onAttachmentsChanged?: (fieldKey: string, next: InformationAttachment[]) => void;
+  onRemoveAttachment?: (attachment: InformationAttachment) => Promise<void> | void;
+};
+
+const SELECTOR_PATHS: Record<string, string> = {
+  item: 'items',
+  supplier: 'suppliers',
+  user: 'users',
+  department: 'org-units?type=department',
+  org_unit: 'org-units',
+  cost_center: 'cost-centers',
+};
+
+function selectorKind(field: InformationFormField): string | null {
+  if (field.masterDataRef) return field.masterDataRef;
+  const map: Record<string, string> = {
+    item_selector: 'item', supplier_selector: 'supplier', user_selector: 'user',
+    department_selector: 'department', organization_unit_selector: 'org_unit',
+    cost_center_selector: 'cost_center',
+  };
+  return map[field.type] ?? null;
+}
+
+type SelectorValue = { id: string; label: string };
+
+function toSelectorValues(value: unknown, multiple: boolean): SelectorValue[] {
+  if (multiple) {
+    if (!Array.isArray(value)) return [];
+    return value.map((v) =>
+      typeof v === 'string' ? { id: v, label: v }
+        : { id: String((v as SelectorValue).id ?? ''), label: String((v as SelectorValue).label ?? (v as SelectorValue).id ?? '') },
+    ).filter((v) => v.id);
+  }
+  if (typeof value === 'string' && value) return [{ id: value, label: value }];
+  if (value && typeof value === 'object' && 'id' in (value as object)) {
+    const v = value as SelectorValue;
+    return v.id ? [{ id: v.id, label: v.label ?? v.id }] : [];
+  }
+  return [];
+}
+
+function SelectorField({ field, value, disabled, tenantId, onChange }: {
+  field: InformationFormField; value: unknown; disabled?: boolean; tenantId?: string;
+  onChange: (v: unknown) => void;
+}) {
+  const kind = selectorKind(field) ?? 'item';
+  const path = SELECTOR_PATHS[kind] ?? SELECTOR_PATHS.item;
+  const multiple = Boolean(field.multiple);
+  const [options, setOptions] = useState<DirectoryOption[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const load = async (search?: string) => {
+    try {
+      const sep = path.includes('?') ? '&' : '?';
+      const tenantParam = tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : '';
+      const res = await http.get<{ data: DirectoryOption[] }>(`/information-survey/directory/${path}${sep}page=1&limit=20${tenantParam}${search ? `&search=${encodeURIComponent(search)}` : ''}`);
+      setOptions(res.data.data ?? []);
+    } catch { /* keep existing options */ }
+  };
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const selected = toSelectorValues(value, multiple);
+  const mergedOptions = [...selected, ...options].filter((o, i, arr) => arr.findIndex((x) => x.id === o.id) === i);
+
+  return (
+    <Select
+      mode={multiple ? 'multiple' : undefined}
+      showSearch
+      filterOption={false}
+      disabled={disabled}
+      style={{ width: '100%' }}
+      placeholder={field.placeholder ?? `Search ${kind.replaceAll('_', ' ')}…`}
+      value={multiple ? selected.map((s) => s.id) : (selected[0]?.id ?? undefined)}
+      options={mergedOptions.map((o) => ({ value: o.id, label: o.label }))}
+      onSearch={(text) => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => void load(text), 300);
+      }}
+      onChange={(val: string | string[]) => {
+        const values = Array.isArray(val) ? val : [val];
+        const picked = values.map((id) => {
+          const opt = mergedOptions.find((o) => o.id === id);
+          return { id, label: opt?.label ?? id };
+        });
+        onChange(multiple ? picked : (picked[0] ?? null));
+      }}
+    />
+  );
+}
+
+function FileField({ field, assignmentId, attachments, disabled, onAttachmentsChanged, onRemoveAttachment }: {
+  field: InformationFormField; assignmentId?: string; attachments: InformationAttachment[];
+  disabled?: boolean;
+  onAttachmentsChanged?: (fieldKey: string, next: InformationAttachment[]) => void;
+  onRemoveAttachment?: (a: InformationAttachment) => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const accept = field.validation?.allowedExtensions?.map((e) => `.${e.replace('.', '')}`).join(',');
+  return (
+    <div>
+      <Upload
+        accept={accept || undefined}
+        multiple
+        showUploadList={false}
+        disabled={disabled || !assignmentId || busy}
+        beforeUpload={async (file) => {
+          if (!assignmentId) return Upload.LIST_IGNORE;
+          setBusy(true);
+          try {
+            const saved = await uploadInformationAttachment(assignmentId, field.key, file as unknown as File);
+            onAttachmentsChanged?.(field.key, [...attachments, saved]);
+          } catch { /* global notify via http interceptor */ }
+          setBusy(false);
+          return Upload.LIST_IGNORE;
+        }}
+      >
+        <Button icon={<UploadOutlined />} loading={busy} disabled={disabled || !assignmentId}>
+          {assignmentId ? t('infoSurvey.renderer.upload') : t('infoSurvey.renderer.uploadWhenResponding')}
+        </Button>
+      </Upload>
+      {field.validation?.maxFiles ? (
+        <Typography.Text type="secondary"> {t('infoSurvey.renderer.maxFilesHint').replace('{n}', String(field.validation.maxFiles))}</Typography.Text>
+      ) : null}
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {attachments.map((a) => (
+          <Space key={a.id} size={4}>
+            <PaperClipOutlined />
+            <Typography.Text>{a.originalName}</Typography.Text>
+            <Typography.Text type="secondary">({Math.max(1, Math.round(a.sizeBytes / 1024))} KB)</Typography.Text>
+            <Button
+              type="link" size="small" icon={<DownloadOutlined />}
+              onClick={() => void downloadInformationFile(`/information-survey/attachments/${a.id}/download`, a.originalName)}
+            >
+              {t('infoSurvey.renderer.download')}
+            </Button>
+            {!disabled && onRemoveAttachment ? (
+              <Popconfirm title={t('infoSurvey.renderer.removeConfirm')} onConfirm={() => void onRemoveAttachment(a)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />}>{t('infoSurvey.renderer.removeFile')}</Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        ))}
+        {!attachments.length ? <Typography.Text type="secondary">{t('infoSurvey.renderer.noFile')}</Typography.Text> : null}
+      </div>
+    </div>
+  );
+}
+
+export function DynamicFormRenderer(props: DynamicFormRendererProps) {
+  const { t } = useI18n();
+  const { schema, answers, onChange, mode = 'edit', disabled, fieldErrors = {}, highlightFields = [] } = props;
+  const isReadonly = mode === 'readonly';
+  const setValue = (key: string, value: unknown) => onChange?.({ ...answers, [key]: value });
+
+  const renderFieldControl = (
+    section: InformationFormSection,
+    field: InformationFormField,
+    value: unknown,
+    set: (v: unknown) => void,
+    ctx: Answers,
+  ) => {
+    void ctx;
+    if (isReadonly) {
+      if (field.type === 'dynamic_table' && Array.isArray(value)) {
+        return (
+          <Table
+            size="small" pagination={false} rowKey={(_, i) => String(i)}
+            dataSource={value as Array<Record<string, unknown>>}
+            columns={(field.columns ?? []).map((c) => ({
+              title: c.label, dataIndex: c.key,
+              render: (v: unknown) => formatAnswerValueClient(v),
+            }))}
+          />
+        );
+      }
+      return <Typography.Text>{formatAnswerValueClient(value)}</Typography.Text>;
+    }
+    const dis = disabled || field.readonly;
+    switch (field.type) {
+      case 'short_text':
+        return <Input value={typeof value === 'string' ? value : ''} placeholder={field.placeholder} disabled={dis} onChange={(e) => set(e.target.value)} />;
+      case 'long_text':
+      case 'rich_text':
+        return <Input.TextArea rows={field.type === 'rich_text' ? 6 : 4} value={typeof value === 'string' ? value : ''} placeholder={field.placeholder} disabled={dis} onChange={(e) => set(e.target.value)} />;
+      case 'number':
+      case 'currency':
+      case 'percentage':
+        return (
+          <InputNumber
+            style={{ width: '100%' }} value={typeof value === 'number' ? value : (value === '' || value == null ? null : Number(value))}
+            placeholder={field.placeholder} disabled={dis} min={field.validation?.min} max={field.validation?.max}
+            addonAfter={field.type === 'percentage' ? '%' : undefined}
+            onChange={(v) => set(v ?? null)}
+          />
+        );
+      case 'single_choice':
+        return (
+          <Radio.Group value={typeof value === 'string' ? value : undefined} disabled={dis} onChange={(e) => set(e.target.value)}>
+            <Space direction="vertical">
+              {(field.options ?? []).map((o) => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
+            </Space>
+          </Radio.Group>
+        );
+      case 'multiple_choice':
+        return (
+          <Checkbox.Group value={Array.isArray(value) ? (value as string[]) : []} disabled={dis} onChange={(v) => set(v)}>
+            <Space direction="vertical">
+              {(field.options ?? []).map((o) => <Checkbox key={o.value} value={o.value}>{o.label}</Checkbox>)}
+            </Space>
+          </Checkbox.Group>
+        );
+      case 'dropdown':
+        return (
+          <Select
+            style={{ width: '100%' }} allowClear disabled={dis} placeholder={field.placeholder}
+            mode={field.multiple ? 'multiple' : undefined}
+            value={field.multiple ? (Array.isArray(value) ? (value as string[]) : []) : (typeof value === 'string' && value ? value : undefined)}
+            options={(field.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+            onChange={(v) => set(v ?? null)}
+          />
+        );
+      case 'checkbox':
+        return <Checkbox checked={Boolean(value)} disabled={dis} onChange={(e) => set(e.target.checked)}>{field.label}</Checkbox>;
+      case 'yes_no':
+        return (
+          <Radio.Group value={typeof value === 'boolean' ? (value ? 'yes' : 'no') : undefined} disabled={dis} onChange={(e) => set(e.target.value === 'yes')}>
+            <Radio value="yes">{t('infoSurvey.renderer.yes')}</Radio>
+            <Radio value="no">{t('infoSurvey.renderer.no')}</Radio>
+          </Radio.Group>
+        );
+      case 'date':
+        return (
+          <DatePicker style={{ width: '100%' }} disabled={dis} value={value ? dayjs(String(value)) : null}
+            onChange={(d) => set(d ? d.format('YYYY-MM-DD') : null)} />
+        );
+      case 'date_range': {
+        const r = (value && typeof value === 'object' ? value : {}) as { from?: string; to?: string };
+        return (
+          <DatePicker.RangePicker
+            style={{ width: '100%' }} disabled={dis}
+            value={[r.from ? dayjs(r.from) : null, r.to ? dayjs(r.to) : null]}
+            onChange={(dates) => set(dates?.[0] && dates?.[1] ? { from: dates[0].format('YYYY-MM-DD'), to: dates[1].format('YYYY-MM-DD') } : null)}
+          />
+        );
+      }
+      case 'rating':
+        return (
+          <Rate value={typeof value === 'number' ? value : 0} disabled={dis}
+            count={field.validation?.max ?? 5} onChange={(v) => set(v || null)} />
+        );
+      case 'item_selector':
+      case 'supplier_selector':
+      case 'user_selector':
+      case 'department_selector':
+      case 'organization_unit_selector':
+      case 'cost_center_selector':
+        return <SelectorField field={field} value={value} disabled={dis} tenantId={props.tenantId} onChange={set} />;
+      case 'file_upload':
+      case 'image_upload': {
+        const atts = (props.attachmentsByField?.[field.key] ?? []).filter(Boolean);
+        void section;
+        return (
+          <FileField
+            field={field} assignmentId={props.assignmentId} attachments={atts} disabled={dis}
+            onAttachmentsChanged={props.onAttachmentsChanged} onRemoveAttachment={props.onRemoveAttachment}
+          />
+        );
+      }
+      case 'dynamic_table': {
+        const rows = (Array.isArray(value) ? value : []) as Array<Record<string, unknown>>;
+        const columns = (field.columns ?? []).map((c) => ({
+          title: c.label, dataIndex: c.key,
+          render: (cell: unknown, _row: Record<string, unknown>, index: number) => {
+            void _row;
+            const update = (v: unknown) => {
+              const next = rows.map((r, i) => (i === index ? { ...r, [c.key]: v } : r));
+              set(next);
+            };
+            if (isReadonly) return formatAnswerValueClient(cell);
+            if (c.type === 'number' || c.type === 'currency') {
+              return <InputNumber size="small" style={{ width: '100%' }} value={typeof cell === 'number' ? cell : null} onChange={(v) => update(v ?? null)} placeholder={c.placeholder} />;
+            }
+            if (c.type === 'date') {
+              return <DatePicker size="small" style={{ width: '100%' }} value={cell ? dayjs(String(cell)) : null} onChange={(d) => update(d ? d.format('YYYY-MM-DD') : null)} />;
+            }
+            if (c.type === 'single_choice' || c.type === 'dropdown') {
+              return (
+                <Select size="small" style={{ width: '100%' }} allowClear value={typeof cell === 'string' && cell ? cell : undefined}
+                  options={(c.options ?? []).map((o) => ({ value: o.value, label: o.label }))} onChange={(v) => update(v ?? null)} />
+              );
+            }
+            return <Input size="small" value={typeof cell === 'string' ? cell : ''} placeholder={c.placeholder} onChange={(e) => update(e.target.value)} />;
+          },
+        }));
+        if (!isReadonly && !dis) {
+          columns.push({
+            title: '', key: '_actions', width: 48,
+            render: (_v: unknown, _r: Record<string, unknown>, index: number) => (
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => set(rows.filter((_, i) => i !== index))} />
+            ),
+          } as never);
+        }
+        return (
+          <div>
+            <Table size="small" pagination={false} rowKey={(_, i) => String(i)} dataSource={rows} columns={columns as never} />
+            {!isReadonly && !dis ? (
+              <Button type="dashed" size="small" icon={<PlusOutlined />} style={{ marginTop: 8 }}
+                disabled={field.maxRows !== undefined && rows.length >= field.maxRows}
+                onClick={() => set([...rows, {}])}>
+                {t('infoSurvey.renderer.addRow')}
+              </Button>
+            ) : null}
+          </div>
+        );
+      }
+      default:
+        return <Input value={typeof value === 'string' ? value : ''} disabled={dis} onChange={(e) => set(e.target.value)} />;
+    }
+  };
+
+  const renderField = (section: InformationFormSection, field: InformationFormField, ctxAnswers: Answers, value: unknown, set: (v: unknown) => void) => {
+    if (field.type === 'section_header') {
+      return <Typography.Title key={field.key} level={5} style={{ margin: '12px 0 4px' }}>{field.label}</Typography.Title>;
+    }
+    if (field.type === 'instruction_text') {
+      return <Typography.Paragraph key={field.key} type="secondary">{field.description ?? field.label}</Typography.Paragraph>;
+    }
+    if (!isFieldVisible(field, ctxAnswers)) return null;
+    const required = isFieldRequired(field, ctxAnswers);
+    const error = fieldErrors[field.key];
+    const highlighted = highlightFields.includes(field.key);
+    return (
+      <div key={field.key} id={`field-${field.key}`} style={{ marginBottom: 16, ...(highlighted ? { background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 8, padding: 8 } : {}) }}>
+        <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>
+          {field.label}{required ? <span style={{ color: '#ff4d4f' }}> *</span> : null}
+          {highlighted ? <Typography.Text color="#d46b08" style={{ marginLeft: 8 }}>{t('infoSurvey.renderer.revisionRequested')}</Typography.Text> : null}
+        </label>
+        {field.description ? <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 6 }}>{field.description}</Typography.Text> : null}
+        {renderFieldControl(section, field, value, set, ctxAnswers)}
+        {error ? <Typography.Text type="danger" style={{ display: 'block', marginTop: 4 }}>{error}</Typography.Text> : null}
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      {(schema.sections ?? []).map((section) => {
+        if (!isSectionVisible(section, answers)) return null;
+        if (section.repeatable) {
+          const rows = (Array.isArray(answers[section.key]) ? answers[section.key] : []) as Array<Record<string, unknown>>;
+          const setRows = (next: Array<Record<string, unknown>>) => setValue(section.key, next);
+          return (
+            <section key={section.key} style={{ marginBottom: 24 }}>
+              <Typography.Title level={4}>{section.title}</Typography.Title>
+              {section.description ? <Typography.Paragraph type="secondary">{section.description}</Typography.Paragraph> : null}
+              {fieldErrors[section.key] ? <Typography.Text type="danger">{fieldErrors[section.key]}</Typography.Text> : null}
+              {rows.map((row, idx) => {
+                const ctx = { ...answers, ...row };
+                return (
+                  <div key={idx} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                    <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <Typography.Text strong>{t('infoSurvey.renderer.entry')} {idx + 1}</Typography.Text>
+                      {!isReadonly ? (
+                        <Button type="text" size="small" danger icon={<DeleteOutlined />}
+                          disabled={section.minRows !== undefined && rows.length <= section.minRows}
+                          onClick={() => setRows(rows.filter((_, i) => i !== idx))}>
+                          {t('infoSurvey.renderer.removeEntry')}
+                        </Button>
+                      ) : null}
+                    </Space>
+                    {section.fields.map((f) => renderField(section, f, ctx, row[f.key], (v) => {
+                      const next = rows.map((r, i) => (i === idx ? { ...r, [f.key]: v } : r));
+                      setRows(next);
+                    }))}
+                  </div>
+                );
+              })}
+              {!isReadonly && !disabled ? (
+                <Button type="dashed" icon={<PlusOutlined />}
+                  disabled={section.maxRows !== undefined && rows.length >= section.maxRows}
+                  onClick={() => setRows([...rows, {}])}>
+                  {t('infoSurvey.renderer.addEntry')}
+                </Button>
+              ) : null}
+              {isEmptyValue(rows) && isReadonly ? <Typography.Text type="secondary">{t('infoSurvey.renderer.noEntries')}</Typography.Text> : null}
+            </section>
+          );
+        }
+        return (
+          <section key={section.key} style={{ marginBottom: 24 }}>
+            <Typography.Title level={4}>{section.title}</Typography.Title>
+            {section.description ? <Typography.Paragraph type="secondary">{section.description}</Typography.Paragraph> : null}
+            {section.fields.map((f) => renderField(section, f, answers, answers[f.key], (v) => setValue(f.key, v)))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
