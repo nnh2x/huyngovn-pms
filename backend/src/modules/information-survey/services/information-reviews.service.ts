@@ -51,12 +51,12 @@ export class InformationReviewsService {
     });
     if (!response) throw new NotFoundException('Response not found');
     assertTenantAccess(response.tenantId, user);
-    const request = await this.requests.findOne({
-      where: { id: response.requestId },
-    });
-    const target = await this.targets.findOne({
-      where: { id: response.assignmentId },
-    });
+    const request = response.requestId
+      ? await this.requests.findOne({ where: { id: response.requestId } })
+      : null;
+    const target = response.assignmentId
+      ? await this.targets.findOne({ where: { id: response.assignmentId } })
+      : null;
     if (!request || !target)
       throw new NotFoundException('Request or assignment not found');
     return { response, request, target };

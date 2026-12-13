@@ -13,7 +13,8 @@ export type InformationTemplateType =
   | 'demand_survey'
   | 'market_survey'
   | 'supplier_assessment'
-  | 'general_survey';
+  | 'general_survey'
+  | 'rfq_pr_item_requirement';
 export type InformationTemplateStatus = 'draft' | 'published' | 'archived';
 export type InformationTargetType =
   'user' | 'supplier' | 'department' | 'team' | 'org_unit' | 'multiple';

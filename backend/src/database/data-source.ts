@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
+import { PurchaseRequisitionLineRequirement } from './entities/purchase-requisition-line-requirement.entity';
+import { QuotationLineRequirementResponse } from './entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from './entities/rfq-line-requirement.entity';
+import { RfqLineRequirementSource } from './entities/rfq-line-requirement-source.entity';
 import { InformationTemplate } from './entities/information-template.entity';
 import { InformationTemplateVersion } from './entities/information-template-version.entity';
 import { InformationTemplateSection } from './entities/information-template-section.entity';
@@ -239,6 +243,11 @@ export const AppDataSource = new DataSource({
     InformationTemplateVersion,
     InformationTemplateSection,
     InformationTemplateField,
+    InformationFieldGuideAttachment,
+    PurchaseRequisitionLineRequirement,
+    RfqLineRequirement,
+    RfqLineRequirementSource,
+    QuotationLineRequirementResponse,
     InformationRequest,
     InformationRequestTarget,
     InformationRequestItem,

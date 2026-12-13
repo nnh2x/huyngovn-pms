@@ -311,6 +311,64 @@ const GENERAL_SCHEMA: InformationFormSchema = {
   ],
 };
 
+const RFQ_ITEM_REQUIREMENT_SCHEMA: InformationFormSchema = {
+  sections: [
+    {
+      key: 'capability',
+      title: 'Production capability & certification',
+      fields: [
+        {
+          key: 'monthly_capacity',
+          label: 'Monthly production capacity',
+          type: 'number',
+          required: true,
+          validation: { min: 0 },
+          semanticRole: 'quantity',
+          sortOrder: 0,
+        },
+        {
+          key: 'has_iso',
+          label: 'ISO certification held',
+          type: 'yes_no',
+          required: true,
+          sortOrder: 1,
+        },
+        {
+          key: 'iso_certificate',
+          label: 'ISO certificate (PDF, required when ISO is held)',
+          type: 'file_upload',
+          validation: {
+            allowedExtensions: ['pdf'],
+            maxFiles: 2,
+            maxFileSizeMb: 10,
+          },
+          requiredWhen: {
+            logic: 'AND',
+            conditions: [
+              { fieldKey: 'has_iso', operator: 'equals', value: true },
+            ],
+          },
+          guideText: 'Tải bản scan chứng nhận ISO còn hiệu lực (PDF).',
+          sortOrder: 2,
+        },
+        {
+          key: 'catalogue',
+          label: 'Product catalogue (optional)',
+          type: 'file_upload',
+          validation: { allowedExtensions: ['pdf'], maxFiles: 3 },
+          sortOrder: 3,
+        },
+        {
+          key: 'remarks',
+          label: 'Additional remarks (optional)',
+          type: 'long_text',
+          sortOrder: 4,
+        },
+      ],
+    },
+  ],
+};
+
 const TEMPLATES: Array<{
   code: string;
   name: string;
@@ -340,6 +398,14 @@ const TEMPLATES: Array<{
     name: 'General feedback survey',
     templateType: 'general_survey' as never,
     schema: GENERAL_SCHEMA,
+  },
+  {
+    // Configured per PR line (PR detail -> RFQ Requirements column) and
+    // inherited as a snapshot onto RFQ lines; never used standalone.
+    code: 'RFQ-ITEM-REQUIREMENT',
+    name: 'RFQ item requirements — capability & ISO',
+    templateType: 'rfq_pr_item_requirement' as never,
+    schema: RFQ_ITEM_REQUIREMENT_SCHEMA,
   },
 ];
 
@@ -422,7 +488,7 @@ async function main(): Promise<void> {
         await templatesService.updateVersion(
           existing.id,
           version.id,
-          { schema: t.schema as never },
+          { schema: t.schema },
           owner,
         );
         await templatesService.publish(existing.id, version.id, owner);

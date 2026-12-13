@@ -226,6 +226,15 @@ export class PurchaseRequisition {
   })
   createdByUserId!: string;
 
+  @Column({
+    comment:
+      'Người yêu cầu mua hàng (requester) của chứng từ; có thể khác người tạo khi tạo hộ. Danh sách PR lọc/hiển thị theo người yêu cầu và người tạo tách bạch.',
+    name: 'requested_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  requestedByUserId!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo yêu cầu mua hàng.',
     name: 'created_at',

@@ -16,6 +16,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Progress,
   Space,
   Tag,
   Tabs,
@@ -34,6 +35,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
 import { formatDate, formatMoney } from '../../utils/format';
+import { useInformationSurveyApi } from '../../api/information-survey';
+import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
+import { CompletionTag, RequirementLevelTag } from '../../components/information-survey/rfq-requirement-shared';
+import type { QuotationRequirementsContext } from '../../types/information-survey';
 
 function formatIntQty(value?: string | null): string {
   if (value == null) return '\u2014';
@@ -110,6 +115,7 @@ type LineInput = {
 export function SupplierQuotationEditorPage() {
   const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation, respondNegotiationQuotation, listMySupplierQuotations } = useSupplierQuotationsApi();
   const { getInvitationQuoteForm } = useSourcingInvitationsApi();
+  const infoApi = useInformationSurveyApi();
 
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -135,6 +141,26 @@ export function SupplierQuotationEditorPage() {
   const [respCounterFees, setRespCounterFees] = useState<Record<string, Record<string, string>>>({});
   const [respNote, setRespNote] = useState('');
   const [respBusy, setRespBusy] = useState(false);
+  const [reqCtx, setReqCtx] = useState<QuotationRequirementsContext | null>(null);
+  const [reqDrawer, setReqDrawer] = useState<{ open: boolean; reqId: string | null }>({
+    open: false,
+    reqId: null,
+  });
+
+  const refreshReqCtx = useCallback(
+    async (quotationId: string) => {
+      try {
+        const ctx = await infoApi.getQuotationRequirements(quotationId);
+        setReqCtx(ctx);
+        return ctx;
+      } catch {
+        setReqCtx(null);
+        return null;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [infoApi],
+  );
 
   const editable = quote?.status === 'draft' || isCreate;
 
@@ -194,6 +220,7 @@ export function SupplierQuotationEditorPage() {
       } else if (id) {
         const detail = await getSupplierQuotation(id);
         setQuote(detail);
+        void refreshReqCtx(detail.id);
         setCurrency(detail.currency);
         setValidityDate(detail.validityDate.slice(0, 10));
         setLeadTimeDays(detail.leadTimeDays ?? 0);
@@ -225,7 +252,7 @@ export function SupplierQuotationEditorPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.token, id, isCreate, invitationId]);
+  }, [session?.token, id, isCreate, invitationId, refreshReqCtx]);
 
   useEffect(() => {
     void load();
@@ -267,6 +294,7 @@ export function SupplierQuotationEditorPage() {
           payload,
         );
         setQuote(updated);
+        void refreshReqCtx(updated.id);
         message.success(t('common.saved'));
       }
     } catch (err) {
@@ -285,7 +313,17 @@ export function SupplierQuotationEditorPage() {
       message.success(t('common.submittedSuccess'));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submit failed');
+      const msg = err instanceof Error ? err.message : 'Submit failed';
+      setError(msg);
+      // Backend requirement gate: keep the entered quotation data intact and
+      // open the first incomplete required item so the supplier can fix it.
+      if (msg.includes('RFQ_ITEM_REQUIREMENT_INCOMPLETE') && quote?.id) {
+        const ctx = await refreshReqCtx(quote.id);
+        const first = ctx?.lines
+          .flatMap((l) => l.requirements)
+          .find((r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed');
+        if (first) setReqDrawer({ open: true, reqId: first.rfqLineRequirementId });
+      }
     } finally {
       setBusy(null);
     }
@@ -799,8 +837,50 @@ export function SupplierQuotationEditorPage() {
           },
         ],
       },
+      {
+        title: t('infoSurvey.rfq.column'),
+        key: 'buyerRequirements',
+        width: 300,
+        render: (_, line) => {
+          if (isCreate) {
+            return (
+              <Typography.Text type="secondary">
+                {t('infoSurvey.rfq.createFirstHint')}
+              </Typography.Text>
+            );
+          }
+          const ctxLine = reqCtx?.lines.find(
+            (l) => l.sourcingEventLineId === line.sourcingEventLineId,
+          );
+          if (!ctxLine?.requirements.length) {
+            return <Tag>{t('infoSurvey.rfq.noRequirement')}</Tag>;
+          }
+          return (
+            <Space direction="vertical" size={6} style={{ width: '100%' }}>
+              {ctxLine.requirements.map((req) => (
+                <div key={req.rfqLineRequirementId}>
+                  <Space wrap size={4}>
+                    <RequirementLevelTag level={req.requirementLevel} />
+                    <CompletionTag status={req.completionStatus} />
+                    <Typography.Text type="secondary">{req.progress}%</Typography.Text>
+                    <Button
+                      size="small"
+                      onClick={() =>
+                        setReqDrawer({ open: true, reqId: req.rfqLineRequirementId })
+                      }
+                    >
+                      {t('infoSurvey.rfq.openRequirement')}
+                    </Button>
+                  </Space>
+                  <Progress percent={req.progress} showInfo={false} size="small" />
+                </div>
+              ))}
+            </Space>
+          );
+        },
+      },
     ],
-    [editable, currency, locale, t, quote?.buyerDecision],
+    [editable, currency, locale, t, quote?.buyerDecision, reqCtx, isCreate],
   );
 
   function agreedUnitPrice(line: LineInput): string {
@@ -1213,6 +1293,13 @@ export function SupplierQuotationEditorPage() {
     formCtx?.title ??
     (quote ? `Event #${quote.sourcingEventId.slice(0, 8)}` : 'Compose quote lines before deadline');
 
+  const incompleteRequired = (reqCtx?.lines ?? []).flatMap((l) =>
+    l.requirements
+      .filter((r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed')
+      .map((r) => ({ ...r, lineLabel: lines.find((x) => x.sourcingEventLineId === l.sourcingEventLineId)?.description ?? l.sourcingEventLineId.slice(0, 8) })),
+  );
+  const submitBlockedByReq = quote?.status === 'draft' && incompleteRequired.length > 0;
+
   return (
     <div className="ws-form">
       <PageHeader
@@ -1228,7 +1315,7 @@ export function SupplierQuotationEditorPage() {
               <Button
                 type="primary"
                 loading={busy === 'submit'}
-                disabled={busy !== null}
+                disabled={busy !== null || submitBlockedByReq}
                 onClick={() => void submitQuotation()}
               >
                 Submit quotation
@@ -1303,6 +1390,32 @@ export function SupplierQuotationEditorPage() {
                 </Button>
               </Link>
             ) : undefined
+          }
+        />
+      ) : null}
+
+      {submitBlockedByReq ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('infoSurvey.rfq.submitBlocked')}
+          description={incompleteRequired
+            .map((r) => `${r.lineLabel} · ${r.templateName ?? ''}`)
+            .join('; ')}
+          action={
+            <Button
+              size="small"
+              type="primary"
+              onClick={() =>
+                setReqDrawer({
+                  open: true,
+                  reqId: incompleteRequired[0].rfqLineRequirementId,
+                })
+              }
+            >
+              {t('infoSurvey.rfq.openRequirement')}
+            </Button>
           }
         />
       ) : null}
@@ -1500,6 +1613,21 @@ export function SupplierQuotationEditorPage() {
             ),
           },
         ]}
+      />
+
+      <QuotationRfqRequirementsDrawer
+        open={reqDrawer.open}
+        onClose={() => setReqDrawer({ open: false, reqId: null })}
+        quotationId={quote?.id ?? null}
+        mode="supplier"
+        editable={quote?.status === 'draft'}
+        initialRequirementId={reqDrawer.reqId}
+        lineLabels={Object.fromEntries(
+          lines.map((l) => [l.sourcingEventLineId, l.description || `#${l.lineNumber}`]),
+        )}
+        onChanged={() => {
+          if (quote?.id) void refreshReqCtx(quote.id);
+        }}
       />
     </div>
   );

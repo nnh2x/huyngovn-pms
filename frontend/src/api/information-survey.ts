@@ -6,6 +6,7 @@ import type {
   ComparisonData,
   DemandConsolidation,
   DirectoryOption,
+  EventRfqRequirementLine,
   InformationAssignment,
   InformationAttachment,
   InformationExportJob,
@@ -18,7 +19,12 @@ import type {
   InformationTemplateVersion,
   MyAssignmentDetail,
   Paginated,
+  PrLineRequirement,
+  QuotationRequirementsContext,
+  RequirementComparison,
   ResponseReviewDetail,
+  RfqRequirementLevel,
+  FieldOverrides,
 } from '../types/information-survey';
 
 const BASE = '/information-survey';
@@ -217,6 +223,55 @@ const informationSurveyApi = baseApi.injectEndpoints({
       query: (body) => ({ url: `${BASE}/ai/template-suggestion`, method: 'POST', body }),
       invalidatesTags: [],
     }),
+    // RFQ PR-item requirements
+    listPrLineRequirements: build.query<PrLineRequirement[], string>({
+      query: (lineId) => ({ url: `${BASE}/purchase-requisition-lines/${lineId}/rfq-requirements` }),
+      providesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    listPrRequirements: build.query<Array<{ purchaseRequisitionLineId: string; lineNumber: number; itemMasterId: string | null; requirements: PrLineRequirement[] }>, string>({
+      query: (prId) => ({ url: `${BASE}/purchase-requisitions/${prId}/rfq-requirements` }),
+      providesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    upsertPrRequirement: build.mutation<PrLineRequirement, { lineId: string; body: { templateId?: string; templateVersionId: string; requirementLevel: RfqRequirementLevel; buyerInstructions?: string; fieldOverrides?: FieldOverrides; displayOrder?: number } }>({
+      query: ({ lineId, body }) => ({ url: `${BASE}/purchase-requisition-lines/${lineId}/rfq-requirements`, method: 'POST', body }),
+      invalidatesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    removePrRequirement: build.mutation<unknown, { lineId: string; reqId: string }>({
+      query: ({ lineId, reqId }) => ({ url: `${BASE}/purchase-requisition-lines/${lineId}/rfq-requirements/${reqId}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    applyPrRequirements: build.mutation<{ appliedCount: number; failed: Array<{ purchaseRequisitionLineId: string; message: string }> }, { purchaseRequisitionLineIds: string[]; templateVersionId: string; requirementLevel: RfqRequirementLevel; buyerInstructions?: string; fieldOverrides?: FieldOverrides }>({
+      query: (body) => ({ url: `${BASE}/purchase-requisition-lines/rfq-requirements/apply-multiple`, method: 'POST', body }),
+      invalidatesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    copyPrRequirements: build.mutation<{ copied: number; skipped: number }, { fromPurchaseRequisitionLineId: string; toPurchaseRequisitionLineIds: string[] }>({
+      query: (body) => ({ url: `${BASE}/purchase-requisition-lines/rfq-requirements/copy`, method: 'POST', body }),
+      invalidatesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    listEventRfqRequirements: build.query<EventRfqRequirementLine[], string>({
+      query: (eventId) => ({ url: `${BASE}/sourcing-events/${eventId}/rfq-requirements` }),
+      providesTags: [{ type: 'RfqRequirement', id: 'LIST' }],
+    }),
+    getQuotationRequirements: build.query<QuotationRequirementsContext, string>({
+      query: (quotationId) => ({ url: `${BASE}/supplier-quotations/${quotationId}/rfq-requirements` }),
+      providesTags: (_r, _e, id) => [{ type: 'RfqRequirement', id }],
+    }),
+    saveQuotationRequirementDraft: build.mutation<{ responseId: string; rowVersion: number; completionStatus: string; progress: number }, { quotationId: string; reqId: string; answers: Record<string, unknown>; expectedRowVersion?: number }>({
+      query: ({ quotationId, reqId, ...body }) => ({ url: `${BASE}/supplier-quotations/${quotationId}/rfq-requirements/${reqId}/draft`, method: 'POST', body }),
+      invalidatesTags: [],
+    }),
+    removeQuotationRequirementAttachment: build.mutation<unknown, { quotationId: string; reqId: string; attachmentId: string }>({
+      query: ({ quotationId, reqId, attachmentId }) => ({ url: `${BASE}/supplier-quotations/${quotationId}/rfq-requirements/${reqId}/attachments/${attachmentId}`, method: 'DELETE' }),
+      invalidatesTags: [],
+    }),
+    setRequirementDocumentReview: build.mutation<unknown, { quotationId: string; reqId: string; status: string }>({
+      query: ({ quotationId, reqId, status }) => ({ url: `${BASE}/supplier-quotations/${quotationId}/rfq-requirements/${reqId}/document-review`, method: 'PATCH', body: { status } }),
+      invalidatesTags: (_r, _e, a) => [{ type: 'RfqRequirement', id: a.quotationId }],
+    }),
+    getRequirementComparison: build.query<RequirementComparison, { eventId: string; rfqLineId?: string; quotationIds?: string; templateId?: string; status?: string }>({
+      query: ({ eventId, ...params }) => ({ url: `${BASE}/sourcing-events/${eventId}/rfq-requirement-comparison`, params }),
+      providesTags: (_r, _e, a) => [{ type: 'RfqRequirement', id: a.eventId }],
+    }),
   }),
 });
 
@@ -244,6 +299,23 @@ export async function uploadSupportingAttachment(file: File): Promise<Supporting
   form.append('file', file);
   // No manual Content-Type: the browser must add the multipart boundary.
   const res = await http.post<SupportingAttachmentUpload>(`${BASE}/request-attachments/upload`, form);
+  return res.data;
+}
+
+export async function uploadQuotationRequirementAttachment(
+  quotationId: string,
+  reqId: string,
+  fieldKey: string,
+  file: File,
+): Promise<InformationAttachment> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('fieldKey', fieldKey);
+  // No manual Content-Type: the browser must add the multipart boundary.
+  const res = await http.post<InformationAttachment>(
+    `${BASE}/supplier-quotations/${quotationId}/rfq-requirements/${reqId}/attachments`,
+    form,
+  );
   return res.data;
 }
 
@@ -305,6 +377,18 @@ export function useInformationSurveyApi() {
       retryExportJob: (id: string) => settle(dispatch(ep.retryInformationExportJob.initiate(id))),
       listDirectory: (a: { kind: string; page?: number; limit?: number; search?: string; type?: string }) => settle(dispatch(ep.listDirectory.initiate(a))),
       suggestTemplate: (a: { prompt: string; templateType?: InformationTemplateType }) => settle(dispatch(ep.suggestInformationTemplate.initiate(a))),
+      listPrLineRequirements: (lineId: string) => settle(dispatch(ep.listPrLineRequirements.initiate(lineId))),
+      listPrRequirements: (prId: string) => settle(dispatch(ep.listPrRequirements.initiate(prId))),
+      upsertPrRequirement: (a: { lineId: string; body: { templateId?: string; templateVersionId: string; requirementLevel: RfqRequirementLevel; buyerInstructions?: string; fieldOverrides?: FieldOverrides; displayOrder?: number } }) => settle(dispatch(ep.upsertPrRequirement.initiate(a))),
+      removePrRequirement: (a: { lineId: string; reqId: string }) => settle(dispatch(ep.removePrRequirement.initiate(a))),
+      applyPrRequirements: (a: { purchaseRequisitionLineIds: string[]; templateVersionId: string; requirementLevel: RfqRequirementLevel; buyerInstructions?: string; fieldOverrides?: FieldOverrides }) => settle(dispatch(ep.applyPrRequirements.initiate(a))),
+      copyPrRequirements: (a: { fromPurchaseRequisitionLineId: string; toPurchaseRequisitionLineIds: string[] }) => settle(dispatch(ep.copyPrRequirements.initiate(a))),
+      listEventRfqRequirements: (eventId: string) => settle(dispatch(ep.listEventRfqRequirements.initiate(eventId))),
+      getQuotationRequirements: (quotationId: string) => settle(dispatch(ep.getQuotationRequirements.initiate(quotationId))),
+      saveQuotationRequirementDraft: (a: { quotationId: string; reqId: string; answers: Record<string, unknown>; expectedRowVersion?: number }) => settle(dispatch(ep.saveQuotationRequirementDraft.initiate(a))),
+      removeQuotationRequirementAttachment: (a: { quotationId: string; reqId: string; attachmentId: string }) => settle(dispatch(ep.removeQuotationRequirementAttachment.initiate(a))),
+      setRequirementDocumentReview: (a: { quotationId: string; reqId: string; status: string }) => settle(dispatch(ep.setRequirementDocumentReview.initiate(a))),
+      getRequirementComparison: (a: { eventId: string; rfqLineId?: string; quotationIds?: string; templateId?: string; status?: string }) => settle(dispatch(ep.getRequirementComparison.initiate(a))),
     };
   }, [dispatch]);
 }

@@ -26,6 +26,7 @@ import { EmployeeProfile } from '../../database/entities/employee-profile.entity
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
+import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
 import {
@@ -61,6 +62,7 @@ export class SourcingEventsService {
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
+    private readonly rfqRequirements: RfqRequirementsService,
   ) {}
 
   private requireTenant(user: RequestUser): string {
@@ -144,11 +146,15 @@ export class SourcingEventsService {
         where: { tenantId, id: In(prIds) },
       });
       const prById = new Map(prs.map((p) => [p.id, p]));
+      const today = new Date().toISOString().slice(0, 10);
       for (const pr of prs) {
         if (pr.status !== 'approved') {
           throw new BadRequestException(
             'Only approved purchase requisitions can be sourced',
           );
+        }
+        if (pr.expiresAt && pr.expiresAt < today) {
+          throw new BadRequestException('Purchase requisition has expired');
         }
       }
 
@@ -230,7 +236,7 @@ export class SourcingEventsService {
         const pr = prById.get(line.purchaseRequisitionId);
         if (!pr)
           throw new BadRequestException('Purchase requisition not found');
-        await manager.getRepository(SourcingEventLine).save(
+        const savedLine = await manager.getRepository(SourcingEventLine).save(
           manager.getRepository(SourcingEventLine).create({
             tenantId,
             sourcingEventId: event.id,
@@ -238,6 +244,14 @@ export class SourcingEventsService {
             purchaseRequisitionLineId: line.id,
             amount: parseMoney(input.amount),
           }),
+        );
+        // Inherit per-PR-line RFQ requirements as an immutable snapshot.
+        await this.rfqRequirements.inheritForRfqLine(
+          manager,
+          tenantId,
+          savedLine,
+          [line.id],
+          user.sub,
         );
       }
 
@@ -366,6 +380,23 @@ export class SourcingEventsService {
 
   async listEligibleLines(user: RequestUser, purchaseRequisitionId?: string) {
     const tenantId = this.requireTenant(user);
+    const today = new Date().toISOString().slice(0, 10);
+    // A specific PR must be validated explicitly so the caller can tell
+    // "expired / not approved" apart from "fully sourced" (empty lines).
+    if (purchaseRequisitionId) {
+      const pr = await this.prs.findOne({
+        where: { id: purchaseRequisitionId, tenantId },
+      });
+      if (!pr) throw new NotFoundException('Purchase requisition not found');
+      if (pr.status !== 'approved') {
+        throw new BadRequestException(
+          'Only approved purchase requisitions can be sourced',
+        );
+      }
+      if (pr.expiresAt && pr.expiresAt < today) {
+        throw new BadRequestException('Purchase requisition has expired');
+      }
+    }
     const qb = this.prLines
       .createQueryBuilder('line')
       .innerJoin(
@@ -408,6 +439,8 @@ export class SourcingEventsService {
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
       .andWhere('pr.status = :status', { status: 'approved' })
+      // Expired PRs are no longer purchasable, even if still approved.
+      .andWhere('(pr.expires_at IS NULL OR pr.expires_at >= :today)', { today })
       // Delivery-charge lines are not separate sourcing lines: delivery
       // is flagged on the PR and split per point on the goods lines'
       // allocations; fees are recorded on those allocations when the

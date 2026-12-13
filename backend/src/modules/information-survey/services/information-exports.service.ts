@@ -158,7 +158,7 @@ export class InformationExportsService {
       const response = await this.responses.findOne({
         where: { id: responseId, requestId: request.id },
       });
-      if (response) {
+      if (response?.assignmentId) {
         const target = await this.targets.findOne({
           where: { id: response.assignmentId },
         });

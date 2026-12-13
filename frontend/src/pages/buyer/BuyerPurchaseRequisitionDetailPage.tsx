@@ -18,6 +18,10 @@ import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useEmployeesApi, type TenantDirectoryUser } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
+import { useInformationSurveyApi } from '../../api/information-survey';
+import { PrLineRfqRequirementsDrawer, type PrLineOption } from '../../components/information-survey/PrLineRfqRequirementsDrawer';
+import { RequirementLevelTag, summarizePrRequirements } from '../../components/information-survey/rfq-requirement-shared';
+import type { PrLineRequirement } from '../../types/information-survey';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
@@ -35,6 +39,7 @@ type LineRow = PurchaseRequisitionDetail['lines'][number];
 export function BuyerPurchaseRequisitionDetailPage() {
   const { getPurchaseRequisition, submitPurchaseRequisition } =
     usePurchaseRequisitionsApi();
+  const infoApi = useInformationSurveyApi();
   const { listItems } = useItemsApi();
   const { listOrgUnits } = useOrganizationApi();
   const { listEmployeeDirectoryUsers } = useEmployeesApi();
@@ -52,6 +57,10 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [users, setUsers] = useState<TenantDirectoryUser[]>([]);
   const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
+  const [reqByLine, setReqByLine] = useState<Record<string, PrLineRequirement[]>>({});
+  const [drawerLineId, setDrawerLineId] = useState<string | null>(null);
+  const [initialApplyTo, setInitialApplyTo] = useState<string[]>([]);
+  const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -86,6 +95,41 @@ export function BuyerPurchaseRequisitionDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const refreshRequirements = useCallback(
+    async (prId: string) => {
+      try {
+        const rows = await infoApi.listPrRequirements(prId);
+        const map: Record<string, PrLineRequirement[]> = {};
+        for (const row of rows) map[row.purchaseRequisitionLineId] = row.requirements;
+        setReqByLine(map);
+      } catch {
+        setReqByLine({});
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [infoApi],
+  );
+
+  useEffect(() => {
+    if (pr?.id) void refreshRequirements(pr.id);
+  }, [pr?.id, refreshRequirements]);
+
+  const prLineOptions: PrLineOption[] = useMemo(() => {
+    if (!pr) return [];
+    return pr.lines
+      .filter((l) => l.lineType !== 'delivery')
+      .map((l) => {
+        const item = catalog.find((i) => i.id === l.itemMasterId);
+        return {
+          id: l.id,
+          lineNumber: l.lineNumber,
+          label: item
+            ? `${item.itemCode} \u2014 ${item.name}`
+            : l.description ?? `#${l.id.slice(0, 8)}`,
+        };
+      });
+  }, [pr, catalog]);
 
   const lineTotal = useMemo(() => {
     if (!pr) return 0;
@@ -230,8 +274,44 @@ export function BuyerPurchaseRequisitionDetailPage() {
         align: 'right',
         render: (v) => formatMoney(String(v), pr?.currency ?? 'VND', locale),
       },
+      {
+        title: t('infoSurvey.rfq.column'),
+        key: 'rfqRequirements',
+        width: 300,
+        render: (_, line) => {
+          if (line.lineType === 'delivery') return '\u2014';
+          const reqs = reqByLine[line.id] ?? [];
+          const summary = summarizePrRequirements(reqs);
+          const editable = pr?.status === 'draft';
+          return (
+            <Space wrap size={6}>
+              {summary.kind === 'none' ? (
+                <Tag>{t('infoSurvey.rfq.notConfigured')}</Tag>
+              ) : summary.kind === 'mixed' ? (
+                <Tag color="purple">{t('infoSurvey.rfq.mixed')}</Tag>
+              ) : (
+                <RequirementLevelTag level={summary.kind} />
+              )}
+              {summary.count > 0 ? (
+                <Tag>
+                  {t('infoSurvey.rfq.templatesCount').replace('{n}', String(summary.count))}
+                </Tag>
+              ) : null}
+              <Button
+                size="small"
+                onClick={() => {
+                  setInitialApplyTo([]);
+                  setDrawerLineId(line.id);
+                }}
+              >
+                {editable ? t('infoSurvey.rfq.configure') : t('infoSurvey.rfq.viewRequirements')}
+              </Button>
+            </Space>
+          );
+        },
+      },
     ],
-    [catalog, t, locale, pr?.currency, pr?.deliveryLocationId, deliveryLocations],
+    [catalog, t, locale, pr?.currency, pr?.deliveryLocationId, pr?.status, deliveryLocations, reqByLine],
   );
 
   async function submit(): Promise<void> {
@@ -340,7 +420,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
               {formatDate(pr.expiresAt, locale)}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.field.requester')}>
-              {users.find((user) => user.id === pr.createdByUserId)?.email ?? '—'}
+              {users.find((user) => user.id === (pr.requestedByUserId ?? pr.createdByUserId))?.email ?? '—'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.total')}>
               {formatMoney(String(lineTotal), pr.currency, locale)}
@@ -418,13 +498,45 @@ export function BuyerPurchaseRequisitionDetailPage() {
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} defaultCollapsed />
       <Card title={t('pr.lineItems')} variant="borderless">
+        {pr.status === 'draft' ? (
+          <Space wrap style={{ marginBottom: 12 }}>
+            <Typography.Text type="secondary">{t('infoSurvey.rfq.bulkHint')}</Typography.Text>
+            <Button
+              disabled={selectedLineIds.length < 2}
+              onClick={() => {
+                const [first, ...rest] = selectedLineIds;
+                if (!first) return;
+                setInitialApplyTo(rest);
+                setDrawerLineId(first);
+              }}
+            >
+              {t('infoSurvey.rfq.configureSelected')} ({selectedLineIds.length})
+            </Button>
+          </Space>
+        ) : null}
         <EnterpriseTable<LineRow>
           rowKey="id"
           columns={lineColumns}
           dataSource={pr.lines}
           pagination={false}
+          rowSelection={{
+            selectedRowKeys: selectedLineIds,
+            onChange: (keys) => setSelectedLineIds(keys.map(String)),
+            getCheckboxProps: (record: LineRow) => ({
+              disabled: record.lineType === 'delivery',
+            }),
+          }}
         />
       </Card>
+      <PrLineRfqRequirementsDrawer
+        open={Boolean(drawerLineId)}
+        onClose={() => setDrawerLineId(null)}
+        line={prLineOptions.find((l) => l.id === drawerLineId) ?? null}
+        allLines={prLineOptions}
+        editable={pr.status === 'draft'}
+        initialApplyTo={initialApplyTo}
+        onChanged={() => void refreshRequirements(pr.id)}
+      />
     </DetailWorkspace>
   );
 }

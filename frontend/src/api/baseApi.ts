@@ -123,6 +123,7 @@ export const baseApi = createApi({
     'InformationRequest',
     'InformationAssignment',
     'InformationExportJob',
+    'RfqRequirement',
   ],
   serializeQueryArgs: ({ queryArgs, endpointDefinition, endpointName }) => {
     const tenantId = readTenantId() ?? '';

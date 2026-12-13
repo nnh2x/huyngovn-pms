@@ -3,7 +3,8 @@ export type InformationTemplateType =
   | 'demand_survey'
   | 'market_survey'
   | 'supplier_assessment'
-  | 'general_survey';
+  | 'general_survey'
+  | 'rfq_pr_item_requirement';
 
 export type InformationFieldType =
   | 'short_text' | 'long_text' | 'rich_text' | 'number' | 'currency' | 'percentage'
@@ -366,3 +367,103 @@ export type AudienceEntryInput = {
 };
 
 export type Paginated<T> = { data: T[]; meta: { page: number; limit: number; total: number; totalPages: number } };
+
+export type RfqRequirementLevel = 'required' | 'optional';
+export type FieldOverrides = Record<string, { required?: boolean }>;
+
+export type PrLineRequirement = {
+  id: string;
+  purchaseRequisitionLineId: string;
+  templateId: string;
+  templateVersionId: string;
+  requirementLevel: RfqRequirementLevel;
+  fieldOverrides?: FieldOverrides | null;
+  buyerInstructions?: string | null;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RfqLineRequirementEntry = {
+  id: string;
+  rfqLineId: string;
+  templateId: string;
+  templateVersionId: string;
+  requirementLevel: RfqRequirementLevel;
+  schemaSnapshot: InformationFormSchema;
+  fieldOverrides?: FieldOverrides | null;
+  buyerInstructions?: string | null;
+  createdAt: string;
+  sources?: Array<{
+    sourcePrLineId: string;
+    prLineRequirementId: string | null;
+    requirementLevel: string | null;
+    buyerInstructions: string | null;
+    fieldOverrides: FieldOverrides | null;
+  }>;
+  conflict?: boolean;
+  conflictReason?: string | null;
+};
+
+export type EventRfqRequirementLine = {
+  rfqLineId: string;
+  purchaseRequisitionId?: string | null;
+  purchaseRequisitionLineId?: string | null;
+  requirements: RfqLineRequirementEntry[];
+};
+
+export type QuotationRequirementEntry = {
+  rfqLineRequirementId: string;
+  templateId: string;
+  templateVersionId: string;
+  templateName: string | null;
+  requirementLevel: RfqRequirementLevel;
+  buyerInstructions: string | null;
+  schema: InformationFormSchema;
+  completionStatus: 'not_started' | 'in_progress' | 'completed' | 'invalid';
+  progress: number;
+  responseId: string | null;
+  responseVersionId: string | null;
+  rowVersion?: number;
+  answers: Record<string, unknown>;
+  attachments: InformationAttachment[];
+  documentReviewStatus: 'not_reviewed' | 'accepted' | 'rejected' | 'clarification_required';
+};
+
+export type QuotationRequirementsContext = {
+  quotationId: string;
+  quotationStatus: string;
+  lines: Array<{
+    quotationLineId: string;
+    sourcingEventLineId: string;
+    requirements: QuotationRequirementEntry[];
+  }>;
+};
+
+export type RequirementComparisonRow = {
+  rfqLineId: string;
+  itemCode: string;
+  itemName: string;
+  rfqLineRequirementId: string;
+  templateId: string;
+  templateName: string | null;
+  requirementLevel: RfqRequirementLevel;
+  sectionKey: string;
+  sectionTitle: string;
+  fieldKey: string;
+  fieldLabel: string;
+  fieldType: string;
+  required: boolean;
+  cells: Record<string, {
+    value: unknown;
+    attachments: InformationAttachment[];
+    completionStatus: string;
+    documentReviewStatus: string;
+  }>;
+};
+
+export type RequirementComparison = {
+  eventId: string;
+  suppliers: Array<{ quotationId: string; supplierTenantId: string; supplierLabel: string; status: string }>;
+  rows: RequirementComparisonRow[];
+};

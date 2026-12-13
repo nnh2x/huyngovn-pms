@@ -405,6 +405,11 @@ export class InformationRequestsService {
         'Only published template versions can be used to create a request',
       );
     }
+    if (template.templateType === 'rfq_pr_item_requirement') {
+      throw new BadRequestException(
+        'RFQ_PR_ITEM_REQUIREMENT templates are only for per-PR-item RFQ configuration, not standalone requests',
+      );
+    }
     if (template.templateType !== dto.requestType) {
       throw new BadRequestException(
         `Template type ${template.templateType} does not match request type ${dto.requestType}`,

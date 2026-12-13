@@ -60,6 +60,10 @@ import { BackgroundJobsWorkerModule } from './modules/background-jobs/background
 import { MasterDataImportsModule } from './modules/master-data-imports/master-data-imports.module';
 import { InformationSurveyModule } from './modules/information-survey/information-survey.module';
 import { InformationSurveyWorkerModule } from './modules/information-survey/information-survey-worker.module';
+import { PurchaseRequisitionLineRequirement } from './database/entities/purchase-requisition-line-requirement.entity';
+import { QuotationLineRequirementResponse } from './database/entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from './database/entities/rfq-line-requirement.entity';
+import { RfqLineRequirementSource } from './database/entities/rfq-line-requirement-source.entity';
 import { InformationTemplate } from './database/entities/information-template.entity';
 import { InformationTemplateVersion } from './database/entities/information-template-version.entity';
 import { InformationTemplateSection } from './database/entities/information-template-section.entity';
@@ -307,6 +311,10 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               InformationTemplateSection,
               InformationTemplateField,
               InformationFieldGuideAttachment,
+              PurchaseRequisitionLineRequirement,
+              RfqLineRequirement,
+              RfqLineRequirementSource,
+              QuotationLineRequirementResponse,
               InformationRequest,
               InformationRequestTarget,
               InformationRequestItem,

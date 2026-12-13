@@ -18,6 +18,16 @@ import { InformationResponseReview } from '../../database/entities/information-r
 import { InformationResponseVersion } from '../../database/entities/information-response-version.entity';
 import { InformationTemplate } from '../../database/entities/information-template.entity';
 import { InformationFieldGuideAttachment } from '../../database/entities/information-field-guide-attachment.entity';
+import { PurchaseRequisitionLineRequirement } from '../../database/entities/purchase-requisition-line-requirement.entity';
+import { QuotationLineRequirementResponse } from '../../database/entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from '../../database/entities/rfq-line-requirement.entity';
+import { RfqLineRequirementSource } from '../../database/entities/rfq-line-requirement-source.entity';
+import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
+import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { InformationTemplateField } from '../../database/entities/information-template-field.entity';
 import { InformationTemplateSection } from '../../database/entities/information-template-section.entity';
 import { InformationTemplateVersion } from '../../database/entities/information-template-version.entity';
@@ -33,6 +43,7 @@ import { InformationAnalyticsController } from './information-analytics.controll
 import { InformationRequestsController } from './information-requests.controller';
 import { InformationResponsesController } from './information-responses.controller';
 import { InformationTemplatesController } from './information-templates.controller';
+import { RfqRequirementsController } from './rfq-requirements.controller';
 import { InformationAccessService } from './services/information-access.service';
 import { InformationAiService } from './services/information-ai.service';
 import { InformationAnalyticsService } from './services/information-analytics.service';
@@ -44,6 +55,7 @@ import { InformationRequestsService } from './services/information-requests.serv
 import { InformationResponsesService } from './services/information-responses.service';
 import { InformationReviewsService } from './services/information-reviews.service';
 import { InformationTemplatesService } from './services/information-templates.service';
+import { RfqRequirementsService } from './services/rfq-requirements.service';
 
 @Module({
   imports: [
@@ -53,6 +65,16 @@ import { InformationTemplatesService } from './services/information-templates.se
       InformationTemplateSection,
       InformationTemplateField,
       InformationFieldGuideAttachment,
+      PurchaseRequisitionLineRequirement,
+      RfqLineRequirement,
+      RfqLineRequirementSource,
+      QuotationLineRequirementResponse,
+      SupplierQuotation,
+      SupplierQuotationLine,
+      PurchaseRequisition,
+      PurchaseRequisitionLine,
+      SourcingEvent,
+      SourcingEventLine,
       InformationRequest,
       InformationRequestTarget,
       InformationRequestItem,
@@ -79,6 +101,7 @@ import { InformationTemplatesService } from './services/information-templates.se
   ],
   controllers: [
     InformationTemplatesController,
+    RfqRequirementsController,
     InformationRequestsController,
     InformationResponsesController,
     InformationAnalyticsController,
@@ -87,6 +110,7 @@ import { InformationTemplatesService } from './services/information-templates.se
     S3ObjectStorage,
     InformationAccessService,
     InformationTemplatesService,
+    RfqRequirementsService,
     InformationRequestsService,
     InformationResponsesService,
     InformationAttachmentsService,
@@ -98,6 +122,7 @@ import { InformationTemplatesService } from './services/information-templates.se
     InformationAiService,
   ],
   exports: [
+    RfqRequirementsService,
     InformationTemplatesService,
     InformationRequestsService,
     InformationResponsesService,

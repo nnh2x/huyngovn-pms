@@ -34,6 +34,10 @@ export type DynamicFormRendererProps = {
   tenantId?: string;
   /** When set, per-question guide files download through this request's access-checked endpoint. */
   guideRequestId?: string;
+  /** Quotation context: guide files download through the quotation-checked endpoint. */
+  guideQuotationContext?: { quotationId: string; rfqLineRequirementId: string };
+  /** Custom upload handler (e.g. quotation requirement attachments on S3). */
+  onUploadAttachment?: (fieldKey: string, file: File) => Promise<InformationAttachment>;
   attachmentsByField?: Record<string, InformationAttachment[]>;
   onAttachmentsChanged?: (fieldKey: string, next: InformationAttachment[]) => void;
   onRemoveAttachment?: (attachment: InformationAttachment) => Promise<void> | void;
@@ -174,18 +178,20 @@ export function AttachmentThumbnail({ attachment }: { attachment: InformationAtt
   );
 }
 
-function FileField({ field, assignmentId, attachments, disabled, onAttachmentsChanged, onRemoveAttachment }: {
+function FileField({ field, assignmentId, attachments, disabled, readonly, onAttachmentsChanged, onRemoveAttachment, onUploadAttachment }: {
   field: InformationFormField; assignmentId?: string; attachments: InformationAttachment[];
   disabled?: boolean;
+  readonly?: boolean;
   onAttachmentsChanged?: (fieldKey: string, next: InformationAttachment[]) => void;
   onRemoveAttachment?: (a: InformationAttachment) => Promise<void> | void;
+  onUploadAttachment?: (fieldKey: string, file: File) => Promise<InformationAttachment>;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   // Preview mode (no assignment): keep picked files locally so the builder
   // preview feels real; they are never sent to the backend.
   const [localFiles, setLocalFiles] = useState<InformationAttachment[]>([]);
-  const isLocalPreview = !assignmentId;
+  const isLocalPreview = !assignmentId && !onUploadAttachment && !readonly;
   const displayed = isLocalPreview ? localFiles : attachments;
   const accept = field.validation?.allowedExtensions?.map((e) => `.${e.replace('.', '')}`).join(',');
   const removeLocal = (a: InformationAttachment) => {
@@ -194,6 +200,7 @@ function FileField({ field, assignmentId, attachments, disabled, onAttachmentsCh
   };
   return (
     <div>
+      {readonly ? null : (
       <Upload
         accept={accept || undefined}
         multiple
@@ -219,7 +226,9 @@ function FileField({ field, assignmentId, attachments, disabled, onAttachmentsCh
           }
           setBusy(true);
           try {
-            const saved = await uploadInformationAttachment(assignmentId, field.key, file as unknown as File);
+            const saved = onUploadAttachment
+              ? await onUploadAttachment(field.key, file as unknown as File)
+              : await uploadInformationAttachment(assignmentId!, field.key, file as unknown as File);
             onAttachmentsChanged?.(field.key, [...attachments, saved]);
           } catch { /* global notify via http interceptor */ }
           setBusy(false);
@@ -230,7 +239,8 @@ function FileField({ field, assignmentId, attachments, disabled, onAttachmentsCh
           {t('infoSurvey.renderer.upload')}
         </Button>
       </Upload>
-      {field.validation?.maxFiles ? (
+      )}
+      {!readonly && field.validation?.maxFiles ? (
         <Typography.Text type="secondary"> {t('infoSurvey.renderer.maxFilesHint').replace('{n}', String(field.validation.maxFiles))}</Typography.Text>
       ) : null}
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -284,6 +294,17 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
   ) => {
     void ctx;
     if (isReadonly) {
+      if (field.type === 'file_upload' || field.type === 'image_upload') {
+        const atts = (props.attachmentsByField?.[field.key] ?? []).filter(Boolean);
+        if (atts.length) {
+          return (
+            <FileField
+              field={field} attachments={atts} readonly
+              onRemoveAttachment={props.onRemoveAttachment}
+            />
+          );
+        }
+      }
       if (field.type === 'dynamic_table' && Array.isArray(value)) {
         return (
           <Table
@@ -386,6 +407,7 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
           <FileField
             field={field} assignmentId={props.assignmentId} attachments={atts} disabled={dis}
             onAttachmentsChanged={props.onAttachmentsChanged} onRemoveAttachment={props.onRemoveAttachment}
+            onUploadAttachment={props.onUploadAttachment}
           />
         );
       }
@@ -480,9 +502,11 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
               <Button
                 type="link" size="small" icon={<DownloadOutlined />} style={{ paddingInline: 0 }}
                 onClick={() => void downloadInformationFile(
-                  props.guideRequestId
-                    ? `/information-survey/field-guides/download?requestId=${props.guideRequestId}&fieldKey=${field.key}&index=${gi}`
-                    : `/information-survey/field-guides/download?storageKey=${encodeURIComponent(g.storageKey)}&index=${gi}`,
+                  props.guideQuotationContext
+                    ? `/information-survey/field-guides/download?quotationId=${props.guideQuotationContext.quotationId}&rfqLineRequirementId=${props.guideQuotationContext.rfqLineRequirementId}&fieldKey=${field.key}&index=${gi}`
+                    : props.guideRequestId
+                      ? `/information-survey/field-guides/download?requestId=${props.guideRequestId}&fieldKey=${field.key}&index=${gi}`
+                      : `/information-survey/field-guides/download?storageKey=${encodeURIComponent(g.storageKey)}&index=${gi}`,
                   g.originalName,
                 )}
               >

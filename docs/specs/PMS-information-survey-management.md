@@ -28,7 +28,7 @@
 - Review workflow (accept/reject/request-revision, field + overall comments with internal/respondent visibility, manual + automatic scoring).
 - Overview dashboard, supplier comparison matrix, demand consolidation via semantic mapping, Excel/ZIP exports (sync + background jobs).
 - Buyer + Supplier portal navigation with pending-assignment badge; business-level data access (no new RBAC).
-- Seed script with 4 demo templates + demo requests/responses.
+- Seed script with demo templates (incl. `RFQ-ITEM-REQUIREMENT`) + demo requests/responses.
 
 **Out of scope / deferred:**
 
@@ -66,6 +66,37 @@
 | 6 | Background export job completes and downloads a valid .xlsx | HTTP job lifecycle poll → completed, download starts with `PK` |
 | 7 | Build/lint clean | `npm run build` (backend + frontend), backend eslint on new files, `npm test` (6/6) |
 | 8 | Every table column has a Vietnamese DB comment; module UI available in EN + VI | `col_description` count 216/216 after `1731998700000`; `infoSurvey.*` keys in both locales |
+
+## Extension: PR item-level RFQ requirements (`backend/tasks/rfq_pr.md`)
+
+Source: `backend/tasks/rfq_pr.md` (§1–§17). Template type `rfq_pr_item_requirement` is only for per-PR-line
+RFQ configuration (standalone requests with it are rejected). Config binds to **PR Line ID** (required/
+optional + buyer instructions + per-field overrides stored separately), is editable only while the PR is a
+draft, and is snapshotted onto RFQ lines at RFQ creation with full source mapping (multi-PR consolidation:
+Required wins per field, conflicting configurations flagged for buyer review; snapshots never auto-update).
+Suppliers complete the dynamic forms inside the quotation flow (shared response tables + S3 attachments);
+backend gates quotation submit with `RFQ_ITEM_REQUIREMENT_INCOMPLETE` structured errors, locks responses
+into immutable versions at submit, and carries answers/files over on revision/resubmit. Buyer review and
+requirement comparison live in the RFQ **Buyer Requirements** tab, separate from commercial comparison;
+document review status never auto-awards/rejects. No pricing/budget/PO behaviour changes.
+
+**Data:** migration `1731999100000-CreateRfqRequirementTables.ts` (4 tables:
+`purchase_requisition_line_requirements`, `rfq_line_requirements`, `rfq_line_requirement_sources`,
+`quotation_line_requirement_responses`; `information_responses.assignment_id/request_id` nullable).
+Details: `docs/information-survey.md` §13.
+
+### Acceptance criteria → verification (extension)
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| 9 | Only published `rfq_pr_item_requirement` versions configurable per PR line; standalone request rejected | HTTP E2E (FMCG demo tenant, 2026-12-13): template publish OK, `POST /requests` with the type → 400 |
+| 10 | RFQ creation inherits per-line snapshot with source refs; later template/PR changes do not alter it | HTTP E2E: RFQ from 2-line PR inherits Required (line 1) + Optional (line 2), 1 source each |
+| 11 | Supplier draft-save allowed incomplete; submit blocked until required fields/files complete; optional does not block when untouched | HTTP E2E: submit → 400 `RFQ_ITEM_REQUIREMENT_INCOMPLETE [FMCG-CARE-001] … "ISO certificate" is required`; after PDF upload → submitted |
+| 12 | Buyer sees completion + locked version, sets document review, comparison cell carries value/status | HTTP E2E: `completed`, document-review `accepted`, comparison `capacity=1000` |
+| 13 | Revision to draft carries answers/files over; resubmit without re-upload succeeds and locks a new version | HTTP E2E extension: revise → attachments=1, completed → resubmit 201 |
+
+Seed: `RFQ-ITEM-REQUIREMENT` template added to `scripts/seed-information-survey.ts` (verified created +
+published on FMCG demo tenant).
 
 ## Open questions (resolve before merge)
 

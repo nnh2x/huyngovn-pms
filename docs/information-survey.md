@@ -1,8 +1,5 @@
 # Information & Survey Management — Architecture & Delivery Notes
 
-Dynamic Information Request & Survey Management on top of the existing PMS stack
-(NestJS + TypeORM/Postgres, React + Vite + Ant Design + RTK Query). Spec source:
-`backend/tasks/d.md`; snapshot: `docs/specs/PMS-information-survey-management.md`.
 
 ## 1. Architecture overview
 
@@ -148,6 +145,14 @@ Responses: `GET /my-assignments`, `GET /my-assignments/counts`, `GET /my-assignm
 Analytics/exports/directory/AI: `GET /analytics/overview`, `GET|POST /exports` (+`/:id`, `/:id/retry`, `/:id/download`),
 `GET /directory/users|suppliers|items|org-units|cost-centers`, `POST /ai/template-suggestion`.
 
+RFQ PR-item requirements (see §13): `GET|POST /purchase-requisition-lines/:lineId/rfq-requirements` (+`DELETE .../:reqId`),
+`POST /purchase-requisition-lines/rfq-requirements/apply-multiple|copy`, `GET /purchase-requisitions/:prId/rfq-requirements`,
+`GET /sourcing-events/:id/rfq-requirements`, `GET /sourcing-events/:id/rfq-requirement-comparison`,
+`GET /supplier-quotations/:id/rfq-requirements`, `POST .../rfq-requirements/:reqId/draft`,
+`POST|DELETE .../rfq-requirements/:reqId/attachments[/:attachmentId]`,
+`PATCH .../rfq-requirements/:reqId/document-review`. Guide files in quotation context:
+`GET /field-guides/download?quotationId=&rfqLineRequirementId=&fieldKey=&index=`.
+
 ## 6. Screens delivered
 
 Buyer (`/buyer/information-survey/...`): Overview dashboard · Template Management · Template Builder (3-panel,
@@ -158,6 +163,12 @@ publish/extend/remind/add-recipients/convert/export actions) · My Assignments �
 (autosave, progress, revision highlight, history) · Response & Analytics (comparison, demand, export jobs).
 
 Supplier (`/supplier/information-survey`): My Assignments + Response form (same components, own-data only).
+
+RFQ integration screens: PR Detail (RFQ Requirements column + configure drawer, bulk apply to selected
+items, copy from another PR line) · RFQ Create from PR (inherited-requirement summary per line) ·
+Supplier Quotation Editor (Buyer Requirements column, progress, requirement drawer, submit gating) ·
+RFQ Detail → Buyer Requirements tab (inherited snapshot with sources/conflicts + separate
+commercial-vs-requirement comparison matrix with filters and per-quotation document review).
 
 All module UI strings are internationalized (`infoSurvey.*` + missing `status.*` keys in
 `frontend/src/i18n/messages.ts`, English + Vietnamese); switch language in the shell to toggle.
@@ -214,17 +225,20 @@ existing rows and never overwrites submitted responses. Verified three consecuti
 
 ## 11. Known limitations & remaining tasks
 
-- Export jobs: BullMQ queue `information-exports` with worker processor (`PMS_ROLE=worker`); in single-process
+- [ ] Export jobs: BullMQ queue `information-exports` with worker processor (`PMS_ROLE=worker`); in single-process
   dev runs a job still queued after 8s is claimed inline (race-safe via status claim), so jobs always complete.
-- Conversion records a source link only (by finance design): creating the follow-on PR/RFQ still goes through
+- [ ] Conversion records a source link only (by finance design): creating the follow-on PR/RFQ still goes through
   its existing workflow; a one-click PR draft generator from mapped demand lines is a sensible next step.
-- Reminder *scheduling* is configuration + manual/`remind` trigger (notifications created); wiring the global
+- [ ] Reminder *scheduling* is configuration + manual/`remind` trigger (notifications created); wiring the global
   scheduler/cron to `reminderConfig.beforeDays` remains.
-- Rich Text fields render as a large text area (no rich-text editor dependency exists in the stack).
-- Department/team expansion uses existing `employee_org_memberships`; no Team management was built (per task).
-- Overview aggregation is in-memory over scoped rows (see §10).
-- Supplier assessment demo assignment depends on a supplier existing in the target tenant at seed time.
-- No automated tests were added, per task constraint (§1/§16); verify with the HTTP lifecycle checks summarized
+- [ ] Rich Text fields render as a large text area (no rich-text editor dependency exists in the stack).
+- [ ] Department/team expansion uses existing `employee_org_memberships`; no Team management was built (per task).
+- [ ] Overview aggregation is in-memory over scoped rows (see §10).
+- [ ] Supplier assessment demo assignment depends on a supplier existing in the target tenant at seed time.
+- [ ] RFQ creation UI currently selects one PR at a time (backend `create` already accepts lines from
+  multiple PRs); consolidation merging (Required wins, source mapping, conflict flag) is implemented and
+  covered by `rfq_line_requirement_sources`, and conflicts surface in the RFQ Buyer Requirements tab.
+- [ ] No automated tests were added, per task constraint (§1/§16); verify with the HTTP lifecycle checks summarized
   in the spec snapshot (2026-12-13: template immutability 409, cross-tenant supplier isolation 403s,
   submit → revision → resubmit → accept with manual score, demand consolidation, export job → completed XLSX).
 
@@ -240,3 +254,78 @@ existing rows and never overwrites submitted responses. Verified three consecuti
 4. **Review:** Request Detail → Responses → View response → Accept / Reject / Request revision / score manually.
 5. **Analyze:** Response & Analytics or the request's Comparison/Demand tabs → sync download or queue a
    background export and download when complete.
+
+
+## 13. RFQ PR item-level requirements (`rfq_pr_item_requirement`)
+
+Extends the module so buyers attach information/document requirements to **individual PR lines**; they are
+inherited as an immutable snapshot when an RFQ is created from the PR and enforced, backend-side, when the
+supplier submits the quotation. No pricing, budget, award, PO, or ledger behaviour changes.
+
+### Workflow
+
+1. Buyer builds/publishes a template of type `RFQ_PR_ITEM_REQUIREMENT` (Template Builder, same engine).
+   Standalone requests with this type are rejected (400 on create/preview-recipients); only published
+   versions can be configured, archived templates cannot be newly configured.
+2. PR Detail (draft only) → **RFQ Requirements** column → Configure: pick template + published version,
+   level `required|optional`, buyer instructions, per-field required overrides (stored separately, never
+   mutating the published template), preview, apply-to-other-lines, copy-from-another-line, bulk configure
+   for selected items.
+3. RFQ created from PR line(s) → per-line snapshot (`schema_snapshot` + merged level/overrides/instructions)
+   with full source mapping. Same template version from several source lines is deduplicated with
+   *Required wins* per field; differing configurations are flagged as conflicts for buyer review.
+   Later template/PR edits never update the snapshot.
+4. Supplier Quotation Editor → **Buyer Requirements** column shows level + completion progress per item;
+   the drawer (shared Dynamic Form Renderer, S3 attachments, per-question guides) captures answers inside
+   the quotation flow. Draft saving is always allowed; required templates/fields/conditional fields/files
+   gate `POST /supplier-quotations/:id/submit` with `RFQ_ITEM_REQUIREMENT_INCOMPLETE` structured errors
+   (item/template/field/level). Optional templates block only once started with invalid data. Only lines
+   actually quoted are validated (existing partial-quotation semantics unchanged).
+5. Submit locks responses into immutable `information_response_versions` (+ answers/attachments) in the
+   quotation transaction. Revision back to draft carries answers over; files locked in the previous
+   version satisfy fields without a new working upload, and are copied (new rows) into the next version
+   when the supplier resubmits without replacing them.
+6. Buyer reviews on RFQ Detail → **Buyer Requirements** tab: inherited snapshot table (source PR lines,
+   conflicts) and a separate requirement comparison matrix (supplier columns × item groups × fields,
+   filters by item/supplier/template/status, missing-required highlighting, attachment downloads).
+   Document review status (`not_reviewed|accepted|rejected|clarification_required`) is independent from
+   completion and quotation status and never auto- awards/rejects a supplier.
+
+### ERD additions
+
+`purchase_requisition_line_requirements` (config per PR line) → `rfq_line_requirement_sources` →
+`rfq_line_requirements` (snapshot per RFQ line) → `quotation_line_requirement_responses` (link per
+quotation line to the shared `information_responses` storage). `information_responses.assignment_id` and
+`request_id` are nullable for quotation responses. Tenant-scoped FKs, unique
+`(pr_line, template_version)` / `(rfq_line, template_version)` / `(quotation_line, rfq_requirement)`.
+
+### Migration
+
+`1731999100000-CreateRfqRequirementTables.ts` (+100000): creates the 4 tables with Vietnamese comments,
+makes `information_responses.assignment_id/request_id` nullable. Additive only; applied on dev Postgres.
+
+### Business data access rules
+
+- PR-line configuration: buyer tenant of the PR, draft PRs only (409 otherwise).
+- RFQ inheritance/snapshot/comparison: buyer tenant of the event.
+- Quotation requirements: supplier tenant must own the quotation; buyer tenant must own the quotation's
+  buyer side. Attachment upload/download/delete and guide-file download re-check quotation party access;
+  submitted attachments are immutable. No client-supplied tenant/supplier IDs are trusted; no new RBAC.
+
+### Seed data
+
+`npm run seed:information-survey -- --tenantId=<uuid>` now also publishes template
+`RFQ-ITEM-REQUIREMENT` (“RFQ item requirements — capability & ISO”: required capacity, ISO yes/no with
+conditional required certificate upload + guide text, optional catalogue/remarks). Demo flow: create a
+draft PR with ≥2 items → configure line 1 Required / line 2 Optional → approve → create RFQ from PR →
+invite supplier → supplier quotation (save draft, open requirement, upload PDF; submit stays blocked
+until the certificate is uploaded) → buyer reviews documents in the RFQ Buyer Requirements tab.
+Verified end-to-end over HTTP on the FMCG demo tenant (2026-12-13), including revise → resubmit with
+carried-over files.
+
+### Known limitations (RFQ requirements)
+
+- RFQ Create UI selects a single PR (backend supports multi-PR consolidation already; see §11).
+- Requirement comparison loads submitted quotations only; draft quotations are reviewed per-quotation
+  from the supplier-quotes flow.
+- Document review does not notify suppliers by itself — use the existing clarification/negotiation flow.

@@ -25,6 +25,7 @@ export const REQUEST_TYPE_LABELS: Record<string, MessageKey> = {
   market_survey: 'infoSurvey.type.market_survey',
   supplier_assessment: 'infoSurvey.type.supplier_assessment',
   general_survey: 'infoSurvey.type.general_survey',
+  rfq_pr_item_requirement: 'infoSurvey.type.rfq_pr_item_requirement',
 };
 
 export function requestTypeLabel(

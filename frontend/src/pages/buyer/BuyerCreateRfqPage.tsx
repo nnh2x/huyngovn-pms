@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Alert,
   App as AntApp,
   Button,
   Card,
@@ -10,6 +11,7 @@ import {
   Form,
   Input,
   Space,
+  Tag,
   Typography,
 } from 'antd';
 import dayjs from 'dayjs';
@@ -25,6 +27,9 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
 import type { EligiblePrLine } from '../../types/sourcing';
 import { formatDate, formatMoney } from '../../utils/format';
+import { useInformationSurveyApi } from '../../api/information-survey';
+import { RequirementLevelTag, summarizePrRequirements } from '../../components/information-survey/rfq-requirement-shared';
+import type { PrLineRequirement } from '../../types/information-survey';
 import { PurchaseRequisitionStatus } from '../../types/enums';
 
 type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
@@ -35,6 +40,7 @@ export function BuyerCreateRfqPage({
   eventType: 'rfq' | 'rfp';
 }) {
   const { listEligiblePrLines, createSourcingEvent } = useSourcingEventsApi();
+  const infoApi = useInformationSurveyApi();
   const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
   const { message } = AntApp.useApp();
 
@@ -68,14 +74,60 @@ export function BuyerCreateRfqPage({
   const [error, setError] = useState<string | null>(null);
   const [loadingLines, setLoadingLines] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [reqByPrLine, setReqByPrLine] = useState<Record<string, PrLineRequirement[]>>({});
+  const [templateNameById, setTemplateNameById] = useState<Record<string, string>>({});
+  const [versionLabelById, setVersionLabelById] = useState<Record<string, string>>({});
+
+  const refreshInherited = useCallback(
+    async (targetPrId: string) => {
+      try {
+        const rows = await infoApi.listPrRequirements(targetPrId);
+        const map: Record<string, PrLineRequirement[]> = {};
+        for (const row of rows) map[row.purchaseRequisitionLineId] = row.requirements;
+        setReqByPrLine(map);
+        const templateIds = [
+          ...new Set(rows.flatMap((r) => r.requirements.map((q) => q.templateId))),
+        ];
+        const names: Record<string, string> = {};
+        const labels: Record<string, string> = {};
+        await Promise.all(
+          templateIds.map(async (tid) => {
+            try {
+              const detail = await infoApi.getTemplate(tid);
+              names[tid] = detail.name;
+              for (const v of detail.versions ?? []) labels[v.id] = `v${v.versionNumber}`;
+            } catch { /* fallback to short ids */ }
+          }),
+        );
+        setTemplateNameById(names);
+        setVersionLabelById(labels);
+      } catch {
+        setReqByPrLine({});
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [infoApi],
+  );
 
   const loadLines = useCallback(
     async (targetPrId: string): Promise<void> => {
       if (!session?.token || !targetPrId.trim()) return;
+      const targetId = targetPrId.trim();
       setLoadingLines(true);
       setError(null);
+      setLines([]);
+      // Keep the previous PR's inherited-requirement summary from leaking
+      // into this PR while the new one loads.
+      setReqByPrLine({});
       try {
-        const rows = await listEligiblePrLines(targetPrId.trim());
+        // Eligible-lines API is authoritative: it only returns lines of
+        // approved, unexpired PRs that still have remaining amount, and
+        // rejects with a specific reason otherwise. Await the inherited
+        // requirements summary too so both settle together.
+        const [rows] = await Promise.all([
+          listEligiblePrLines(targetId),
+          refreshInherited(targetId),
+        ]);
         setLines(
           rows.map((row) => ({
             ...row,
@@ -84,27 +136,46 @@ export function BuyerCreateRfqPage({
           })),
         );
         if (rows.length === 0) {
-          setError('No eligible lines on this approved PR (or already fully sourced).');
+          setError(t('rfq.noEligibleLines'));
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load lines');
+        const msg = err instanceof Error ? err.message : 'Failed to load lines';
+        setError(
+          msg.includes('expired')
+            ? t('rfq.prExpired')
+            : msg.includes('approved purchase requisitions can be sourced')
+              ? t('rfq.prNotApproved')
+              : msg,
+        );
         setLines([]);
       } finally {
         setLoadingLines(false);
       }
     },
-    [session?.token, listEligiblePrLines],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session?.token, listEligiblePrLines, refreshInherited, t],
   );
 
   const loadApprovedPrs = useCallback(async () => {
     if (!session?.token) return;
     setLoadingPrs(true);
     try {
-      const res = await listPurchaseRequisitions({
-        status: PurchaseRequisitionStatus.Approved,
-        limit: 100,
-      });
-      setApprovedPrs(res.data ?? []);
+      const [res, eligible] = await Promise.all([
+        listPurchaseRequisitions({
+          status: PurchaseRequisitionStatus.Approved,
+          limit: 100,
+        }),
+        // Authoritative purchasability check: approved + unexpired PRs
+        // with at least one line whose remaining amount is still > 0.
+        // If this call fails, fall back to the approved list as-is.
+        listEligiblePrLines('').catch(() => null),
+      ]);
+      const eligibleIds = eligible
+        ? new Set(eligible.map((l) => l.purchaseRequisitionId))
+        : null;
+      setApprovedPrs(
+        (res.data ?? []).filter((pr) => !eligibleIds || eligibleIds.has(pr.id)),
+      );
       setPrLoadFailed(false);
       setError(null);
     } catch (err) {
@@ -118,7 +189,7 @@ export function BuyerCreateRfqPage({
     } finally {
       setLoadingPrs(false);
     }
-  }, [session?.token, listPurchaseRequisitions, t]);
+  }, [session?.token, listPurchaseRequisitions, listEligiblePrLines, t]);
 
   useEffect(() => {
     void loadApprovedPrs();
@@ -260,6 +331,36 @@ export function BuyerCreateRfqPage({
         render: (v: string) => formatMoney(v, 'VND', locale),
       },
       {
+        title: t('infoSurvey.rfq.column'),
+        key: 'rfqRequirements',
+        width: 320,
+        render: (_, line) => {
+          const reqs = reqByPrLine[line.purchaseRequisitionLineId] ?? [];
+          const summary = summarizePrRequirements(reqs);
+          if (!reqs.length) return <Tag>{t('infoSurvey.rfq.notConfigured')}</Tag>;
+          return (
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              <Space wrap size={4}>
+                {summary.kind === 'mixed' ? (
+                  <Tag color="purple">{t('infoSurvey.rfq.mixed')}</Tag>
+                ) : (
+                  <RequirementLevelTag level={summary.kind} />
+                )}
+                <Tag>
+                  {t('infoSurvey.rfq.templatesCount').replace('{n}', String(summary.count))}
+                </Tag>
+              </Space>
+              {reqs.map((r) => (
+                <Typography.Text key={r.id} type="secondary" style={{ display: 'block' }}>
+                  {templateNameById[r.templateId] ?? r.templateId.slice(0, 8)}{' '}
+                  {versionLabelById[r.templateVersionId] ?? ''}
+                </Typography.Text>
+              ))}
+            </Space>
+          );
+        },
+      },
+      {
         title: t('rfq.col.sourceAmount'),
         key: 'amount',
         render: (_, line) => (
@@ -280,7 +381,11 @@ export function BuyerCreateRfqPage({
         ),
       },
     ],
-    [t, locale],
+    [t, locale, reqByPrLine, templateNameById, versionLabelById],
+  );
+
+  const anyInherited = lines.some(
+    (l) => (reqByPrLine[l.purchaseRequisitionLineId]?.length ?? 0) > 0,
   );
 
   return (
@@ -317,7 +422,7 @@ export function BuyerCreateRfqPage({
                     </Button>
                   </Space>
                 ) : !loadingPrs && approvedPrs.length === 0 && !error ? (
-                  t('rfq.noApprovedPrs')
+                  t('rfq.noEligiblePrs')
                 ) : undefined
               }
             >
@@ -340,7 +445,7 @@ export function BuyerCreateRfqPage({
                   },
                 }}
                 emptyText={
-                  prLoadFailed ? t('rfq.loadPrsFailed') : t('rfq.noApprovedPrs')
+                  prLoadFailed ? t('rfq.loadPrsFailed') : t('rfq.noEligiblePrs')
                 }
                 onChange={(value) => {
                   const next = value ?? '';
@@ -349,6 +454,7 @@ export function BuyerCreateRfqPage({
                     void loadLines(next);
                   } else {
                     setLines([]);
+                    setReqByPrLine({});
                   }
                 }}
                 options={approvedPrs.map((pr) => {
@@ -424,6 +530,16 @@ export function BuyerCreateRfqPage({
                 dataSource={lines}
               />
             </>
+          ) : null}
+
+          {anyInherited ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginTop: 16 }}
+              message={t('infoSurvey.rfq.inheritedTitle')}
+              description={t('infoSurvey.rfq.inheritedHint')}
+            />
           ) : null}
 
           <div className="ws-form__actions">

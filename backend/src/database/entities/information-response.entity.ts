@@ -32,18 +32,22 @@ export class InformationResponse {
   tenantId!: string;
   @Index()
   @Column({
-    comment: 'Assignment mà phản hồi này trả lời (duy nhất).',
+    comment:
+      'Assignment mà phản hồi trả lời (null đối với phản hồi báo giá theo yêu cầu RFQ).',
     name: 'assignment_id',
     type: 'uuid',
+    nullable: true,
   })
-  assignmentId!: string;
+  assignmentId!: string | null;
   @Index()
   @Column({
-    comment: 'Yêu cầu/yêu cầu khảo sát của phản hồi.',
+    comment:
+      'Yêu cầu của phản hồi (null đối với phản hồi báo giá theo yêu cầu RFQ).',
     name: 'request_id',
     type: 'uuid',
+    nullable: true,
   })
-  requestId!: string;
+  requestId!: string | null;
   @Index()
   @Column({
     comment: 'Phiên bản biểu mẫu mà phản hồi trả lời.',

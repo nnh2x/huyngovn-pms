@@ -213,7 +213,7 @@ export class InformationAnalyticsService {
     const targetById = new Map(targets.map((t) => [t.id, t]));
     const completionHours = submittedResponses
       .map((r) => {
-        const t = targetById.get(r.assignmentId);
+        const t = r.assignmentId ? targetById.get(r.assignmentId) : undefined;
         return t && r.submittedAt
           ? (r.submittedAt.getTime() - t.createdAt.getTime()) / 3_600_000
           : null;

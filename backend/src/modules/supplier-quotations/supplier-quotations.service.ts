@@ -35,6 +35,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
+import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import type { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
@@ -110,6 +111,7 @@ export class SupplierQuotationsService
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly rfqRequirements: RfqRequirementsService,
   ) {}
 
   private requireSupplier(user: RequestUser): string {
@@ -1312,6 +1314,9 @@ export class SupplierQuotationsService
         unitPrice: asMoney(l.unitPrice),
       })),
     );
+    // RFQ item requirements: required templates/fields/attachments must be
+    // complete before the quotation can be submitted (backend authoritative).
+    await this.rfqRequirements.assertQuotationCanSubmit(quote, lines, user);
 
     const submittedAt = new Date();
     const nextVersion = quote.revisionNumber + 1;
@@ -1322,6 +1327,13 @@ export class SupplierQuotationsService
         quote,
         lines,
         nextVersion,
+        user.sub,
+        submittedAt,
+      );
+      await this.rfqRequirements.lockResponses(
+        manager,
+        quote,
+        lines,
         user.sub,
         submittedAt,
       );

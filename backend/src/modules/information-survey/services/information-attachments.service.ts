@@ -22,6 +22,10 @@ import { InformationRequestTarget } from '../../../database/entities/information
 import { InformationResponse } from '../../../database/entities/information-response.entity';
 import { InformationResponseAttachment } from '../../../database/entities/information-response-attachment.entity';
 import { InformationFieldGuideAttachment } from '../../../database/entities/information-field-guide-attachment.entity';
+import { QuotationLineRequirementResponse } from '../../../database/entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from '../../../database/entities/rfq-line-requirement.entity';
+import { SupplierQuotation } from '../../../database/entities/supplier-quotation.entity';
+import { SupplierQuotationLine } from '../../../database/entities/supplier-quotation-line.entity';
 import { InformationTemplateVersion } from '../../../database/entities/information-template-version.entity';
 import type { AppConfiguration } from '../../../config/configuration';
 import type { RequestUser } from '../../auth/jwt.strategy';
@@ -79,6 +83,12 @@ export class InformationAttachmentsService {
     private readonly versions: Repository<InformationTemplateVersion>,
     @InjectRepository(InformationFieldGuideAttachment)
     private readonly fieldGuides: Repository<InformationFieldGuideAttachment>,
+    @InjectRepository(QuotationLineRequirementResponse)
+    private readonly quotationLinks: Repository<QuotationLineRequirementResponse>,
+    @InjectRepository(SupplierQuotation)
+    private readonly quotations: Repository<SupplierQuotation>,
+    @InjectRepository(SupplierQuotationLine)
+    private readonly quotationLines: Repository<SupplierQuotationLine>,
     private readonly access: InformationAccessService,
     private readonly s3: S3ObjectStorage,
     config: ConfigService<AppConfiguration, true>,
@@ -102,7 +112,7 @@ export class InformationAttachmentsService {
     );
   }
 
-  private async storeStoredFile(
+  async storeStoredFile(
     storageKey: string,
     data: Buffer,
     mimeType: string,
@@ -145,7 +155,7 @@ export class InformationAttachmentsService {
     return existsSync(join(this.uploadRoot, storageKey));
   }
 
-  private async deleteStoredFile(storageKey: string): Promise<void> {
+  async deleteStoredFile(storageKey: string): Promise<void> {
     if (this.useS3) {
       try {
         await this.s3.delete(storageKey);
@@ -330,6 +340,37 @@ export class InformationAttachmentsService {
       where: { id: attachment.responseId },
     });
     if (!response) throw new NotFoundException('Response not found');
+    // Quotation requirement responses have no assignment/request: access is
+    // governed by the linked supplier quotation instead.
+    if (!response.assignmentId || !response.requestId) {
+      const link = await this.quotationLinks.findOne({
+        where: { responseId: response.id },
+      });
+      if (!link) throw new NotFoundException('Assignment not found');
+      const qLine = await this.quotationLines.findOne({
+        where: { id: link.quotationLineId },
+      });
+      const quotation = qLine
+        ? await this.quotations.findOne({ where: { id: qLine.supplierQuotationId } })
+        : null;
+      if (!quotation) throw new NotFoundException('Quotation not found');
+      const isSupplierOwner =
+        user.role === 'supplier' && quotation.supplierTenantId === user.tenantId;
+      const isBuyerOwner =
+        (user.role === 'buyer' || user.role === 'platform_admin') &&
+        (user.role === 'platform_admin' || quotation.buyerTenantId === user.tenantId);
+      if (!isSupplierOwner && !isBuyerOwner) {
+        throw new ForbiddenException('You do not have access to this attachment');
+      }
+      return {
+        attachment,
+        response,
+        target: null,
+        request: null,
+        quotation,
+        quotationLink: link,
+      };
+    }
     const target = await this.targets.findOne({
       where: { id: response.assignmentId },
     });
@@ -367,11 +408,19 @@ export class InformationAttachmentsService {
   }
 
   async remove(attachmentId: string, user: RequestUser) {
-    const { attachment, target } = await this.loadAccessible(
+    const { attachment, target, quotation } = await this.loadAccessible(
       attachmentId,
       user,
     );
-    await this.assertRespondentCanEdit(target, user);
+    if (target) {
+      await this.assertRespondentCanEdit(target, user);
+    } else if (quotation) {
+      if (quotation.supplierTenantId !== user.tenantId || quotation.status !== 'draft') {
+        throw new ForbiddenException(
+          'Only the supplier who owns a draft quotation can remove its attachments',
+        );
+      }
+    }
     if (attachment.responseVersionId !== null) {
       throw new BadRequestException(
         'Submitted attachments are immutable; remove is only available while the response is a draft',
@@ -526,6 +575,8 @@ export class InformationAttachmentsService {
   async downloadFieldGuide(
     input: {
       requestId?: string;
+      quotationId?: string;
+      rfqLineRequirementId?: string;
       fieldKey?: string;
       index: number;
       storageKey?: string;
@@ -535,7 +586,42 @@ export class InformationAttachmentsService {
     let storageKey = input.storageKey;
     let filename = 'guide-file';
     let mimeType = 'application/octet-stream';
-    if (input.requestId) {
+    if (input.quotationId) {
+      // Supplier/buyer quotation context: resolve the guide file from the
+      // RFQ requirement snapshot after verifying quotation party access.
+      const quotation = await this.quotations.findOne({
+        where: { id: input.quotationId },
+      });
+      if (!quotation) throw new NotFoundException('Quotation not found');
+      const isSupplierOwner =
+        user.role === 'supplier' && quotation.supplierTenantId === user.tenantId;
+      const isBuyerOwner =
+        (user.role === 'buyer' || user.role === 'platform_admin') &&
+        (user.role === 'platform_admin' || quotation.buyerTenantId === user.tenantId);
+      if (!isSupplierOwner && !isBuyerOwner) {
+        throw new ForbiddenException('You do not have access to this quotation');
+      }
+      if (!input.rfqLineRequirementId || !input.fieldKey) {
+        throw new BadRequestException(
+          'rfqLineRequirementId and fieldKey are required with quotationId',
+        );
+      }
+      const req = await this.requests.manager
+        .getRepository(RfqLineRequirement)
+        .findOne({ where: { id: input.rfqLineRequirementId } });
+      if (!req) throw new NotFoundException('RFQ line requirement not found');
+      const schema = req.schemaSnapshot as unknown as InformationFormSchema;
+      const field = flattenFields(schema).find(
+        ({ field: f }) => f.key === input.fieldKey,
+      )?.field;
+      const item = field?.guideAttachments?.[input.index];
+      if (!item?.storageKey) {
+        throw new NotFoundException('Guide attachment not found');
+      }
+      storageKey = item.storageKey;
+      filename = item.originalName || filename;
+      mimeType = item.mimeType || mimeType;
+    } else if (input.requestId) {
       const request = await this.requests.findOne({
         where: { id: input.requestId },
       });
