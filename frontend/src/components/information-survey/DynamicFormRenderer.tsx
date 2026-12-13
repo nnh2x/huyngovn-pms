@@ -354,25 +354,32 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
     }
   };
 
+  const FULL_SPAN_TYPES = new Set(['long_text', 'rich_text', 'date_range', 'file_upload', 'image_upload', 'dynamic_table']);
+
   const renderField = (section: InformationFormSection, field: InformationFormField, ctxAnswers: Answers, value: unknown, set: (v: unknown) => void) => {
     if (field.type === 'section_header') {
-      return <Typography.Title key={field.key} level={5} style={{ margin: '12px 0 4px' }}>{field.label}</Typography.Title>;
+      return <Typography.Title key={field.key} level={5} style={{ margin: '12px 0 4px', gridColumn: '1 / -1' }}>{field.label}</Typography.Title>;
     }
     if (field.type === 'instruction_text') {
-      return <Typography.Paragraph key={field.key} type="secondary">{field.description ?? field.label}</Typography.Paragraph>;
+      return <Typography.Paragraph key={field.key} type="secondary" style={{ gridColumn: '1 / -1' }}>{field.description ?? field.label}</Typography.Paragraph>;
     }
     if (!isFieldVisible(field, ctxAnswers)) return null;
     const required = isFieldRequired(field, ctxAnswers);
     const error = fieldErrors[field.key];
     const highlighted = highlightFields.includes(field.key);
+    const control = renderFieldControl(section, field, value, set, ctxAnswers);
     return (
-      <div key={field.key} id={`field-${field.key}`} style={{ marginBottom: 16, ...(highlighted ? { background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 8, padding: 8 } : {}) }}>
+      <div key={field.key} id={`field-${field.key}`} style={{ marginBottom: 16, minWidth: 0, ...(FULL_SPAN_TYPES.has(field.type) ? { gridColumn: '1 / -1' } : {}), ...(highlighted ? { background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 8, padding: 8 } : {}) }}>
         <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>
           {field.label}{required ? <span style={{ color: '#ff4d4f' }}> *</span> : null}
           {highlighted ? <Typography.Text color="#d46b08" style={{ marginLeft: 8 }}>{t('infoSurvey.renderer.revisionRequested')}</Typography.Text> : null}
         </label>
         {field.description ? <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 6 }}>{field.description}</Typography.Text> : null}
-        {renderFieldControl(section, field, value, set, ctxAnswers)}
+        {isReadonly && field.type !== 'dynamic_table' ? (
+          <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 8, padding: '8px 12px', minHeight: 36 }}>
+            {control}
+          </div>
+        ) : control}
         {error ? <Typography.Text type="danger" style={{ display: 'block', marginTop: 4 }}>{error}</Typography.Text> : null}
       </div>
     );
@@ -426,7 +433,9 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
           <section key={section.key} style={{ marginBottom: 24 }}>
             <Typography.Title level={4}>{section.title}</Typography.Title>
             {section.description ? <Typography.Paragraph type="secondary">{section.description}</Typography.Paragraph> : null}
-            {section.fields.map((f) => renderField(section, f, answers, answers[f.key], (v) => setValue(f.key, v)))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', columnGap: 24 }}>
+              {section.fields.map((f) => renderField(section, f, answers, answers[f.key], (v) => setValue(f.key, v)))}
+            </div>
           </section>
         );
       })}

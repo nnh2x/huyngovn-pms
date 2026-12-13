@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Button, Card, Collapse, Modal, Popconfirm, Progress, Space, Spin, Tag, Typography, message,
+  Alert, Button, Card, Col, Modal, Popconfirm, Progress, Row, Space, Spin, Tag, Typography, message,
 } from 'antd';
-import { ArrowLeftOutlined, HistoryOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
+import { HistoryOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useInformationSurveyApi } from '../../../api/information-survey';
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
@@ -145,7 +145,7 @@ export function InformationResponsePage() {
   const requiredFields = flattenFields(detail.schema).filter(({ field }) => field.required).map(({ field }) => field.label);
 
   return (
-    <div>
+    <div style={{ maxWidth: 1040, margin: '0 auto', width: '100%' }}>
       <PageHeader
         title={`${detail.request.requestCode} — ${detail.request.title}`}
         description={detail.request.purpose ?? detail.request.description ?? ''}
@@ -161,15 +161,35 @@ export function InformationResponsePage() {
         ) : undefined}
       />
 
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Tag>{requestTypeLabel(t, detail.request.requestType)}</Tag>
-        <Tag color={detail.request.dueDate && new Date(detail.request.dueDate).getTime() < Date.now() && editable ? 'red' : 'default'}>
-          {t('infoSurvey.response.due')} {detail.request.dueDate ? formatDate(detail.request.dueDate) : '—'}
-        </Tag>
-        {dirty ? <Tag color="orange">{t('infoSurvey.response.unsaved')}</Tag> : <Tag color="green">{t('infoSurvey.response.saved')}</Tag>}
-        <Typography.Text type="secondary">{t('infoSurvey.response.completionHint')}</Typography.Text>
-      </Space>
-      <Progress percent={progress} style={{ marginBottom: 12 }} />
+      <Card size="small" style={{ marginBottom: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>
+          <div>
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.requests.typeCol')}</Typography.Text>
+            <Tag style={{ marginTop: 4 }}>{requestTypeLabel(t, detail.request.requestType)}</Tag>
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.response.due')}</Typography.Text>
+            <Typography.Text strong style={detail.request.dueDate && new Date(detail.request.dueDate).getTime() < Date.now() && editable ? { color: '#cf1322', marginTop: 4, display: 'block' } : { marginTop: 4, display: 'block' }}>
+              {detail.request.dueDate ? formatDate(detail.request.dueDate) : '—'}
+            </Typography.Text>
+          </div>
+          <div>
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.my.progress')} — {progress}%</Typography.Text>
+            <Progress percent={progress} showInfo={false} style={{ marginTop: 8, marginBottom: 0 }} />
+          </div>
+          {editable ? (
+            <div>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.response.saved')}</Typography.Text>
+              <Tag color={dirty ? 'orange' : 'green'} style={{ marginTop: 4 }}>
+                {dirty ? t('infoSurvey.response.unsaved') : t('infoSurvey.response.saved')}
+              </Tag>
+            </div>
+          ) : null}
+        </div>
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+          {t('infoSurvey.response.completionHint')}
+        </Typography.Text>
+      </Card>
 
       {detail.assignment.status === 'revision_required' || revisionFields.length ? (
         <Alert
@@ -215,36 +235,39 @@ export function InformationResponsePage() {
         />
       </Card>
 
-      <Collapse
-        style={{ marginTop: 12 }}
-        items={[
-          {
-            key: 'required',
-            label: `${t('infoSurvey.response.requiredFields')} (${requiredFields.length})`,
-            children: <Typography.Text>{requiredFields.join(', ') || 'None'}</Typography.Text>,
-          },
-          {
-            key: 'history',
-            label: t('infoSurvey.response.history'),
-            children: (
-              <div>
-                <Button size="small" icon={<HistoryOutlined />} onClick={() => void loadHistory()}>{t('infoSurvey.response.loadVersions')}</Button>
-                {historyVersions.map((v) => (
-                  <div key={v.id} style={{ marginTop: 8 }}>
-                    <Space>
-                      <Typography.Text strong>v{v.versionNumber}</Typography.Text>
-                      <Typography.Text type="secondary">{formatDate(v.submittedAt)}{v.changeReason ? ` — ${v.changeReason}` : ''}</Typography.Text>
-                      <Button type="link" size="small" onClick={() => setHistoryOpenFor(v)}>{t('infoSurvey.response.viewAnswers')}</Button>
-                    </Space>
-                  </div>
-                ))}
-                {!historyVersions.length ? <Typography.Text type="secondary" style={{ marginLeft: 8 }}>{t('infoSurvey.response.noVersions')}</Typography.Text> : null}
+      <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
+        <Col xs={24} lg={12}>
+          <Card size="small" title={`${t('infoSurvey.response.requiredFields')} (${requiredFields.length})`} style={{ height: '100%' }}>
+            {requiredFields.length ? (
+              <Space wrap>
+                {requiredFields.map((label) => <Tag key={label}>{label}</Tag>)}
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">—</Typography.Text>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card
+            size="small"
+            title={t('infoSurvey.response.history')}
+            style={{ height: '100%' }}
+            extra={<Button size="small" icon={<HistoryOutlined />} onClick={() => void loadHistory()}>{t('infoSurvey.response.loadVersions')}</Button>}
+          >
+            {historyVersions.length ? historyVersions.map((v) => (
+              <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <Space size={6}>
+                  <Typography.Text strong>v{v.versionNumber}</Typography.Text>
+                  <Typography.Text type="secondary">{formatDate(v.submittedAt)}{v.changeReason ? ` — ${v.changeReason}` : ''}</Typography.Text>
+                </Space>
+                <Button type="link" size="small" onClick={() => setHistoryOpenFor(v)}>{t('infoSurvey.response.viewAnswers')}</Button>
               </div>
-            ),
-          },
-        ]}
-      />
-      <Button icon={<ArrowLeftOutlined />} style={{ marginTop: 12 }} onClick={() => navigate(backPath)}>{t('infoSurvey.response.backToList')}</Button>
+            )) : (
+              <Typography.Text type="secondary">{t('infoSurvey.response.noVersions')}</Typography.Text>
+            )}
+          </Card>
+        </Col>
+      </Row>
 
       <Modal title={historyOpenFor ? `Response v${historyOpenFor.versionNumber}` : ''} open={Boolean(historyOpenFor)} onCancel={() => setHistoryOpenFor(null)} footer={null} width={860} destroyOnHidden>
         {historyOpenFor ? (
