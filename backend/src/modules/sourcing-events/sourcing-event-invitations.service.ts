@@ -375,6 +375,7 @@ export class SourcingEventInvitationsService {
           lineNumber: index + 1,
           amount: line.amount,
           description: prLine?.description ?? null,
+          neededByDate: prLine?.neededByDate ?? null,
           lineType: prLine?.lineType ?? null,
           deliveryLocation: prLine?.deliveryLocationId
             ? snapshotLocation(

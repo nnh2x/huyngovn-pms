@@ -76,6 +76,15 @@ export class SupplierQuotationLine {
   })
   lineTotal!: string;
 
+  @Column({
+    comment:
+      'Ngày cần hàng do Supplier khai báo/xác nhận cho dòng báo giá khi chào giá; bắt buộc trước khi nộp báo giá.',
+    name: 'needed_by_date',
+    type: 'date',
+    nullable: true,
+  })
+  neededByDate!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo dòng báo giá nhà cung cấp.',
     name: 'created_at',

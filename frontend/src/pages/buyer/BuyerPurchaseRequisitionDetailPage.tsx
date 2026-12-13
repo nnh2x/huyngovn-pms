@@ -13,15 +13,12 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { useItemsApi } from '../../api/items';
 import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useEmployeesApi, type TenantDirectoryUser } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
-import { useInformationSurveyApi } from '../../api/information-survey';
-import { PrLineRfqRequirementsDrawer, type PrLineOption } from '../../components/information-survey/PrLineRfqRequirementsDrawer';
-import { RequirementLevelTag, summarizePrRequirements } from '../../components/information-survey/rfq-requirement-shared';
-import type { PrLineRequirement } from '../../types/information-survey';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
@@ -36,10 +33,83 @@ import { formatDate, formatMoney } from '../../utils/format';
 
 type LineRow = PurchaseRequisitionDetail['lines'][number];
 
+type DeliveryPointRow = { key: string; label: string; address: string; quantity: string };
+
+/** Delivery points for a line: collapsed by default, expand to see every point + quantity. */
+function DeliveryPointsDropdown({
+  points,
+  pointTitle,
+  qtyTitle,
+}: {
+  points: DeliveryPointRow[];
+  pointTitle: string;
+  qtyTitle: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const first = points[0];
+  const pointCell = (label: string, address: string) => (
+    <span>
+      <Typography.Text strong style={{ fontSize: 12 }}>
+        {label}
+      </Typography.Text>
+      {address ? (
+        <>
+          <br />
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            {address}
+          </Typography.Text>
+        </>
+      ) : null}
+    </span>
+  );
+  return (
+    <div>
+      <Button
+        type="text"
+        size="small"
+        icon={open ? <DownOutlined /> : <RightOutlined />}
+        onClick={() => setOpen((v) => !v)}
+        style={{ paddingInline: 4, maxWidth: '100%' }}
+      >
+        <span style={{ fontWeight: 600, fontSize: 12 }}>{first?.label ?? '\u2014'}</span>
+        <Tag color="processing" style={{ marginLeft: 4 }}>
+          {points.length}
+        </Tag>
+      </Button>
+      {open ? (
+        <Table
+          className="pr-delivery-mini-table"
+          size="small"
+          bordered
+          tableLayout="fixed"
+          style={{ width: '100%', marginTop: 6 }}
+          pagination={false}
+          rowKey="key"
+          columns={[
+            {
+              title: pointTitle,
+              key: 'point',
+              width: 200,
+              render: (_: unknown, row: DeliveryPointRow) => pointCell(row.label, row.address),
+            },
+            {
+              title: qtyTitle,
+              key: 'quantity',
+              align: 'right',
+              width: 56,
+              render: (_: unknown, row: DeliveryPointRow) => row.quantity,
+            },
+          ]}
+          dataSource={points}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function BuyerPurchaseRequisitionDetailPage() {
   const { getPurchaseRequisition, submitPurchaseRequisition } =
     usePurchaseRequisitionsApi();
-  const infoApi = useInformationSurveyApi();
   const { listItems } = useItemsApi();
   const { listOrgUnits } = useOrganizationApi();
   const { listEmployeeDirectoryUsers } = useEmployeesApi();
@@ -57,10 +127,6 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [users, setUsers] = useState<TenantDirectoryUser[]>([]);
   const [deliveryLocations, setDeliveryLocations] = useState<DeliveryLocationListItem[]>([]);
-  const [reqByLine, setReqByLine] = useState<Record<string, PrLineRequirement[]>>({});
-  const [drawerLineId, setDrawerLineId] = useState<string | null>(null);
-  const [initialApplyTo, setInitialApplyTo] = useState<string[]>([]);
-  const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -95,41 +161,6 @@ export function BuyerPurchaseRequisitionDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const refreshRequirements = useCallback(
-    async (prId: string) => {
-      try {
-        const rows = await infoApi.listPrRequirements(prId);
-        const map: Record<string, PrLineRequirement[]> = {};
-        for (const row of rows) map[row.purchaseRequisitionLineId] = row.requirements;
-        setReqByLine(map);
-      } catch {
-        setReqByLine({});
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [infoApi],
-  );
-
-  useEffect(() => {
-    if (pr?.id) void refreshRequirements(pr.id);
-  }, [pr?.id, refreshRequirements]);
-
-  const prLineOptions: PrLineOption[] = useMemo(() => {
-    if (!pr) return [];
-    return pr.lines
-      .filter((l) => l.lineType !== 'delivery')
-      .map((l) => {
-        const item = catalog.find((i) => i.id === l.itemMasterId);
-        return {
-          id: l.id,
-          lineNumber: l.lineNumber,
-          label: item
-            ? `${item.itemCode} \u2014 ${item.name}`
-            : l.description ?? `#${l.id.slice(0, 8)}`,
-        };
-      });
-  }, [pr, catalog]);
 
   const lineTotal = useMemo(() => {
     if (!pr) return 0;
@@ -213,45 +244,26 @@ export function BuyerPurchaseRequisitionDetailPage() {
             return pointCell(label, address);
           }
           if (line.deliveryAllocations?.length) {
+            const points = line.deliveryAllocations.map((a) => {
+              const { label, address } = resolveLocation(
+                a.deliveryLocationId,
+                a.deliveryLocationCode,
+                a.deliveryLocationName,
+                a.deliveryAddress,
+              );
+              const qty = Number(a.quantity);
+              return {
+                key: a.deliveryLocationId,
+                label,
+                address,
+                quantity: Number.isFinite(qty) ? String(qty) : a.quantity,
+              };
+            });
             return (
-              <Table
-                className="pr-delivery-mini-table"
-                size="small"
-                bordered
-                tableLayout="fixed"
-                style={{ width: '100%' }}
-                pagination={false}
-                rowKey="key"
-                columns={[
-                  {
-                    title: t('pr.field.deliveryPoint'),
-                    key: 'point',
-                    width: 200,
-                    render: (_, row) => pointCell(row.label, row.address),
-                  },
-                  {
-                    title: t('pr.col.qty'),
-                    key: 'quantity',
-                    align: 'right',
-                    width: 56,
-                    render: (_, row) => row.quantity,
-                  },
-                ]}
-                dataSource={line.deliveryAllocations.map((a) => {
-                  const { label, address } = resolveLocation(
-                    a.deliveryLocationId,
-                    a.deliveryLocationCode,
-                    a.deliveryLocationName,
-                    a.deliveryAddress,
-                  );
-                  const qty = Number(a.quantity);
-                  return {
-                    key: a.deliveryLocationId,
-                    label,
-                    address,
-                    quantity: Number.isFinite(qty) ? String(qty) : a.quantity,
-                  };
-                })}
+              <DeliveryPointsDropdown
+                points={points}
+                pointTitle={t('pr.field.deliveryPoint')}
+                qtyTitle={t('pr.col.qty')}
               />
             );
           }
@@ -261,6 +273,13 @@ export function BuyerPurchaseRequisitionDetailPage() {
           }
           return '\u2014';
         },
+      },
+      {
+        title: t('sourcingDetail.col.neededBy'),
+        dataIndex: 'neededByDate',
+        key: 'neededByDate',
+        width: 140,
+        render: (v: string | null) => (v ? formatDate(v, locale) : '\u2014'),
       },
       {
         title: t('pr.col.unitPrice'),
@@ -274,44 +293,8 @@ export function BuyerPurchaseRequisitionDetailPage() {
         align: 'right',
         render: (v) => formatMoney(String(v), pr?.currency ?? 'VND', locale),
       },
-      {
-        title: t('infoSurvey.rfq.column'),
-        key: 'rfqRequirements',
-        width: 300,
-        render: (_, line) => {
-          if (line.lineType === 'delivery') return '\u2014';
-          const reqs = reqByLine[line.id] ?? [];
-          const summary = summarizePrRequirements(reqs);
-          const editable = pr?.status === 'draft';
-          return (
-            <Space wrap size={6}>
-              {summary.kind === 'none' ? (
-                <Tag>{t('infoSurvey.rfq.notConfigured')}</Tag>
-              ) : summary.kind === 'mixed' ? (
-                <Tag color="purple">{t('infoSurvey.rfq.mixed')}</Tag>
-              ) : (
-                <RequirementLevelTag level={summary.kind} />
-              )}
-              {summary.count > 0 ? (
-                <Tag>
-                  {t('infoSurvey.rfq.templatesCount').replace('{n}', String(summary.count))}
-                </Tag>
-              ) : null}
-              <Button
-                size="small"
-                onClick={() => {
-                  setInitialApplyTo([]);
-                  setDrawerLineId(line.id);
-                }}
-              >
-                {editable ? t('infoSurvey.rfq.configure') : t('infoSurvey.rfq.viewRequirements')}
-              </Button>
-            </Space>
-          );
-        },
-      },
     ],
-    [catalog, t, locale, pr?.currency, pr?.deliveryLocationId, pr?.status, deliveryLocations, reqByLine],
+    [catalog, t, locale, pr?.currency, pr?.deliveryLocationId, deliveryLocations],
   );
 
   async function submit(): Promise<void> {
@@ -498,45 +481,13 @@ export function BuyerPurchaseRequisitionDetailPage() {
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} defaultCollapsed />
       <Card title={t('pr.lineItems')} variant="borderless">
-        {pr.status === 'draft' ? (
-          <Space wrap style={{ marginBottom: 12 }}>
-            <Typography.Text type="secondary">{t('infoSurvey.rfq.bulkHint')}</Typography.Text>
-            <Button
-              disabled={selectedLineIds.length < 2}
-              onClick={() => {
-                const [first, ...rest] = selectedLineIds;
-                if (!first) return;
-                setInitialApplyTo(rest);
-                setDrawerLineId(first);
-              }}
-            >
-              {t('infoSurvey.rfq.configureSelected')} ({selectedLineIds.length})
-            </Button>
-          </Space>
-        ) : null}
         <EnterpriseTable<LineRow>
           rowKey="id"
           columns={lineColumns}
           dataSource={pr.lines}
           pagination={false}
-          rowSelection={{
-            selectedRowKeys: selectedLineIds,
-            onChange: (keys) => setSelectedLineIds(keys.map(String)),
-            getCheckboxProps: (record: LineRow) => ({
-              disabled: record.lineType === 'delivery',
-            }),
-          }}
         />
       </Card>
-      <PrLineRfqRequirementsDrawer
-        open={Boolean(drawerLineId)}
-        onClose={() => setDrawerLineId(null)}
-        line={prLineOptions.find((l) => l.id === drawerLineId) ?? null}
-        allLines={prLineOptions}
-        editable={pr.status === 'draft'}
-        initialApplyTo={initialApplyTo}
-        onChanged={() => void refreshRequirements(pr.id)}
-      />
     </DetailWorkspace>
   );
 }

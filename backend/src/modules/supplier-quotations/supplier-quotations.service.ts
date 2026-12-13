@@ -476,6 +476,7 @@ export class SupplierQuotationsService
         latestNegotiation:
           latestNegotiationByLine.get(row.sourcingEventLineId) ?? null,
         description: prLine?.description ?? null,
+        neededByDate: row.neededByDate ?? prLine?.neededByDate ?? null,
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId
           ? snapshotLocation(
@@ -942,6 +943,7 @@ export class SupplierQuotationsService
             unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
+            neededByDate: input.neededByDate?.slice(0, 10) ?? null,
           }),
         );
         await this.saveLineDeliveryFees(
@@ -1099,7 +1101,16 @@ export class SupplierQuotationsService
           ),
       }));
       this.validateDeliveryFees(normalizedLines, allowedFees);
-      await this.assertAgreedUnitPricesLocked(quote.id, normalizedLines);
+      // Supplier must declare the needed-by date on every quoted line.
+    const missingNeededBy = lines.filter((l) => !l.neededByDate);
+    if (missingNeededBy.length) {
+      throw new BadRequestException(
+        `NEEDED_BY_DATE_REQUIRED: ${missingNeededBy
+          .map((l) => l.sourcingEventLineId)
+          .join(',')}`,
+      );
+    }
+    await this.assertAgreedUnitPricesLocked(quote.id, normalizedLines);
       const computed = this.computeTotals(normalizedLines);
       lineTotals = computed.lineTotals;
       quote.totalAmount = asMoney(computed.totalAmount);
@@ -1127,6 +1138,8 @@ export class SupplierQuotationsService
             unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
+            neededByDate:
+              input.neededByDate?.slice(0, 10) ?? prior?.neededByDate ?? null,
           };
           let savedLineId: string;
           if (prior) {
@@ -1273,6 +1286,7 @@ export class SupplierQuotationsService
           unitPrice: line.unitPrice,
           taxAmount: line.taxAmount,
           lineTotal: line.lineTotal,
+          neededByDate: line.neededByDate ?? null,
         }),
       );
     }

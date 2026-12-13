@@ -164,8 +164,7 @@ publish/extend/remind/add-recipients/convert/export actions) · My Assignments �
 
 Supplier (`/supplier/information-survey`): My Assignments + Response form (same components, own-data only).
 
-RFQ integration screens: PR Detail (RFQ Requirements column + configure drawer, bulk apply to selected
-items, copy from another PR line) · RFQ Create from PR (inherited-requirement summary per line) ·
+RFQ integration screens: RFQ Create from PR (inherited-requirement summary per line) ·
 Supplier Quotation Editor (Buyer Requirements column, progress, requirement drawer, submit gating) ·
 RFQ Detail → Buyer Requirements tab (inherited snapshot with sources/conflicts + separate
 commercial-vs-requirement comparison matrix with filters and per-quotation document review).
@@ -267,7 +266,8 @@ supplier submits the quotation. No pricing, budget, award, PO, or ledger behavio
 1. Buyer builds/publishes a template of type `RFQ_PR_ITEM_REQUIREMENT` (Template Builder, same engine).
    Standalone requests with this type are rejected (400 on create/preview-recipients); only published
    versions can be configured, archived templates cannot be newly configured.
-2. PR Detail (draft only) → **RFQ Requirements** column → Configure: pick template + published version,
+2. Buyer configures requirements per PR line via the API (`/purchase-requisition-lines/:lineId/rfq-requirements`,
+   draft PRs only; the PR Detail UI entry was removed): pick template + published version,
    level `required|optional`, buyer instructions, per-field required overrides (stored separately, never
    mutating the published template), preview, apply-to-other-lines, copy-from-another-line, bulk configure
    for selected items.

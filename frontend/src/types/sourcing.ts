@@ -142,6 +142,7 @@ export type SupplierQuotationLineDetail = {
   lineTotal: string;
   quantity: string | null;
   description?: string | null;
+  neededByDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -175,6 +176,7 @@ export type QuoteFormContext = {
     lineNumber: number;
     amount: string;
     description?: string | null;
+    neededByDate?: string | null;
     lineType?: string | null;
     deliveryLocation?: DeliveryLocationRef | null;
     deliveryLocations?: AllocationLocationRef[];
@@ -188,6 +190,7 @@ export type EligiblePrLine = {
   itemCode?: string | null;
   itemName?: string | null;
   description?: string | null;
+  neededByDate?: string | null;
   quantity?: string | null;
   unitPrice?: string | null;
   lineType?: string | null;

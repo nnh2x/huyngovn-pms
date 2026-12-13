@@ -279,6 +279,13 @@ export function BuyerCreateRfqPage({
           ),
       },
       {
+        title: t('sourcingDetail.col.neededBy'),
+        dataIndex: 'neededByDate',
+        key: 'neededByDate',
+        width: 140,
+        render: (v: string | null | undefined) => (v ? formatDate(v, locale) : '\u2014'),
+      },
+      {
         title: t('pr.field.deliveryPoint'),
         key: 'deliveryLocation',
         width: 280,

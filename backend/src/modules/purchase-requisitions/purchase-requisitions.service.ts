@@ -1285,6 +1285,11 @@ export class PurchaseRequisitionsService {
         throw new BadRequestException('Duplicate line number');
       }
       seen.add(line.lineNumber);
+      if (line.lineType !== 'delivery' && !line.neededByDate) {
+        throw new BadRequestException(
+          'Needed-by date is required for every PR line',
+        );
+      }
       if (line.lineType === 'delivery') {
         const qty = Number(line.quantity ?? '1');
         if (!Number.isFinite(qty) || qty !== 1) {

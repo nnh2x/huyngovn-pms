@@ -103,6 +103,7 @@ type LineInput = {
   unitPrice: string;
   quantity?: string;
   description?: string | null;
+  neededByDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -210,6 +211,7 @@ export function SupplierQuotationEditorPage() {
             unitPrice: l.amount,
             quantity: '1.0000',
             description: l.description,
+            neededByDate: l.neededByDate ?? null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -232,6 +234,7 @@ export function SupplierQuotationEditorPage() {
             unitPrice: l.unitPrice,
             quantity: l.quantity ?? '1.0000',
             description: l.description,
+            neededByDate: l.neededByDate ?? null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -479,6 +482,12 @@ export function SupplierQuotationEditorPage() {
         key: 'description',
         width: 200,
         render: (_, line) => line.description || '—',
+      },
+      {
+        title: t('sourcingDetail.col.neededBy'),
+        key: 'neededByDate',
+        width: 140,
+        render: (_, line) => (line.neededByDate ? formatDate(line.neededByDate, locale) : '—'),
       },
       {
         title: t('pr.field.deliveryPoint'),

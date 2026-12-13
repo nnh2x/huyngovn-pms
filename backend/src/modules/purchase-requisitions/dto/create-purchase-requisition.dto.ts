@@ -6,6 +6,7 @@ import {
   IsArray,
   IsIn,
   IsBoolean,
+  IsDateString,
   IsInt,
   IsOptional,
   IsString,
@@ -113,9 +114,9 @@ export class PurchaseRequisitionLineInputDto {
   @Matches(/^\d+(\.\d{1,2})?$/)
   unitPrice?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: '2026-12-31' })
   @IsOptional()
-  @IsString()
+  @IsDateString()
   neededByDate?: string;
 }
 
@@ -179,9 +180,9 @@ export class CreatePurchaseRequisitionDto {
   @IsUUID()
   deliveryLocationId?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: '2026-12-31' })
   @IsOptional()
-  @IsString()
+  @IsDateString()
   neededByDate?: string;
 
   @ApiPropertyOptional({ example: '2026-12-31' })

@@ -423,6 +423,7 @@ export class SourcingEventsService {
       .addSelect('line.quantity', 'quantity')
       .addSelect('line.unit_price', 'unitPrice')
       .addSelect('line.description', 'description')
+      .addSelect("TO_CHAR(line.needed_by_date, 'YYYY-MM-DD')", 'neededByDate')
       .addSelect('line.line_type', 'lineType')
       .addSelect('line.delivery_location_id', 'deliveryLocationId')
       .addSelect('loc.code', 'deliveryLocationCode')
@@ -462,6 +463,7 @@ export class SourcingEventsService {
         quantity: string | null;
         unitPrice: string | null;
         description: string | null;
+        neededByDate: string | null;
         lineType: string | null;
         deliveryLocationId: string | null;
         deliveryLocationCode: string | null;
@@ -513,6 +515,7 @@ export class SourcingEventsService {
           itemCode: line.itemCode,
           itemName: line.itemName,
           description: line.description,
+          neededByDate: line.neededByDate ?? null,
           lineType: line.lineType,
           deliveryLocation: line.deliveryLocationId
             ? {
