@@ -17,6 +17,7 @@ export type ListPrParams = {
   createdFrom?: string;
   createdTo?: string;
   requesterUserId?: string;
+  createdByUserId?: string;
 };
 
 export type CreatePurchaseRequisitionBody = {

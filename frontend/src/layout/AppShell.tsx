@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Breadcrumb, Button, FloatButton, Layout, Menu, Tooltip, Watermark } from 'antd';
+import { Badge, Breadcrumb, Button, FloatButton, Layout, Menu, Tooltip, Watermark } from 'antd';
 import type { MenuProps } from 'antd';
 import { MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +11,7 @@ import { setPreference } from '../store/preferencesSlice';
 import { useTheme } from '../theme/ThemeProvider';
 import { GlobalHeader } from './GlobalHeader';
 import { useGetCompanyProfileQuery } from '../api/company-profile';
+import { useInformationSurveyApi } from '../api/information-survey';
 import { LayoutTabbar } from './layout-tabbar/LayoutTabbar';
 import {
   MASTER_NAV_ITEMS,
@@ -86,11 +87,22 @@ function BreadcrumbTrail({ portal }: { portal: 'buyer' | 'supplier' }) {
   return <Breadcrumb items={crumbs} />;
 }
 
-function flatGroupItems(group: NavGroup, t: (key: MessageKey) => string): MenuProps['items'] {
+function navLabelWithBadge(item: NavItem, t: (key: MessageKey) => string, pendingAssignments: number) {
+  return (
+    <Link to={item.to}>
+      {t(item.labelKey)}
+      {item.badge === 'pendingAssignments' && pendingAssignments > 0 ? (
+        <Badge count={pendingAssignments} size="small" style={{ marginLeft: 6 }} />
+      ) : null}
+    </Link>
+  );
+}
+
+function flatGroupItems(group: NavGroup, t: (key: MessageKey) => string, pendingAssignments = 0): MenuProps['items'] {
   return group.items.map((item) => ({
     key: item.to,
     icon: navIconForPath(item.to),
-    label: <Link to={item.to}>{t(item.labelKey)}</Link>,
+    label: navLabelWithBadge(item, t, pendingAssignments),
   }));
 }
 
@@ -108,6 +120,8 @@ export function AppShell({
   meta: { name: string; version: string } | null;
 }) {
   const { session } = useAuth();
+  const informationApi = useInformationSurveyApi();
+  const [pendingAssignments, setPendingAssignments] = useState(0);
   const portal = session?.portal ?? 'buyer';
   const { data: companyProfile } = useGetCompanyProfileQuery(undefined, {
     skip: portal !== 'buyer' || !session?.token,
@@ -115,6 +129,16 @@ export function AppShell({
   const { t } = useI18n();
   const location = useLocation();
   const dispatch = useAppDispatch();
+  useEffect(() => {
+    if (!session?.token) return;
+    let cancelled = false;
+    void informationApi
+      .getMyAssignmentCounts()
+      .then((counts) => { if (!cancelled) setPendingAssignments(counts.totalPending ?? 0); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token, location.pathname]);
   const prefs = useAppSelector((state) => state.preferences);
   const { refreshNonce, isMaximize } = useAppSelector((state) => state.tabs);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -229,13 +253,13 @@ export function AppShell({
       const children = groupItems.map((item) => ({
         key: item.to,
         icon: navIconForPath(item.to),
-        label: <Link to={item.to}>{t(item.labelKey)}</Link>,
+        label: navLabelWithBadge(item, t, pendingAssignments),
       }));
       if (group) result.push({ type: 'group', label: t(group), children });
       else result.push(...children);
     }
     return result;
-  }, [items, t]);
+  }, [items, t, pendingAssignments]);
 
   useEffect(() => {
     if (location.pathname.startsWith(`${MASTER_MENU_KEY}/`)) {
@@ -383,7 +407,7 @@ export function AppShell({
       theme={effectiveSidebarTheme}
       mode="inline"
       selectedKeys={[selectedKey]}
-      items={group ? flatGroupItems(group, t) : []}
+      items={group ? flatGroupItems(group, t, pendingAssignments) : []}
       className="app-shell-menu"
     />
   );
@@ -399,7 +423,7 @@ export function AppShell({
         icon: navIconForPath(group.iconPath),
         label: t(group.labelKey),
         ...(mode === 'top'
-          ? { children: flatGroupItems(group, t) }
+          ? { children: flatGroupItems(group, t, pendingAssignments) }
           : {}),
       }))}
       onClick={({ key }) => {

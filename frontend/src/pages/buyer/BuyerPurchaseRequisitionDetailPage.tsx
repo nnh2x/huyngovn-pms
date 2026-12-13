@@ -23,6 +23,7 @@ import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { DeliveryPointsDropdown } from '../../components/ui/DeliveryPointsDropdown';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -169,45 +170,25 @@ export function BuyerPurchaseRequisitionDetailPage() {
             return pointCell(label, address);
           }
           if (line.deliveryAllocations?.length) {
+            const points = line.deliveryAllocations.map((a) => {
+              const { label, address } = resolveLocation(
+                a.deliveryLocationId,
+                a.deliveryLocationCode,
+                a.deliveryLocationName,
+                a.deliveryAddress,
+              );
+              return {
+                key: a.deliveryLocationId,
+                label,
+                address,
+                quantity: a.quantity,
+              };
+            });
             return (
-              <Table
-                className="pr-delivery-mini-table"
-                size="small"
-                bordered
-                tableLayout="fixed"
-                style={{ width: '100%' }}
-                pagination={false}
-                rowKey="key"
-                columns={[
-                  {
-                    title: t('pr.field.deliveryPoint'),
-                    key: 'point',
-                    width: 200,
-                    render: (_, row) => pointCell(row.label, row.address),
-                  },
-                  {
-                    title: t('pr.col.qty'),
-                    key: 'quantity',
-                    align: 'right',
-                    width: 56,
-                    render: (_, row) => row.quantity,
-                  },
-                ]}
-                dataSource={line.deliveryAllocations.map((a) => {
-                  const { label, address } = resolveLocation(
-                    a.deliveryLocationId,
-                    a.deliveryLocationCode,
-                    a.deliveryLocationName,
-                    a.deliveryAddress,
-                  );
-                  const qty = Number(a.quantity);
-                  return {
-                    key: a.deliveryLocationId,
-                    label,
-                    address,
-                    quantity: Number.isFinite(qty) ? String(qty) : a.quantity,
-                  };
-                })}
+              <DeliveryPointsDropdown
+                points={points}
+                pointTitle={t('pr.field.deliveryPoint')}
+                qtyTitle={t('pr.col.qty')}
               />
             );
           }
@@ -217,6 +198,13 @@ export function BuyerPurchaseRequisitionDetailPage() {
           }
           return '\u2014';
         },
+      },
+      {
+        title: t('sourcingDetail.col.neededBy'),
+        dataIndex: 'neededByDate',
+        key: 'neededByDate',
+        width: 140,
+        render: (v: string | null) => (v ? formatDate(v, locale) : '\u2014'),
       },
       {
         title: t('pr.col.unitPrice'),
@@ -340,7 +328,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
               {formatDate(pr.expiresAt, locale)}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.field.requester')}>
-              {users.find((user) => user.id === pr.createdByUserId)?.email ?? '—'}
+              {users.find((user) => user.id === (pr.requestedByUserId ?? pr.createdByUserId))?.email ?? '—'}
             </Descriptions.Item>
             <Descriptions.Item label={t('pr.detail.total')}>
               {formatMoney(String(lineTotal), pr.currency, locale)}

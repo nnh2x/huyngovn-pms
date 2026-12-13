@@ -168,6 +168,7 @@ export const SourcingEventTab = {
   Quotes: 'quotes',
   Evaluation: 'evaluation',
   Award: 'award',
+  BuyerRequirements: 'buyer-requirements',
 } as const;
 export type SourcingEventTab =
   (typeof SourcingEventTab)[keyof typeof SourcingEventTab];

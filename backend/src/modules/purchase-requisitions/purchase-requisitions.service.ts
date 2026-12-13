@@ -40,7 +40,6 @@ import { ItemMaster } from '../../database/entities/item-master.entity';
 import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { User } from '../../database/entities/user.entity';
-import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { EmployeeOrgMembership } from '../../database/entities/employee-org-membership.entity';
 import { PurchaseRequisitionAttachment } from '../../database/entities/purchase-requisition-attachment.entity';
@@ -88,6 +87,8 @@ export type PurchaseRequisitionListItem = {
   documentNumber: string;
   status: PurchaseRequisitionStatus;
   fiscalPeriodId: string;
+  orgUnitId: string | null;
+  requestedByUserId: string;
   createdByUserId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -138,28 +139,6 @@ export class PurchaseRequisitionsService {
     return this.dataSource.options.type === 'postgres'
       ? { lock: { mode: 'pessimistic_write' } }
       : {};
-  }
-
-  /**
-   * Who may see every PR in the tenant: platform admins, plus employees
-   * whose profile job title marks them as CEO / Tổng giám đốc.
-   * Everyone else only sees PRs they requested (createdByUserId).
-   */
-  private async isPrivilegedPrViewer(user: RequestUser): Promise<boolean> {
-    if (user.role === 'platform_admin') return true;
-    if (!user.tenantId) return false;
-    const profile = await this.dataSource
-      .getRepository(EmployeeProfile)
-      .findOne({
-        where: { userId: user.sub, tenantId: user.tenantId },
-        select: ['jobTitle'],
-      });
-    const title = (profile?.jobTitle ?? '').toLowerCase();
-    return (
-      title.includes('ceo') ||
-      title.includes('tổng giám đốc') ||
-      title.includes('tong giam doc')
-    );
   }
 
   private requireTenant(user: RequestUser): string {
@@ -288,7 +267,8 @@ export class PurchaseRequisitionsService {
         fiscalPeriodId: dto.fiscalPeriodId,
         submitIdempotencyKey: null,
         lineVersion: 1,
-        createdByUserId: requestedByUserId,
+        createdByUserId: user.sub,
+        requestedByUserId,
         title: dto.title?.trim() ?? null,
         orgUnitId: dto.orgUnitId ?? null,
         deliveryLocationId: dto.deliveryLocationId ?? null,
@@ -342,20 +322,20 @@ export class PurchaseRequisitionsService {
       qb.where('pr.tenantId = :tenantId', { tenantId });
     }
 
-    // Visibility: regular buyers only see PRs they requested;
-    // platform admins and CEO-titled employees see the whole tenant.
-    if (!(await this.isPrivilegedPrViewer(user))) {
-      qb.andWhere('pr.createdByUserId = :currentUserId', {
-        currentUserId: user.sub,
-      });
-    }
-
+    // Visibility: the whole tenant lists PRs by department / requester /
+    // creator filters below — no per-user ownership restriction.
     if (query.status) {
       qb.andWhere('pr.status = :status', { status: query.status });
     }
     if (query.requesterUserId) {
-      qb.andWhere('pr.createdByUserId = :requesterUserId', {
-        requesterUserId: query.requesterUserId,
+      qb.andWhere(
+        '(pr.requestedByUserId = :requesterUserId OR (pr.requestedByUserId IS NULL AND pr.createdByUserId = :requesterUserId))',
+        { requesterUserId: query.requesterUserId },
+      );
+    }
+    if (query.createdByUserId) {
+      qb.andWhere('pr.createdByUserId = :createdByUserId', {
+        createdByUserId: query.createdByUserId,
       });
     }
     if (query.createdFrom) {
@@ -377,24 +357,29 @@ export class PurchaseRequisitionsService {
       }
     }
     if (query.orgUnitId) {
-      qb.andWhere((existsQb) => {
-        const sub = existsQb
-          .subQuery()
-          .select('1')
-          .from(PurchaseRequisitionLine, 'line')
-          .innerJoin(BudgetAccount, 'ba', 'ba.id = line.budgetAccountId')
-          .innerJoin(
-            CostCenterOrgUnit,
-            'ccou',
-            'ccou.costCenterId = ba.costCenterId',
-          )
-          .where('line.purchaseRequisitionId = pr.id')
-          .andWhere('ccou.orgUnitId = :orgUnitId', {
-            orgUnitId: query.orgUnitId,
-          })
-          .getQuery();
-        return `EXISTS ${sub}`;
-      });
+      // Header department (shown in the list's Department column) or any
+      // line whose budget cost center belongs to the department.
+      qb.andWhere(
+        (existsQb) => {
+          const sub = existsQb
+            .subQuery()
+            .select('1')
+            .from(PurchaseRequisitionLine, 'line')
+            .innerJoin(BudgetAccount, 'ba', 'ba.id = line.budgetAccountId')
+            .innerJoin(
+              CostCenterOrgUnit,
+              'ccou',
+              'ccou.costCenterId = ba.costCenterId',
+            )
+            .where('line.purchaseRequisitionId = pr.id')
+            .andWhere('ccou.orgUnitId = :orgUnitId', {
+              orgUnitId: query.orgUnitId,
+            })
+            .getQuery();
+          return `(pr.orgUnitId = :orgUnitId OR EXISTS ${sub})`;
+        },
+        { orgUnitId: query.orgUnitId },
+      );
     }
 
     qb.orderBy('pr.createdAt', 'DESC').skip(skip).take(take);
@@ -480,6 +465,8 @@ export class PurchaseRequisitionsService {
         documentNumber: pr.documentNumber,
         status: pr.status,
         fiscalPeriodId: pr.fiscalPeriodId,
+        orgUnitId: pr.orgUnitId,
+        requestedByUserId: pr.requestedByUserId ?? pr.createdByUserId,
         createdByUserId: pr.createdByUserId,
         createdAt: pr.createdAt,
         updatedAt: pr.updatedAt,
@@ -1298,6 +1285,11 @@ export class PurchaseRequisitionsService {
         throw new BadRequestException('Duplicate line number');
       }
       seen.add(line.lineNumber);
+      if (line.lineType !== 'delivery' && !line.neededByDate) {
+        throw new BadRequestException(
+          'Needed-by date is required for every PR line',
+        );
+      }
       if (line.lineType === 'delivery') {
         const qty = Number(line.quantity ?? '1');
         if (!Number.isFinite(qty) || qty !== 1) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Alert,
   App as AntApp,
   Button,
   Card,
@@ -9,7 +10,9 @@ import {
   Divider,
   Form,
   Input,
+  Select,
   Space,
+  Tag,
   Typography,
 } from 'antd';
 import dayjs from 'dayjs';
@@ -19,15 +22,36 @@ import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { EnterpriseSelect } from '../../components/ui/Select';
 import { ErrorState } from '../../components/ui/ErrorState';
+import {
+  DeliveryPointsDropdown,
+  formatQtyDisplay,
+} from '../../components/ui/DeliveryPointsDropdown';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
 import type { EligiblePrLine } from '../../types/sourcing';
 import { formatDate, formatMoney } from '../../utils/format';
+import { useInformationSurveyApi } from '../../api/information-survey';
+import { RequirementLevelTag, summarizePrRequirements } from '../../components/information-survey/rfq-requirement-shared';
+import type {
+  InformationTemplate,
+  PrLineRequirement,
+  RfqRequirementLevel,
+} from '../../types/information-survey';
+
+type DraftRfqRequirement = {
+  templateId: string;
+  templateVersionId: string;
+  requirementLevel: RfqRequirementLevel;
+};
 import { PurchaseRequisitionStatus } from '../../types/enums';
 
-type LineDraft = EligiblePrLine & { selected: boolean; amount: string };
+type LineDraft = EligiblePrLine & {
+  selected: boolean;
+  amount: string;
+  adHocRequirements: DraftRfqRequirement[];
+};
 
 export function BuyerCreateRfqPage({
   eventType,
@@ -35,6 +59,7 @@ export function BuyerCreateRfqPage({
   eventType: 'rfq' | 'rfp';
 }) {
   const { listEligiblePrLines, createSourcingEvent } = useSourcingEventsApi();
+  const infoApi = useInformationSurveyApi();
   const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
   const { message } = AntApp.useApp();
 
@@ -48,6 +73,7 @@ export function BuyerCreateRfqPage({
   const [prId, setPrId] = useState(() => searchParams.get('prId') ?? '');
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [responseStart, setResponseStart] = useState('');
   const listPath = `/buyer/${eventType}`;
   const copy =
     eventType === 'rfq'
@@ -68,43 +94,127 @@ export function BuyerCreateRfqPage({
   const [error, setError] = useState<string | null>(null);
   const [loadingLines, setLoadingLines] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [reqByPrLine, setReqByPrLine] = useState<Record<string, PrLineRequirement[]>>({});
+  const [templateNameById, setTemplateNameById] = useState<Record<string, string>>({});
+  const [versionLabelById, setVersionLabelById] = useState<Record<string, string>>({});
+  const [rfqTemplates, setRfqTemplates] = useState<InformationTemplate[]>([]);
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void infoApi
+      .listTemplates({ templateType: 'rfq_pr_item_requirement', page: 1, limit: 100 })
+      .then((res) =>
+        setRfqTemplates(
+          res.data.filter(
+            (tpl) =>
+              (tpl.status === 'published' || tpl.currentVersionStatus === 'published') &&
+              tpl.currentVersionId,
+          ),
+        ),
+      )
+      .catch(() => setRfqTemplates([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token]);
+
+  const refreshInherited = useCallback(
+    async (targetPrId: string) => {
+      try {
+        const rows = await infoApi.listPrRequirements(targetPrId);
+        const map: Record<string, PrLineRequirement[]> = {};
+        for (const row of rows) map[row.purchaseRequisitionLineId] = row.requirements;
+        setReqByPrLine(map);
+        const templateIds = [
+          ...new Set(rows.flatMap((r) => r.requirements.map((q) => q.templateId))),
+        ];
+        const names: Record<string, string> = {};
+        const labels: Record<string, string> = {};
+        await Promise.all(
+          templateIds.map(async (tid) => {
+            try {
+              const detail = await infoApi.getTemplate(tid);
+              names[tid] = detail.name;
+              for (const v of detail.versions ?? []) labels[v.id] = `v${v.versionNumber}`;
+            } catch { /* fallback to short ids */ }
+          }),
+        );
+        setTemplateNameById(names);
+        setVersionLabelById(labels);
+      } catch {
+        setReqByPrLine({});
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [infoApi],
+  );
 
   const loadLines = useCallback(
     async (targetPrId: string): Promise<void> => {
       if (!session?.token || !targetPrId.trim()) return;
+      const targetId = targetPrId.trim();
       setLoadingLines(true);
       setError(null);
+      setLines([]);
+      // Keep the previous PR's inherited-requirement summary from leaking
+      // into this PR while the new one loads.
+      setReqByPrLine({});
       try {
-        const rows = await listEligiblePrLines(targetPrId.trim());
+        // Eligible-lines API is authoritative: it only returns lines of
+        // approved, unexpired PRs that still have remaining amount, and
+        // rejects with a specific reason otherwise. Await the inherited
+        // requirements summary too so both settle together.
+        const [rows] = await Promise.all([
+          listEligiblePrLines(targetId),
+          refreshInherited(targetId),
+        ]);
         setLines(
           rows.map((row) => ({
             ...row,
             selected: true,
             amount: row.remainingAmount,
+            adHocRequirements: [],
           })),
         );
         if (rows.length === 0) {
-          setError('No eligible lines on this approved PR (or already fully sourced).');
+          setError(t('rfq.noEligibleLines'));
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load lines');
+        const msg = err instanceof Error ? err.message : 'Failed to load lines';
+        setError(
+          msg.includes('expired')
+            ? t('rfq.prExpired')
+            : msg.includes('approved purchase requisitions can be sourced')
+              ? t('rfq.prNotApproved')
+              : msg,
+        );
         setLines([]);
       } finally {
         setLoadingLines(false);
       }
     },
-    [session?.token, listEligiblePrLines],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session?.token, listEligiblePrLines, refreshInherited, t],
   );
 
   const loadApprovedPrs = useCallback(async () => {
     if (!session?.token) return;
     setLoadingPrs(true);
     try {
-      const res = await listPurchaseRequisitions({
-        status: PurchaseRequisitionStatus.Approved,
-        limit: 100,
-      });
-      setApprovedPrs(res.data ?? []);
+      const [res, eligible] = await Promise.all([
+        listPurchaseRequisitions({
+          status: PurchaseRequisitionStatus.Approved,
+          limit: 100,
+        }),
+        // Authoritative purchasability check: approved + unexpired PRs
+        // with at least one line whose remaining amount is still > 0.
+        // If this call fails, fall back to the approved list as-is.
+        listEligiblePrLines('').catch(() => null),
+      ]);
+      const eligibleIds = eligible
+        ? new Set(eligible.map((l) => l.purchaseRequisitionId))
+        : null;
+      setApprovedPrs(
+        (res.data ?? []).filter((pr) => !eligibleIds || eligibleIds.has(pr.id)),
+      );
       setPrLoadFailed(false);
       setError(null);
     } catch (err) {
@@ -118,7 +228,7 @@ export function BuyerCreateRfqPage({
     } finally {
       setLoadingPrs(false);
     }
-  }, [session?.token, listPurchaseRequisitions, t]);
+  }, [session?.token, listPurchaseRequisitions, listEligiblePrLines, t]);
 
   useEffect(() => {
     void loadApprovedPrs();
@@ -142,6 +252,10 @@ export function BuyerCreateRfqPage({
       setError('Title and response deadline are required.');
       return;
     }
+    if (responseStart && new Date(responseStart) >= new Date(deadline)) {
+      setError('Quotation start time must be before the response deadline.');
+      return;
+    }
     if (eventType === 'rfp' && !evaluationCriteria.trim()) {
       setError('Evaluation criteria is required for RFP.');
       return;
@@ -153,12 +267,22 @@ export function BuyerCreateRfqPage({
         eventType,
         title: title.trim(),
         responseDeadline: new Date(deadline).toISOString(),
+        responseStartAt: responseStart
+          ? new Date(responseStart).toISOString()
+          : undefined,
         idempotencyKey: crypto.randomUUID(),
         evaluationCriteria:
           eventType === 'rfp' ? evaluationCriteria.trim() : undefined,
         lines: chosen.map((l) => ({
           purchaseRequisitionLineId: l.purchaseRequisitionLineId,
           amount: l.amount,
+          rfqRequirements: l.adHocRequirements?.length
+            ? l.adHocRequirements.map((r) => ({
+                templateId: r.templateId,
+                templateVersionId: r.templateVersionId,
+                requirementLevel: r.requirementLevel,
+              }))
+            : undefined,
         })),
       });
       message.success(t('common.createdSuccess'));
@@ -175,7 +299,7 @@ export function BuyerCreateRfqPage({
       {
         title: '',
         key: 'selected',
-        width: 48,
+        width: 40,
         render: (_, line) => (
           <Checkbox
             aria-label={`Select line ${line.lineNumber}`}
@@ -192,11 +316,11 @@ export function BuyerCreateRfqPage({
           />
         ),
       },
-      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      { title: '#', dataIndex: 'lineNumber', width: 44 },
       {
         title: t('rfq.col.item'),
         key: 'item',
-        width: 320,
+        width: 260,
         render: (_, line) =>
           line.itemCode ? (
             <span>
@@ -208,16 +332,149 @@ export function BuyerCreateRfqPage({
           ),
       },
       {
+        title: t('rfq.col.qty'),
+        dataIndex: 'quantity',
+        align: 'right',
+        width: 80,
+        render: (v: string | null) => formatQtyDisplay(v),
+      },
+      {
+        title: t('rfq.col.unitPrice'),
+        dataIndex: 'unitPrice',
+        align: 'right',
+        width: 130,
+        render: (v: string | null) =>
+          v ? formatMoney(v, 'VND', locale) : '—',
+      },
+      {
+        title: t('rfq.col.lineAmount'),
+        dataIndex: 'lineAmount',
+        align: 'right',
+        width: 150,
+        render: (v: string) => formatMoney(v, 'VND', locale),
+      },
+      {
+        title: t('infoSurvey.rfq.column'),
+        key: 'rfqRequirements',
+        width: 300,
+        render: (_, line) => {
+          const reqs = reqByPrLine[line.purchaseRequisitionLineId] ?? [];
+          const summary = summarizePrRequirements(reqs);
+          const inheritedVersionIds = new Set(reqs.map((r) => r.templateVersionId));
+          const adHoc = line.adHocRequirements ?? [];
+          const patchLine = (next: DraftRfqRequirement[]) =>
+            setLines((prev) =>
+              prev.map((row) =>
+                row.purchaseRequisitionLineId === line.purchaseRequisitionLineId
+                  ? { ...row, adHocRequirements: next }
+                  : row,
+              ),
+            );
+          return (
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              {reqs.length ? (
+                <>
+                  <Space wrap size={4}>
+                    {summary.kind === 'mixed' ? (
+                      <Tag color="purple">{t('infoSurvey.rfq.mixed')}</Tag>
+                    ) : (
+                      <RequirementLevelTag level={summary.kind} />
+                    )}
+                    <Tag>
+                      {t('infoSurvey.rfq.templatesCount').replace('{n}', String(summary.count))}
+                    </Tag>
+                  </Space>
+                  {reqs.map((r) => (
+                    <Typography.Text key={r.id} type="secondary" style={{ display: 'block' }}>
+                      {templateNameById[r.templateId] ?? r.templateId.slice(0, 8)}{' '}
+                      {versionLabelById[r.templateVersionId] ?? ''}
+                    </Typography.Text>
+                  ))}
+                </>
+              ) : null}
+              {rfqTemplates.length ? (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Select
+                    showSearch
+                    allowClear
+                    optionFilterProp="label"
+                    aria-label={`${t('infoSurvey.rfq.column')} #${line.lineNumber}`}
+                    placeholder={t('infoSurvey.rfq.createSelectTemplate')}
+                    value={adHoc[0]?.templateId}
+                    options={rfqTemplates.map((tpl) => ({
+                      value: tpl.id,
+                      label: `${tpl.name} (${tpl.code})${tpl.versionNumber != null ? ` \u00b7 v${tpl.versionNumber}` : ''}`,
+                      disabled: inheritedVersionIds.has(tpl.currentVersionId ?? ''),
+                    }))}
+                    style={{ flex: 1, minWidth: 0 }}
+                    onChange={(value: string | undefined) => {
+                      if (!value) {
+                        patchLine([]);
+                        return;
+                      }
+                      const tpl = rfqTemplates.find((x) => x.id === value);
+                      if (!tpl?.currentVersionId) return;
+                      const existing = adHoc.find((r) => r.templateId === value);
+                      patchLine([
+                        {
+                          templateId: value,
+                          templateVersionId: tpl.currentVersionId,
+                          requirementLevel: existing?.requirementLevel ?? 'required',
+                        },
+                      ]);
+                    }}
+                  />
+                  {adHoc[0] ? (
+                    <Checkbox
+                      checked={adHoc[0].requirementLevel === 'required'}
+                      aria-label={`${t('infoSurvey.rfq.requiredLevel')} #${line.lineNumber}`}
+                      onChange={(e) =>
+                        patchLine(
+                          adHoc.map((r) => ({
+                            ...r,
+                            requirementLevel: (e.target.checked
+                              ? 'required'
+                              : 'optional') as RfqRequirementLevel,
+                          })),
+                        )
+                      }
+                    >
+                      {t('infoSurvey.rfq.requiredLevel')}
+                    </Checkbox>
+                  ) : null}
+                </div>
+              ) : !reqs.length ? (
+                <Tag>{t('infoSurvey.rfq.notConfigured')}</Tag>
+              ) : null}
+            </Space>
+          );
+        },
+      },
+      {
         title: t('pr.field.deliveryPoint'),
         key: 'deliveryLocation',
         width: 280,
-        render: (_, line) =>
-          line.deliveryLocation ? (
+        render: (_, line) => {
+          if (line.deliveryLocations?.length) {
+            return (
+              <DeliveryPointsDropdown
+                points={line.deliveryLocations.map((loc) => ({
+                  key: loc.id,
+                  label: [loc.code, loc.name].filter(Boolean).join(' \u00b7 '),
+                  address: loc.address ?? '',
+                  quantity: loc.quantity ?? '',
+                }))}
+                pointTitle={t('pr.field.deliveryPoint')}
+                qtyTitle={t('rfq.col.qty')}
+              />
+            );
+          }
+          return line.deliveryLocation ? (
             <span>
               <strong>
                 {[line.deliveryLocation.code, line.deliveryLocation.name]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(' \u00b7 ')}
               </strong>
               {line.deliveryLocation.address ? (
                 <>
@@ -229,58 +486,23 @@ export function BuyerCreateRfqPage({
               ) : null}
             </span>
           ) : (
-            '—'
-          ),
+            '\u2014'
+          );
+        },
       },
       {
-        title: t('rfq.col.qty'),
-        dataIndex: 'quantity',
-        align: 'right',
-        width: 100,
-        render: (v: string | null) => v ?? '—',
-      },
-      {
-        title: t('rfq.col.unitPrice'),
-        dataIndex: 'unitPrice',
-        align: 'right',
+        title: t('sourcingDetail.col.neededBy'),
+        dataIndex: 'neededByDate',
+        key: 'neededByDate',
         width: 140,
-        render: (v: string | null) =>
-          v ? formatMoney(v, 'VND', locale) : '—',
-      },
-      {
-        title: t('rfq.col.lineAmount'),
-        dataIndex: 'lineAmount',
-        align: 'right',
-        render: (v: string) => formatMoney(v, 'VND', locale),
-      },
-      {
-        title: t('rfq.col.remaining'),
-        dataIndex: 'remainingAmount',
-        align: 'right',
-        render: (v: string) => formatMoney(v, 'VND', locale),
-      },
-      {
-        title: t('rfq.col.sourceAmount'),
-        key: 'amount',
-        render: (_, line) => (
-          <Input
-            aria-label={`${t('rfq.col.sourceAmount')} #${line.lineNumber}`}
-            value={line.amount}
-            onChange={(e) =>
-              setLines((prev) =>
-                prev.map((r) =>
-                  r.purchaseRequisitionLineId === line.purchaseRequisitionLineId
-                    ? { ...r, amount: e.target.value }
-                    : r,
-                ),
-              )
-            }
-            style={{ width: 140 }}
-          />
-        ),
+        render: (v: string | null | undefined) => (v ? formatDate(v, locale) : '\u2014'),
       },
     ],
-    [t, locale],
+    [t, locale, reqByPrLine, templateNameById, versionLabelById, rfqTemplates],
+  );
+
+  const anyInherited = lines.some(
+    (l) => (reqByPrLine[l.purchaseRequisitionLineId]?.length ?? 0) > 0,
   );
 
   return (
@@ -317,7 +539,7 @@ export function BuyerCreateRfqPage({
                     </Button>
                   </Space>
                 ) : !loadingPrs && approvedPrs.length === 0 && !error ? (
-                  t('rfq.noApprovedPrs')
+                  t('rfq.noEligiblePrs')
                 ) : undefined
               }
             >
@@ -340,7 +562,7 @@ export function BuyerCreateRfqPage({
                   },
                 }}
                 emptyText={
-                  prLoadFailed ? t('rfq.loadPrsFailed') : t('rfq.noApprovedPrs')
+                  prLoadFailed ? t('rfq.loadPrsFailed') : t('rfq.noEligiblePrs')
                 }
                 onChange={(value) => {
                   const next = value ?? '';
@@ -349,6 +571,7 @@ export function BuyerCreateRfqPage({
                     void loadLines(next);
                   } else {
                     setLines([]);
+                    setReqByPrLine({});
                   }
                 }}
                 options={approvedPrs.map((pr) => {
@@ -391,6 +614,16 @@ export function BuyerCreateRfqPage({
             <Form.Item label={t('rfq.field.title')} required>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Form.Item>
+            <Form.Item label={t('rfq.field.responseStart')}>
+              <DatePicker
+                showTime={{ format: 'HH:mm' }}
+                format="YYYY-MM-DD HH:mm"
+                placeholder={t('rfq.field.responseStart')}
+                style={{ width: '100%' }}
+                value={responseStart ? dayjs(responseStart) : null}
+                onChange={(d) => setResponseStart(d ? d.format('YYYY-MM-DDTHH:mm') : '')}
+              />
+            </Form.Item>
             <Form.Item label={t('rfq.field.deadline')} required>
               <DatePicker
                 showTime={{ format: 'HH:mm' }}
@@ -424,6 +657,16 @@ export function BuyerCreateRfqPage({
                 dataSource={lines}
               />
             </>
+          ) : null}
+
+          {anyInherited ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginTop: 16 }}
+              message={t('infoSurvey.rfq.inheritedTitle')}
+              description={t('infoSurvey.rfq.inheritedHint')}
+            />
           ) : null}
 
           <div className="ws-form__actions">

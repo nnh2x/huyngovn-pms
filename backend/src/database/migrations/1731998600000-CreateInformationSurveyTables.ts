@@ -1,0 +1,217 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+/**
+ * Information & Survey Management (Dynamic Form Engine).
+ * Relational core + JSONB schema/answers snapshots. Template versions are
+ * immutable once published; requests pin an exact template version.
+ * No role/permission tables (module reuses existing auth + tenant).
+ */
+export class CreateInformationSurveyTables1731998600000 implements MigrationInterface {
+  name = 'CreateInformationSurveyTables1731998600000';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    const stmts = [
+      `CREATE TABLE IF NOT EXISTS information_templates (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL,
+        code varchar(64) NOT NULL, name varchar(255) NOT NULL, description text,
+        template_type varchar(32) NOT NULL, category varchar(128), target_type varchar(32) NOT NULL DEFAULT 'multiple',
+        owner_id uuid, status varchar(16) NOT NULL DEFAULT 'draft', current_version_id uuid,
+        created_by uuid, updated_by uuid, published_by uuid, published_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_templates PRIMARY KEY (id),
+        CONSTRAINT UQ_information_templates_tenant_code UNIQUE (tenant_id, code),
+        CONSTRAINT FK_info_tpl_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_tpl_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL)`,
+      `CREATE TABLE IF NOT EXISTS information_template_versions (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, template_id uuid NOT NULL,
+        version_number integer NOT NULL, status varchar(16) NOT NULL DEFAULT 'draft', schema jsonb NOT NULL,
+        field_count integer NOT NULL DEFAULT 0, created_by uuid, updated_by uuid, published_by uuid, published_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_template_versions PRIMARY KEY (id),
+        CONSTRAINT UQ_info_tpl_version UNIQUE (template_id, version_number),
+        CONSTRAINT FK_info_ver_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_ver_template FOREIGN KEY (template_id) REFERENCES information_templates(id) ON DELETE CASCADE)`,
+      `ALTER TABLE information_templates ADD CONSTRAINT FK_info_tpl_current_version FOREIGN KEY (current_version_id) REFERENCES information_template_versions(id) ON DELETE SET NULL`,
+      `CREATE TABLE IF NOT EXISTS information_template_sections (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, version_id uuid NOT NULL,
+        section_key varchar(64) NOT NULL, title varchar(255) NOT NULL, description text,
+        sort_order integer NOT NULL DEFAULT 0, repeatable boolean NOT NULL DEFAULT false,
+        min_rows integer, max_rows integer, visibility jsonb, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_template_sections PRIMARY KEY (id),
+        CONSTRAINT UQ_info_section_key UNIQUE (version_id, section_key),
+        CONSTRAINT FK_info_sec_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_sec_version FOREIGN KEY (version_id) REFERENCES information_template_versions(id) ON DELETE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS information_template_fields (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, version_id uuid NOT NULL, section_id uuid,
+        section_key varchar(64) NOT NULL, field_key varchar(64) NOT NULL, label varchar(255) NOT NULL,
+        field_type varchar(32) NOT NULL, required boolean NOT NULL DEFAULT false, sort_order integer NOT NULL DEFAULT 0,
+        master_data_ref varchar(32), semantic_role varchar(32), config jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_template_fields PRIMARY KEY (id),
+        CONSTRAINT UQ_info_field_key UNIQUE (version_id, field_key),
+        CONSTRAINT FK_info_field_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_field_version FOREIGN KEY (version_id) REFERENCES information_template_versions(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_field_section FOREIGN KEY (section_id) REFERENCES information_template_sections(id) ON DELETE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS information_requests (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, request_code varchar(64) NOT NULL,
+        title varchar(255) NOT NULL, request_type varchar(32) NOT NULL, template_id uuid, template_version_id uuid NOT NULL,
+        description text, purpose text, priority varchar(16) NOT NULL DEFAULT 'normal', owner_id uuid NOT NULL,
+        status varchar(16) NOT NULL DEFAULT 'draft', response_scope varchar(32) NOT NULL DEFAULT 'per_user',
+        start_date timestamptz, due_date timestamptz, audience jsonb, reviewer_ids jsonb NOT NULL DEFAULT '[]',
+        reminder_config jsonb, semantic_mapping jsonb, supporting_attachments jsonb,
+        published_at timestamptz, closed_at timestamptz, cancelled_at timestamptz,
+        created_by uuid, updated_by uuid, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_requests PRIMARY KEY (id),
+        CONSTRAINT UQ_info_req_tenant_code UNIQUE (tenant_id, request_code),
+        CONSTRAINT FK_info_req_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_req_template FOREIGN KEY (template_id) REFERENCES information_templates(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_req_version FOREIGN KEY (template_version_id) REFERENCES information_template_versions(id) ON DELETE RESTRICT,
+        CONSTRAINT FK_info_req_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_request_targets (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, request_id uuid NOT NULL,
+        target_kind varchar(32) NOT NULL, respondent_user_id uuid, supplier_id uuid, org_unit_id uuid, item_id uuid,
+        scope_key varchar(255) NOT NULL, snapshot jsonb NOT NULL, status varchar(24) NOT NULL DEFAULT 'pending',
+        due_date timestamptz, response_id uuid, progress integer NOT NULL DEFAULT 0, last_reminded_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_request_targets PRIMARY KEY (id),
+        CONSTRAINT UQ_info_target_scope UNIQUE (request_id, scope_key),
+        CONSTRAINT FK_info_tgt_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_tgt_request FOREIGN KEY (request_id) REFERENCES information_requests(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_tgt_user FOREIGN KEY (respondent_user_id) REFERENCES users(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_tgt_supplier FOREIGN KEY (supplier_id) REFERENCES supplier_profiles(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_tgt_org FOREIGN KEY (org_unit_id) REFERENCES org_units(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_tgt_item FOREIGN KEY (item_id) REFERENCES item_masters(id) ON DELETE SET NULL)`,
+      `CREATE TABLE IF NOT EXISTS information_request_items (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, request_id uuid NOT NULL,
+        item_id uuid, supplier_id uuid, snapshot jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_request_items PRIMARY KEY (id),
+        CONSTRAINT FK_info_ritem_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_ritem_request FOREIGN KEY (request_id) REFERENCES information_requests(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_ritem_item FOREIGN KEY (item_id) REFERENCES item_masters(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_ritem_supplier FOREIGN KEY (supplier_id) REFERENCES supplier_profiles(id) ON DELETE SET NULL)`,
+      `CREATE TABLE IF NOT EXISTS information_responses (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, assignment_id uuid NOT NULL,
+        request_id uuid NOT NULL, template_version_id uuid NOT NULL, status varchar(24) NOT NULL DEFAULT 'draft',
+        answers jsonb NOT NULL DEFAULT '{}', current_version_id uuid, current_version_number integer NOT NULL DEFAULT 0,
+        row_version integer NOT NULL DEFAULT 1, auto_scores jsonb, manual_scores jsonb,
+        total_score numeric(12,4), submitted_by uuid, submitted_at timestamptz, reviewed_by uuid, reviewed_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_responses PRIMARY KEY (id),
+        CONSTRAINT UQ_info_resp_assignment UNIQUE (assignment_id),
+        CONSTRAINT FK_info_resp_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_resp_assignment FOREIGN KEY (assignment_id) REFERENCES information_request_targets(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_resp_request FOREIGN KEY (request_id) REFERENCES information_requests(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_resp_version FOREIGN KEY (template_version_id) REFERENCES information_template_versions(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_response_versions (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, response_id uuid NOT NULL,
+        version_number integer NOT NULL, answers jsonb NOT NULL, scores jsonb, change_reason varchar(255),
+        submitted_by uuid NOT NULL, submitted_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_response_versions PRIMARY KEY (id),
+        CONSTRAINT UQ_info_resp_version UNIQUE (response_id, version_number),
+        CONSTRAINT FK_info_rver_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_rver_response FOREIGN KEY (response_id) REFERENCES information_responses(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_rver_user FOREIGN KEY (submitted_by) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `ALTER TABLE information_responses ADD CONSTRAINT FK_info_resp_current_version FOREIGN KEY (current_version_id) REFERENCES information_response_versions(id) ON DELETE SET NULL`,
+      `ALTER TABLE information_request_targets ADD CONSTRAINT FK_info_tgt_response FOREIGN KEY (response_id) REFERENCES information_responses(id) ON DELETE SET NULL`,
+      `CREATE TABLE IF NOT EXISTS information_response_answers (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, response_version_id uuid NOT NULL,
+        section_key varchar(64) NOT NULL, field_key varchar(64) NOT NULL, field_type varchar(32) NOT NULL,
+        value_json jsonb, value_text text, value_number numeric(24,6), created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_response_answers PRIMARY KEY (id),
+        CONSTRAINT FK_info_ans_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_ans_version FOREIGN KEY (response_version_id) REFERENCES information_response_versions(id) ON DELETE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS information_response_attachments (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, response_id uuid NOT NULL, response_version_id uuid,
+        field_key varchar(64), stored_document_id uuid, original_name varchar(255) NOT NULL, mime_type varchar(128) NOT NULL,
+        size_bytes integer NOT NULL, storage_key varchar(512) NOT NULL, version integer NOT NULL DEFAULT 1,
+        uploaded_by uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_response_attachments PRIMARY KEY (id),
+        CONSTRAINT FK_info_att_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_att_response FOREIGN KEY (response_id) REFERENCES information_responses(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_att_version FOREIGN KEY (response_version_id) REFERENCES information_response_versions(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_att_doc FOREIGN KEY (stored_document_id) REFERENCES stored_documents(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_att_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_response_reviews (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, response_id uuid NOT NULL, response_version_id uuid,
+        action varchar(24) NOT NULL, overall_comment text, field_comments jsonb, scores jsonb, revision_field_keys jsonb,
+        reviewer_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_response_reviews PRIMARY KEY (id),
+        CONSTRAINT FK_info_rev_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_rev_response FOREIGN KEY (response_id) REFERENCES information_responses(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_rev_version FOREIGN KEY (response_version_id) REFERENCES information_response_versions(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_rev_user FOREIGN KEY (reviewer_id) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_response_comments (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, response_id uuid NOT NULL, response_version_id uuid,
+        field_key varchar(64), body text NOT NULL, visibility varchar(16) NOT NULL DEFAULT 'internal',
+        author_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_response_comments PRIMARY KEY (id),
+        CONSTRAINT FK_info_com_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_com_response FOREIGN KEY (response_id) REFERENCES information_responses(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_com_version FOREIGN KEY (response_version_id) REFERENCES information_response_versions(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_com_user FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_request_links (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, request_id uuid NOT NULL,
+        linked_entity_type varchar(64) NOT NULL, linked_id varchar(255), metadata jsonb, created_by uuid NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_request_links PRIMARY KEY (id),
+        CONSTRAINT UQ_info_link_target UNIQUE (request_id, linked_entity_type, linked_id),
+        CONSTRAINT FK_info_link_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_link_request FOREIGN KEY (request_id) REFERENCES information_requests(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_link_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT)`,
+      `CREATE TABLE IF NOT EXISTS information_activity_logs (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, entity_type varchar(64) NOT NULL,
+        entity_id uuid NOT NULL, action varchar(64) NOT NULL, actor_id uuid, metadata jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_activity_logs PRIMARY KEY (id),
+        CONSTRAINT FK_info_act_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_act_user FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL)`,
+      `CREATE TABLE IF NOT EXISTS information_export_jobs (
+        id uuid NOT NULL DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, request_id uuid,
+        job_type varchar(32) NOT NULL, status varchar(16) NOT NULL DEFAULT 'queued', progress integer NOT NULL DEFAULT 0,
+        total_records integer NOT NULL DEFAULT 0, processed_records integer NOT NULL DEFAULT 0,
+        success_count integer NOT NULL DEFAULT 0, failed_count integer NOT NULL DEFAULT 0,
+        error_message text, params jsonb, result_file_name varchar(255), result_storage_key varchar(512),
+        result_mime_type varchar(128), requested_by uuid NOT NULL, started_at timestamptz, completed_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT PK_information_export_jobs PRIMARY KEY (id),
+        CONSTRAINT FK_info_exp_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        CONSTRAINT FK_info_exp_request FOREIGN KEY (request_id) REFERENCES information_requests(id) ON DELETE SET NULL,
+        CONSTRAINT FK_info_exp_user FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE RESTRICT)`,
+    ];
+    for (const sql of stmts) await queryRunner.query(sql);
+    const indexes = [
+      'CREATE INDEX IF NOT EXISTS IDX_info_tpl_tenant_status ON information_templates(tenant_id,status,updated_at DESC)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_req_tenant_status_due ON information_requests(tenant_id,status,due_date)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_req_owner_status ON information_requests(owner_id,status)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_tgt_tenant_respondent ON information_request_targets(tenant_id,respondent_user_id,status)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_tgt_tenant_supplier ON information_request_targets(tenant_id,supplier_id,status)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_resp_tenant_status ON information_responses(tenant_id,status,submitted_at)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_ans_version_field ON information_response_answers(response_version_id,field_key)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_act_entity_created ON information_activity_logs(tenant_id,entity_type,entity_id,created_at)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_exp_tenant_created ON information_export_jobs(tenant_id,created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS IDX_info_field_version_type ON information_template_fields(version_id,field_type)',
+    ];
+    for (const sql of indexes) await queryRunner.query(sql);
+  }
+
+  async down(queryRunner: QueryRunner): Promise<void> {
+    for (const t of [
+      'information_export_jobs',
+      'information_activity_logs',
+      'information_request_links',
+      'information_response_comments',
+      'information_response_reviews',
+      'information_response_attachments',
+      'information_response_answers',
+      'information_response_versions',
+      'information_responses',
+      'information_request_items',
+      'information_request_targets',
+      'information_requests',
+      'information_template_fields',
+      'information_template_sections',
+      'information_template_versions',
+      'information_templates',
+    ])
+      await queryRunner.query(`DROP TABLE IF EXISTS ${t}`);
+  }
+}

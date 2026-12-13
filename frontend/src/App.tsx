@@ -155,6 +155,47 @@ const MasterDataSuppliersPanel = lazyNamed(
   'MasterDataSuppliersPanel',
 );
 
+const InformationSurveyOverviewPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationSurveyOverviewPage'),
+  'InformationSurveyOverviewPage',
+);
+const InformationTemplatesPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationTemplatesPage'),
+  'InformationTemplatesPage',
+);
+const InformationTemplateBuilderPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationTemplateBuilderPage'),
+  'InformationTemplateBuilderPage',
+);
+const InformationRequestsPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationRequestsPage'),
+  'InformationRequestsPage',
+);
+const InformationRequestCreatePage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationRequestCreatePage'),
+  'InformationRequestCreatePage',
+);
+const InformationRequestDetailPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationRequestDetailPage'),
+  'InformationRequestDetailPage',
+);
+const InformationMyAssignmentsPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationMyAssignmentsPage'),
+  'InformationMyAssignmentsPage',
+);
+const InformationResponsePage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationResponsePage'),
+  'InformationResponsePage',
+);
+const InformationAnalyticsPage = lazyNamed(
+  () => import('./pages/buyer/information-survey/InformationAnalyticsPage'),
+  'InformationAnalyticsPage',
+);
+const SupplierInformationSurveyPage = lazyNamed(
+  () => import('./pages/supplier/SupplierInformationSurveyPage'),
+  'SupplierInformationSurveyPage',
+);
+
 const SupplierDashboardPage = lazyNamed(
   () => import('./pages/supplier/SupplierDashboardPage'),
   'SupplierDashboardPage',
@@ -398,6 +439,19 @@ function AppRoutes() {
                   <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
                   <Route path="suppliers/:id" element={<MasterDataSuppliersPanel />} />
                 </Route>
+                <Route path="information-survey" element={<Navigate to="/buyer/information-survey/overview" replace />} />
+                <Route path="information-survey/overview" element={<InformationSurveyOverviewPage />} />
+                <Route path="information-survey/templates" element={<InformationTemplatesPage />} />
+                <Route path="information-survey/templates/new/builder" element={<InformationTemplateBuilderPage />} />
+                <Route path="information-survey/templates/:id/builder" element={<InformationTemplateBuilderPage />} />
+                <Route path="information-survey/requests" element={<InformationRequestsPage kind="requests" />} />
+                <Route path="information-survey/requests/new" element={<InformationRequestCreatePage kind="requests" />} />
+                <Route path="information-survey/requests/:id" element={<InformationRequestDetailPage />} />
+                <Route path="information-survey/surveys" element={<InformationRequestsPage kind="surveys" />} />
+                <Route path="information-survey/surveys/new" element={<InformationRequestCreatePage kind="surveys" />} />
+                <Route path="information-survey/my-assignments" element={<InformationMyAssignmentsPage />} />
+                <Route path="information-survey/my-assignments/:id/respond" element={<InformationResponsePage />} />
+                <Route path="information-survey/analytics" element={<InformationAnalyticsPage />} />
                 <Route path="budget" element={<BuyerBudgetPage />} />
                 <Route path="reports" element={<BuyerReportsPage />} />
               </Route>
@@ -419,6 +473,9 @@ function AppRoutes() {
                   path="purchase-orders/:id"
                   element={<SupplierPurchaseOrderDetailPage />}
                 />
+                <Route path="information-survey" element={<SupplierInformationSurveyPage />} />
+                <Route path="information-survey/:id/respond" element={<InformationResponsePage />} />
+
               </Route>
             </Route>
           </Route>

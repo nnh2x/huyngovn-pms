@@ -7,6 +7,7 @@ import {
   FullscreenOutlined,
   MoreOutlined,
   RedoOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -106,9 +107,26 @@ export function LayoutTabbar({ homePath }: { homePath: string }) {
     [t, location.pathname, navigate, dispatch, closeAndNavigate, homePath],
   );
 
-  const items: TabsProps['items'] = useMemo(
+  // Cap the visible tab strip: keep the pinned home tab and a window
+    // around the active tab; the rest move to the overflow dropdown so
+    // labels never squeeze into unreadable slivers (Issue: tab density).
+    const MAX_VISIBLE_TABS = 8;
+    const { visibleTabs, hiddenTabs } = useMemo(() => {
+      if (tabs.length <= MAX_VISIBLE_TABS) return { visibleTabs: tabs, hiddenTabs: [] as typeof tabs };
+      const current = activeKey || location.pathname;
+      const activeIdx = Math.max(0, tabs.findIndex((t) => t.path === current));
+      const start = Math.min(activeIdx, tabs.length - MAX_VISIBLE_TABS);
+      let windowTabs = tabs.slice(start, start + MAX_VISIBLE_TABS);
+      if (tabs[0] && !windowTabs.some((t) => t.path === tabs[0].path)) {
+        windowTabs = [tabs[0], ...windowTabs.slice(0, MAX_VISIBLE_TABS - 1)];
+      }
+      const hidden = tabs.filter((t) => !windowTabs.some((v) => v.path === t.path));
+      return { visibleTabs: windowTabs, hiddenTabs: hidden };
+    }, [tabs, activeKey, location.pathname]);
+
+    const items: TabsProps['items'] = useMemo(
     () =>
-      tabs.map((tab, index) => {
+      visibleTabs.map((tab, index) => {
         const label = tab.detail ? `${t(tab.labelKey)} · ${t('shell.detail')}` : t(tab.labelKey);
         return {
           key: tab.path,
@@ -138,7 +156,7 @@ export function LayoutTabbar({ homePath }: { homePath: string }) {
           ),
         };
       }),
-    [tabs, t, prefs.tabbarShowIcon, menuFor, dispatch],
+    [visibleTabs, t, prefs.tabbarShowIcon, menuFor, dispatch],
   );
 
   if (!prefs.tabbarEnable) return null;
@@ -148,7 +166,7 @@ export function LayoutTabbar({ homePath }: { homePath: string }) {
   };
 
   return (
-    <div className={`layout-tabbar layout-tabbar--${prefs.tabbarStyleType}`}>
+    <nav aria-label={t('tabbar.openPages')} className={`layout-tabbar layout-tabbar--${prefs.tabbarStyleType}`}>
       <Tabs
         size="small"
         type="editable-card"
@@ -161,6 +179,30 @@ export function LayoutTabbar({ homePath }: { homePath: string }) {
         tabBarExtraContent={{
           right: (
             <span className="layout-tabbar__actions">
+              {hiddenTabs.length > 0 ? (
+                <Dropdown
+                  menu={{
+                    items: hiddenTabs.map((tab) => ({
+                      key: tab.path,
+                      icon: navIconForPath(tab.path),
+                      label: tab.detail ? `${t(tab.labelKey)} · ${t('shell.detail')}` : t(tab.labelKey),
+                    })),
+                    onClick: ({ key }) => navigate(key),
+                  }}
+                  trigger={['click']}
+                >
+                  <Tooltip title={t('tabbar.overflow')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label={t('tabbar.overflow')}
+                      icon={<UnorderedListOutlined />}
+                    >
+                      {hiddenTabs.length}
+                    </Button>
+                  </Tooltip>
+                </Dropdown>
+              ) : null}
               <Tooltip title={t('tabbar.refresh')}>
                 <Button
                   type="text"
@@ -195,6 +237,6 @@ export function LayoutTabbar({ homePath }: { homePath: string }) {
           ),
         }}
       />
-    </div>
+    </nav>
   );
 }

@@ -57,6 +57,15 @@ export class CreateSupplierQuotationLineDto {
   lineTotal?: string;
 
   @ApiPropertyOptional({
+    example: '2026-12-31',
+    description:
+      'Needed-by date declared by the supplier for this line. Optional while drafting; required before submit.',
+  })
+  @IsOptional()
+  @IsDateString()
+  neededByDate?: string;
+
+  @ApiPropertyOptional({
     type: [SupplierQuotationDeliveryFeeDto],
     description:
       'Per-delivery-point shipping fees for this line, entered when the PR requires delivery at specified points.',

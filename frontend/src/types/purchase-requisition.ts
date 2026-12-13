@@ -6,6 +6,8 @@ export type PurchaseRequisitionListItem = {
   status: string;
   requisitionType: 'goods' | 'service' | 'mixed';
   fiscalPeriodId: string;
+  orgUnitId?: string | null;
+  requestedByUserId?: string | null;
   createdByUserId: string;
   createdAt: string;
   updatedAt: string;
@@ -52,6 +54,7 @@ export type PurchaseRequisitionDetail = {
   status: string;
   requisitionType: 'goods' | 'service' | 'mixed';
   createdByUserId: string;
+  requestedByUserId?: string | null;
   currency: string;
   quotationCurrencies?: string[] | null;
   quotationExchangeRates?: QuotationExchangeRate[] | null;

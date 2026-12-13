@@ -58,6 +58,29 @@ import { AiModule } from './modules/ai/ai.module';
 import { TenantSeedModule } from './modules/tenant-seed/tenant-seed.module';
 import { BackgroundJobsWorkerModule } from './modules/background-jobs/background-jobs-worker.module';
 import { MasterDataImportsModule } from './modules/master-data-imports/master-data-imports.module';
+import { InformationSurveyModule } from './modules/information-survey/information-survey.module';
+import { InformationSurveyWorkerModule } from './modules/information-survey/information-survey-worker.module';
+import { PurchaseRequisitionLineRequirement } from './database/entities/purchase-requisition-line-requirement.entity';
+import { QuotationLineRequirementResponse } from './database/entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from './database/entities/rfq-line-requirement.entity';
+import { RfqLineRequirementSource } from './database/entities/rfq-line-requirement-source.entity';
+import { InformationTemplate } from './database/entities/information-template.entity';
+import { InformationTemplateVersion } from './database/entities/information-template-version.entity';
+import { InformationTemplateSection } from './database/entities/information-template-section.entity';
+import { InformationFieldGuideAttachment } from './database/entities/information-field-guide-attachment.entity';
+import { InformationTemplateField } from './database/entities/information-template-field.entity';
+import { InformationRequest } from './database/entities/information-request.entity';
+import { InformationRequestTarget } from './database/entities/information-request-target.entity';
+import { InformationRequestItem } from './database/entities/information-request-item.entity';
+import { InformationResponse } from './database/entities/information-response.entity';
+import { InformationResponseVersion } from './database/entities/information-response-version.entity';
+import { InformationResponseAnswer } from './database/entities/information-response-answer.entity';
+import { InformationResponseAttachment } from './database/entities/information-response-attachment.entity';
+import { InformationResponseReview } from './database/entities/information-response-review.entity';
+import { InformationResponseComment } from './database/entities/information-response-comment.entity';
+import { InformationRequestLink } from './database/entities/information-request-link.entity';
+import { InformationActivityLog } from './database/entities/information-activity-log.entity';
+import { InformationExportJob } from './database/entities/information-export-job.entity';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -283,6 +306,27 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               SupplierQuotationClarification,
               SupplierQuotationVersion,
               SupplierQuotationVersionLine,
+              InformationTemplate,
+              InformationTemplateVersion,
+              InformationTemplateSection,
+              InformationTemplateField,
+              InformationFieldGuideAttachment,
+              PurchaseRequisitionLineRequirement,
+              RfqLineRequirement,
+              RfqLineRequirementSource,
+              QuotationLineRequirementResponse,
+              InformationRequest,
+              InformationRequestTarget,
+              InformationRequestItem,
+              InformationResponse,
+              InformationResponseVersion,
+              InformationResponseAnswer,
+              InformationResponseAttachment,
+              InformationResponseReview,
+              InformationResponseComment,
+              InformationRequestLink,
+              InformationActivityLog,
+              InformationExportJob,
             ],
             synchronize: true,
             dropSchema: true,
@@ -360,9 +404,12 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     MetaModule,
     TenantSeedModule,
     MasterDataImportsModule,
+    InformationSurveyModule,
     // Queue processors run only in the worker process (see worker-main.ts);
     // register each new queue's worker module here.
-    ...(process.env.PMS_ROLE === 'worker' ? [BackgroundJobsWorkerModule] : []),
+    ...(process.env.PMS_ROLE === 'worker'
+      ? [BackgroundJobsWorkerModule, InformationSurveyWorkerModule]
+      : []),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

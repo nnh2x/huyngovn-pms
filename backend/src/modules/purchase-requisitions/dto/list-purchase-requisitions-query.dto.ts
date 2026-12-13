@@ -36,10 +36,19 @@ export class ListPurchaseRequisitionsQueryDto extends PaginationQueryDto {
   @IsEnum(PR_STATUSES)
   status?: PurchaseRequisitionStatus;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    description: 'Filter by requester (người yêu cầu)',
+  })
   @IsOptional()
   @IsUUID()
   requesterUserId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by creator (người tạo)',
+  })
+  @IsOptional()
+  @IsUUID()
+  createdByUserId?: string;
 
   @ApiPropertyOptional({
     description: 'Filter PRs with lines tied to this org unit',

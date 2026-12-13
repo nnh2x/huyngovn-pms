@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
+import { useEmployeesApi } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
@@ -36,6 +37,7 @@ const PR_TABS: PrTabOption[] = [
 export function BuyerPurchaseRequisitionsPage() {
   const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
   const { listOrgUnits } = useOrganizationApi();
+  const { listEmployeeProfiles, listEmployeeDirectoryUsers } = useEmployeesApi();
 
   const { session } = useAuth();
   const { t, locale } = useI18n();
@@ -48,16 +50,21 @@ export function BuyerPurchaseRequisitionsPage() {
   const [activeTab, setActiveTab] =
     useState<PurchaseRequisitionTab>(PurchaseRequisitionTab.All);
   const [orgUnitId, setOrgUnitId] = useState('');
+  const [requesterUserId, setRequesterUserId] = useState('');
+  const [createdByUserId, setCreatedByUserId] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   // Draft filter values — applied to the query only via Tìm kiếm / Đặt lại.
   const [draftQ, setDraftQ] = useState('');
   const [draftStatus, setDraftStatus] = useState<PurchaseRequisitionStatus | ''>('');
   const [draftOrgUnitId, setDraftOrgUnitId] = useState('');
+  const [draftRequesterUserId, setDraftRequesterUserId] = useState('');
+  const [draftCreatedByUserId, setDraftCreatedByUserId] = useState('');
   const [draftRange, setDraftRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [orgUnits, setOrgUnits] = useState<
     { id: string; code: string; name: string }[]
   >([]);
+  const [users, setUsers] = useState<Array<{ id: string; label: string }>>([]);
   const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +80,26 @@ export function BuyerPurchaseRequisitionsPage() {
     ],
     [t],
   );
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void Promise.all([
+      listEmployeeProfiles().catch(() => []),
+      listEmployeeDirectoryUsers().catch(() => []),
+    ]).then(([profiles, directory]) => {
+      const byId = new Map<string, string>();
+      for (const u of directory) byId.set(u.id, u.email);
+      for (const p of profiles) {
+        byId.set(
+          p.userId,
+          p.fullName ? `${p.fullName} · ${p.email}` : p.email,
+        );
+      }
+      setUsers(
+        [...byId.entries()].map(([id, label]) => ({ id, label })),
+      );
+    });
+  }, [session?.token, listEmployeeProfiles, listEmployeeDirectoryUsers]);
 
   useEffect(() => {
     if (!session?.token) return;
@@ -102,6 +129,8 @@ export function BuyerPurchaseRequisitionsPage() {
     setQ(draftQ);
     setStatus(draftStatus);
     setOrgUnitId(draftOrgUnitId);
+    setRequesterUserId(draftRequesterUserId);
+    setCreatedByUserId(draftCreatedByUserId);
     setCreatedFrom(draftRange?.[0]?.format('YYYY-MM-DD') ?? '');
     setCreatedTo(draftRange?.[1]?.format('YYYY-MM-DD') ?? '');
     setPage(1);
@@ -114,6 +143,10 @@ export function BuyerPurchaseRequisitionsPage() {
     setStatus(tabStatus(activeTab));
     setDraftOrgUnitId('');
     setOrgUnitId('');
+    setDraftRequesterUserId('');
+    setRequesterUserId('');
+    setDraftCreatedByUserId('');
+    setCreatedByUserId('');
     setDraftRange(null);
     setCreatedFrom('');
     setCreatedTo('');
@@ -132,6 +165,8 @@ export function BuyerPurchaseRequisitionsPage() {
         q: q.trim() || undefined,
         status: status || undefined,
         orgUnitId: orgUnitId || undefined,
+        requesterUserId: requesterUserId || undefined,
+        createdByUserId: createdByUserId || undefined,
         createdFrom: createdFrom || undefined,
         createdTo: createdTo || undefined,
       });
@@ -151,6 +186,8 @@ export function BuyerPurchaseRequisitionsPage() {
     q,
     status,
     orgUnitId,
+    requesterUserId,
+    createdByUserId,
     createdFrom,
     createdTo,
     listPurchaseRequisitions,
@@ -168,6 +205,8 @@ export function BuyerPurchaseRequisitionsPage() {
         q: q.trim() || undefined,
         status: status || undefined,
         orgUnitId: orgUnitId || undefined,
+        requesterUserId: requesterUserId || undefined,
+        createdByUserId: createdByUserId || undefined,
         createdFrom: createdFrom || undefined,
         createdTo: createdTo || undefined,
       });
@@ -175,6 +214,9 @@ export function BuyerPurchaseRequisitionsPage() {
         [
           'documentNumber',
           'status',
+          'department',
+          'requester',
+          'creator',
           'totalAmount',
           'budgetStatus',
           'createdAt',
@@ -183,6 +225,9 @@ export function BuyerPurchaseRequisitionsPage() {
         res.data.map((r) => [
           r.documentNumber,
           r.status,
+          orgLabelById.get(r.orgUnitId ?? '') ?? r.orgUnitId ?? '',
+          userLabelById.get(r.requestedByUserId ?? '') ?? r.requestedByUserId ?? '',
+          userLabelById.get(r.createdByUserId) ?? r.createdByUserId,
           r.totalAmount,
           r.budgetStatus,
           r.createdAt,
@@ -230,6 +275,21 @@ export function BuyerPurchaseRequisitionsPage() {
     [rows, total, t],
   );
 
+  const orgLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of orgUnits) map.set(u.id, `${u.code} — ${u.name}`);
+    return map;
+  }, [orgUnits]);
+
+  const userLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of users) map.set(u.id, u.label);
+    return map;
+  }, [users]);
+
+  const userLabel = (id?: string | null): string =>
+    !id ? '—' : (userLabelById.get(id) ?? `#${id.slice(0, 8)}`);
+
   const columns: EnterpriseColumnsType<PurchaseRequisitionListItem> = [
     {
       title: t('pr.col.number'),
@@ -243,6 +303,31 @@ export function BuyerPurchaseRequisitionsPage() {
           <strong>{num}</strong>
         </Link>
       ),
+    },
+    {
+      title: t('employees.department'),
+      dataIndex: 'orgUnitId',
+      key: 'orgUnitId',
+      width: 200,
+      ellipsis: true,
+      render: (v: string | null | undefined) =>
+        v ? (orgLabelById.get(v) ?? `#${v.slice(0, 8)}`) : '—',
+    },
+    {
+      title: t('pr.field.requester'),
+      dataIndex: 'requestedByUserId',
+      key: 'requestedByUserId',
+      width: 200,
+      ellipsis: true,
+      render: (v: string | null | undefined) => userLabel(v),
+    },
+    {
+      title: t('pr.col.creator'),
+      dataIndex: 'createdByUserId',
+      key: 'createdByUserId',
+      width: 200,
+      ellipsis: true,
+      render: (v: string) => userLabel(v),
     },
     {
       title: t('pr.col.total'),
@@ -337,6 +422,28 @@ export function BuyerPurchaseRequisitionsPage() {
                     label: `${u.code} — ${u.name}`,
                   })),
                 ]}
+              />
+            </FilterField>
+            <FilterField label={t('pr.field.requester')}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                value={draftRequesterUserId || undefined}
+                onChange={(value) => setDraftRequesterUserId(value ?? '')}
+                placeholder={t('pr.filter.all')}
+                allowClear
+                options={users.map((u) => ({ value: u.id, label: u.label }))}
+              />
+            </FilterField>
+            <FilterField label={t('pr.col.creator')}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                value={draftCreatedByUserId || undefined}
+                onChange={(value) => setDraftCreatedByUserId(value ?? '')}
+                placeholder={t('pr.filter.all')}
+                allowClear
+                options={users.map((u) => ({ value: u.id, label: u.label }))}
               />
             </FilterField>
             <FilterField label={`${t('pr.filter.from')} – ${t('pr.filter.to')}`} wide>

@@ -817,6 +817,7 @@
 }
 
 .layout-tabbar .ant-tabs-tab {
+  flex: none;
   border-color: transparent;
   padding: 5px 10px;
   color: var(--color-ink-muted);
@@ -833,7 +834,12 @@
 }
 
 .layout-tabbar .ant-tabs-tab-remove {
-  margin-inline-start: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 8px;
   color: var(--color-ink-subtle);
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -848,6 +854,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .layout-tabbar__icon {

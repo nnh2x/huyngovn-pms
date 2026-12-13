@@ -69,6 +69,15 @@ export class SourcingEvent {
 
   @Column({
     comment:
+      'Thời gian bắt đầu báo giá: Supplier chỉ được tạo/sửa/nộp báo giá từ thời điểm này đến response_deadline; ngoài khoảng này chỉ được xem. Null = không chặn thời gian bắt đầu.',
+    name: 'response_start_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  responseStartAt!: Date | null;
+
+  @Column({
+    comment:
       'Thời điểm hoàn tất thao tác mở các báo giá để đánh giá đối với sự kiện tìm nguồn cung.',
     name: 'quotations_opened_at',
     type: timestampColumnType,

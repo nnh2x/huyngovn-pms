@@ -5,6 +5,7 @@ export type SourcingEventListItem = {
   title: string;
   status: string;
   responseDeadline: string;
+  responseStartAt?: string | null;
   quotationsOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -142,6 +143,7 @@ export type SupplierQuotationLineDetail = {
   lineTotal: string;
   quantity: string | null;
   description?: string | null;
+  neededByDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -157,6 +159,8 @@ export type SupplierQuotationLineDetail = {
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
+  responseStartAt?: string | null;
+  responseDeadline?: string | null;
   currency: string;
   validityDate: string;
   leadTimeDays: number | null;
@@ -170,11 +174,13 @@ export type QuoteFormContext = {
   documentNumber: string;
   title: string;
   responseDeadline: string;
+  responseStartAt?: string | null;
   lines: {
     id: string;
     lineNumber: number;
     amount: string;
     description?: string | null;
+    neededByDate?: string | null;
     lineType?: string | null;
     deliveryLocation?: DeliveryLocationRef | null;
     deliveryLocations?: AllocationLocationRef[];
@@ -188,10 +194,14 @@ export type EligiblePrLine = {
   itemCode?: string | null;
   itemName?: string | null;
   description?: string | null;
+  neededByDate?: string | null;
   quantity?: string | null;
   unitPrice?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: Array<
+    DeliveryLocationRef & { quantity?: string; deliveryFeeAmount?: string }
+  >;
   lineAmount: string;
   sourcedAmount: string;
   remainingAmount: string;

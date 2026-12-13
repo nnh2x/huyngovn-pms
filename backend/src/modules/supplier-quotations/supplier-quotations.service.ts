@@ -35,6 +35,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
+import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import type { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
@@ -110,6 +111,7 @@ export class SupplierQuotationsService
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly rfqRequirements: RfqRequirementsService,
   ) {}
 
   private requireSupplier(user: RequestUser): string {
@@ -297,6 +299,9 @@ export class SupplierQuotationsService
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
     });
+    const event = await this.events.findOne({
+      where: { id: quote.sourcingEventId },
+    });
     // Attach source-line delivery context (point + address) so both
     // supplier and buyer see where each quoted line delivers to.
     const eventLineIds = lines.map((l) => l.sourcingEventLineId);
@@ -474,6 +479,7 @@ export class SupplierQuotationsService
         latestNegotiation:
           latestNegotiationByLine.get(row.sourcingEventLineId) ?? null,
         description: prLine?.description ?? null,
+        neededByDate: row.neededByDate ?? prLine?.neededByDate ?? null,
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId
           ? snapshotLocation(
@@ -601,6 +607,8 @@ export class SupplierQuotationsService
     const latestNegotiationAt = negotiationRows[0]?.createdAt ?? null;
     return {
       ...quote,
+      responseStartAt: event?.responseStartAt ?? null,
+      responseDeadline: event?.responseDeadline ?? null,
       totalAmount: asMoney(quote.totalAmount),
       negotiationStatus:
         quote.negotiationStatus ??
@@ -868,6 +876,7 @@ export class SupplierQuotationsService
         'Sourcing event is not open for quotations',
       );
     }
+    this.assertQuotationWindowOpen(event);
 
     const eventLines = await this.resolveEventLines(
       {
@@ -940,6 +949,7 @@ export class SupplierQuotationsService
             unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
+            neededByDate: input.neededByDate?.slice(0, 10) ?? null,
           }),
         );
         await this.saveLineDeliveryFees(
@@ -1037,7 +1047,7 @@ export class SupplierQuotationsService
       where: { id: quote.sourcingEventId, tenantId: quote.buyerTenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
-    this.assertBeforeDeadline(event);
+    this.assertQuotationWindowOpen(event);
 
     if (dto.currency != null) quote.currency = dto.currency.toUpperCase();
     if (dto.validityDate != null) quote.validityDate = dto.validityDate;
@@ -1125,6 +1135,8 @@ export class SupplierQuotationsService
             unitPrice: parseMoney(input.unitPrice, 'unitPrice'),
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
+            neededByDate:
+              input.neededByDate?.slice(0, 10) ?? prior?.neededByDate ?? null,
           };
           let savedLineId: string;
           if (prior) {
@@ -1215,7 +1227,7 @@ export class SupplierQuotationsService
       where: { id: quote.sourcingEventId, tenantId: quote.buyerTenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
-    this.assertBeforeDeadline(event);
+    this.assertQuotationWindowOpen(event);
 
     quote.status = 'draft';
     quote.submitIdempotencyKey = null;
@@ -1234,8 +1246,14 @@ export class SupplierQuotationsService
     return this.get(id, user);
   }
 
-  private assertBeforeDeadline(event: SourcingEvent) {
-    if (new Date() > new Date(event.responseDeadline)) {
+  private assertQuotationWindowOpen(event: SourcingEvent) {
+    const now = new Date();
+    if (event.responseStartAt && now < new Date(event.responseStartAt)) {
+      throw new BadRequestException(
+        'QUOTATION_WINDOW_NOT_STARTED: quotation window has not started yet',
+      );
+    }
+    if (now > new Date(event.responseDeadline)) {
       throw new BadRequestException('Response deadline has passed');
     }
   }
@@ -1271,6 +1289,7 @@ export class SupplierQuotationsService
           unitPrice: line.unitPrice,
           taxAmount: line.taxAmount,
           lineTotal: line.lineTotal,
+          neededByDate: line.neededByDate ?? null,
         }),
       );
     }
@@ -1299,12 +1318,21 @@ export class SupplierQuotationsService
       where: { id: quote.sourcingEventId, tenantId: quote.buyerTenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
-    this.assertBeforeDeadline(event);
+    this.assertQuotationWindowOpen(event);
 
     const lines = await this.quoteLines.find({
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
     });
+    // Supplier must declare the needed-by date on every quoted line.
+    const missingNeededBy = lines.filter((l) => !l.neededByDate);
+    if (missingNeededBy.length) {
+      throw new BadRequestException(
+        `NEEDED_BY_DATE_REQUIRED: ${missingNeededBy
+          .map((l) => l.sourcingEventLineId)
+          .join(',')}`,
+      );
+    }
     await this.assertAgreedUnitPricesLocked(
       quote.id,
       lines.map((l) => ({
@@ -1312,6 +1340,9 @@ export class SupplierQuotationsService
         unitPrice: asMoney(l.unitPrice),
       })),
     );
+    // RFQ item requirements: required templates/fields/attachments must be
+    // complete before the quotation can be submitted (backend authoritative).
+    await this.rfqRequirements.assertQuotationCanSubmit(quote, lines, user);
 
     const submittedAt = new Date();
     const nextVersion = quote.revisionNumber + 1;
@@ -1322,6 +1353,13 @@ export class SupplierQuotationsService
         quote,
         lines,
         nextVersion,
+        user.sub,
+        submittedAt,
+      );
+      await this.rfqRequirements.lockResponses(
+        manager,
+        quote,
+        lines,
         user.sub,
         submittedAt,
       );

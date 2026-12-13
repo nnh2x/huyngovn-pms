@@ -1,6 +1,27 @@
 import 'dotenv/config';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
+import { PurchaseRequisitionLineRequirement } from './entities/purchase-requisition-line-requirement.entity';
+import { QuotationLineRequirementResponse } from './entities/quotation-line-requirement-response.entity';
+import { RfqLineRequirement } from './entities/rfq-line-requirement.entity';
+import { RfqLineRequirementSource } from './entities/rfq-line-requirement-source.entity';
+import { InformationTemplate } from './entities/information-template.entity';
+import { InformationTemplateVersion } from './entities/information-template-version.entity';
+import { InformationTemplateSection } from './entities/information-template-section.entity';
+import { InformationFieldGuideAttachment } from './entities/information-field-guide-attachment.entity';
+import { InformationTemplateField } from './entities/information-template-field.entity';
+import { InformationRequest } from './entities/information-request.entity';
+import { InformationRequestTarget } from './entities/information-request-target.entity';
+import { InformationRequestItem } from './entities/information-request-item.entity';
+import { InformationResponse } from './entities/information-response.entity';
+import { InformationResponseVersion } from './entities/information-response-version.entity';
+import { InformationResponseAnswer } from './entities/information-response-answer.entity';
+import { InformationResponseAttachment } from './entities/information-response-attachment.entity';
+import { InformationResponseReview } from './entities/information-response-review.entity';
+import { InformationResponseComment } from './entities/information-response-comment.entity';
+import { InformationRequestLink } from './entities/information-request-link.entity';
+import { InformationActivityLog } from './entities/information-activity-log.entity';
+import { InformationExportJob } from './entities/information-export-job.entity';
 import { AppBootstrap } from './entities/app-bootstrap.entity';
 import { RefreshSession } from './entities/refresh-session.entity';
 import { TenantMembership } from './entities/tenant-membership.entity';
@@ -218,6 +239,27 @@ export const AppDataSource = new DataSource({
     SupplierQuotationClarification,
     SupplierQuotationVersion,
     SupplierQuotationVersionLine,
+    InformationTemplate,
+    InformationTemplateVersion,
+    InformationTemplateSection,
+    InformationTemplateField,
+    InformationFieldGuideAttachment,
+    PurchaseRequisitionLineRequirement,
+    RfqLineRequirement,
+    RfqLineRequirementSource,
+    QuotationLineRequirementResponse,
+    InformationRequest,
+    InformationRequestTarget,
+    InformationRequestItem,
+    InformationResponse,
+    InformationResponseVersion,
+    InformationResponseAnswer,
+    InformationResponseAttachment,
+    InformationResponseReview,
+    InformationResponseComment,
+    InformationRequestLink,
+    InformationActivityLog,
+    InformationExportJob,
   ],
   // Works for ts-node (src/**/*.ts) and compiled prod (dist/**/*.js).
   migrations: [join(__dirname, 'migrations', '*.{ts,js}')],

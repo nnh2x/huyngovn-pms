@@ -50,6 +50,7 @@ import type {
   SourcingEventDetail,
 } from '../../types/sourcing';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
+import { RfqBuyerRequirementsPanel } from '../../components/information-survey/RfqBuyerRequirementsPanel';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatDate, formatMoney } from '../../utils/format';
 
@@ -264,6 +265,21 @@ export function BuyerSourcingEventDetailPage() {
     }
     return map;
   }, [prDetails]);
+
+  const rfqLineLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const line of event?.lines ?? []) {
+      const prLine = line.purchaseRequisitionLineId
+        ? prLineById.get(line.purchaseRequisitionLineId)
+        : undefined;
+      const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
+      labels[line.id] = item
+        ? `${item.itemCode} \u2014 ${item.name}`
+        : prLine?.description ??
+          (prLine?.lineNumber != null ? `#${prLine.lineNumber}` : line.id.slice(0, 8));
+    }
+    return labels;
+  }, [event, prLineById, itemById]);
 
   const linkedPrs = useMemo(
     () =>
@@ -552,6 +568,11 @@ export function BuyerSourcingEventDetailPage() {
           <Descriptions.Item label={t('pr.field.title')}>
             {event.title || '—'}
           </Descriptions.Item>
+          {event.responseStartAt ? (
+            <Descriptions.Item label={t('rfq.field.responseStart')}>
+              {formatDate(event.responseStartAt, locale, true)}
+            </Descriptions.Item>
+          ) : null}
           <Descriptions.Item label={t('rfq.field.deadline')}>
             {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>
@@ -1070,6 +1091,13 @@ export function BuyerSourcingEventDetailPage() {
           onError={setError}
           onChanged={() => void load()}
         />
+      ),
+    },
+    {
+      key: SourcingEventTab.BuyerRequirements,
+      label: t('infoSurvey.rfq.buyerTab'),
+      children: (
+        <RfqBuyerRequirementsPanel eventId={event.id} lineLabels={rfqLineLabels} />
       ),
     },
     {

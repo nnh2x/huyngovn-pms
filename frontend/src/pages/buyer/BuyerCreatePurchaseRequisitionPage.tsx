@@ -593,6 +593,14 @@ export function BuyerCreatePurchaseRequisitionPage() {
       setError(t('pr.error.expiryBeforeNeeded'));
       return;
     }
+    if (lines.some((l) => l.lineType !== 'delivery' && !l.neededByDate)) {
+      setError(t('pr.error.neededByRequired'));
+      notification.error({
+        message: t('pr.error.neededByRequired'),
+        duration: 6,
+      });
+      return;
+    }
     const pickedItemIds = lines.map((l) => l.itemMasterId).filter(Boolean);
     if (new Set(pickedItemIds).size !== pickedItemIds.length) {
       setError(t('pr.error.duplicateItem'));
@@ -915,6 +923,29 @@ export function BuyerCreatePurchaseRequisitionPage() {
           ) : (
             '—'
           ),
+      },
+      {
+        title: `${t('sourcingDetail.col.neededBy')} *`,
+        key: 'neededByDate',
+        width: 160,
+        render: (_, line, index) => (
+          <DatePicker
+            format="YYYY-MM-DD"
+            style={{ width: '100%' }}
+            disabled={line.lineType === 'delivery'}
+            aria-label={`${t('sourcingDetail.col.neededBy')} #${line.lineNumber}`}
+            value={line.neededByDate ? dayjs(line.neededByDate) : null}
+            onChange={(value) =>
+              setLines((prev) =>
+                prev.map((row, i) =>
+                  i === index
+                    ? { ...row, neededByDate: value?.format('YYYY-MM-DD') ?? '' }
+                    : row,
+                ),
+              )
+            }
+          />
+        ),
       },
       {
         title: t('sourcingDetail.col.description'),
@@ -1272,6 +1303,7 @@ export function BuyerCreatePurchaseRequisitionPage() {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={6} />
                 <Table.Summary.Cell index={7} />
+                <Table.Summary.Cell index={8} />
               </Table.Summary.Row>
             )}
           />
