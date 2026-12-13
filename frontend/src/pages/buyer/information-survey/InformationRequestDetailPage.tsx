@@ -16,6 +16,7 @@ import {
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
 import { ComparisonMatrix, DemandConsolidationPanel } from '../../../components/information-survey/analytics-panels';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import { requestTypeLabel } from './shared';
 import type {
@@ -319,7 +320,7 @@ export function InformationRequestDetailPage() {
   if (!request && !loading) {
     return <Typography.Text type="secondary">{t('common.loading')}…</Typography.Text>;
   }
-  if (!request) return <Spin />;
+  if (!request) return <FullScreenLoading active />;
 
   if (request.accessRole === 'respondent') {
     const myId = request.myAssignmentIds?.[0];

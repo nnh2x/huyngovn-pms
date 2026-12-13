@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Modal, Popconfirm, Progress, Row, Space, Spin, Tag, Typography, message,
+  Alert, Button, Card, Col, Modal, Popconfirm, Progress, Row, Space, Tag, Typography, message,
 } from 'antd';
 import { HistoryOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useInformationSurveyApi } from '../../../api/information-survey';
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import { requestTypeLabel } from './shared';
 import type {
@@ -143,7 +144,7 @@ export function InformationResponsePage() {
     }
   };
 
-  if (!detail) return <Spin />;
+  if (!detail) return <FullScreenLoading active />;
 
   const revisionFields = detail.feedback.revisionFieldKeys ?? [];
   const requiredFields = flattenFields(detail.schema).filter(({ field }) => field.required).map(({ field }) => field.label);

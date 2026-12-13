@@ -33,18 +33,36 @@ export function ComparisonMatrix({ data }: { data: ComparisonData }) {
     return { key: r.fieldKey, field: meta?.label ?? r.fieldKey, section: meta?.sectionTitle ?? r.sectionKey, values, fileCounts };
   });
 
+  const submittedCount = data.columns.filter((c) =>
+    ['submitted', 'accepted', 'rejected'].includes(c.status),
+  ).length;
+  const statusColor = (status: string) =>
+    status === 'accepted' || status === 'submitted'
+      ? 'green'
+      : status === 'rejected' || status === 'overdue'
+        ? 'red'
+        : status === 'revision_required'
+          ? 'orange'
+          : status === 'pending'
+            ? 'gold'
+            : 'default';
+  const statusLabel = (status: string) => {
+    const key = `status.${status}`;
+    return t(key as never) === key ? status.replaceAll('_', ' ') : t(key as never);
+  };
+
   const columns: ColumnsType<Row> = [
-    { title: t('infoSurvey.panel.criterion'), dataIndex: 'field', key: 'field', width: 220, fixed: 'left' },
+    { title: t('infoSurvey.panel.criterion'), dataIndex: 'field', key: 'field', width: 260, fixed: 'left' },
     ...columnsVisible.map((c, i) => ({
       title: (
         <div>
           <div>{c.label}</div>
-          <Tag color={c.status === 'submitted' || c.status === 'accepted' ? 'green' : c.status === 'rejected' ? 'red' : 'default'}>{c.status}</Tag>
+          <Tag color={statusColor(c.status)}>{statusLabel(c.status)}</Tag>
           {c.totalScore != null ? <Tag color="blue">Score {c.totalScore}</Tag> : null}
         </div>
       ),
       key: c.assignmentId,
-      width: 220,
+      width: 260,
       render: (_v: unknown, row: Row) => {
         const value = row.values[i] ?? '';
         const distinct = new Set(row.values.filter(Boolean));
@@ -63,6 +81,11 @@ export function ComparisonMatrix({ data }: { data: ComparisonData }) {
 
   return (
     <div>
+      <Space wrap size={8} style={{ marginBottom: 12 }}>
+        <Tag>{t('infoSurvey.overview.totalAssignments')}: {data.columns.length}</Tag>
+        <Tag color="green">{t('infoSurvey.overview.submittedResponses')}: {submittedCount}</Tag>
+        <Tag color="gold">{t('infoSurvey.overview.pendingResponses')}: {data.columns.length - submittedCount}</Tag>
+      </Space>
       {data.columns.length > 3 ? (
         <Space wrap style={{ marginBottom: 12 }}>
           <Typography.Text strong>{t('infoSurvey.panel.compareLabel')}</Typography.Text>
@@ -77,14 +100,18 @@ export function ComparisonMatrix({ data }: { data: ComparisonData }) {
           ))}
         </Space>
       ) : null}
-      <Table<Row>
-        size="small"
-        pagination={false}
-        rowKey="key"
-        columns={columns}
-        dataSource={rows}
-        scroll={{ x: 240 + columnsVisible.length * 220 }}
-      />
+      <div style={{ overflowX: 'auto' }}>
+        <div style={{ width: 260 + columnsVisible.length * 260 }}>
+          <Table<Row>
+            size="small"
+            pagination={false}
+            rowKey="key"
+            columns={columns}
+            dataSource={rows}
+            scroll={{ x: 260 + columnsVisible.length * 260 }}
+          />
+        </div>
+      </div>
       <Typography.Text type="secondary">{t('infoSurvey.panel.highlightHint')}</Typography.Text>
     </div>
   );

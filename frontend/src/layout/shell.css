@@ -834,7 +834,12 @@
 }
 
 .layout-tabbar .ant-tabs-tab-remove {
-  margin-inline-start: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 8px;
   color: var(--color-ink-subtle);
   opacity: 0;
   transition: opacity 0.12s ease;

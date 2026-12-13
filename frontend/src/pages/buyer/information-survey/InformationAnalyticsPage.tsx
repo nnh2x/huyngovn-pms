@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Button, Card, Empty, Progress, Select, Space, Spin, Table, Tabs, Tag, Typography, message,
+  Button, Card, Col, Empty, Progress, Row, Select, Space, Table, Tabs, Tag, Typography, message,
 } from 'antd';
 import { DownloadOutlined, ReloadOutlined, RetweetOutlined } from '@ant-design/icons';
 import { useInformationSurveyApi, downloadInformationFile } from '../../../api/information-survey';
 import { ComparisonMatrix, DemandConsolidationPanel } from '../../../components/information-survey/analytics-panels';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
+import { InformationStatusTag, requestTypeLabel } from './shared';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import type {
   ComparisonData, DemandConsolidation, InformationExportJob, InformationRequest,
@@ -123,7 +125,8 @@ export function InformationAnalyticsPage() {
           onChange={setRequestId}
           notFoundContent={t('infoSurvey.analytics.noRequests')}
         />
-        {selected ? <Tag>{selected.requestType.replaceAll('_', ' ')}</Tag> : null}
+        {selected ? <Tag>{requestTypeLabel(t, selected.requestType)}</Tag> : null}
+        {selected ? <InformationStatusTag status={selected.status} /> : null}
         {selected?.requestType === 'demand_survey' ? (
           <Select value={demandGroupBy} onChange={setDemandGroupBy} style={{ width: 210 }}
             options={[
@@ -137,7 +140,34 @@ export function InformationAnalyticsPage() {
         ) : null}
       </Space>
 
-      {loading && requestId ? <Spin /> : null}
+      {selected ? (
+        <Card size="small" style={{ marginBottom: 12 }}>
+          <Row gutter={[16, 12]}>
+            <Col xs={24} sm={12} lg={6}>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.overview.totalAssignments')}</Typography.Text>
+              <Typography.Text strong style={{ display: 'block', marginTop: 4 }}>{selected.assignmentCount ?? 0}</Typography.Text>
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.overview.submittedResponses')}</Typography.Text>
+              <Typography.Text strong style={{ display: 'block', marginTop: 4 }}>
+                {selected.submittedCount ?? 0} / {selected.assignmentCount ?? 0} ({selected.responseRate ?? 0}%)
+              </Typography.Text>
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.overview.responseRate')}</Typography.Text>
+              <Progress percent={selected.responseRate ?? 0} showInfo={false} style={{ marginTop: 8, marginBottom: 0 }} />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{t('infoSurvey.requests.dueDate')}</Typography.Text>
+              <Typography.Text strong style={{ display: 'block', marginTop: 4 }}>
+                {selected.dueDate ? formatDate(selected.dueDate) : '—'}
+                {selected.isOverdue ? <Tag color="red" style={{ marginLeft: 6 }}>{t('status.overdue')}</Tag> : null}
+              </Typography.Text>
+            </Col>
+          </Row>
+        </Card>
+      ) : null}
+      <FullScreenLoading active={loading && !!requestId} />
       {requestId ? (
         <Tabs
           activeKey={analyticsTab === 'demand' && selected?.requestType !== 'demand_survey' ? 'comparison' : analyticsTab}
@@ -208,13 +238,13 @@ export function InformationAnalyticsPage() {
                         render: (_x, r) => (
                           <Space size={4}>
                             <Button
-                              size="small" icon={<DownloadOutlined />} disabled={r.status !== 'completed'}
+                              icon={<DownloadOutlined />} disabled={r.status !== 'completed'}
                               onClick={() => void downloadInformationFile(`/information-survey/exports/${r.id}/download`, r.resultFileName ?? 'export.xlsx')}
                             >
                               {t('infoSurvey.analytics.download')}
                             </Button>
                             {r.status === 'failed' ? (
-                              <Button size="small" icon={<RetweetOutlined />} onClick={async () => {
+                              <Button icon={<RetweetOutlined />} onClick={async () => {
                                 try { await api.retryExportJob(r.id); message.success('Export re-queued'); void loadJobs(); }
                                 catch (err) { message.error(err instanceof Error ? err.message : 'Retry failed'); }
                               }}>{t('infoSurvey.analytics.retry')}</Button>

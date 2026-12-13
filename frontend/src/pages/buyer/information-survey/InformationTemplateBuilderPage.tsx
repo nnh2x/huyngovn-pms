@@ -10,6 +10,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { useInformationSurveyApi } from '../../../api/information-survey';
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
+import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
 import type {
   InformationConditionGroup, InformationFieldType, InformationFormField,
   InformationFormSchema, InformationFormSection, InformationTemplateType,
@@ -47,7 +48,7 @@ function parseConditionText(text: string): unknown {
 function SettingField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
         {label}
       </Typography.Text>
       {children}
@@ -419,7 +420,7 @@ export function InformationTemplateBuilderPage() {
       <div style={{ flex: 'none', position: 'sticky', top: 0, zIndex: 10, background: '#fff', padding: '8px 0', borderBottom: '1px solid #f0f0f0', marginBottom: 12 }}>
         <Space wrap>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/buyer/information-survey/templates')}>{t('infoSurvey.templates.title')}</Button>
-          <Typography.Title level={4} style={{ margin: 0 }}>{meta.name || t('infoSurvey.templates.new')}</Typography.Title>
+          <Typography.Title level={1} style={{ margin: 0, fontSize: 20, lineHeight: '28px', fontWeight: 600 }}>{meta.name || t('infoSurvey.templates.new')}</Typography.Title>
           {versionNumber != null ? <Tag>v{versionNumber}</Tag> : null}
           <InformationStatusTag status={versionStatus} />
           {templateStatus !== versionStatus ? <InformationStatusTag status={templateStatus} /> : null}
@@ -445,7 +446,7 @@ export function InformationTemplateBuilderPage() {
                 } catch (err) { message.error(err instanceof Error ? err.message : 'Archive failed'); }
               }}
             >
-              <Button type="text" danger>{t('infoSurvey.builder.archive')}</Button>
+              <Button type="text">{t('infoSurvey.builder.archive')}</Button>
             </Popconfirm>
           ) : null}
         </Space>
@@ -455,7 +456,7 @@ export function InformationTemplateBuilderPage() {
         <Alert type="info" showIcon style={{ marginBottom: 12 }}
           message={t('infoSurvey.builder.publishedImmutable')} />
       ) : null}
-      {loading ? <Typography.Text>{t('infoSurvey.builder.loading')}</Typography.Text> : null}
+      <FullScreenLoading active={loading} label={t('infoSurvey.builder.loading')} />
 
       <Card size="small" style={{ flex: 'none', marginBottom: 12 }} title={t('infoSurvey.builder.templateInfo')}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>
@@ -488,7 +489,7 @@ export function InformationTemplateBuilderPage() {
                   <Space direction="vertical" size={6} style={{ width: '100%' }}>
                     {group.types.map((ft) => (
                       <Button
-                        key={ft} block size="small" style={{ textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}
+                        key={ft} block style={{ textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}
                         draggable={canEdit}
                         onDragStart={(e) => { e.dataTransfer.setData('text/plain', `new:${ft}`); }}
                         onClick={() => canEdit && addField(selected.sectionKey, ft)}
@@ -600,14 +601,14 @@ export function InformationTemplateBuilderPage() {
                 );
               })}
               {canEdit ? (
-                <Button type="dashed" block icon={<PlusOutlined />} onClick={() => addField(section.key, 'short_text')}>
+                <Button type="dashed" block icon={<PlusOutlined />} style={{ height: 36, borderColor: '#91caff', background: '#f0f7ff', color: '#1677ff', fontWeight: 500 }} onClick={() => addField(section.key, 'short_text')}>
                   {t('infoSurvey.builder.addField')}
                 </Button>
               ) : null}
             </Card>
           ))}
           {canEdit ? (
-            <Button type="dashed" block size="large" icon={<PlusOutlined />} onClick={() => {
+            <Button type="dashed" block icon={<PlusOutlined />} style={{ height: 40, borderColor: '#91caff', background: '#f0f7ff', color: '#1677ff', fontWeight: 500 }} onClick={() => {
               const key = uniqueKey('section');
               const section: InformationFormSection = { key, title: 'New section', fields: [], sortOrder: schema.sections.length };
               updateSchema({ ...schema, sections: [...schema.sections, section] });
@@ -618,9 +619,9 @@ export function InformationTemplateBuilderPage() {
           ) : null}
         </div>
 
-        <Card size="small" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, minHeight: 0, overflowY: 'auto' } }} title={rightOpen ? t('infoSurvey.builder.settings') : ''} extra={<Button type="text" size="small" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? '›' : '‹'}</Button>}>
+        <Card size="small" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 24px' } }} title={rightOpen ? t('infoSurvey.builder.settings') : ''} extra={<Button type="text" size="small" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? '›' : '‹'}</Button>}>
           {rightOpen && selectedField && selectedSection ? (
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
               <Typography.Text strong>{selectedField.label}</Typography.Text>
               <SettingField label={t('infoSurvey.builder.label')}>
                 <Input value={selectedField.label} disabled={!canEdit}
@@ -643,7 +644,7 @@ export function InformationTemplateBuilderPage() {
                 <Input value={selectedField.placeholder ?? ''} disabled={!canEdit}
                   onChange={(e) => patchField(selectedSection.key, selectedField.key, { placeholder: e.target.value })} />
               </SettingField>
-              <Space wrap>
+              <Space wrap size={20}>
                 <Checkbox checked={Boolean(selectedField.required)} disabled={!canEdit}
                   onChange={(e) => patchField(selectedSection.key, selectedField.key, { required: e.target.checked })}>{t('infoSurvey.builder.requiredShort')}</Checkbox>
                 <Checkbox checked={Boolean(selectedField.readonly)} disabled={!canEdit}
@@ -694,7 +695,7 @@ export function InformationTemplateBuilderPage() {
                   </Button>
                 </div>
               ) : null}
-              <Typography.Text strong>{t('infoSurvey.builder.scoringTitle')}</Typography.Text>
+              <Typography.Text strong style={{ marginTop: 8 }}>{t('infoSurvey.builder.scoringTitle')}</Typography.Text>
               <Select style={{ width: '100%' }} value={selectedField.scoring?.mode ?? 'none'} disabled={!canEdit}
                 options={[{ value: 'none', label: t('infoSurvey.builder.noScoring') }, { value: 'auto', label: t('infoSurvey.builder.autoScoring') }, { value: 'manual', label: t('infoSurvey.builder.manualScoringOpt') }]}
                 onChange={(v) => patchField(selectedSection.key, selectedField.key, { scoring: { ...selectedField.scoring, mode: v } })} />
@@ -719,7 +720,7 @@ export function InformationTemplateBuilderPage() {
               </SettingField>
             </Space>
           ) : rightOpen && selectedSection ? (
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
               <Typography.Text strong>{t('infoSurvey.builder.sectionSettings')}</Typography.Text>
               <SettingField label={t('infoSurvey.builder.sectionTitle')}>
                 <Input value={selectedSection.title} disabled={!canEdit}
