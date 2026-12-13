@@ -13,6 +13,7 @@ import { addMoney, asMoney, parseMoney } from '../../common/money';
 import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
 import { SupplierQuotationLineDeliveryFee } from '../../database/entities/supplier-quotation-line-delivery-fee.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { ItemMaster } from '../../database/entities/item-master.entity';
 import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
@@ -330,6 +331,20 @@ export class SupplierQuotationsService
       })
       : [];
     const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    // Item master of each PR line (code/name for display + search).
+    const itemMasterIds = [
+      ...new Set(
+        prLines
+          .map((l) => l.itemMasterId)
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const itemMasters = itemMasterIds.length
+      ? await this.dataSource.getRepository(ItemMaster).find({
+          where: { id: In(itemMasterIds) },
+        })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
     const allocations = prLineIds.length
       ? await this.dataSource
         .getRepository(PurchaseRequisitionLineDeliveryAllocation)
@@ -489,6 +504,12 @@ export class SupplierQuotationsService
         latestNegotiation:
           latestNegotiationByLine.get(row.sourcingEventLineId) ?? null,
         description: prLine?.description ?? null,
+        itemCode: prLine?.itemMasterId
+          ? (itemById.get(prLine.itemMasterId)?.itemCode ?? null)
+          : null,
+        itemName: prLine?.itemMasterId
+          ? (itemById.get(prLine.itemMasterId)?.name ?? null)
+          : null,
         neededByDate: row.neededByDate ?? prLine?.neededByDate ?? null,
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId

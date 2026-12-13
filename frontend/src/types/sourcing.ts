@@ -199,6 +199,8 @@ export type SupplierQuotationLineDetail = {
   lineTotal: string;
   quantity: string | null;
   description?: string | null;
+  itemCode?: string | null;
+  itemName?: string | null;
   neededByDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
@@ -288,6 +290,10 @@ export type SourcingEventLine = {
   deliveryTermsSnapshot?: DeliveryTermSnapshot | null;
   lineNumber?: number;
   description?: string | null;
+  deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: Array<
+    DeliveryLocationRef & { quantity?: string; deliveryFeeAmount?: string }
+  >;
   amount: string;
   createdAt?: string;
 };

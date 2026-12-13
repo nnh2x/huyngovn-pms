@@ -7,6 +7,10 @@ import {
   Flex,
   Form,
   Select,
+  Space,
+  Switch,
+  Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -21,6 +25,18 @@ import type {
 import { formatMoney } from '../../utils/format';
 import { Badge } from '../ui/Badge';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
+
+/** Distinct zone colour per index (golden-angle hue walk, so
+ * neighbouring zones never share a colour and repeats only occur
+ * after a full trip around the colour wheel). */
+function zoneColor(index: number) {
+  const hue = Math.round((index * 137.508) % 360);
+  return {
+    bg: `hsl(${hue}, 65%, 93%)`,
+    border: `hsl(${hue}, 65%, 42%)`,
+    text: `hsl(${hue}, 65%, 30%)`,
+  };
+}
 
 type Props = {
   token: string;
@@ -47,6 +63,7 @@ export function SourcingAwardPanel({
   const { t, locale } = useI18n();
 
   const [selectedQuoteId, setSelectedQuoteId] = useState('');
+  const [highlightZones, setHighlightZones] = useState(true);
   const [busy, setBusy] = useState<'save' | 'approve' | 'po' | null>(null);
   const [createdPos, setCreatedPos] = useState<{ id: string; documentNumber: string }[]>([]);
 
@@ -63,6 +80,36 @@ export function SourcingAwardPanel({
     () => new Map(quotes.map((q) => [q.quotationId, q])),
     [quotes],
   );
+
+  // One colour zone per awarded supplier quotation (first-appearance
+  // order) and one per delivery point across the awarded lines.
+  const supplierZoneByQuoteId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof zoneColor>>();
+    for (const row of award?.allocations ?? []) {
+      if (!map.has(row.supplierQuotationId)) {
+        map.set(row.supplierQuotationId, zoneColor(map.size));
+      }
+    }
+    return map;
+  }, [award]);
+
+  const locationZones = useMemo(() => {
+    const zoneById = new Map<string, ReturnType<typeof zoneColor>>();
+    const labelById = new Map<string, string>();
+    for (const row of award?.allocations ?? []) {
+      const line = lineById.get(row.sourcingEventLineId);
+      for (const loc of line?.deliveryLocations ?? []) {
+        if (!zoneById.has(loc.id)) {
+          zoneById.set(loc.id, zoneColor(zoneById.size));
+          labelById.set(
+            loc.id,
+            [loc.code, loc.name].filter(Boolean).join(' · ') || loc.id.slice(0, 8),
+          );
+        }
+      }
+    }
+    return { zoneById, labelById };
+  }, [award, lineById]);
 
   async function awardAllFromQuote(): Promise<void> {
     if (!selectedQuoteId) {
@@ -141,8 +188,72 @@ export function SourcingAwardPanel({
           title: 'Quotation',
           dataIndex: 'supplierQuotationId',
           key: 'quote',
-          render: (id: string) =>
-            quoteById.get(id)?.documentNumber ?? `#${id.slice(0, 8)}`,
+          width: 180,
+          render: (id: string) => {
+            const zone = highlightZones ? supplierZoneByQuoteId.get(id) : undefined;
+            return (
+              <span>
+                {zone ? (
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      backgroundColor: zone.border,
+                      marginRight: 8,
+                    }}
+                  />
+                ) : null}
+                {quoteById.get(id)?.documentNumber ?? `#${id.slice(0, 8)}`}
+              </span>
+            );
+          },
+        },
+        {
+          title: t('sourcingAward.deliveryPoints'),
+          key: 'deliveryPoints',
+          width: 300,
+          render: (_: unknown, row: SourcingAward['allocations'][number]) => {
+            const line = lineById.get(row.sourcingEventLineId);
+            const locs = line?.deliveryLocations ?? [];
+            if (!locs.length) return '—';
+            return (
+              <Space wrap size={4}>
+                {locs.map((loc) => {
+                  const zone = highlightZones
+                    ? locationZones.zoneById.get(loc.id)
+                    : undefined;
+                  return (
+                    <Tag
+                      key={loc.id}
+                      style={
+                        zone
+                          ? {
+                              backgroundColor: zone.bg,
+                              color: zone.text,
+                              borderColor: zone.border,
+                            }
+                          : undefined
+                      }
+                    >
+                      <Tooltip
+                        title={
+                          [loc.name, loc.address].filter(Boolean).join(' — ') ||
+                          loc.code ||
+                          loc.id
+                        }
+                      >
+                        <span>
+                          {loc.code ?? loc.name ?? `#${loc.id.slice(0, 8)}`}
+                        </span>
+                      </Tooltip>
+                    </Tag>
+                  );
+                })}
+              </Space>
+            );
+          },
         },
         {
           title: 'Awarded',
@@ -152,7 +263,7 @@ export function SourcingAwardPanel({
           render: (v: string) => formatMoney(v, 'VND', locale),
         },
       ],
-      [lineById, quoteById, locale],
+      [lineById, quoteById, locale, highlightZones, supplierZoneByQuoteId, locationZones, t],
     );
 
   return (
@@ -175,15 +286,76 @@ export function SourcingAwardPanel({
       )}
 
       {award && award.allocations.length > 0 ? (
-        <EnterpriseTable
-          columns={allocationColumns}
-          dataSource={award.allocations.map((row, i) => ({
-            ...row,
-            key: `${row.sourcingEventLineId}-${i}`,
-          }))}
-          pagination={false}
-          size="small"
-        />
+        <>
+          <Flex
+            justify="space-between"
+            align="center"
+            wrap
+            gap="small"
+            style={{ marginBottom: 8 }}
+          >
+            <span>
+              {highlightZones ? (
+                <Space wrap size={4}>
+                  {[...supplierZoneByQuoteId.entries()].map(([qid, zone]) => (
+                    <Tag
+                      key={qid}
+                      style={{
+                        backgroundColor: zone.bg,
+                        color: zone.text,
+                        borderColor: zone.border,
+                      }}
+                    >
+                      {quoteById.get(qid)?.documentNumber ?? `#${qid.slice(0, 8)}`}
+                    </Tag>
+                  ))}
+                  {[...locationZones.zoneById.entries()].map(([locId, zone]) => (
+                    <Tag
+                      key={locId}
+                      style={{
+                        backgroundColor: zone.bg,
+                        color: zone.text,
+                        borderColor: zone.border,
+                      }}
+                    >
+                      {locationZones.labelById.get(locId) ?? locId.slice(0, 8)}
+                    </Tag>
+                  ))}
+                </Space>
+              ) : null}
+            </span>
+            <Space size="small" align="center">
+              <Typography.Text>{t('sourcingAward.highlightZones')}</Typography.Text>
+              <Switch
+                checked={highlightZones}
+                onChange={setHighlightZones}
+                aria-label={t('sourcingAward.highlightZones')}
+              />
+            </Space>
+          </Flex>
+          <EnterpriseTable
+            columns={allocationColumns}
+            dataSource={award.allocations.map((row, i) => ({
+              ...row,
+              key: `${row.sourcingEventLineId}-${i}`,
+            }))}
+            onRow={(row: SourcingAward['allocations'][number]) => {
+              const zone = highlightZones
+                ? supplierZoneByQuoteId.get(row.supplierQuotationId)
+                : undefined;
+              return zone
+                ? {
+                    style: {
+                      backgroundColor: zone.bg,
+                      boxShadow: `inset 4px 0 0 ${zone.border}`,
+                    },
+                  }
+                : {};
+            }}
+            pagination={false}
+            size="small"
+          />
+        </>
       ) : null}
 
       {canEdit && !locked ? (

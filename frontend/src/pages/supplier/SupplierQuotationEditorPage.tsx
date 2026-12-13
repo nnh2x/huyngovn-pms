@@ -1052,10 +1052,6 @@ export function SupplierQuotationEditorPage() {
       Boolean(respFeeOf(line, locId)) ||
       line.deliveryLocation?.id === locId;
     const naCell = <Typography.Text type="secondary">—</Typography.Text>;
-    const naCellStyle = (line: LineInput, locId: string) =>
-      isApplicable(line, locId)
-        ? {}
-        : { style: { background: '#fafafa' } };
 
     const locationColumns: TableColumnsType<LineInput> = entryLocations.map(
       (loc) => ({
@@ -1063,7 +1059,7 @@ export function SupplierQuotationEditorPage() {
           <Tooltip
             title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
           >
-            <span style={{ cursor: 'help' }}>
+            <span style={{ cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>
               <span style={{ fontWeight: 600, display: 'block' }}>{loc.code}</span>
               {loc.label !== loc.code ? (
                 <span
@@ -1072,6 +1068,8 @@ export function SupplierQuotationEditorPage() {
                     fontWeight: 400,
                     fontSize: 11,
                     maxWidth: 280,
+                    textAlign: 'center',
+                    margin: '0 auto',
                     whiteSpace: 'normal',
                     wordBreak: 'break-word',
                   }}
@@ -1090,7 +1088,13 @@ export function SupplierQuotationEditorPage() {
             key: `entry-qty-${loc.id}`,
             width: 150,
             align: 'right',
-            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            onCell: (row: LineInput) =>
+              isApplicable(row, loc.id)
+                ? {}
+                : {
+                    colSpan: showPriceComparison ? 5 : 2,
+                    style: { background: '#fafafa', textAlign: 'center' },
+                  },
             render: (_: unknown, row: LineInput) => {
               if (!isApplicable(row, loc.id)) return naCell;
               const idx = locIndexOf(row, loc.id);
@@ -1114,7 +1118,8 @@ export function SupplierQuotationEditorPage() {
             key: `entry-fee-prev-${loc.id}`,
             width: 205,
             align: 'right',
-            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            onCell: (row: LineInput) =>
+              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
             render: (_: unknown, row: LineInput) => {
               if (!isApplicable(row, loc.id)) return naCell;
               const prev = negFeeOf(row, loc.id)?.currentFeeAmount;
@@ -1134,7 +1139,8 @@ export function SupplierQuotationEditorPage() {
             key: `entry-fee-input-${loc.id}`,
             width: 230,
             align: 'right',
-            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            onCell: (row: LineInput) =>
+              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
             render: (_: unknown, row: LineInput) => {
               const idx = locIndexOf(row, loc.id);
               if (idx < 0) return naCell;
@@ -1184,7 +1190,8 @@ export function SupplierQuotationEditorPage() {
             key: `entry-fee-neg-${loc.id}`,
             width: 205,
             align: 'right',
-            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            onCell: (row: LineInput) =>
+              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
             render: (_: unknown, row: LineInput) => {
               if (!isApplicable(row, loc.id)) return naCell;
               const negFee = negFeeOf(row, loc.id);
@@ -1202,7 +1209,8 @@ export function SupplierQuotationEditorPage() {
             key: `entry-fee-diff-${loc.id}`,
             width: 195,
             align: 'right',
-            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            onCell: (row: LineInput) =>
+              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
             render: (_: unknown, row: LineInput) => {
               if (!isApplicable(row, loc.id)) return naCell;
               const negFee = negFeeOf(row, loc.id);
@@ -1632,7 +1640,7 @@ export function SupplierQuotationEditorPage() {
     negRespLocations.map((loc) => ({
       title: (
         <Tooltip title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}>
-          <span style={{ fontWeight: 600, cursor: 'help' }}>{loc.code}</span>
+          <span style={{ fontWeight: 600, cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>{loc.code}</span>
         </Tooltip>
       ),
       key: `resp-loc-${loc.id}`,
@@ -1644,11 +1652,14 @@ export function SupplierQuotationEditorPage() {
           width: 205,
           align: 'right',
           onCell: (row: LineInput) =>
-            row.latestNegotiation?.deliveryFeeTargets.some(
-              (f) => f.deliveryLocationId === loc.id,
-            )
-              ? {}
-              : { style: { background: '#fafafa' } },
+              row.latestNegotiation?.deliveryFeeTargets.some(
+                (f) => f.deliveryLocationId === loc.id,
+              )
+                ? {}
+                : {
+                    colSpan: 3,
+                    style: { background: '#fafafa', textAlign: 'center' },
+                  },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
@@ -1670,10 +1681,10 @@ export function SupplierQuotationEditorPage() {
           align: 'right',
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
-              (f) => f.deliveryLocationId === loc.id,
-            )
-              ? {}
-              : { style: { background: '#fafafa' } },
+                (f) => f.deliveryLocationId === loc.id,
+              )
+                ? {}
+                : { colSpan: 0 },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
@@ -1689,10 +1700,10 @@ export function SupplierQuotationEditorPage() {
           align: 'right',
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
-              (f) => f.deliveryLocationId === loc.id,
-            )
-              ? {}
-              : { style: { background: '#fafafa' } },
+                (f) => f.deliveryLocationId === loc.id,
+              )
+                ? {}
+                : { colSpan: 0 },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
@@ -2590,6 +2601,7 @@ export function SupplierQuotationEditorPage() {
                       </Flex>
                       <Table
                         bordered
+                        className="cmp-matrix-table"
                         size="small"
                         rowKey="sourcingEventLineId"
                         pagination={false}
@@ -2988,6 +3000,7 @@ export function SupplierQuotationEditorPage() {
 
                       <Table
                         bordered
+                        className="cmp-matrix-table"
                         size="small"
                         rowKey="sourcingEventLineId"
                         pagination={false}

@@ -382,6 +382,12 @@
   overflow: hidden;
 }
 
+/* Comparison matrices: centre all (group + leaf) header labels;
+   numeric cells keep their right alignment for readability. */
+.cmp-matrix-table .ant-table-thead > tr > th {
+  text-align: center !important;
+}
+
 /* EnterpriseTable fill chain (only grows when a .ws-list--fill ancestor
    constrains it; otherwise it is a plain block wrapper). */
 .enterprise-table {

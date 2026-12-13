@@ -5,6 +5,7 @@ import {
   Card,
   Checkbox,
   Descriptions,
+  Divider,
   Flex,
   Input,
   InputNumber,
@@ -12,13 +13,13 @@ import {
   Segmented,
   Select,
   Space,
+  Switch,
   Table,
   Tag,
   Tooltip,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { useProcurementTermsApi } from '../../api/procurement-terms';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
@@ -39,6 +40,16 @@ function formatIntQty(value?: string | null): string {
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
 }
 
+
+/** Distinct zone colour per index (golden-angle hue walk). */
+function zoneColor(index: number) {
+  const hue = Math.round((index * 137.508) % 360);
+  return {
+    bg: `hsl(${hue}, 70%, 95%)`,
+    border: `hsl(${hue}, 65%, 42%)`,
+    text: `hsl(${hue}, 65%, 30%)`,
+  };
+}
 
 /** Sum of leaf column widths — used as a numeric scroll.x so AntD
  * renders columns at their declared widths and scrolls horizontally
@@ -143,7 +154,8 @@ export function SourcingSupplierQuotesPanel({
   const [negDiscount, setNegDiscount] = useState('');
   const [negShipDiscount, setNegShipDiscount] = useState('');
   const [confirmNegOpen, setConfirmNegOpen] = useState(false);
-  const [cmpSearch, setCmpSearch] = useState<Record<string, string>>({});
+  const [cmpItemFilter, setCmpItemFilter] = useState<Record<string, string | undefined>>({});
+  const [highlightLocations, setHighlightLocations] = useState(true);
   const [cmpLocFilter, setCmpLocFilter] = useState<Record<string, string[]>>({});
   const [cmpViewMode, setCmpViewMode] = useState<
     Record<string, 'all' | 'unit' | 'shipping'>
@@ -691,6 +703,7 @@ export function SourcingSupplierQuotesPanel({
     quote: SupplierQuotationDetail,
     locIds: string[],
     viewMode: 'all' | 'unit' | 'shipping',
+    highlight: boolean,
   ): TableColumnsType<SupplierQuotationLineDetail> {
     const currency = quote.currency;
     const buyerDecision = quote.buyerDecision;
@@ -702,13 +715,17 @@ export function SourcingSupplierQuotesPanel({
       v != null && v !== '' ? money(v, currency) : '—';
 
     const locationColumns: TableColumnsType<SupplierQuotationLineDetail> =
-      locations.map((loc) => ({
+      locations.map((loc) => {
+        const zone = highlight
+          ? zoneColor(Math.max(0, allLocations.findIndex((l) => l.id === loc.id)))
+          : undefined;
+        return {
         title: (
           <Tooltip
             title={[loc.name || loc.code, loc.address].filter(Boolean).join(' — ')}
           >
-            <span style={{ cursor: 'help' }}>
-              <span style={{ fontWeight: 600, display: 'block' }}>{loc.code}</span>
+            <span style={{ cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>
+              <span style={{ fontWeight: 600, display: 'block', color: zone?.text }}>{loc.code}</span>
               {loc.name ? (
                 <span
                   style={{
@@ -716,6 +733,8 @@ export function SourcingSupplierQuotesPanel({
                     fontWeight: 400,
                     fontSize: 11,
                     maxWidth: 280,
+                    textAlign: 'center',
+                    margin: '0 auto',
                     whiteSpace: 'normal',
                     wordBreak: 'break-word',
                   }}
@@ -728,6 +747,8 @@ export function SourcingSupplierQuotesPanel({
         ),
         key: `cmp-loc-${loc.id}`,
         align: 'center',
+        onHeaderCell: () =>
+          zone ? { style: { backgroundColor: zone.bg, color: zone.text } } : {},
         children: [
           {
             title: t('pr.field.deliveryQty'),
@@ -736,8 +757,10 @@ export function SourcingSupplierQuotesPanel({
             align: 'right',
             onCell: (row: SupplierQuotationLineDetail) =>
               cmpApplicable(row, loc.id)
-                ? {}
-                : { style: { background: '#fafafa' } },
+                ? zone
+                  ? { style: { backgroundColor: zone.bg } }
+                  : {}
+                : { colSpan: 4, style: { background: '#fafafa', textAlign: 'center' } },
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
               if (!cmpApplicable(row, loc.id)) {
                 return <Typography.Text type="secondary">—</Typography.Text>;
@@ -761,8 +784,10 @@ export function SourcingSupplierQuotesPanel({
             align: 'right',
             onCell: (row: SupplierQuotationLineDetail) =>
               cmpApplicable(row, loc.id)
-                ? {}
-                : { style: { background: '#fafafa' } },
+                ? zone
+                  ? { style: { backgroundColor: zone.bg } }
+                  : {}
+                : { colSpan: 0 },
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
               if (!cmpApplicable(row, loc.id)) {
                 return <Typography.Text type="secondary">—</Typography.Text>;
@@ -781,8 +806,10 @@ export function SourcingSupplierQuotesPanel({
             align: 'right',
             onCell: (row: SupplierQuotationLineDetail) =>
               cmpApplicable(row, loc.id)
-                ? {}
-                : { style: { background: '#fafafa' } },
+                ? zone
+                  ? { style: { backgroundColor: zone.bg } }
+                  : {}
+                : { colSpan: 0 },
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
               if (!cmpApplicable(row, loc.id)) {
                 return <Typography.Text type="secondary">—</Typography.Text>;
@@ -807,8 +834,10 @@ export function SourcingSupplierQuotesPanel({
             align: 'right',
             onCell: (row: SupplierQuotationLineDetail) =>
               cmpApplicable(row, loc.id)
-                ? {}
-                : { style: { background: '#fafafa' } },
+                ? zone
+                  ? { style: { backgroundColor: zone.bg } }
+                  : {}
+                : { colSpan: 0 },
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
               if (!cmpApplicable(row, loc.id)) {
                 return <Typography.Text type="secondary">—</Typography.Text>;
@@ -822,7 +851,8 @@ export function SourcingSupplierQuotesPanel({
             },
           },
         ],
-      }));
+      };
+      });
 
     return [
       {
@@ -842,7 +872,20 @@ export function SourcingSupplierQuotesPanel({
         width: 520,
         fixed: 'left',
         render: (_: unknown, row: SupplierQuotationLineDetail) => (
-          <strong>{row.description || '—'}</strong>
+          <span>
+            <strong>
+              {row.itemCode
+                ? `${row.itemCode} — ${row.itemName ?? row.description ?? ''}`
+                : (row.itemName ?? row.description ?? '—')}
+            </strong>
+            {row.itemName && row.description && row.description !== row.itemName ? (
+              <span style={{ display: 'block' }}>
+                <Typography.Text type="secondary">
+                  {row.description}
+                </Typography.Text>
+              </span>
+            ) : null}
+          </span>
         ),
       },
       {
@@ -966,11 +1009,11 @@ export function SourcingSupplierQuotesPanel({
     for (const quote of quotes) {
       const mode = cmpViewMode[quote.id] ?? 'all';
       const locFilter = cmpLocFilter[quote.id] ?? [];
-      map.set(quote.id, buildCmpColumns(quote, locFilter, mode));
+      map.set(quote.id, buildCmpColumns(quote, locFilter, mode, highlightLocations));
     }
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quotes, money, t, cmpViewMode, cmpLocFilter]);
+  }, [quotes, money, t, cmpViewMode, cmpLocFilter, highlightLocations]);
   const columns: TableColumnsType<SupplierQuotationDetail> = useMemo(
     () => [
       {
@@ -1217,7 +1260,7 @@ export function SourcingSupplierQuotesPanel({
           <Tooltip
             title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
           >
-            <span style={{ fontWeight: 600, cursor: 'help' }}>{loc.code}</span>
+            <span style={{ fontWeight: 600, cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>{loc.code}</span>
           </Tooltip>
         ),
         key: `loc-${loc.id}`,
@@ -1487,21 +1530,27 @@ export function SourcingSupplierQuotesPanel({
                     }}
                   >
                     <span>
-                      <Typography.Text type="secondary">Currency: </Typography.Text>
+                      <Typography.Text type="secondary">
+                        {t('infoSurvey.field.currency')}:{' '}
+                      </Typography.Text>
                       <Typography.Text strong>{quote.currency}</Typography.Text>
                     </span>
                     <span>
                       <Typography.Text type="secondary">
-                        {t('rfq.field.deadline')}:{' '}
+                        {t('supplier.quote.validityDate')}:{' '}
                       </Typography.Text>
                       <Typography.Text strong>
                         {formatDate(quote.validityDate, locale)}
                       </Typography.Text>
                     </span>
                     <span>
-                      <Typography.Text type="secondary">Lead time: </Typography.Text>
+                      <Typography.Text type="secondary">
+                        {t('terms.field.leadTime')}:{' '}
+                      </Typography.Text>
                       <Typography.Text strong>
-                        {quote.leadTimeDays ?? '—'}
+                        {quote.leadTimeDays != null
+                          ? `${quote.leadTimeDays} ${t('terms.leadUnit.day')}`
+                          : '—'}
                       </Typography.Text>
                     </span>
                     <span>
@@ -1521,6 +1570,85 @@ export function SourcingSupplierQuotesPanel({
                       {quote.buyerDecisionNote}
                     </div>
                   ) : null}
+                  <Flex justify="flex-start" align="center" wrap gap="middle">
+                    <Space wrap>
+                      <Select
+                        allowClear
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder={t('sourcingDetail.supplierQuotes.cmpSelectItem')}
+                        style={{ minWidth: 300, maxWidth: 460 }}
+                        value={cmpItemFilter[quote.id]}
+                        onChange={(v) =>
+                          setCmpItemFilter((prev) => ({ ...prev, [quote.id]: v }))
+                        }
+                        options={(quote.lines ?? []).map((l) => ({
+                          value: l.sourcingEventLineId,
+                          label: l.itemCode
+                            ? `${l.itemCode} — ${l.itemName ?? l.description ?? ''}`
+                            : (l.itemName ??
+                              l.description ??
+                              l.sourcingEventLineId),
+                        }))}
+                      />
+                      <Select
+                        mode="multiple"
+                        allowClear
+                        placeholder={t('sourcingDetail.supplierQuotes.cmpFilterLocation')}
+                        style={{ minWidth: 240, maxWidth: 380 }}
+                        value={cmpLocFilter[quote.id] ?? []}
+                        onChange={(v) =>
+                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: v }))
+                        }
+                        options={cmpLocationsOf(quote).map((l) => ({
+                          value: l.id,
+                          label: l.name ? `${l.code} · ${l.name}` : l.code,
+                        }))}
+                      />
+                      <Button
+                        onClick={() => {
+                          setCmpItemFilter((prev) => ({ ...prev, [quote.id]: undefined }));
+                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: [] }));
+                          setCmpViewMode((prev) => ({ ...prev, [quote.id]: 'all' }));
+                        }}
+                      >
+                        {t('common.reset')}
+                      </Button>
+                    </Space>
+                    <Divider type="vertical" />
+                    <Space align="center" wrap>
+                      <Typography.Text>
+                        {t('sourcingDetail.supplierQuotes.cmpHighlightLocations')}
+                      </Typography.Text>
+                      <Switch
+                        checked={highlightLocations}
+                        onChange={setHighlightLocations}
+                        aria-label={t(
+                          'sourcingDetail.supplierQuotes.cmpHighlightLocations',
+                        )}
+                      />
+                    <Segmented
+                      value={cmpViewMode[quote.id] ?? 'all'}
+                      onChange={(v) =>
+                        setCmpViewMode((prev) => ({
+                          ...prev,
+                          [quote.id]: v as 'all' | 'unit' | 'shipping',
+                        }))
+                      }
+                      options={[
+                        { label: t('common.all'), value: 'all' },
+                        {
+                          label: t('sourcingDetail.supplierQuotes.cmpViewUnitOnly'),
+                          value: 'unit',
+                        },
+                        {
+                          label: t('sourcingDetail.supplierQuotes.cmpViewShippingOnly'),
+                          value: 'shipping',
+                        },
+                      ]}
+                    />
+                    </Space>
+                  </Flex>
                   {(() => {
                     const sum = cmpSummaryOf(quote);
                     return (
@@ -1532,7 +1660,7 @@ export function SourcingSupplierQuotesPanel({
                           padding: '10px 12px',
                         }}
                       >
-                        <Flex wrap gap={32}>
+                        <Flex wrap gap={24} align="center">
                           <span>
                             <Typography.Text type="secondary">
                               {t('sourcingDetail.supplierQuotes.cmpPreviousQuotationAmount')}:{' '}
@@ -1596,75 +1724,38 @@ export function SourcingSupplierQuotesPanel({
                       </div>
                     );
                   })()}
-                  <Flex justify="space-between" align="center" wrap gap="small">
-                    <Space wrap>
-                      <Input
-                        allowClear
-                        prefix={<SearchOutlined />}
-                        placeholder={t('sourcingDetail.supplierQuotes.cmpSearchItem')}
-                        style={{ width: 220 }}
-                        value={cmpSearch[quote.id] ?? ''}
-                        onChange={(e) =>
-                          setCmpSearch((prev) => ({ ...prev, [quote.id]: e.target.value }))
-                        }
-                      />
-                      <Select
-                        mode="multiple"
-                        allowClear
-                        placeholder={t('sourcingDetail.supplierQuotes.cmpFilterLocation')}
-                        style={{ minWidth: 240, maxWidth: 380 }}
-                        value={cmpLocFilter[quote.id] ?? []}
-                        onChange={(v) =>
-                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: v }))
-                        }
-                        options={cmpLocationsOf(quote).map((l) => ({
-                          value: l.id,
-                          label: l.name ? `${l.code} · ${l.name}` : l.code,
-                        }))}
-                      />
-                      <Button
-                        onClick={() => {
-                          setCmpSearch((prev) => ({ ...prev, [quote.id]: '' }));
-                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: [] }));
-                          setCmpViewMode((prev) => ({ ...prev, [quote.id]: 'all' }));
-                        }}
-                      >
-                        {t('common.reset')}
-                      </Button>
-                    </Space>
-                    <Segmented
-                      value={cmpViewMode[quote.id] ?? 'all'}
-                      onChange={(v) =>
-                        setCmpViewMode((prev) => ({
-                          ...prev,
-                          [quote.id]: v as 'all' | 'unit' | 'shipping',
-                        }))
-                      }
-                      options={[
-                        { label: t('common.all'), value: 'all' },
-                        {
-                          label: t('sourcingDetail.supplierQuotes.cmpViewUnitOnly'),
-                          value: 'unit',
-                        },
-                        {
-                          label: t('sourcingDetail.supplierQuotes.cmpViewShippingOnly'),
-                          value: 'shipping',
-                        },
-                      ]}
-                    />
-                  </Flex>
+
+                  {highlightLocations && cmpLocationsOf(quote).length ? (
+                    <Flex wrap gap={4}>
+                      {cmpLocationsOf(quote).map((l, i) => {
+                        const z = zoneColor(i);
+                        return (
+                          <Tag
+                            key={l.id}
+                            style={{
+                              backgroundColor: z.bg,
+                              color: z.text,
+                              borderColor: z.border,
+                            }}
+                          >
+                            {l.code}
+                          </Tag>
+                        );
+                      })}
+                    </Flex>
+                  ) : null}
                   <Table<SupplierQuotationLineDetail>
                     bordered
+                    className="cmp-matrix-table"
                     rowKey="sourcingEventLineId"
                     size="small"
                     pagination={false}
                     columns={cmpColumnsByQuote.get(quote.id) ?? []}
                     dataSource={(quote.lines ?? []).filter((line) => {
-                      const q = (cmpSearch[quote.id] ?? '').trim().toLowerCase();
+                      const selectedItem = cmpItemFilter[quote.id];
                       return (
-                        !q ||
-                        (line.description ?? '').toLowerCase().includes(q) ||
-                        line.sourcingEventLineId.toLowerCase().includes(q)
+                        !selectedItem ||
+                        line.sourcingEventLineId === selectedItem
                       );
                     })}
                     scroll={{ x: columnsScrollX(cmpColumnsByQuote.get(quote.id) ?? []) }}
@@ -1962,6 +2053,7 @@ export function SourcingSupplierQuotesPanel({
 
           <Table<SupplierQuotationLineDetail>
             bordered
+            className="cmp-matrix-table"
             size="small"
             rowKey="sourcingEventLineId"
             pagination={false}
