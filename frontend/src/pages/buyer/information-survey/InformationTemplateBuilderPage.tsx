@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert, Button, Card, Checkbox, Collapse, Input, InputNumber, Modal, Popconfirm, Select, Space,
-  Switch, Table, Tag, Typography, message,
+  Switch, Table, Tag, Typography, Upload, message,
 } from 'antd';
 import {
   ArrowDownOutlined, ArrowLeftOutlined, ArrowUpOutlined, CopyOutlined, DeleteOutlined,
-  EyeOutlined, PlusOutlined, RedoOutlined, RobotOutlined, SaveOutlined, UndoOutlined, UploadOutlined,
+  EyeOutlined, PaperClipOutlined, PlusOutlined, RedoOutlined, RobotOutlined, SaveOutlined, UndoOutlined, UploadOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useInformationSurveyApi } from '../../../api/information-survey';
+import { uploadSupportingAttachment, useInformationSurveyApi } from '../../../api/information-survey';
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
 import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
 import type {
@@ -35,6 +35,40 @@ const OPERATORS = [
   'equals', 'not_equals', 'contains', 'greater_than', 'greater_than_or_equal', 'less_than',
   'less_than_or_equal', 'is_empty', 'is_not_empty', 'in', 'not_in',
 ] as const;
+
+const LEFT_WIDTH_KEY = 'pms.infoSurvey.builder.leftWidth';
+const RIGHT_WIDTH_KEY = 'pms.infoSurvey.builder.rightWidth';
+const LEFT_OPEN_KEY = 'pms.infoSurvey.builder.leftOpen';
+const RIGHT_OPEN_KEY = 'pms.infoSurvey.builder.rightOpen';
+const LEFT_MIN = 160;
+const LEFT_MAX = 420;
+const RIGHT_MIN = 280;
+const RIGHT_MAX = 560;
+
+function loadPanelWidth(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const v = Number(localStorage.getItem(key));
+    return Number.isFinite(v) && v >= min && v <= max ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function loadPanelOpen(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function savePanelSetting(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage unavailable (private mode) — panel still works in-memory
+  }
+}
 
 function parseConditionText(text: string): unknown {
   if (text === 'true') return true;
@@ -97,47 +131,47 @@ function ConditionEditor({ label, group, fields, onChange, disabled }: {
         ),
         children: (
           <div>
-      {conditions.length > 1 ? (
-        <Select
-          size="small" style={{ width: 90, marginLeft: 8 }} disabled={disabled} value={group?.logic ?? 'AND'}
-          options={[{ value: 'AND', label: 'AND' }, { value: 'OR', label: 'OR' }]}
-          onChange={(v) => update(conditions, v)}
-        />
-      ) : null}
-      {conditions.map((c, i) => (
-        <Space key={i} style={{ display: 'flex', marginTop: 6 }} wrap>
-          <Select
-            size="small" style={{ width: 130 }} disabled={disabled} placeholder={t('infoSurvey.create.fieldPh')} value={c.fieldKey || undefined}
-            options={fields.map((f) => ({ value: f.key, label: f.label }))}
-            onChange={(v) => update(conditions.map((x, j) => (j === i ? { ...x, fieldKey: v } : x)))}
-          />
-          <Select
-            size="small" style={{ width: 140 }} disabled={disabled} value={c.operator}
-            options={OPERATORS.map((o) => ({ value: o, label: o.replaceAll('_', ' ') }))}
-            onChange={(v) => update(conditions.map((x, j) => (j === i ? { ...x, operator: v } : x)))}
-          />
-          {!['is_empty', 'is_not_empty'].includes(c.operator) ? (
-            <Input
-              size="small" style={{ width: 130 }} disabled={disabled}
-              placeholder={c.operator === 'in' || c.operator === 'not_in' ? 'a, b, c' : 'Value'}
-              value={Array.isArray(c.value) ? (c.value as unknown[]).join(', ') : c.value === undefined || c.value === null ? '' : String(c.value)}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const parsed = c.operator === 'in' || c.operator === 'not_in'
-                  ? raw.split(',').map((s) => parseConditionText(s.trim())).filter((x) => x !== undefined)
-                  : parseConditionText(raw);
-                update(conditions.map((x, j) => (j === i ? { ...x, value: parsed } : x)));
-              }}
-            />
-          ) : null}
-          <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={disabled}
-            onClick={() => update(conditions.filter((_, j) => j !== i))} />
-        </Space>
-      ))}
-      <Button size="small" type="dashed" icon={<PlusOutlined />} disabled={disabled} style={{ marginTop: 6 }}
-        onClick={() => update([...conditions, { fieldKey: fields[0]?.key ?? '', operator: 'equals', value: '' }])}>
-        {t('infoSurvey.builder.addCondition')}
-      </Button>
+            {conditions.length > 1 ? (
+              <Select
+                size="small" style={{ width: 90, marginLeft: 8 }} disabled={disabled} value={group?.logic ?? 'AND'}
+                options={[{ value: 'AND', label: 'AND' }, { value: 'OR', label: 'OR' }]}
+                onChange={(v) => update(conditions, v)}
+              />
+            ) : null}
+            {conditions.map((c, i) => (
+              <Space key={i} style={{ display: 'flex', marginTop: 6 }} wrap>
+                <Select
+                  size="small" style={{ width: 130 }} disabled={disabled} placeholder={t('infoSurvey.create.fieldPh')} value={c.fieldKey || undefined}
+                  options={fields.map((f) => ({ value: f.key, label: f.label }))}
+                  onChange={(v) => update(conditions.map((x, j) => (j === i ? { ...x, fieldKey: v } : x)))}
+                />
+                <Select
+                  size="small" style={{ width: 140 }} disabled={disabled} value={c.operator}
+                  options={OPERATORS.map((o) => ({ value: o, label: o.replaceAll('_', ' ') }))}
+                  onChange={(v) => update(conditions.map((x, j) => (j === i ? { ...x, operator: v } : x)))}
+                />
+                {!['is_empty', 'is_not_empty'].includes(c.operator) ? (
+                  <Input
+                    size="small" style={{ width: 130 }} disabled={disabled}
+                    placeholder={c.operator === 'in' || c.operator === 'not_in' ? 'a, b, c' : 'Value'}
+                    value={Array.isArray(c.value) ? (c.value as unknown[]).join(', ') : c.value === undefined || c.value === null ? '' : String(c.value)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const parsed = c.operator === 'in' || c.operator === 'not_in'
+                        ? raw.split(',').map((s) => parseConditionText(s.trim())).filter((x) => x !== undefined)
+                        : parseConditionText(raw);
+                      update(conditions.map((x, j) => (j === i ? { ...x, value: parsed } : x)));
+                    }}
+                  />
+                ) : null}
+                <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={disabled}
+                  onClick={() => update(conditions.filter((_, j) => j !== i))} />
+              </Space>
+            ))}
+            <Button size="small" type="dashed" icon={<PlusOutlined />} disabled={disabled} style={{ marginTop: 6 }}
+              onClick={() => update([...conditions, { fieldKey: fields[0]?.key ?? '', operator: 'equals', value: '' }])}>
+              {t('infoSurvey.builder.addCondition')}
+            </Button>
           </div>
         ),
       }]}
@@ -175,13 +209,85 @@ export function InformationTemplateBuilderPage() {
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [guideBusy, setGuideBusy] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, unknown>>({});
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpenState] = useState(() => loadPanelOpen(LEFT_OPEN_KEY));
+  const [rightOpen, setRightOpenState] = useState(() => loadPanelOpen(RIGHT_OPEN_KEY));
+  const [leftWidth, setLeftWidth] = useState(() => loadPanelWidth(LEFT_WIDTH_KEY, 220, LEFT_MIN, LEFT_MAX));
+  const [rightWidth, setRightWidth] = useState(() => loadPanelWidth(RIGHT_WIDTH_KEY, 360, RIGHT_MIN, RIGHT_MAX));
+
+  const setLeftOpen = (open: boolean) => {
+    setLeftOpenState(open);
+    savePanelSetting(LEFT_OPEN_KEY, open ? '1' : '0');
+  };
+  const setRightOpen = (open: boolean) => {
+    setRightOpenState(open);
+    savePanelSetting(RIGHT_OPEN_KEY, open ? '1' : '0');
+  };
+
+  // Drag-to-resize either side panel; the final width persists to localStorage.
+  const startPanelResize = (side: 'left' | 'right', e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = side === 'left' ? leftWidth : rightWidth;
+    const min = side === 'left' ? LEFT_MIN : RIGHT_MIN;
+    const max = side === 'left' ? LEFT_MAX : RIGHT_MAX;
+    const clamp = (v: number) => Math.min(max, Math.max(min, v));
+    const widthAt = (clientX: number) =>
+      clamp(side === 'left' ? startW + (clientX - startX) : startW + (startX - clientX));
+    const onMove = (ev: PointerEvent) => {
+      const next = widthAt(ev.clientX);
+      if (side === 'left') setLeftWidth(next);
+      else setRightWidth(next);
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      savePanelSetting(side === 'left' ? LEFT_WIDTH_KEY : RIGHT_WIDTH_KEY, String(widthAt(ev.clientX)));
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp, { once: true });
+  };
+
+  const nudgePanelWidth = (side: 'left' | 'right', delta: number) => {
+    if (side === 'left') {
+      const next = Math.min(LEFT_MAX, Math.max(LEFT_MIN, leftWidth + delta));
+      setLeftWidth(next);
+      savePanelSetting(LEFT_WIDTH_KEY, String(next));
+    } else {
+      const next = Math.min(RIGHT_MAX, Math.max(RIGHT_MIN, rightWidth + delta));
+      setRightWidth(next);
+      savePanelSetting(RIGHT_WIDTH_KEY, String(next));
+    }
+  };
+
+  const renderSplitter = (side: 'left' | 'right') => (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={side === 'left' ? t('infoSurvey.builder.fieldLibrary') : t('infoSurvey.builder.settings')}
+      aria-valuemin={side === 'left' ? LEFT_MIN : RIGHT_MIN}
+      aria-valuemax={side === 'left' ? LEFT_MAX : RIGHT_MAX}
+      aria-valuenow={side === 'left' ? leftWidth : rightWidth}
+      tabIndex={0}
+      className="builder-splitter"
+      onPointerDown={(e) => startPanelResize(side, e)}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        // Right panel grows toward the left, so its arrows are mirrored.
+        const step = side === 'left'
+          ? (e.key === 'ArrowRight' ? 16 : -16)
+          : (e.key === 'ArrowLeft' ? 16 : -16);
+        nudgePanelWidth(side, step);
+      }}
+    >
+      <span className="builder-splitter__grip" />
+    </div>
+  );
   const pastRef = useRef<InformationFormSchema[]>([]);
   const futureRef = useRef<InformationFormSchema[]>([]);
   const [, forceTick] = useState(0);
@@ -476,7 +582,7 @@ export function InformationTemplateBuilderPage() {
         </div>
       </Card>
 
-      <div style={{ display: 'grid', gridTemplateColumns: `${leftOpen ? '220px' : '36px'} minmax(0,1fr) ${rightOpen ? '360px' : '36px'}`, gap: 12, flex: 1, minHeight: 0 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `${leftOpen ? `${leftWidth}px` : '36px'} ${leftOpen ? '8px' : '0px'} minmax(0,1fr) ${rightOpen ? '8px' : '0px'} ${rightOpen ? `${rightWidth}px` : '36px'}`, gap: 12, flex: 1, minHeight: 0 }}>
         <Card size="small" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, minHeight: 0, overflowY: 'auto' } }} title={leftOpen ? t('infoSurvey.builder.fieldLibrary') : ''} extra={<Button type="text" size="small" onClick={() => setLeftOpen(!leftOpen)}>{leftOpen ? '‹' : '›'}</Button>}>
           {leftOpen ? (
             <Space direction="vertical" style={{ width: '100%' }}>
@@ -503,6 +609,8 @@ export function InformationTemplateBuilderPage() {
             </Space>
           ) : null}
         </Card>
+
+        {leftOpen ? renderSplitter('left') : <div />}
 
         <div style={{ overflowY: 'auto', minHeight: 0, height: '100%', paddingRight: 4 }}>
           {schema.sections.map((section, sIdx) => (
@@ -619,6 +727,8 @@ export function InformationTemplateBuilderPage() {
           ) : null}
         </div>
 
+        {rightOpen ? renderSplitter('right') : <div />}
+
         <Card size="small" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 24px' } }} title={rightOpen ? t('infoSurvey.builder.settings') : ''} extra={<Button type="text" size="small" onClick={() => setRightOpen(!rightOpen)}>{rightOpen ? '›' : '‹'}</Button>}>
           {rightOpen && selectedField && selectedSection ? (
             <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -644,6 +754,48 @@ export function InformationTemplateBuilderPage() {
                 <Input value={selectedField.placeholder ?? ''} disabled={!canEdit}
                   onChange={(e) => patchField(selectedSection.key, selectedField.key, { placeholder: e.target.value })} />
               </SettingField>
+              <SettingField label={t('infoSurvey.builder.guideText')}>
+                <Input.TextArea rows={2} value={selectedField.guideText ?? ''} disabled={!canEdit}
+                  placeholder={t('infoSurvey.builder.guideText')}
+                  onChange={(e) => patchField(selectedSection.key, selectedField.key, { guideText: e.target.value || undefined })} />
+              </SettingField>
+              <div>
+                <Typography.Text style={{ marginRight: 20 }} strong>{t('infoSurvey.builder.guideFiles')}</Typography.Text>
+                <Upload
+                  multiple
+                  showUploadList={false}
+                  disabled={!canEdit || guideBusy}
+                  beforeUpload={async (file) => {
+                    setGuideBusy(true);
+                    try {
+                      const saved = await uploadSupportingAttachment(file as unknown as File);
+                      patchField(selectedSection.key, selectedField.key, {
+                        guideAttachments: [...(selectedField.guideAttachments ?? []), saved],
+                      });
+                    } catch (err) {
+                      message.error(err instanceof Error ? err.message : 'Upload failed');
+                    }
+                    setGuideBusy(false);
+                    return Upload.LIST_IGNORE;
+                  }}
+                >
+                  <Button icon={<UploadOutlined />} loading={guideBusy} disabled={!canEdit} style={{ marginTop: 8 }}>
+                    {t('infoSurvey.renderer.upload')}
+                  </Button>
+                </Upload>
+                {(selectedField.guideAttachments ?? []).map((g) => (
+                  <Space key={g.storageKey} size={4} style={{ display: 'flex', marginTop: 6 }}>
+                    <PaperClipOutlined />
+                    <Typography.Text>{g.originalName}</Typography.Text>
+                    <Button
+                      type="link" size="small" danger icon={<DeleteOutlined />} disabled={!canEdit}
+                      onClick={() => patchField(selectedSection.key, selectedField.key, {
+                        guideAttachments: (selectedField.guideAttachments ?? []).filter((x) => x.storageKey !== g.storageKey),
+                      })}
+                    />
+                  </Space>
+                ))}
+              </div>
               <Space wrap size={20}>
                 <Checkbox checked={Boolean(selectedField.required)} disabled={!canEdit}
                   onChange={(e) => patchField(selectedSection.key, selectedField.key, { required: e.target.checked })}>{t('infoSurvey.builder.requiredShort')}</Checkbox>
@@ -713,11 +865,6 @@ export function InformationTemplateBuilderPage() {
                     onChange={(v) => patchField(selectedSection.key, selectedField.key, { weight: v ?? undefined })} />
                 </SettingField>
               </div>
-              <SettingField label={t('infoSurvey.builder.correctValues')}>
-                <Input disabled={!canEdit}
-                  value={Array.isArray(selectedField.scoring?.correctValues) ? selectedField.scoring.correctValues.map(String).join(',') : ''}
-                  onChange={(e) => patchField(selectedSection.key, selectedField.key, { scoring: { ...selectedField.scoring, mode: 'auto', correctValues: e.target.value.split(',').map((x) => parseConditionText(x.trim())).filter((x) => x !== undefined && x !== '') } })} />
-              </SettingField>
             </Space>
           ) : rightOpen && selectedSection ? (
             <Space direction="vertical" size={16} style={{ width: '100%' }}>

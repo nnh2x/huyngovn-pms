@@ -228,7 +228,7 @@ export class InformationExportsService {
         try {
           files.push({
             name: `${request.requestCode}/${a.responseId.slice(0, 8)}-${i + 1}-${a.originalName}`,
-            data: this.attachmentsService.fileBuffer(a),
+            data: await this.attachmentsService.fileBuffer(a),
           });
         } catch {
           /* missing file skipped; job counters reflect included files */

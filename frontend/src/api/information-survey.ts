@@ -231,6 +231,22 @@ export async function uploadInformationAttachment(assignmentId: string, fieldKey
   return res.data;
 }
 
+export type SupportingAttachmentUpload = {
+  storageKey: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+};
+
+/** Uploads a request-level supporting file (before the request exists). */
+export async function uploadSupportingAttachment(file: File): Promise<SupportingAttachmentUpload> {
+  const form = new FormData();
+  form.append('file', file);
+  // No manual Content-Type: the browser must add the multipart boundary.
+  const res = await http.post<SupportingAttachmentUpload>(`${BASE}/request-attachments/upload`, form);
+  return res.data;
+}
+
 export async function downloadInformationFile(url: string, filename: string): Promise<void> {
   const res = await http.get<Blob>(url, { responseType: 'blob' });
   const objectUrl = URL.createObjectURL(res.data);

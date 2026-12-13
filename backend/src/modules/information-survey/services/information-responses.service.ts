@@ -352,6 +352,11 @@ export class InformationResponsesService {
         dueDate: request.dueDate,
         priority: request.priority,
         status: request.status,
+        supportingAttachments: (request.supportingAttachments ?? []).map((f) => ({
+          originalName: typeof f.originalName === 'string' ? f.originalName : 'attachment',
+          mimeType: typeof f.mimeType === 'string' ? f.mimeType : undefined,
+          sizeBytes: typeof f.sizeBytes === 'number' ? f.sizeBytes : undefined,
+        })),
         ...(isSupplier ? {} : { ownerId: request.ownerId }),
       },
       schema,

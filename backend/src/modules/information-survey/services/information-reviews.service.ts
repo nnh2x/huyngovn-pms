@@ -5,8 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ConfigService } from '@nestjs/config';
-import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
@@ -16,7 +14,6 @@ import { InformationResponse } from '../../../database/entities/information-resp
 import { InformationResponseAttachment } from '../../../database/entities/information-response-attachment.entity';
 import { InformationResponseComment } from '../../../database/entities/information-response-comment.entity';
 import { InformationResponseReview } from '../../../database/entities/information-response-review.entity';
-import type { AppConfiguration } from '../../../config/configuration';
 import type { RequestUser } from '../../auth/jwt.strategy';
 import { assertTenantAccess } from '../../tenants/tenant-access';
 import { flattenFields } from '../dynamic-form.engine';
@@ -30,8 +27,6 @@ import { InformationRequestsService } from './information-requests.service';
 
 @Injectable()
 export class InformationReviewsService {
-  private readonly uploadRoot: string;
-
   constructor(
     @InjectRepository(InformationResponse)
     private readonly responses: Repository<InformationResponse>,
@@ -48,12 +43,7 @@ export class InformationReviewsService {
     private readonly access: InformationAccessService,
     private readonly requestsService: InformationRequestsService,
     private readonly attachmentsService: InformationAttachmentsService,
-    config: ConfigService<AppConfiguration, true>,
-  ) {
-    this.uploadRoot =
-      config.get<string>('storage.uploadDir', { infer: true }) ??
-      join(process.cwd(), 'uploads');
-  }
+  ) {}
 
   private async load(responseId: string, user: RequestUser) {
     const response = await this.responses.findOne({
@@ -122,19 +112,18 @@ export class InformationReviewsService {
       },
     });
     for (const a of submitted) {
-      const sourcePath = join(this.uploadRoot, a.storageKey);
       let storageKey = a.storageKey;
-      if (existsSync(sourcePath)) {
-        const dir = join(
-          this.uploadRoot,
-          'information',
-          a.tenantId,
-          response.id,
-        );
-        mkdirSync(dir, { recursive: true });
+      try {
         const name = `${randomUUID()}-${a.originalName}`;
         storageKey = join('information', a.tenantId, response.id, name);
-        copyFileSync(sourcePath, join(this.uploadRoot, storageKey));
+        await this.attachmentsService.duplicateStoredFile(
+          a.storageKey,
+          storageKey,
+          a.mimeType,
+        );
+      } catch {
+        // Missing object: keep the original key so the row stays consistent.
+        storageKey = a.storageKey;
       }
       const copy = await this.attachments.save(
         this.attachments.create({

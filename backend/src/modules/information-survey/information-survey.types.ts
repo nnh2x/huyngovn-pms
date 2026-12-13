@@ -118,6 +118,13 @@ export type InformationFormField = {
     | 'cost_center'
     | null;
   semanticRole?: string | null;
+  guideText?: string;
+  guideAttachments?: Array<{
+    storageKey: string;
+    originalName: string;
+    mimeType?: string;
+    sizeBytes?: number;
+  }>;
   columns?: InformationTableColumn[];
   minRows?: number;
   maxRows?: number;

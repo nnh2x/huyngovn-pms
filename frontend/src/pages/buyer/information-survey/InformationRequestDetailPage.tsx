@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   ClockCircleOutlined, CopyOutlined, DownloadOutlined, EyeOutlined,
-  MoreOutlined, SendOutlined, UserAddOutlined,
+  MoreOutlined, PaperClipOutlined, SendOutlined, UserAddOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -115,7 +115,7 @@ function ReviewDrawer({ responseId, onClose, onChanged }: {
               {detail.totalScore != null ? <Tag color="blue">Score {detail.totalScore}</Tag> : null}
             </Space>
             <Divider />
-            <DynamicFormRenderer schema={detail.schema} answers={detail.answers} mode="readonly" />
+            <DynamicFormRenderer schema={detail.schema} answers={detail.answers} mode="readonly" guideRequestId={detail.request.id} />
             <Divider />
             <Typography.Title level={5}>{t('infoSurvey.review.attachments')}</Typography.Title>
             {detail.attachments.length ? detail.attachments.map((a) => (
@@ -418,6 +418,22 @@ export function InformationRequestDetailPage() {
               />
             ) : <Typography.Text type="secondary">{t('infoSurvey.detail.noRelatedItems')}</Typography.Text>}
           </Card>
+          {(request.supportingAttachments?.length ?? 0) > 0 ? (
+            <Card size="small" title={t('infoSurvey.create.supportingAttachments')}>
+              {(request.supportingAttachments ?? []).map((f, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <PaperClipOutlined />
+                  <Typography.Text>{String(f.originalName ?? 'attachment')}</Typography.Text>
+                  <Button
+                    type="link" size="small" icon={<DownloadOutlined />}
+                    onClick={() => void downloadInformationFile(`/information-survey/request-attachments/download?requestId=${id}&index=${i}`, String(f.originalName ?? 'attachment'))}
+                  >
+                    {t('infoSurvey.detail.download')}
+                  </Button>
+                </div>
+              ))}
+            </Card>
+          ) : null}
           <Card size="small" title={t('infoSurvey.detail.conversions')}>
             {links.length ? links.map((l) => (
               <div key={String(l.id)}>

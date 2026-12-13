@@ -40,6 +40,7 @@ import type {
   UpdateRequestDto,
 } from '../dto/information-survey.dto';
 import { InformationAccessService } from './information-access.service';
+import { InformationAttachmentsService } from './information-attachments.service';
 import { InformationTemplatesService } from './information-templates.service';
 
 export type AudienceEntry = {
@@ -143,6 +144,7 @@ export class InformationRequestsService {
     @InjectRepository(InformationActivityLog)
     private readonly activityLog: Repository<InformationActivityLog>,
     private readonly access: InformationAccessService,
+    private readonly attachmentsService: InformationAttachmentsService,
     private readonly templatesService: InformationTemplatesService,
   ) {}
 
@@ -416,6 +418,12 @@ export class InformationRequestsService {
     for (const reviewerId of dto.reviewers ?? [])
       await this.userInTenant(tenantId, reviewerId);
     const audience = normalizeAudience(dto);
+    const supportingAttachments = dto.supportingAttachments?.length
+      ? await this.attachmentsService.validateSupportingAttachments(
+          tenantId,
+          dto.supportingAttachments,
+        )
+      : null;
     const request = await this.requests.save(
       this.requests.create({
         tenantId,
@@ -437,7 +445,7 @@ export class InformationRequestsService {
         reviewerIds: dto.reviewers ?? [],
         reminderConfig: dto.reminderConfig ?? null,
         semanticMapping: dto.semanticMapping ?? null,
-        supportingAttachments: dto.supportingAttachments ?? null,
+        supportingAttachments,
         createdBy: user.sub,
         updatedBy: user.sub,
       }),

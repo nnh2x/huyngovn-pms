@@ -55,6 +55,8 @@ export type InformationFormField = {
   weight?: number;
   masterDataRef?: 'item' | 'supplier' | 'user' | 'department' | 'org_unit' | 'cost_center' | null;
   semanticRole?: string | null;
+  guideText?: string;
+  guideAttachments?: Array<{ storageKey: string; originalName: string; mimeType?: string; sizeBytes?: number }>;
   columns?: InformationTableColumn[];
   minRows?: number;
   maxRows?: number;
@@ -134,6 +136,7 @@ export type InformationRequest = {
   audience?: Array<Record<string, unknown>> | null;
   reviewerIds?: string[];
   semanticMapping?: Record<string, string> | null;
+  supportingAttachments?: Array<Record<string, unknown>> | null;
   publishedAt?: string | null;
   assignmentCount?: number;
   submittedCount?: number;
@@ -250,6 +253,7 @@ export type MyAssignmentDetail = {
     id: string; requestCode: string; title: string; requestType: string;
     description?: string | null; purpose?: string | null;
     startDate?: string | null; dueDate?: string | null; priority: string; status: string;
+    supportingAttachments?: Array<{ originalName: string; mimeType?: string; sizeBytes?: number }>;
     ownerId?: string;
   };
   schema: InformationFormSchema;

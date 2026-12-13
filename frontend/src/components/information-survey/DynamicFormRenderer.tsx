@@ -32,6 +32,8 @@ export type DynamicFormRendererProps = {
   assignmentId?: string;
   /** Buyer tenant of the assignment (supplier cross-tenant selector lookups). */
   tenantId?: string;
+  /** When set, per-question guide files download through this request's access-checked endpoint. */
+  guideRequestId?: string;
   attachmentsByField?: Record<string, InformationAttachment[]>;
   onAttachmentsChanged?: (fieldKey: string, next: InformationAttachment[]) => void;
   onRemoveAttachment?: (attachment: InformationAttachment) => Promise<void> | void;
@@ -469,6 +471,29 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
           ) : control}
           {error ? <Typography.Text type="danger" style={{ display: 'block', marginTop: 4 }}>{error}</Typography.Text> : null}
         </div>
+        <div className="dyn-form-table__guide">
+          {field.guideText ? (
+            <Typography.Text type="secondary" style={{ whiteSpace: 'pre-line', display: 'block' }}>{field.guideText}</Typography.Text>
+          ) : null}
+          {(field.guideAttachments ?? []).map((g, gi) => (
+            <div key={g.storageKey}>
+              <Button
+                type="link" size="small" icon={<DownloadOutlined />} style={{ paddingInline: 0 }}
+                onClick={() => void downloadInformationFile(
+                  props.guideRequestId
+                    ? `/information-survey/field-guides/download?requestId=${props.guideRequestId}&fieldKey=${field.key}&index=${gi}`
+                    : `/information-survey/field-guides/download?storageKey=${encodeURIComponent(g.storageKey)}&index=${gi}`,
+                  g.originalName,
+                )}
+              >
+                {g.originalName}
+              </Button>
+            </div>
+          ))}
+          {!field.guideText && !field.guideAttachments?.length ? (
+            <Typography.Text type="secondary">—</Typography.Text>
+          ) : null}
+        </div>
       </div>
     );
   };
@@ -527,6 +552,7 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
                 <span>{t('infoSurvey.renderer.colNo')}</span>
                 <span>{t('infoSurvey.renderer.colQuestion')}</span>
                 <span>{t('infoSurvey.renderer.colAnswer')}</span>
+                <span>{t('infoSurvey.renderer.colGuide')}</span>
               </div>
               {section.fields.map((f) => {
                 const visible = isFieldVisible(f, answers) && f.type !== 'section_header' && f.type !== 'instruction_text';

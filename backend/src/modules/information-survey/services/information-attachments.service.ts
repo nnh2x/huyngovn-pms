@@ -8,14 +8,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  createReadStream,
   existsSync,
   mkdirSync,
   readFileSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { InformationRequest } from '../../../database/entities/information-request.entity';
@@ -27,6 +26,7 @@ import type { AppConfiguration } from '../../../config/configuration';
 import type { RequestUser } from '../../auth/jwt.strategy';
 import { flattenFields } from '../dynamic-form.engine';
 import type { InformationFormSchema } from '../information-survey.types';
+import { S3ObjectStorage } from '../../../infrastructure/storage/s3-object-storage.service';
 import { InformationAccessService } from './information-access.service';
 
 const DEFAULT_FILE_EXTENSIONS = [
@@ -43,6 +43,21 @@ const DEFAULT_FILE_EXTENSIONS = [
   'zip',
 ];
 const DEFAULT_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+const SUPPORTING_EXTENSIONS = [
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'csv',
+  'txt',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'zip',
+];
 const HARD_MAX_BYTES = 25 * 1024 * 1024;
 const EDITABLE_ASSIGNMENT_STATUSES = ['pending', 'draft', 'revision_required'];
 
@@ -62,11 +77,97 @@ export class InformationAttachmentsService {
     @InjectRepository(InformationTemplateVersion)
     private readonly versions: Repository<InformationTemplateVersion>,
     private readonly access: InformationAccessService,
+    private readonly s3: S3ObjectStorage,
     config: ConfigService<AppConfiguration, true>,
   ) {
     this.uploadRoot =
       config.get<string>('storage.uploadDir', { infer: true }) ??
       join(process.cwd(), 'uploads');
+  }
+
+  /**
+   * Object storage for uploaded files: S3 when configured (S3_ENDPOINT or
+   * credentials present, outside tests), otherwise the legacy local disk
+   * under `storage.uploadDir`. Reads fall back to local disk so files
+   * uploaded before the S3 switch remain downloadable; writes fall back
+   * to local disk only if S3 is unreachable.
+   */
+  private get useS3(): boolean {
+    return (
+      process.env.NODE_ENV !== 'test' &&
+      Boolean(process.env.S3_ENDPOINT || process.env.S3_ACCESS_KEY_ID)
+    );
+  }
+
+  private async storeStoredFile(
+    storageKey: string,
+    data: Buffer,
+    mimeType: string,
+  ): Promise<void> {
+    if (this.useS3) {
+      try {
+        await this.s3.put(storageKey, data, mimeType);
+        return;
+      } catch {
+        // fall through to local disk below
+      }
+    }
+    const path = join(this.uploadRoot, storageKey);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, data);
+  }
+
+  private async readStoredFile(storageKey: string): Promise<Buffer> {
+    if (this.useS3) {
+      try {
+        return await this.s3.get(storageKey);
+      } catch {
+        // fall through to legacy local file
+      }
+    }
+    const path = join(this.uploadRoot, storageKey);
+    if (!existsSync(path)) throw new NotFoundException('File missing on disk');
+    return readFileSync(path);
+  }
+
+  private async existsStoredFile(storageKey: string): Promise<boolean> {
+    if (this.useS3) {
+      try {
+        await this.s3.get(storageKey);
+        return true;
+      } catch {
+        // fall through to local check
+      }
+    }
+    return existsSync(join(this.uploadRoot, storageKey));
+  }
+
+  private async deleteStoredFile(storageKey: string): Promise<void> {
+    if (this.useS3) {
+      try {
+        await this.s3.delete(storageKey);
+      } catch {
+        // local cleanup below still runs; row deletion is authoritative
+      }
+    }
+    const path = join(this.uploadRoot, storageKey);
+    if (existsSync(path)) {
+      try {
+        unlinkSync(path);
+      } catch {
+        // ignore — row deletion is authoritative
+      }
+    }
+  }
+
+  /** Copies a stored object to a new key (used for revision working copies). */
+  async duplicateStoredFile(
+    sourceKey: string,
+    newKey: string,
+    mimeType: string,
+  ): Promise<void> {
+    const bytes = await this.readStoredFile(sourceKey);
+    await this.storeStoredFile(newKey, bytes, mimeType);
   }
 
   async schemaForRequest(
@@ -197,14 +298,7 @@ export class InformationAttachmentsService {
       response.id,
       `${randomUUID()}-${safeName}`,
     );
-    const dir = join(
-      this.uploadRoot,
-      'information',
-      request.tenantId,
-      response.id,
-    );
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(this.uploadRoot, storageKey), file.buffer);
+    await this.storeStoredFile(storageKey, file.buffer, file.mimetype);
     const saved = await this.attachments.save(
       this.attachments.create({
         tenantId: request.tenantId,
@@ -261,10 +355,9 @@ export class InformationAttachmentsService {
 
   async download(attachmentId: string, user: RequestUser) {
     const { attachment } = await this.loadAccessible(attachmentId, user);
-    const path = join(this.uploadRoot, attachment.storageKey);
-    if (!existsSync(path)) throw new NotFoundException('File missing on disk');
+    const bytes = await this.readStoredFile(attachment.storageKey);
     return {
-      stream: new StreamableFile(createReadStream(path)),
+      stream: new StreamableFile(bytes),
       mimeType: attachment.mimeType,
       filename: attachment.originalName,
     };
@@ -282,14 +375,7 @@ export class InformationAttachmentsService {
       );
     }
     await this.attachments.delete({ id: attachment.id });
-    const path = join(this.uploadRoot, attachment.storageKey);
-    if (existsSync(path)) {
-      try {
-        unlinkSync(path);
-      } catch {
-        /* row deletion is authoritative */
-      }
-    }
+    await this.deleteStoredFile(attachment.storageKey);
     return { id: attachment.id, deleted: true };
   }
 
@@ -307,9 +393,185 @@ export class InformationAttachmentsService {
     });
   }
 
-  fileBuffer(attachment: InformationResponseAttachment): Buffer {
-    const path = join(this.uploadRoot, attachment.storageKey);
-    if (!existsSync(path)) throw new NotFoundException('File missing on disk');
-    return readFileSync(path);
+  /**
+   * Request-level supporting files (uploaded while creating a request,
+   * before any response exists). Files land under
+   * uploads/information-requests/<tenantId>/… and the returned storageKey
+   * is the only reference persisted (inside request.supportingAttachments
+   * metadata); downloads resolve the key server-side by index so clients
+   * never supply a storage path directly.
+   */
+  async uploadSupportingFile(
+    file: Express.Multer.File,
+    user: RequestUser,
+  ): Promise<{
+    storageKey: string;
+    originalName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    const tenantId = this.access.tenantId(user);
+    if (!file?.buffer?.length) throw new BadRequestException('Empty file');
+    const ext = (file.originalname.split('.').pop() ?? '').toLowerCase();
+    if (!ext || !SUPPORTING_EXTENSIONS.includes(ext)) {
+      throw new BadRequestException(
+        `File type ".${ext}" is not allowed. Allowed: ${SUPPORTING_EXTENSIONS.join(', ')}`,
+      );
+    }
+    if (file.size > HARD_MAX_BYTES) {
+      throw new BadRequestException('File exceeds the 25 MB limit');
+    }
+    const safeName = file.originalname
+      .replace(/[\\/\r\n\0]/g, '_')
+      .slice(0, 200);
+    const storageKey = join(
+      'information-requests',
+      tenantId,
+      `${randomUUID()}-${safeName}`,
+    );
+    await this.storeStoredFile(storageKey, file.buffer, file.mimetype);
+    return {
+      storageKey,
+      originalName: safeName,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+    };
+  }
+
+  /** Validates + sanitizes supporting-attachment metadata supplied at request creation. */
+  async validateSupportingAttachments(
+    tenantId: string,
+    items: Array<Record<string, unknown>>,
+  ): Promise<Array<Record<string, unknown>>> {
+    const prefix = `information-requests/${tenantId}/`;
+    const validated: Array<Record<string, unknown>> = [];
+    for (const raw of items) {
+      const storageKey =
+        typeof raw.storageKey === 'string' ? raw.storageKey : '';
+      const originalName =
+        typeof raw.originalName === 'string' ? raw.originalName : '';
+      if (
+        !storageKey.startsWith(prefix) ||
+        storageKey.includes('..') ||
+        storageKey.includes('\\') ||
+        !originalName
+      ) {
+        throw new BadRequestException(
+          'Supporting attachment is invalid — upload the file through the attachment upload first',
+        );
+      }
+      if (!(await this.existsStoredFile(storageKey))) {
+        throw new BadRequestException(
+          `Supporting attachment "${originalName}" was not found — please upload it again`,
+        );
+      }
+      validated.push({
+        storageKey,
+        originalName: originalName.slice(0, 255),
+        mimeType:
+          typeof raw.mimeType === 'string'
+            ? raw.mimeType
+            : 'application/octet-stream',
+        sizeBytes: typeof raw.sizeBytes === 'number' ? raw.sizeBytes : 0,
+      });
+    }
+    return validated;
+  }
+
+  async downloadSupportingFile(
+    requestId: string,
+    index: number,
+    user: RequestUser,
+  ) {
+    const request = await this.requests.findOne({ where: { id: requestId } });
+    if (!request) throw new NotFoundException('Information request not found');
+    if (user.tenantId !== request.tenantId && !this.access.isPlatform(user)) {
+      const mine = await this.access.respondentTargets(requestId, user);
+      if (!mine.length)
+        throw new ForbiddenException('Cross-tenant access denied');
+    }
+    const items = request.supportingAttachments ?? [];
+    const item = items[index];
+    if (!item || typeof item.storageKey !== 'string') {
+      throw new NotFoundException('Supporting attachment not found');
+    }
+    const prefix = `information-requests/${request.tenantId}/`;
+    if (!item.storageKey.startsWith(prefix) || item.storageKey.includes('..')) {
+      throw new ForbiddenException('Invalid supporting attachment reference');
+    }
+    const bytes = await this.readStoredFile(item.storageKey);
+    return {
+      stream: new StreamableFile(bytes),
+      mimeType:
+        typeof item.mimeType === 'string'
+          ? item.mimeType
+          : 'application/octet-stream',
+      filename:
+        typeof item.originalName === 'string'
+          ? item.originalName
+          : 'attachment',
+    };
+  }
+
+  /**
+   * Downloads one per-question guide file. With a requestId, access is
+   * governed by that request (owner/reviewer/respondent, incl. cross-tenant
+   * suppliers) and the file is resolved from the pinned template version;
+   * without one (builder preview), only the uploading tenant's own keys
+   * under information-requests/<tenantId>/ are accepted.
+   */
+  async downloadFieldGuide(
+    input: {
+      requestId?: string;
+      fieldKey?: string;
+      index: number;
+      storageKey?: string;
+    },
+    user: RequestUser,
+  ) {
+    let storageKey = input.storageKey;
+    let filename = 'guide-file';
+    let mimeType = 'application/octet-stream';
+    if (input.requestId) {
+      const request = await this.requests.findOne({
+        where: { id: input.requestId },
+      });
+      if (!request) throw new NotFoundException('Information request not found');
+      if (user.tenantId !== request.tenantId && !this.access.isPlatform(user)) {
+        const mine = await this.access.respondentTargets(input.requestId, user);
+        if (!mine.length) throw new ForbiddenException('Cross-tenant access denied');
+      }
+      if (!input.fieldKey) {
+        throw new BadRequestException('fieldKey is required with requestId');
+      }
+      const schema = await this.schemaForRequest(request);
+      const field = flattenFields(schema).find(
+        ({ field: f }) => f.key === input.fieldKey,
+      )?.field;
+      const item = field?.guideAttachments?.[input.index];
+      if (!item?.storageKey) {
+        throw new NotFoundException('Guide attachment not found');
+      }
+      storageKey = item.storageKey;
+      filename = item.originalName || filename;
+      mimeType = item.mimeType || mimeType;
+    } else {
+      if (!storageKey) {
+        throw new BadRequestException('storageKey is required without requestId');
+      }
+      const tenantId = this.access.tenantId(user);
+      const prefix = `information-requests/${tenantId}/`;
+      if (!storageKey.startsWith(prefix) || storageKey.includes('..')) {
+        throw new ForbiddenException('Cross-tenant access denied');
+      }
+      const base = storageKey.split('/').pop() ?? storageKey;
+      filename = base.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
+    }
+    const bytes = await this.readStoredFile(storageKey);
+    return { stream: new StreamableFile(bytes), mimeType, filename };
+  }
+
+  async fileBuffer(attachment: InformationResponseAttachment): Promise<Buffer> {
+    return this.readStoredFile(attachment.storageKey);
   }
 }

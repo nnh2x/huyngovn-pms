@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button, Card, Collapse, DatePicker, Input, Modal, Select, Space, Switch, Table,
-  Typography, message,
+  Typography, Upload, message,
 } from 'antd';
-import { ArrowLeftOutlined, EyeOutlined, SaveOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, DeleteOutlined, EyeOutlined, PaperClipOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { useInformationSurveyApi, type CreateRequestBody } from '../../../api/information-survey';
+import { uploadSupportingAttachment, useInformationSurveyApi, type CreateRequestBody, type SupportingAttachmentUpload } from '../../../api/information-survey';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { useI18n } from '../../../i18n/LocaleProvider';
 import type {
@@ -72,6 +72,8 @@ export function InformationRequestCreatePage({ kind }: { kind: 'requests' | 'sur
   const [reviewers, setReviewers] = useState<DirectoryOption[]>([]);
   const [relatedItems, setRelatedItems] = useState<DirectoryOption[]>([]);
   const [relatedCostCenters, setRelatedCostCenters] = useState<DirectoryOption[]>([]);
+  const [supportingFiles, setSupportingFiles] = useState<SupportingAttachmentUpload[]>([]);
+  const [supportingBusy, setSupportingBusy] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [reminderDays, setReminderDays] = useState<number[]>([3, 1]);
   const [semanticMapping, setSemanticMapping] = useState<Record<string, string>>({});
@@ -134,6 +136,9 @@ export function InformationRequestCreatePage({ kind }: { kind: 'requests' | 'sur
       relatedItems: relatedItems.map((i) => ({ itemId: i.id })),
       relatedCostCenters: relatedCostCenters.map((c) => c.id),
       relatedSuppliers: suppliers.map((s) => s.id),
+      supportingAttachments: supportingFiles.length
+        ? supportingFiles.map((f) => ({ ...f }))
+        : undefined,
       reminderConfig: {
         enabled: reminderEnabled,
         beforeDays: [...reminderDays].sort((a, b) => b - a),
@@ -269,6 +274,43 @@ export function InformationRequestCreatePage({ kind }: { kind: 'requests' | 'sur
             <DirectoryMultiSelect kind="cost-centers" placeholder={t('infoSurvey.create.searchCostCenters')} value={relatedCostCenters} onChange={setRelatedCostCenters} />
             <Typography.Text>{t('infoSurvey.create.reviewers')}</Typography.Text>
             <DirectoryMultiSelect kind="users" placeholder={t('infoSurvey.create.assignedReviewers')} value={reviewers} onChange={setReviewers} />
+          </div>
+          <div>
+            <Typography.Text strong>{t('infoSurvey.create.supportingAttachments')}</Typography.Text>
+            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
+              {t('infoSurvey.create.supportingHint')}
+            </Typography.Text>
+            <Upload
+              multiple
+              showUploadList={false}
+              disabled={supportingBusy}
+              beforeUpload={async (file) => {
+                setSupportingBusy(true);
+                try {
+                  const saved = await uploadSupportingAttachment(file as unknown as File);
+                  setSupportingFiles((prev) => [...prev, saved]);
+                } catch (err) {
+                  message.error(err instanceof Error ? err.message : 'Upload failed');
+                }
+                setSupportingBusy(false);
+                return Upload.LIST_IGNORE;
+              }}
+            >
+              <Button icon={<UploadOutlined />} loading={supportingBusy} style={{ marginTop: 8 }}>
+                {t('infoSurvey.create.supportingAttachments')}
+              </Button>
+            </Upload>
+            {supportingFiles.map((f) => (
+              <Space key={f.storageKey} size={4} style={{ display: 'flex', marginTop: 6 }}>
+                <PaperClipOutlined />
+                <Typography.Text>{f.originalName}</Typography.Text>
+                <Typography.Text type="secondary">({Math.max(1, Math.round(f.sizeBytes / 1024))} KB)</Typography.Text>
+                <Button
+                  type="link" size="small" danger icon={<DeleteOutlined />}
+                  onClick={() => setSupportingFiles((prev) => prev.filter((x) => x.storageKey !== f.storageKey))}
+                />
+              </Space>
+            ))}
           </div>
           <div>
             <Space>

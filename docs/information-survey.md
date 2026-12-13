@@ -15,7 +15,7 @@ Backend (NestJS module: modules/information-survey)
   ├─ TemplatesService            templates + immutable versions (+ sections/fields rows)
   ├─ RequestsService             requests, snapshot assignments at publish, lifecycle actions
   ├─ ResponsesService            my assignments, draft (optimistic rowVersion), submit → version+answer rows
-  ├─ AttachmentsService          tenant-scoped local file storage, field-config validation
+  ├─ AttachmentsService          S3 object storage (local-disk fallback for legacy files), field-config validation
   ├─ ReviewsService              accept/reject/request-revision, comments, manual scores
   ├─ AnalyticsService            overview, comparison matrix, demand consolidation (semantic mapping)
   ├─ ExportsService              Excel (ExcelJS) + ZIP bulk attachments, BullMQ queue + inline fallback claim
@@ -23,7 +23,7 @@ Backend (NestJS module: modules/information-survey)
   ├─ IntegrationService          conversion source-link contract (no budget impact)
   ├─ AiService (local adapter)   deterministic draft template suggestion, no external calls
   └─ AccessService               business-level access (owner/reviewer/respondent/supplier-party), audit + notifications
-Postgres: relational core + JSONB schema/answers snapshots · Redis/BullMQ queue `information-exports` (worker processor)
+Postgres: relational core + JSONB schema/answers snapshots · S3 (`S3ObjectStorage`, bucket from `S3_BUCKET`) for uploaded attachments/supporting files with local-disk read fallback for pre-S3 files · Redis/BullMQ queue `information-exports` (worker processor; generated export files remain on local disk)
 ```
 
 Key design decisions:

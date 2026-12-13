@@ -25,6 +25,7 @@ import { OrgUnit } from '../../database/entities/org-unit.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { User } from '../../database/entities/user.entity';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue-names';
+import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
 import { registerQueue } from '../../infrastructure/queue/register-queue';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { InformationAnalyticsController } from './information-analytics.controller';
@@ -81,6 +82,7 @@ import { InformationTemplatesService } from './services/information-templates.se
     InformationAnalyticsController,
   ],
   providers: [
+    S3ObjectStorage,
     InformationAccessService,
     InformationTemplatesService,
     InformationRequestsService,

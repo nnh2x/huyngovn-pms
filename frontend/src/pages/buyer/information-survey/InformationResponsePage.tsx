@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Button, Card, Col, Modal, Popconfirm, Progress, Row, Space, Tag, Typography, message,
 } from 'antd';
-import { HistoryOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
+import { DownloadOutlined, HistoryOutlined, PaperClipOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useInformationSurveyApi } from '../../../api/information-survey';
+import { downloadInformationFile, useInformationSurveyApi } from '../../../api/information-survey';
 import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
@@ -245,6 +245,32 @@ export function InformationResponsePage() {
         <Alert type="info" showIcon style={{ marginBottom: 12 }} message={`${t('status.' + detail.assignment.status as never)} — ${t('infoSurvey.response.locked')}`} />
       ) : null}
 
+      {detail.request.supportingAttachments?.length ? (
+        <Card size="small" title={t('infoSurvey.create.supportingAttachments')} style={{ marginBottom: 12 }}>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+            {t('infoSurvey.create.supportingHint')}
+          </Typography.Paragraph>
+          {detail.request.supportingAttachments.map((f, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <PaperClipOutlined />
+              <Typography.Text>{f.originalName}</Typography.Text>
+              {f.sizeBytes ? (
+                <Typography.Text type="secondary">({Math.max(1, Math.round(f.sizeBytes / 1024))} KB)</Typography.Text>
+              ) : null}
+              <Button
+                type="link" size="small" icon={<DownloadOutlined />}
+                onClick={() => void downloadInformationFile(
+                  `/information-survey/request-attachments/download?requestId=${detail.request.id}&index=${i}`,
+                  f.originalName,
+                )}
+              >
+                {t('infoSurvey.renderer.download')}
+              </Button>
+            </div>
+          ))}
+        </Card>
+      ) : null}
+
       <Card size="small" title={t('infoSurvey.response.formTitle')}>
         <DynamicFormRenderer
           schema={detail.schema}
@@ -256,6 +282,7 @@ export function InformationResponsePage() {
           highlightFields={revisionFields}
           assignmentId={editable ? assignmentId : undefined}
           tenantId={detail.assignment.tenantId}
+          guideRequestId={detail.request.id}
           attachmentsByField={attachmentsByField}
           onAttachmentsChanged={(fieldKey, next) => { setAttachmentsByField((m) => ({ ...m, [fieldKey]: next })); setDirty(true); }}
           onRemoveAttachment={async (a) => {
@@ -306,7 +333,7 @@ export function InformationResponsePage() {
 
       <Modal title={historyOpenFor ? `Response v${historyOpenFor.versionNumber}` : ''} open={Boolean(historyOpenFor)} onCancel={() => setHistoryOpenFor(null)} footer={null} width={860} destroyOnHidden>
         {historyOpenFor ? (
-          <DynamicFormRenderer schema={detail.schema} answers={historyOpenFor.answers} mode="readonly" />
+          <DynamicFormRenderer schema={detail.schema} answers={historyOpenFor.answers} mode="readonly" guideRequestId={detail.request.id} />
         ) : null}
       </Modal>
     </div>

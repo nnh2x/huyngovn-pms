@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -105,6 +106,39 @@ export class InformationResponsesController {
     return this.attachments.uploadForAssignment(id, fieldKey, file, user);
   }
 
+  @Post('request-attachments/upload')
+  @Roles('buyer', 'platform_admin')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024 },
+    }),
+  )
+  uploadSupportingAttachment(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.attachments.uploadSupportingFile(file, user);
+  }
+
+  @Get('request-attachments/download')
+  async downloadSupportingAttachment(
+    @Query('requestId', ParseUUIDPipe) requestId: string,
+    @Query('index', ParseIntPipe) index: number,
+    @CurrentUser() user: RequestUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { stream, mimeType, filename } =
+      await this.attachments.downloadSupportingFile(requestId, index, user);
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename.replace(/"/g, '')}"`,
+    );
+    return stream;
+  }
+
   @Delete('attachments/:attachmentId')
   removeAttachmentById(
     @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
@@ -119,6 +153,28 @@ export class InformationResponsesController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.attachments.remove(attachmentId, user);
+  }
+
+  @Get('field-guides/download')
+  async downloadFieldGuide(
+    @Query('requestId', new ParseUUIDPipe({ optional: true })) requestId: string | undefined,
+    @Query('fieldKey') fieldKey: string | undefined,
+    @Query('index', ParseIntPipe) index: number,
+    @Query('storageKey') storageKey: string | undefined,
+    @CurrentUser() user: RequestUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { stream, mimeType, filename } =
+      await this.attachments.downloadFieldGuide(
+        { requestId, fieldKey, index, storageKey },
+        user,
+      );
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename.replace(/"/g, '')}"`,
+    );
+    return stream;
   }
 
   @Get('attachments/:attachmentId/download')
