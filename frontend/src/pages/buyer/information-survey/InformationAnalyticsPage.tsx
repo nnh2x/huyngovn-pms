@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button, Card, Empty, Progress, Select, Space, Spin, Table, Tabs, Tag, Typography, message,
 } from 'antd';
@@ -16,7 +17,33 @@ export function InformationAnalyticsPage() {
   const { t } = useI18n();
   const api = useInformationSurveyApi();
   const [requests, setRequests] = useState<InformationRequest[]>([]);
-  const [requestId, setRequestId] = useState<string | undefined>(undefined);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [requestId, setRequestIdState] = useState<string | undefined>(() => searchParams.get('requestId') ?? undefined);
+  const requestIdRef = useRef<string | undefined>(requestId);
+  const setRequestId = (action: string | undefined | ((cur: string | undefined) => string | undefined)) => {
+    const v = typeof action === 'function'
+      ? (action as (cur: string | undefined) => string | undefined)(requestIdRef.current)
+      : action;
+    requestIdRef.current = v;
+    setRequestIdState(v);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (v) next.set('requestId', v);
+      else next.delete('requestId');
+      return next;
+    }, { replace: true });
+  };
+  const ANALYTICS_TAB_KEYS = ['comparison', 'demand', 'exports'] as const;
+  const tabParam = searchParams.get('tab') ?? 'comparison';
+  const analyticsTab = (ANALYTICS_TAB_KEYS as readonly string[]).includes(tabParam) ? tabParam : 'comparison';
+  const setAnalyticsTab = (k: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (k === 'comparison') next.delete('tab');
+      else next.set('tab', k);
+      return next;
+    });
+  };
   const [comparison, setComparison] = useState<ComparisonData | null>(null);
   const [demand, setDemand] = useState<DemandConsolidation | null>(null);
   const [demandGroupBy, setDemandGroupBy] = useState('item');
@@ -113,6 +140,8 @@ export function InformationAnalyticsPage() {
       {loading && requestId ? <Spin /> : null}
       {requestId ? (
         <Tabs
+          activeKey={analyticsTab === 'demand' && selected?.requestType !== 'demand_survey' ? 'comparison' : analyticsTab}
+          onChange={setAnalyticsTab}
           items={[
             {
               key: 'comparison',

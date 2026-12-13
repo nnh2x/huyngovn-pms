@@ -79,24 +79,6 @@ export class InformationTemplateField {
   sortOrder!: number;
   @Column({
     comment:
-      'Tham chiếu master data cho field chọn (item, supplier, user, department, org_unit, cost_center).',
-    name: 'master_data_ref',
-    type: 'varchar',
-    length: 32,
-    nullable: true,
-  })
-  masterDataRef!: string | null;
-  @Column({
-    comment:
-      'Vai trò nghiệp vụ cho tổng hợp (itemId, quantity, expectedDate…) nếu ánh xạ ở cấp field.',
-    name: 'semantic_role',
-    type: 'varchar',
-    length: 32,
-    nullable: true,
-  })
-  semanticRole!: string | null;
-  @Column({
-    comment:
       'Cấu hình đầy đủ của field (validation, options, conditional, scoring…) dạng JSONB.',
     type: 'simple-json',
   })

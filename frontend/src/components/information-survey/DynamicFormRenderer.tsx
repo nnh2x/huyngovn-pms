@@ -78,6 +78,7 @@ function SelectorField({ field, value, disabled, tenantId, onChange }: {
   field: InformationFormField; value: unknown; disabled?: boolean; tenantId?: string;
   onChange: (v: unknown) => void;
 }) {
+  const { t } = useI18n();
   const kind = selectorKind(field) ?? 'item';
   const path = SELECTOR_PATHS[kind] ?? SELECTOR_PATHS.item;
   const multiple = Boolean(field.multiple);
@@ -104,7 +105,14 @@ function SelectorField({ field, value, disabled, tenantId, onChange }: {
       filterOption={false}
       disabled={disabled}
       style={{ width: '100%' }}
-      placeholder={field.placeholder ?? `Search ${kind.replaceAll('_', ' ')}…`}
+      placeholder={field.placeholder ?? t(({
+        item: 'infoSurvey.create.searchItems',
+        supplier: 'infoSurvey.create.searchSuppliers',
+        user: 'infoSurvey.create.searchUsers',
+        department: 'infoSurvey.create.searchDepartments',
+        org_unit: 'infoSurvey.create.searchOrgUnits',
+        cost_center: 'infoSurvey.create.searchCostCenters',
+      } as Record<string, 'infoSurvey.create.searchItems' | 'infoSurvey.create.searchSuppliers' | 'infoSurvey.create.searchUsers' | 'infoSurvey.create.searchDepartments' | 'infoSurvey.create.searchOrgUnits' | 'infoSurvey.create.searchCostCenters'>)[kind] ?? 'infoSurvey.create.searchItems')}
       value={multiple ? selected.map((s) => s.id) : (selected[0]?.id ?? undefined)}
       options={mergedOptions.map((o) => ({ value: o.id, label: o.label }))}
       onSearch={(text) => {
@@ -354,14 +362,12 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
     }
   };
 
-  const FULL_SPAN_TYPES = new Set(['long_text', 'rich_text', 'date_range', 'file_upload', 'image_upload', 'dynamic_table']);
-
-  const renderField = (section: InformationFormSection, field: InformationFormField, ctxAnswers: Answers, value: unknown, set: (v: unknown) => void) => {
+  const renderField = (section: InformationFormSection, field: InformationFormField, ctxAnswers: Answers, value: unknown, set: (v: unknown) => void, rowNo?: number) => {
     if (field.type === 'section_header') {
-      return <Typography.Title key={field.key} level={5} style={{ margin: '12px 0 4px', gridColumn: '1 / -1' }}>{field.label}</Typography.Title>;
+      return <div key={field.key} className="dyn-form-table__subhead">{field.label}</div>;
     }
     if (field.type === 'instruction_text') {
-      return <Typography.Paragraph key={field.key} type="secondary" style={{ gridColumn: '1 / -1' }}>{field.description ?? field.label}</Typography.Paragraph>;
+      return <div key={field.key} className="dyn-form-table__instruction">{field.description ?? field.label}</div>;
     }
     if (!isFieldVisible(field, ctxAnswers)) return null;
     const required = isFieldRequired(field, ctxAnswers);
@@ -369,18 +375,23 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
     const highlighted = highlightFields.includes(field.key);
     const control = renderFieldControl(section, field, value, set, ctxAnswers);
     return (
-      <div key={field.key} id={`field-${field.key}`} style={{ marginBottom: 16, minWidth: 0, ...(FULL_SPAN_TYPES.has(field.type) ? { gridColumn: '1 / -1' } : {}), ...(highlighted ? { background: '#fff7e6', border: '1px solid #ffd591', borderRadius: 8, padding: 8 } : {}) }}>
-        <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>
-          {field.label}{required ? <span style={{ color: '#ff4d4f' }}> *</span> : null}
-          {highlighted ? <Typography.Text color="#d46b08" style={{ marginLeft: 8 }}>{t('infoSurvey.renderer.revisionRequested')}</Typography.Text> : null}
-        </label>
-        {field.description ? <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 6 }}>{field.description}</Typography.Text> : null}
-        {isReadonly && field.type !== 'dynamic_table' ? (
-          <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 8, padding: '8px 12px', minHeight: 36 }}>
-            {control}
-          </div>
-        ) : control}
-        {error ? <Typography.Text type="danger" style={{ display: 'block', marginTop: 4 }}>{error}</Typography.Text> : null}
+      <div key={field.key} id={`field-${field.key}`} className={`dyn-form-table__row${highlighted ? ' is-highlighted' : ''}`}>
+        <span className="dyn-form-table__no">{rowNo ?? '·'}</span>
+        <div className="dyn-form-table__question">
+          <label>
+            {field.label}{required ? <span style={{ color: '#ff4d4f' }}> *</span> : null}
+            {highlighted ? <Typography.Text color="#d46b08" style={{ marginLeft: 8 }}>{t('infoSurvey.renderer.revisionRequested')}</Typography.Text> : null}
+          </label>
+          {field.description ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>{field.description}</Typography.Text> : null}
+        </div>
+        <div className="dyn-form-table__answer">
+          {isReadonly && field.type !== 'dynamic_table' && !isEmptyValue(value) ? (
+            <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 8, padding: '8px 12px', minHeight: 36 }}>
+              {control}
+            </div>
+          ) : control}
+          {error ? <Typography.Text type="danger" style={{ display: 'block', marginTop: 4 }}>{error}</Typography.Text> : null}
+        </div>
       </div>
     );
   };
@@ -411,10 +422,10 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
                         </Button>
                       ) : null}
                     </Space>
-                    {section.fields.map((f) => renderField(section, f, ctx, row[f.key], (v) => {
+                    {section.fields.map((f, fi) => renderField(section, f, ctx, row[f.key], (v) => {
                       const next = rows.map((r, i) => (i === idx ? { ...r, [f.key]: v } : r));
                       setRows(next);
-                    }))}
+                    }, fi + 1))}
                   </div>
                 );
               })}
@@ -429,12 +440,22 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
             </section>
           );
         }
+        let questionNo = 0;
         return (
           <section key={section.key} style={{ marginBottom: 24 }}>
             <Typography.Title level={4}>{section.title}</Typography.Title>
             {section.description ? <Typography.Paragraph type="secondary">{section.description}</Typography.Paragraph> : null}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', columnGap: 24 }}>
-              {section.fields.map((f) => renderField(section, f, answers, answers[f.key], (v) => setValue(f.key, v)))}
+            <div className="dyn-form-table">
+              <div className="dyn-form-table__row dyn-form-table__head" aria-hidden="true">
+                <span>{t('infoSurvey.renderer.colNo')}</span>
+                <span>{t('infoSurvey.renderer.colQuestion')}</span>
+                <span>{t('infoSurvey.renderer.colAnswer')}</span>
+              </div>
+              {section.fields.map((f) => {
+                const visible = isFieldVisible(f, answers) && f.type !== 'section_header' && f.type !== 'instruction_text';
+                const no = visible ? ++questionNo : undefined;
+                return renderField(section, f, answers, answers[f.key], (v) => setValue(f.key, v), no);
+              })}
             </div>
           </section>
         );

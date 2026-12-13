@@ -19,6 +19,9 @@ import {
   InboxOutlined,
   MailOutlined,
   NodeIndexOutlined,
+  PieChartOutlined,
+  ProfileOutlined,
+  ScheduleOutlined,
   ReconciliationOutlined,
   SettingOutlined,
   ShoppingOutlined,
@@ -62,6 +65,13 @@ const ICON_BY_PATH: Record<string, ReactNode> = {
   '/supplier/invitations': <MailOutlined />,
   '/supplier/quotations': <SwapOutlined />,
   '/supplier/purchase-orders': <ShoppingOutlined />,
+  '/buyer/information-survey/overview': <DashboardOutlined />,
+  '/buyer/information-survey/templates': <FormOutlined />,
+  '/buyer/information-survey/requests': <MailOutlined />,
+  '/buyer/information-survey/surveys': <ProfileOutlined />,
+  '/buyer/information-survey/my-assignments': <ScheduleOutlined />,
+  '/buyer/information-survey/analytics': <PieChartOutlined />,
+  '/supplier/information-survey': <ScheduleOutlined />,
 };
 
 export function navIconForPath(path: string): ReactNode | undefined {

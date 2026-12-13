@@ -35,12 +35,6 @@ const OPERATORS = [
   'less_than_or_equal', 'is_empty', 'is_not_empty', 'in', 'not_in',
 ] as const;
 
-const SEMANTIC_ROLES = [
-  'itemId', 'itemRef', 'itemName', 'itemCategory', 'quantity', 'uom', 'currency',
-  'expectedDate', 'estimatedUnitPrice', 'priority', 'departmentId', 'costCenterId',
-  'supplierId', 'supplierName',
-];
-
 function parseConditionText(text: string): unknown {
   if (text === 'true') return true;
   if (text === 'false') return false;
@@ -420,20 +414,6 @@ export function InformationTemplateBuilderPage() {
     }
   };
 
-  const hasSelectedValidation = (() => {
-    const v = selectedField?.validation;
-    if (!v) return false;
-    return (
-      [v.min, v.max, v.minLength, v.maxLength, v.maxFileSizeMb, v.maxFiles, v.pattern].some(
-        (x) => x !== undefined,
-      ) || !!v.allowedExtensions?.length
-    );
-  })();
-
-  const fieldOptionsForConditions = allFields
-    .filter(({ field }) => field.key !== selected.fieldKey)
-    .map(({ field }) => ({ key: field.key, label: field.label }));
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 210px)', minHeight: 540 }}>
       <div style={{ flex: 'none', position: 'sticky', top: 0, zIndex: 10, background: '#fff', padding: '8px 0', borderBottom: '1px solid #f0f0f0', marginBottom: 12 }}>
@@ -502,7 +482,7 @@ export function InformationTemplateBuilderPage() {
               <Typography.Text type="secondary">{t('infoSurvey.builder.dragHint')}</Typography.Text>
               {FIELD_GROUPS.map((group) => (
                 <div key={group.key}>
-                  <Typography.Text type="secondary" strong style={{ display: 'block', fontSize: 11, margin: '10px 0 6px' }}>
+                  <Typography.Text type="secondary" strong style={{ display: 'block', fontSize: 12, margin: '10px 0 6px' }}>
                     {t(group.key)}
                   </Typography.Text>
                   <Space direction="vertical" size={6} style={{ width: '100%' }}>
@@ -671,57 +651,6 @@ export function InformationTemplateBuilderPage() {
                 <Checkbox checked={Boolean(selectedField.multiple)} disabled={!canEdit}
                   onChange={(e) => patchField(selectedSection.key, selectedField.key, { multiple: e.target.checked })}>{t('infoSurvey.builder.multiple')}</Checkbox>
               </Space>
-              <ConditionEditor label={t('infoSurvey.builder.showOnlyWhen')} group={selectedField.visibility} fields={fieldOptionsForConditions} disabled={!canEdit}
-                onChange={(g) => patchField(selectedSection.key, selectedField.key, { visibility: g })} />
-              <ConditionEditor label={t('infoSurvey.builder.requiredWhen')} group={selectedField.requiredWhen} fields={fieldOptionsForConditions} disabled={!canEdit}
-                onChange={(g) => patchField(selectedSection.key, selectedField.key, { requiredWhen: g })} />
-              {(['number', 'currency', 'percentage', 'rating', 'short_text', 'long_text', 'rich_text', 'file_upload', 'image_upload'] as const).includes(selectedField.type as never) ? (
-                <Collapse
-                  ghost
-                  size="small"
-                  defaultActiveKey={[]}
-                  style={{ borderTop: '1px solid #f0f0f0', marginTop: 4 }}
-                  items={[{
-                    key: 'validation',
-                    label: (
-                      <span>
-                        <Typography.Text strong>{t('infoSurvey.builder.validation')}</Typography.Text>
-                        {hasSelectedValidation ? <Tag color="blue" style={{ marginLeft: 8 }}>✓</Tag> : null}
-                      </span>
-                    ),
-                    children: (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                        {['number', 'currency', 'percentage', 'rating'].includes(selectedField.type) ? (
-                          <>
-                            <SettingField label={t('infoSurvey.builder.min')}>
-                              <InputNumber style={{ width: '100%' }} value={selectedField.validation?.min} disabled={!canEdit} onChange={(v) => patchField(selectedSection.key, selectedField.key, { validation: { ...selectedField.validation, min: v ?? undefined } })} />
-                            </SettingField>
-                            <SettingField label={t('infoSurvey.builder.max')}>
-                              <InputNumber style={{ width: '100%' }} value={selectedField.validation?.max} disabled={!canEdit} onChange={(v) => patchField(selectedSection.key, selectedField.key, { validation: { ...selectedField.validation, max: v ?? undefined } })} />
-                            </SettingField>
-                          </>
-                        ) : null}
-                        {['short_text', 'long_text', 'rich_text'].includes(selectedField.type) ? (
-                          <SettingField label={t('infoSurvey.builder.maxLen')}>
-                            <InputNumber style={{ width: '100%' }} value={selectedField.validation?.maxLength} disabled={!canEdit} onChange={(v) => patchField(selectedSection.key, selectedField.key, { validation: { ...selectedField.validation, maxLength: v ?? undefined } })} />
-                          </SettingField>
-                        ) : null}
-                        {['file_upload', 'image_upload'].includes(selectedField.type) ? (
-                          <>
-                            <SettingField label={t('infoSurvey.builder.maxFiles')}>
-                              <InputNumber style={{ width: '100%' }} value={selectedField.validation?.maxFiles} disabled={!canEdit} onChange={(v) => patchField(selectedSection.key, selectedField.key, { validation: { ...selectedField.validation, maxFiles: v ?? undefined } })} />
-                            </SettingField>
-                            <SettingField label={t('infoSurvey.builder.fileExt')}>
-                              <Input value={(selectedField.validation?.allowedExtensions ?? []).join(',')} disabled={!canEdit}
-                                onChange={(e) => patchField(selectedSection.key, selectedField.key, { validation: { ...selectedField.validation, allowedExtensions: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} />
-                            </SettingField>
-                          </>
-                        ) : null}
-                      </div>
-                    ),
-                  }]}
-                />
-              ) : null}
               {['single_choice', 'multiple_choice', 'dropdown'].includes(selectedField.type) ? (
                 <div>
                   <Typography.Text strong>{t('infoSurvey.builder.options')}</Typography.Text>
@@ -765,7 +694,7 @@ export function InformationTemplateBuilderPage() {
                   </Button>
                 </div>
               ) : null}
-              <Typography.Text strong>{t('infoSurvey.builder.scoringSemantics')}</Typography.Text>
+              <Typography.Text strong>{t('infoSurvey.builder.scoringTitle')}</Typography.Text>
               <Select style={{ width: '100%' }} value={selectedField.scoring?.mode ?? 'none'} disabled={!canEdit}
                 options={[{ value: 'none', label: t('infoSurvey.builder.noScoring') }, { value: 'auto', label: t('infoSurvey.builder.autoScoring') }, { value: 'manual', label: t('infoSurvey.builder.manualScoringOpt') }]}
                 onChange={(v) => patchField(selectedSection.key, selectedField.key, { scoring: { ...selectedField.scoring, mode: v } })} />
@@ -786,14 +715,8 @@ export function InformationTemplateBuilderPage() {
               <SettingField label={t('infoSurvey.builder.correctValues')}>
                 <Input disabled={!canEdit}
                   value={Array.isArray(selectedField.scoring?.correctValues) ? selectedField.scoring.correctValues.map(String).join(',') : ''}
-                  onChange={(e) => patchField(selectedSection.key, selectedField.key, { scoring: { ...selectedField.scoring, mode: 'auto', correctValues: e.target.value.split(',').map((s) => parseConditionText(s.trim())).filter((x) => x !== undefined && x !== '') } })} />
+                  onChange={(e) => patchField(selectedSection.key, selectedField.key, { scoring: { ...selectedField.scoring, mode: 'auto', correctValues: e.target.value.split(',').map((x) => parseConditionText(x.trim())).filter((x) => x !== undefined && x !== '') } })} />
               </SettingField>
-              <Select style={{ width: '100%' }} allowClear placeholder={t('infoSurvey.builder.semanticRolePh')} value={selectedField.semanticRole ?? undefined} disabled={!canEdit}
-                options={SEMANTIC_ROLES.map((r) => ({ value: r, label: r }))}
-                onChange={(v) => patchField(selectedSection.key, selectedField.key, { semanticRole: v ?? null })} />
-              <Select style={{ width: '100%' }} allowClear placeholder={t('infoSurvey.builder.masterDataRefPh')} value={selectedField.masterDataRef ?? undefined} disabled={!canEdit}
-                options={['item', 'supplier', 'user', 'department', 'org_unit', 'cost_center'].map((r) => ({ value: r, label: r }))}
-                onChange={(v) => patchField(selectedSection.key, selectedField.key, { masterDataRef: (v ?? null) as InformationFormField['masterDataRef'] })} />
             </Space>
           ) : rightOpen && selectedSection ? (
             <Space direction="vertical" style={{ width: '100%' }}>
@@ -827,9 +750,20 @@ export function InformationTemplateBuilderPage() {
         </Card>
       </div>
 
-      <Modal title={t('infoSurvey.builder.previewTitle')} open={previewOpen} onCancel={() => setPreviewOpen(false)} footer={null} width={860} destroyOnHidden>
+      <Modal
+        title={t('infoSurvey.builder.previewTitle')}
+        open={previewOpen}
+        onCancel={() => setPreviewOpen(false)}
+        footer={null}
+        width="85%"
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(100dvh - 190px)', overflowY: 'auto' } }}
+      >
         <DynamicFormRenderer schema={schema} answers={previewAnswers} onChange={setPreviewAnswers} />
-        <Typography.Text type="secondary">{t('infoSurvey.builder.previewNote')}</Typography.Text>
+        <div style={{ borderTop: '1px solid #f0f0f0', marginTop: 8, paddingTop: 10 }}>
+          <Typography.Text type="secondary">{t('infoSurvey.builder.previewNote')}</Typography.Text>
+        </div>
       </Modal>
 
       <Modal title={t('infoSurvey.builder.aiTitle')} open={aiOpen} onOk={() => void applyAiSuggestion()} onCancel={() => setAiOpen(false)} okText={t('infoSurvey.builder.aiOk')}>

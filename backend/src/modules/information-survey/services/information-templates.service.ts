@@ -92,8 +92,6 @@ export class InformationTemplatesService {
               fieldType: field.type,
               required: Boolean(field.required),
               sortOrder: field.sortOrder ?? 0,
-              masterDataRef: field.masterDataRef ?? null,
-              semanticRole: field.semanticRole ?? null,
               config: field as unknown as Record<string, unknown>,
             }),
           );

@@ -64,12 +64,12 @@ export function navForPortal(portal: PortalRole): NavItem[] {
     { to: '/buyer/purchase-orders', labelKey: 'nav.po', groupKey: 'nav.group.procure', icon: '▥' },
     { to: '/buyer/goods-receipts', labelKey: 'nav.grn', groupKey: 'nav.group.procure', icon: '▦' },
     { to: '/buyer/invoice-matching', labelKey: 'nav.invoice', groupKey: 'nav.group.procure', icon: '▧' },
-    { to: '/buyer/information-survey/overview', labelKey: 'nav.informationOverview', groupKey: 'nav.group.informationSurvey', icon: '▣' },
-    { to: '/buyer/information-survey/templates', labelKey: 'nav.templates', groupKey: 'nav.group.informationSurvey', icon: '▤' },
-    { to: '/buyer/information-survey/requests', labelKey: 'nav.informationRequests', groupKey: 'nav.group.informationSurvey', icon: '✎' },
-    { to: '/buyer/information-survey/surveys', labelKey: 'nav.surveys', groupKey: 'nav.group.informationSurvey', icon: '◎' },
-    { to: '/buyer/information-survey/my-assignments', labelKey: 'nav.myAssignments', groupKey: 'nav.group.informationSurvey', icon: '✉', badge: 'pendingAssignments' },
-    { to: '/buyer/information-survey/analytics', labelKey: 'nav.responseAnalytics', groupKey: 'nav.group.informationSurvey', icon: '▨' },
+    { to: '/buyer/information-survey/overview', labelKey: 'nav.informationOverview', groupKey: 'nav.group.surveys', icon: '▣' },
+    { to: '/buyer/information-survey/templates', labelKey: 'nav.templates', groupKey: 'nav.group.forms', icon: '▤' },
+    { to: '/buyer/information-survey/requests', labelKey: 'nav.informationRequests', groupKey: 'nav.group.surveys', icon: '✎' },
+    { to: '/buyer/information-survey/surveys', labelKey: 'nav.surveys', groupKey: 'nav.group.surveys', icon: '◎' },
+    { to: '/buyer/information-survey/my-assignments', labelKey: 'nav.myAssignments', groupKey: 'nav.group.surveys', icon: '✉', badge: 'pendingAssignments' },
+    { to: '/buyer/information-survey/analytics', labelKey: 'nav.responseAnalytics', groupKey: 'nav.group.surveys', icon: '▨' },
     { to: '/buyer/budget', labelKey: 'nav.budget', groupKey: 'nav.group.finance', icon: '◎' },
     { to: '/buyer/reports', labelKey: 'nav.reports', groupKey: 'nav.group.finance', icon: '▨' },
     { to: '/buyer/master', labelKey: 'nav.group.master', groupKey: 'nav.group.master', icon: '▦' },
@@ -96,7 +96,8 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
       : [
           { key: 'workspace', labelKey: 'nav.group.workspace' },
           { key: 'procure', labelKey: 'nav.group.procure' },
-          { key: 'information', labelKey: 'nav.group.informationSurvey' },
+          { key: 'surveys', labelKey: 'nav.group.surveys' },
+          { key: 'forms', labelKey: 'nav.group.forms' },
           { key: 'finance', labelKey: 'nav.group.finance' },
           { key: 'master', labelKey: 'nav.group.master' },
           { key: 'integration', labelKey: 'nav.group.integration' },
@@ -125,7 +126,8 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
 function groupKeyOf(item: NavItem, portal: PortalRole): string {
   if (portal === 'supplier') return 'workspace';
   if (item.sectionKey === 'nav.group.integration') return 'integration';
-  if (item.to.startsWith('/buyer/information-survey')) return 'information';
+  if (item.to.startsWith('/buyer/information-survey/templates')) return 'forms';
+  if (item.to.startsWith('/buyer/information-survey')) return 'surveys';
   if (item.to.startsWith('/buyer/master')) return 'master';
   if (item.to === '/buyer/budget' || item.to === '/buyer/reports') return 'finance';
   if (item.to === '/buyer/dashboard') return 'workspace';

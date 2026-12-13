@@ -817,6 +817,7 @@
 }
 
 .layout-tabbar .ant-tabs-tab {
+  flex: none;
   border-color: transparent;
   padding: 5px 10px;
   color: var(--color-ink-muted);
@@ -848,6 +849,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .layout-tabbar__icon {

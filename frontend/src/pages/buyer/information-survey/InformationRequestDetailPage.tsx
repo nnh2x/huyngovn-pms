@@ -7,7 +7,7 @@ import {
   ClockCircleOutlined, CopyOutlined, DownloadOutlined, EyeOutlined,
   MoreOutlined, SendOutlined, UserAddOutlined,
 } from '@ant-design/icons';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { DatePicker } from 'antd';
 import {
@@ -233,7 +233,21 @@ export function InformationRequestDetailPage() {
   const [demandGroupBy, setDemandGroupBy] = useState('item');
   const [loading, setLoading] = useState(false);
   const [reviewResponseId, setReviewResponseId] = useState<string | null>(null);
-  const [tab, setTab] = useState('overview');
+  // Each tab has its own URL (?tab=assignments …) so links are shareable
+  // and refresh/back restore the tab the user was on.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const DETAIL_TAB_KEYS = ['overview', 'assignments', 'responses', 'comparison', 'demand', 'attachments', 'activity'] as const;
+  const tabParam = searchParams.get('tab') ?? 'overview';
+  const tab = (DETAIL_TAB_KEYS as readonly string[]).includes(tabParam) ? tabParam : 'overview';
+  const activeTab = tab === 'demand' && request && request.requestType !== 'demand_survey' ? 'overview' : tab;
+  const setTab = (k: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (k === 'overview') next.delete('tab');
+      else next.set('tab', k);
+      return next;
+    });
+  };
   const [extendOpen, setExtendOpen] = useState(false);
   const [newDue, setNewDue] = useState<dayjs.Dayjs | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -275,13 +289,13 @@ export function InformationRequestDetailPage() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (!request || tab !== 'comparison') return;
+    if (!request || activeTab !== 'comparison') return;
     void api.getComparison({ id }).then(setComparison).catch(() => setComparison(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, request?.id]);
 
   useEffect(() => {
-    if (!request || tab !== 'demand') return;
+    if (!request || activeTab !== 'demand') return;
     void api.getDemandConsolidation({ id, groupBy: demandGroupBy }).then(setDemand).catch(() => setDemand(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, demandGroupBy, request?.id]);
@@ -594,7 +608,7 @@ export function InformationRequestDetailPage() {
       {request.status === 'draft' ? (
         <AlertInfo text="{t('infoSurvey.detail.draftHint')}" />
       ) : null}
-      <Tabs activeKey={tab} onChange={setTab} items={tabs} />
+      <Tabs activeKey={activeTab} onChange={setTab} items={tabs} />
 
       <ReviewDrawer responseId={reviewResponseId} onClose={() => setReviewResponseId(null)} onChanged={() => void load()} />
 
