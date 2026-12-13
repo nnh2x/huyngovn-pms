@@ -8,7 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { InformationResponse } from '../../../database/entities/information-response.entity';
 import { InformationResponseAnswer } from '../../../database/entities/information-response-answer.entity';
 import { InformationResponseAttachment } from '../../../database/entities/information-response-attachment.entity';
@@ -810,8 +810,193 @@ export class RfqRequirementsService {
     return fullErrors.length ? 'in_progress' : 'completed';
   }
 
+  /**
+   * Carry-over of already-submitted requirement results: when a
+   * supplier starts a fresh quotation (e.g. after the previous one
+   * was closed/rejected) for the same RFQ, requirement responses
+   * they already submitted in an earlier quotation must not be
+   * declared again — only the price is re-quoted. Copies the locked
+   * answers + effective attachments into fresh draft responses on
+   * this quotation (same invitation preferred, then most recent).
+   * Idempotent: entries that already have a response are skipped.
+   */
+  async carryOverSubmittedRequirementResponses(
+    quote: SupplierQuotation,
+  ): Promise<void> {
+    if (quote.status !== 'draft') return;
+    const myLines = await this.quotationLines.find({
+      where: { supplierQuotationId: quote.id },
+    });
+    if (!myLines.length) return;
+    const myLineByEventLine = new Map(
+      myLines.map((l) => [l.sourcingEventLineId, l]),
+    );
+    const existingLinks = await this.links.find({
+      where: { quotationLineId: In(myLines.map((l) => l.id)) },
+    });
+    const existingByKey = new Map(
+      existingLinks.map((l) => [
+        `${l.quotationLineId}:${l.rfqLineRequirementId}`,
+        l,
+      ]),
+    );
+    const covered = new Set(
+      existingLinks
+        .filter((l) => l.responseId)
+        .map((l) => `${l.quotationLineId}:${l.rfqLineRequirementId}`),
+    );
+    const candidates = (
+      await this.quotations.find({
+        where: {
+          supplierTenantId: quote.supplierTenantId,
+          sourcingEventId: quote.sourcingEventId,
+          status: In(['submitted', 'closed', 'withdrawn']),
+        },
+        order: { updatedAt: 'DESC' },
+      })
+    ).filter((c) => c.id !== quote.id);
+    candidates.sort((a, b) => {
+      const rank = (c: SupplierQuotation) =>
+        quote.sourcingEventSupplierInvitationId &&
+        c.sourcingEventSupplierInvitationId ===
+          quote.sourcingEventSupplierInvitationId
+          ? 0
+          : 1;
+      return rank(a) - rank(b);
+    });
+    for (const candidate of candidates) {
+      const candLines = await this.quotationLines.find({
+        where: { supplierQuotationId: candidate.id },
+      });
+      const candLineById = new Map(candLines.map((l) => [l.id, l]));
+      const candLinks = candLines.length
+        ? await this.links.find({
+            where: {
+              quotationLineId: In(candLines.map((l) => l.id)),
+              responseVersionId: Not(IsNull()),
+            },
+          })
+        : [];
+      for (const link of candLinks) {
+        if (!link.responseId) continue;
+        const candLine = candLineById.get(link.quotationLineId);
+        const newLine = candLine
+          ? myLineByEventLine.get(candLine.sourcingEventLineId)
+          : undefined;
+        if (!newLine) continue;
+        const key = `${newLine.id}:${link.rfqLineRequirementId}`;
+        if (covered.has(key)) continue;
+        const oldResp = await this.responses.findOne({
+          where: { id: link.responseId },
+        });
+        if (!oldResp?.currentVersionId) continue;
+        const req = await this.rfqReqs.findOne({
+          where: { id: link.rfqLineRequirementId },
+        });
+        if (!req) continue;
+        const lockedVersion = link.responseVersionId
+          ? await this.responseVersions.findOne({
+              where: { id: link.responseVersionId },
+            })
+          : null;
+        const answers = structuredClone(
+          lockedVersion?.answers ?? oldResp.answers ?? {},
+        ) as Record<string, unknown>;
+        const newResp = await this.responses.save(
+          this.responses.create({
+            tenantId: oldResp.tenantId,
+            assignmentId: null,
+            requestId: null,
+            templateVersionId: oldResp.templateVersionId,
+            status: 'draft',
+            answers,
+            currentVersionId: null,
+            currentVersionNumber: 0,
+            rowVersion: 1,
+          }),
+        );
+        // Effective attachments of the old response: working uploads
+        // win per field, otherwise the locked version's files carry
+        // over as working copies on the new response.
+        const oldAtts = await this.attachments.find({
+          where: { responseId: oldResp.id },
+        });
+        const byField = new Map<string, InformationResponseAttachment[]>();
+        for (const att of oldAtts) {
+          if (!att.fieldKey) continue;
+          const list = byField.get(att.fieldKey) ?? [];
+          list.push(att);
+          byField.set(att.fieldKey, list);
+        }
+        const copiedAtts: InformationResponseAttachment[] = [];
+        for (const list of byField.values()) {
+          const working = list.filter((a) => a.responseVersionId === null);
+          const chosen = working.length
+            ? working
+            : list.filter(
+                (a) => a.responseVersionId === oldResp.currentVersionId,
+              );
+          for (const att of chosen) {
+            copiedAtts.push(
+              await this.attachments.save(
+                this.attachments.create({
+                  tenantId: att.tenantId,
+                  responseId: newResp.id,
+                  responseVersionId: null,
+                  fieldKey: att.fieldKey,
+                  storedDocumentId: att.storedDocumentId,
+                  originalName: att.originalName,
+                  mimeType: att.mimeType,
+                  sizeBytes: att.sizeBytes,
+                  storageKey: att.storageKey,
+                  version: att.version,
+                  uploadedBy: att.uploadedBy,
+                }),
+              ),
+            );
+          }
+        }
+        const counts = new Map<string, number>();
+        for (const att of copiedAtts) {
+          if (att.fieldKey)
+            counts.set(att.fieldKey, (counts.get(att.fieldKey) ?? 0) + 1);
+        }
+        const completion = this.completionOf(
+          this.effectiveSchema(req),
+          answers,
+          counts,
+        );
+        const existing = existingByKey.get(key);
+        if (existing) {
+          existing.responseId = newResp.id;
+          existing.responseVersionId = null;
+          existing.completionStatus = completion;
+          await this.links.save(existing);
+        } else {
+          await this.links.save(
+            this.links.create({
+              tenantId: quote.buyerTenantId,
+              quotationLineId: newLine.id,
+              rfqLineRequirementId: req.id,
+              responseId: newResp.id,
+              responseVersionId: null,
+              completionStatus: completion,
+              documentReviewStatus: 'not_reviewed',
+              submittedAt: null,
+            }),
+          );
+        }
+        covered.add(key);
+      }
+    }
+  }
+
   async getForQuotation(quotationId: string, user: RequestUser) {
     const quote = await this.loadQuotationForParty(quotationId, user);
+    // A fresh draft for an RFQ whose requirements this supplier
+    // already submitted on an earlier quotation inherits those
+    // results instead of re-declaring them.
+    await this.carryOverSubmittedRequirementResponses(quote);
     const qLines = await this.quotationLines.find({
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
@@ -1122,6 +1307,7 @@ export class RfqRequirementsService {
     user: RequestUser,
   ): Promise<void> {
     void user;
+    await this.carryOverSubmittedRequirementResponses(quote);
     const failures: Array<{
       quotationLineId: string;
       rfqLineId: string;

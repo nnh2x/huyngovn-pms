@@ -827,11 +827,87 @@ export class SupplierQuotationsService
       order: { updatedAt: 'DESC' },
       take: 100,
     });
+    // Enrich each row with its RFQ identity (code/title), the PR
+    // documents the RFQ lines reference, and whether the required
+    // term responses are already present — the supplier list uses
+    // this to show which RFQ a quotation belongs to and to avoid a
+    // blind quick-submit that the backend would reject.
+    const eventIds = [...new Set(rows.map((r) => r.sourcingEventId))];
+    const events = eventIds.length
+      ? await this.events.find({
+          where: { id: In(eventIds) },
+          select: [
+            'id',
+            'documentNumber',
+            'title',
+            'paymentTermsSnapshot',
+            'deliveryTermsSnapshot',
+          ],
+        })
+      : [];
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const eventLines = eventIds.length
+      ? await this.eventLines.find({
+          where: { sourcingEventId: In(eventIds) },
+          select: ['sourcingEventId', 'purchaseRequisitionId'],
+        })
+      : [];
+    const prIds = [
+      ...new Set(
+        eventLines
+          .map((l) => l.purchaseRequisitionId)
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const prs = prIds.length
+      ? ((await this.dataSource
+          .getRepository('purchase_requisitions')
+          .find({
+            where: { id: In(prIds) },
+            select: ['id', 'documentNumber'],
+          })) as Array<{ id: string; documentNumber: string }>)
+      : [];
+    const prNumberById = new Map(prs.map((pr) => [pr.id, pr.documentNumber]));
+    const prRefsByEvent = new Map<string, string[]>();
+    for (const line of eventLines) {
+      const num = prNumberById.get(line.purchaseRequisitionId);
+      if (!num) continue;
+      const list = prRefsByEvent.get(line.sourcingEventId) ?? [];
+      if (!list.includes(num)) list.push(num);
+      prRefsByEvent.set(line.sourcingEventId, list);
+    }
+    const responseStatus = (
+      resp: Record<string, unknown> | null | undefined,
+    ): string | null =>
+      resp && typeof resp.status === 'string' ? resp.status : null;
+    const snapshotRequired = (snap: unknown): boolean =>
+      Boolean(
+        snap &&
+          typeof snap === 'object' &&
+          (snap as { isRequired?: unknown }).isRequired,
+      );
     return rows.map((row) => {
+      const event = eventById.get(row.sourcingEventId);
       return {
         id: row.id,
         documentNumber: row.documentNumber,
         sourcingEventId: row.sourcingEventId,
+        sourcingEventDocumentNumber: event?.documentNumber ?? null,
+        sourcingEventTitle: event?.title ?? null,
+        sourcePrDocumentNumbers:
+          prRefsByEvent.get(row.sourcingEventId) ?? [],
+        paymentTermsRequired: snapshotRequired(
+          event?.paymentTermsSnapshot,
+        ),
+        deliveryTermsRequired: snapshotRequired(
+          event?.deliveryTermsSnapshot,
+        ),
+        paymentTermsResponseStatus: responseStatus(
+          row.paymentTermsResponse,
+        ),
+        deliveryTermsResponseStatus: responseStatus(
+          row.deliveryTermsResponse,
+        ),
         sourcingEventSupplierInvitationId:
           row.sourcingEventSupplierInvitationId,
         status: row.status,
@@ -1009,6 +1085,17 @@ export class SupplierQuotationsService
       return quote.id;
     });
 
+    // Inherit requirement results this supplier already submitted on
+    // an earlier quotation for the same RFQ: only the price is
+    // re-quoted on a fresh quotation, requirements are not resent.
+    const createdQuote = await this.quotations.findOne({
+      where: { id: createdId },
+    });
+    if (createdQuote) {
+      await this.rfqRequirements.carryOverSubmittedRequirementResponses(
+        createdQuote,
+      );
+    }
     return this.get(createdId, user);
   }
 
@@ -1460,6 +1547,44 @@ export class SupplierQuotationsService
       order: { createdAt: 'ASC' },
     });
     // Supplier must declare the needed-by date on every quoted line.
+    // Legacy lines created before the column existed carry null even
+    // though the referenced PR line has a date (the detail API already
+    // falls back to it for display) — backfill from the PR line so a
+    // resubmission only needs the price, then validate.
+    const neededByEventLines = await this.eventLines.find({
+      where: { id: In(lines.map((l) => l.sourcingEventLineId)) },
+      select: ['id', 'purchaseRequisitionLineId'],
+    });
+    const neededByPrLineIds = [
+      ...new Set(
+        neededByEventLines
+          .map((l) => l.purchaseRequisitionLineId)
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const neededByPrLines = neededByPrLineIds.length
+      ? ((await this.dataSource
+          .getRepository('purchase_requisition_lines')
+          .find({
+            where: { id: In(neededByPrLineIds) },
+            select: ['id', 'neededByDate'],
+          })) as Array<{ id: string; neededByDate: string | null }>)
+      : [];
+    const prNeededById = new Map(
+      neededByPrLines.map((p) => [p.id, p.neededByDate]),
+    );
+    const eventLineForNeededBy = new Map(
+      neededByEventLines.map((l) => [l.id, l.purchaseRequisitionLineId]),
+    );
+    for (const line of lines) {
+      if (line.neededByDate) continue;
+      const prLineId = eventLineForNeededBy.get(line.sourcingEventLineId);
+      const prDate = prLineId ? prNeededById.get(prLineId) : null;
+      if (prDate) {
+        line.neededByDate = prDate;
+        await this.quoteLines.update(line.id, { neededByDate: prDate });
+      }
+    }
     const missingNeededBy = lines.filter((l) => !l.neededByDate);
     if (missingNeededBy.length) {
       throw new BadRequestException(

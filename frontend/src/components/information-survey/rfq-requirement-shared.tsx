@@ -22,6 +22,29 @@ export function CompletionTag({ status }: { status?: string | null }) {
   return item ? <Tag color={item.color}>{t(item.key)}</Tag> : <Tag>{status ?? '—'}</Tag>;
 }
 
+/** Progress colours split by completion state: 100%/completed is
+ * green (not the default bar colour shared by every other state),
+ * in-progress is gold, invalid is red, not-started is neutral grey. */
+export function completionProgressColor(
+  status?: string | null,
+  percent?: number | null,
+): string {
+  if (status === 'completed' || (percent ?? 0) >= 100) return '#52c41a';
+  if (status === 'invalid') return '#ff4d4f';
+  if (status === 'in_progress' || (percent ?? 0) > 0) return '#faad14';
+  return '#d9d9d9';
+}
+
+export function completionProgressTextType(
+  status?: string | null,
+  percent?: number | null,
+): 'success' | 'warning' | 'danger' | 'secondary' {
+  if (status === 'completed' || (percent ?? 0) >= 100) return 'success';
+  if (status === 'invalid') return 'danger';
+  if (status === 'in_progress' || (percent ?? 0) > 0) return 'warning';
+  return 'secondary';
+}
+
 export function DocumentReviewTag({ status }: { status?: string | null }) {
   const { t } = useI18n();
   const map: Record<string, { color: string; key: MessageKey }> = {

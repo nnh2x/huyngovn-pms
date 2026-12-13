@@ -24,6 +24,7 @@ import {
   Radio,
   Space,
   Steps,
+  Switch,
   Table,
   Tag,
   Tabs,
@@ -58,7 +59,12 @@ import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, Al
 import { formatDate, formatMoney } from '../../utils/format';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
-import { CompletionTag, RequirementLevelTag } from '../../components/information-survey/rfq-requirement-shared';
+import {
+  CompletionTag,
+  completionProgressColor,
+  completionProgressTextType,
+  RequirementLevelTag,
+} from '../../components/information-survey/rfq-requirement-shared';
 import type { QuotationRequirementsContext } from '../../types/information-survey';
 
 function formatIntQty(value?: string | null): string {
@@ -103,6 +109,32 @@ function renderVariance(
       {formatMoney(diff, currency, locale)}
     </Typography.Text>
   );
+}
+
+
+/** Sum of leaf column widths — used as a numeric scroll.x so AntD
+ * renders columns at their declared widths and scrolls horizontally
+ * instead of squeezing them into the container width. */
+function columnsScrollX(
+  columns:
+    | ReadonlyArray<{ width?: unknown; children?: ReadonlyArray<unknown> }>
+    | undefined,
+): number {
+  if (!columns?.length) return 0;
+  return columns.reduce((sum, col) => {
+    if (Array.isArray(col.children)) {
+      return (
+        sum +
+        columnsScrollX(
+          col.children as ReadonlyArray<{
+            width?: unknown;
+            children?: ReadonlyArray<unknown>;
+          }>,
+        )
+      );
+    }
+    return sum + (typeof col.width === 'number' ? col.width : 160);
+  }, 0);
 }
 
 function moneyInputParser(
@@ -164,6 +196,7 @@ export function SupplierQuotationEditorPage() {
   const [respCounterFees, setRespCounterFees] = useState<Record<string, Record<string, string>>>({});
   const [respNote, setRespNote] = useState('');
   const [respBusy, setRespBusy] = useState(false);
+  const [showPriceComparison, setShowPriceComparison] = useState(false);
   const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
   const [activeDeliveryTerms, setActiveDeliveryTerms] = useState<DeliveryTerm[]>([]);
   const [payStatus, setPayStatus] = useState<TermResponseStatus>('accepted');
@@ -235,14 +268,14 @@ export function SupplierQuotationEditorPage() {
     : ['commercial', 'review'];
   const requiredIncompleteCount = reqCtx
     ? reqCtx.lines
-        .flatMap((l) => l.requirements)
-        .filter(
-          (r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed',
-        ).length
+      .flatMap((l) => l.requirements)
+      .filter(
+        (r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed',
+      ).length
     : formCtx
       ? formCtx.lines
-          .flatMap((l) => l.requirements ?? [])
-          .filter((r) => r.requirementLevel === 'required').length
+        .flatMap((l) => l.requirements ?? [])
+        .filter((r) => r.requirementLevel === 'required').length
       : 0;
   const commercialMissing =
     lines.length === 0 ||
@@ -296,6 +329,23 @@ export function SupplierQuotationEditorPage() {
     }
     if (!quote || !reqCtx) return;
     stageInitRef.current = true;
+    // A quotation under negotiation must open on the negotiation
+    // panel (commercial stage), not auto-resume at Review; once the
+    // supplier has responded, open the negotiation history tab.
+    if (quote.negotiationStatus === 'negotiating') {
+      setStageKey('commercial');
+      return;
+    }
+    if (quote.negotiationStatus === 'negotiated' && !searchParams.get('tab')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', 'history');
+          return next;
+        },
+        { replace: true },
+      );
+    }
     if (requiredIncompleteCount > 0) setStageKey('requirements');
     else if (commercialComplete) setStageKey('review');
     else setStageKey('commercial');
@@ -313,22 +363,22 @@ export function SupplierQuotationEditorPage() {
     const requiredReqs = reqs.filter((r) => r.requirementLevel === 'required');
     const progress = requiredReqs.length
       ? Math.round(
-          requiredReqs.reduce(
-            (acc, r) => acc + (ctxReqOf(r.rfqLineRequirementId)?.progress ?? 0),
-            0,
-          ) / requiredReqs.length,
-        )
+        requiredReqs.reduce(
+          (acc, r) => acc + (ctxReqOf(r.rfqLineRequirementId)?.progress ?? 0),
+          0,
+        ) / requiredReqs.length,
+      )
       : 100;
     const status =
       requiredReqs.length &&
-      requiredReqs.every(
-        (r) => ctxReqOf(r.rfqLineRequirementId)?.completionStatus === 'completed',
-      )
+        requiredReqs.every(
+          (r) => ctxReqOf(r.rfqLineRequirementId)?.completionStatus === 'completed',
+        )
         ? 'completed'
         : reqs.some((r) => {
-            const st = ctxReqOf(r.rfqLineRequirementId)?.completionStatus;
-            return st && st !== 'not_started';
-          })
+          const st = ctxReqOf(r.rfqLineRequirementId)?.completionStatus;
+          return st && st !== 'not_started';
+        })
           ? 'in_progress'
           : 'not_started';
     return { line, index, reqs, progress, status };
@@ -394,7 +444,11 @@ export function SupplierQuotationEditorPage() {
       key: 'progress',
       width: 150,
       render: (_: unknown, row: (typeof reqRows)[number]) => (
-        <Progress percent={row.progress} size="small" />
+        <Progress
+          percent={row.progress}
+          size="small"
+          strokeColor={completionProgressColor(row.status, row.progress)}
+        />
       ),
     },
     {
@@ -441,13 +495,13 @@ export function SupplierQuotationEditorPage() {
 
 
   useEffect(() => {
-    if (!payProposedTermId && paymentOptions[0]) {
+    if (!payProposedTermId && paymentOptions.length === 1 && paymentOptions[0]) {
       setPayProposedTermId(paymentOptions[0].termId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentOptionIds]);
   useEffect(() => {
-    if (!delProposedTermId && deliveryOptions[0]) {
+    if (!delProposedTermId && deliveryOptions.length === 1 && deliveryOptions[0]) {
       setDelProposedTermId(deliveryOptions[0].termId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -512,20 +566,29 @@ export function SupplierQuotationEditorPage() {
         setQuote(detail);
         {
           const pr = detail.paymentTermsResponse;
+          const termIdOf = (v: unknown) =>
+            v && typeof v === 'object'
+              ? (v as { termId?: string }).termId
+              : undefined;
           setPayStatus(pr?.status ?? 'accepted');
           setPayProposedTermId(
-            (pr?.proposedValue as { termId?: string } | null)?.termId,
+            termIdOf(pr?.proposedValue) ??
+              termIdOf(pr?.agreedValue) ??
+              termIdOf(pr?.requestedValue),
           );
           setPayRemark(pr?.remark ?? '');
           const dr = detail.deliveryTermsResponse;
           setDelStatus(dr?.status ?? 'accepted');
           setDelProposedTermId(
-            (dr?.proposedValue as { termId?: string } | null)?.termId,
+            termIdOf(dr?.proposedValue) ??
+              termIdOf(dr?.agreedValue) ??
+              termIdOf(dr?.requestedValue),
           );
           setDelLeadDays(
             (dr?.proposedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
-              detail.leadTimeDays ??
-              undefined,
+            (dr?.agreedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
+            detail.leadTimeDays ??
+            undefined,
           );
           setDelRemark(dr?.remark ?? '');
         }
@@ -538,7 +601,27 @@ export function SupplierQuotationEditorPage() {
             sourcingEventLineId: l.sourcingEventLineId,
             lineNumber: index + 1,
             amount: l.lineTotal,
-            unitPrice: l.unitPrice,
+            // An accepted negotiation target locks the unit price on
+            // the backend; a draft reopened before saving must show
+            // (and submit) that locked price, not the pre-negotiation
+            // server price. Same for a counter price that was applied
+            // locally but never saved (server price still untouched).
+            unitPrice: (() => {
+              const neg = l.latestNegotiation;
+              const resp = neg?.supplierResponse;
+              if (resp?.acceptedTarget && neg?.targetUnitPrice != null) {
+                return neg.targetUnitPrice;
+              }
+              if (
+                resp &&
+                !resp.acceptedTarget &&
+                resp.counterUnitPrice &&
+                l.unitPrice === neg?.currentUnitPrice
+              ) {
+                return resp.counterUnitPrice;
+              }
+              return l.unitPrice;
+            })(),
             quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
@@ -568,31 +651,81 @@ export function SupplierQuotationEditorPage() {
     void load();
   }, [load]);
 
-  async function saveDraft(): Promise<void> {
-    if (!session?.token) return;
+  async function saveDraft(opts?: { requireTerms?: boolean }): Promise<boolean> {
+    if (!session?.token) return false;
     setBusy('save');
     setError(null);
+    // Draft saves (including the auto-create when declaring item
+    // requirements at Stage 1) may stay incomplete: a missing term
+    // selection is only enforced when submitting (requireTerms).
+    const termSelectionError = !opts?.requireTerms
+      ? null
+      : paymentReq &&
+      payStatus === 'accepted' &&
+      paymentOptions.length > 1 &&
+      (!payProposedTermId ||
+        !paymentOptions.some((o) => o.termId === payProposedTermId))
+        ? t('supplier.quote.payTermRequired')
+        : deliveryReq &&
+            delStatus === 'accepted' &&
+            deliveryOptions.length > 1 &&
+            (!delProposedTermId ||
+              !deliveryOptions.some((o) => o.termId === delProposedTermId))
+          ? t('supplier.quote.delTermRequired')
+          : (paymentReq &&
+                payStatus === 'deviation_proposed' &&
+                !payProposedTermId) ||
+              (deliveryReq &&
+                delStatus === 'deviation_proposed' &&
+                !delProposedTermId &&
+                delLeadDays == null)
+            ? t('supplier.quote.deviationTermRequired')
+            : null;
+    if (termSelectionError) {
+      message.error(termSelectionError);
+      setError(termSelectionError);
+      setBusy(null);
+      return false;
+    }
     try {
+      const paySelectionMissing =
+        !!paymentReq &&
+        ((payStatus === 'accepted' &&
+          paymentOptions.length > 1 &&
+          (!payProposedTermId ||
+            !paymentOptions.some((o) => o.termId === payProposedTermId))) ||
+          (payStatus === 'deviation_proposed' && !payProposedTermId));
+      const delSelectionMissing =
+        !!deliveryReq &&
+        ((delStatus === 'accepted' &&
+          deliveryOptions.length > 1 &&
+          (!delProposedTermId ||
+            !deliveryOptions.some((o) => o.termId === delProposedTermId))) ||
+          (delStatus === 'deviation_proposed' &&
+            !delProposedTermId &&
+            delLeadDays == null));
       const payload = {
-        paymentTermsResponse:
-          paymentReq || payStatus !== 'accepted' || payProposedTermId
+        paymentTermsResponse: paySelectionMissing
+          ? undefined
+          : paymentReq || payStatus !== 'accepted' || payProposedTermId
             ? {
-                status: payStatus,
-                proposedTermId:
-                  payStatus === 'deviation_proposed' ? payProposedTermId : undefined,
-                remark: payRemark.trim() || undefined,
-              }
+              status: payStatus,
+              proposedTermId:
+                payStatus === 'rejected' ? undefined : payProposedTermId,
+              remark: payRemark.trim() || undefined,
+            }
             : undefined,
-        deliveryTermsResponse:
-          deliveryReq || delStatus !== 'accepted' || delProposedTermId
+        deliveryTermsResponse: delSelectionMissing
+          ? undefined
+          : deliveryReq || delStatus !== 'accepted' || delProposedTermId
             ? {
-                status: delStatus,
-                proposedTermId:
-                  delStatus === 'deviation_proposed' ? delProposedTermId : undefined,
-                proposedLeadTimeDays:
-                  delStatus === 'deviation_proposed' ? delLeadDays : undefined,
-                remark: delRemark.trim() || undefined,
-              }
+              status: delStatus,
+              proposedTermId:
+                delStatus === 'rejected' ? undefined : delProposedTermId,
+              proposedLeadTimeDays:
+                delStatus === 'deviation_proposed' ? delLeadDays : undefined,
+              remark: delRemark.trim() || undefined,
+            }
             : undefined,
         currency,
         validityDate,
@@ -620,6 +753,7 @@ export function SupplierQuotationEditorPage() {
         });
         message.success(t('common.createdSuccess'));
         void navigate(`/supplier/quotations/${created.id}`, { replace: true });
+        return true;
       } else if (id) {
         const updated = await updateSupplierQuotationDraft(id,
           payload,
@@ -627,9 +761,12 @@ export function SupplierQuotationEditorPage() {
         setQuote(updated);
         void refreshReqCtx(updated.id);
         message.success(t('common.saved'));
+        return true;
       }
+      return false;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
+      return false;
     } finally {
       setBusy(null);
     }
@@ -637,6 +774,12 @@ export function SupplierQuotationEditorPage() {
 
   async function submitQuotation(): Promise<void> {
     if (!session?.token || !quote?.id) return;
+    // Persist the current form state first: the backend submits the
+    // stored draft lines, so prices applied locally (e.g. an accepted
+    // negotiation target, which the backend locks) must be saved
+    // before submitting or the server still holds the old price.
+    const saved = await saveDraft({ requireTerms: true });
+    if (!saved) return;
     setBusy('submit');
     setError(null);
     try {
@@ -651,7 +794,13 @@ export function SupplierQuotationEditorPage() {
           ? t('supplier.quote.windowNotStarted')
           : rawMsg.includes('Response deadline has passed')
             ? t('supplier.quote.windowEnded')
-            : rawMsg;
+            : rawMsg.includes('PAYMENT_TERMS_RESPONSE_REQUIRED') ||
+                rawMsg.includes('PAYMENT_TERM_SELECTION_REQUIRED')
+              ? t('supplier.quote.payTermRequired')
+              : rawMsg.includes('DELIVERY_TERMS_RESPONSE_REQUIRED') ||
+                  rawMsg.includes('DELIVERY_TERM_SELECTION_REQUIRED')
+                ? t('supplier.quote.delTermRequired')
+                : rawMsg;
       setError(msg);
       // Backend requirement gate: keep the entered quotation data intact and
       // open the first incomplete required item so the supplier can fix it.
@@ -840,20 +989,268 @@ export function SupplierQuotationEditorPage() {
     }
   }
 
-  const lineColumns: TableColumnsType<LineInput> = useMemo(
-    () => [
-      { title: '#', dataIndex: 'lineNumber', key: 'lineNumber', width: 56 },
+  const lineColumns: TableColumnsType<LineInput> = useMemo(() => {
+    // Dynamic delivery-location groups, unioned across all lines and
+    // keyed by deliveryLocationId. Each location gets its own column
+    // group (quantity, previous fee, editable fee, negotiated fee,
+    // difference) instead of stacked text inside shared cells. Fee
+    // amounts stay parallel to each line's deliveryLocations (index
+    // resolved by location id), matching the save payload mapping.
+    const locationMap = new Map<
+      string,
+      { id: string; code: string; label: string; address: string }
+    >();
+    const addLocation = (
+      id: string | null | undefined,
+      code: string | null | undefined,
+      name: string | null | undefined,
+      address: string | null | undefined,
+    ) => {
+      if (!id || locationMap.has(id)) return;
+      const label = [code, name].filter(Boolean).join(' · ');
+      locationMap.set(id, {
+        id,
+        code: code?.trim() || label.split(' · ')[0]?.trim() || id.slice(0, 8),
+        label: label || id.slice(0, 8),
+        address: address?.trim() || '',
+      });
+    };
+    for (const line of lines) {
+      for (const loc of line.deliveryLocations ?? []) {
+        addLocation(loc.id, loc.code, loc.name, loc.address);
+      }
+      if (line.deliveryLocation) {
+        addLocation(
+          line.deliveryLocation.id,
+          line.deliveryLocation.code,
+          line.deliveryLocation.name,
+          line.deliveryLocation.address,
+        );
+      }
+      for (const f of line.latestNegotiation?.deliveryFeeTargets ?? []) {
+        addLocation(f.deliveryLocationId, f.code, f.name, f.address);
+      }
+      for (const f of line.latestNegotiation?.supplierResponse?.deliveryFeeTargets ?? []) {
+        addLocation(f.deliveryLocationId, f.code, f.name, f.address);
+      }
+    }
+    const entryLocations = [...locationMap.values()];
+
+    const locIndexOf = (line: LineInput, locId: string) =>
+      (line.deliveryLocations ?? []).findIndex((l) => l.id === locId);
+    const negFeeOf = (line: LineInput, locId: string) =>
+      line.latestNegotiation?.deliveryFeeTargets.find(
+        (f) => f.deliveryLocationId === locId,
+      );
+    const respFeeOf = (line: LineInput, locId: string) =>
+      line.latestNegotiation?.supplierResponse?.deliveryFeeTargets.find(
+        (f) => f.deliveryLocationId === locId,
+      );
+    const isApplicable = (line: LineInput, locId: string) =>
+      locIndexOf(line, locId) >= 0 ||
+      Boolean(negFeeOf(line, locId)) ||
+      Boolean(respFeeOf(line, locId)) ||
+      line.deliveryLocation?.id === locId;
+    const naCell = <Typography.Text type="secondary">—</Typography.Text>;
+    const naCellStyle = (line: LineInput, locId: string) =>
+      isApplicable(line, locId)
+        ? {}
+        : { style: { background: '#fafafa' } };
+
+    const locationColumns: TableColumnsType<LineInput> = entryLocations.map(
+      (loc) => ({
+        title: (
+          <Tooltip
+            title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
+          >
+            <span style={{ cursor: 'help' }}>
+              <span style={{ fontWeight: 600, display: 'block' }}>{loc.code}</span>
+              {loc.label !== loc.code ? (
+                <span
+                  style={{
+                    display: 'block',
+                    fontWeight: 400,
+                    fontSize: 11,
+                    maxWidth: 280,
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {loc.label}
+                </span>
+              ) : null}
+            </span>
+          </Tooltip>
+        ),
+        key: `entry-loc-${loc.id}`,
+        align: 'center',
+        children: [
+          {
+            title: t('pr.field.deliveryQty'),
+            key: `entry-qty-${loc.id}`,
+            width: 150,
+            align: 'right',
+            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            render: (_: unknown, row: LineInput) => {
+              if (!isApplicable(row, loc.id)) return naCell;
+              const idx = locIndexOf(row, loc.id);
+              const qty =
+                idx >= 0
+                  ? row.deliveryLocations![idx].quantity
+                  : (negFeeOf(row, loc.id)?.quantity ??
+                    respFeeOf(row, loc.id)?.quantity ??
+                    null);
+              return qty != null ? (
+                <Typography.Text strong>{formatIntQty(qty)}</Typography.Text>
+              ) : (
+                '—'
+              );
+            },
+          },
+          ...(showPriceComparison
+            ? [
+          {
+            title: t('sourcingDetail.supplierQuotes.feeBefore'),
+            key: `entry-fee-prev-${loc.id}`,
+            width: 205,
+            align: 'right',
+            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            render: (_: unknown, row: LineInput) => {
+              if (!isApplicable(row, loc.id)) return naCell;
+              const prev = negFeeOf(row, loc.id)?.currentFeeAmount;
+              return prev != null ? (
+                <Typography.Text type="secondary">
+                  {formatMoney(prev, currency, locale)}
+                </Typography.Text>
+              ) : (
+                '—'
+              );
+            },
+          },
+            ]
+            : []),
+          {
+            title: t('pr.field.deliveryCharge'),
+            key: `entry-fee-input-${loc.id}`,
+            width: 230,
+            align: 'right',
+            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            render: (_: unknown, row: LineInput) => {
+              const idx = locIndexOf(row, loc.id);
+              if (idx < 0) return naCell;
+              const raw = row.deliveryFeeAmounts?.[idx];
+              return (
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  step={0.01}
+                  formatter={(v) => moneyInputFormatter(v, locale)}
+                  parser={(v) => moneyInputParser(v, locale)}
+                  value={
+                    raw !== '' && raw != null && Number.isFinite(Number(raw))
+                      ? Number(raw)
+                      : undefined
+                  }
+                  onChange={(v) =>
+                    setLines((prev) =>
+                      prev.map((r) =>
+                        r.sourcingEventLineId === row.sourcingEventLineId
+                          ? {
+                            ...r,
+                            deliveryFeeAmounts: (
+                              r.deliveryLocations ?? []
+                            ).map((_l, li) =>
+                              li === idx
+                                ? (v?.toString() ?? '')
+                                : (r.deliveryFeeAmounts?.[li] ?? ''),
+                            ),
+                          }
+                          : r,
+                      ),
+                    )
+                  }
+                  disabled={!editable}
+                  placeholder="—"
+                  aria-label={`${t('pr.field.deliveryCharge')} ${loc.label}`}
+                  style={{ width: '100%', height: 32 }}
+                />
+              );
+            },
+          },
+          ...(showPriceComparison
+            ? [
+          {
+            title: t('sourcingDetail.supplierQuotes.cmpNegotiatedFee'),
+            key: `entry-fee-neg-${loc.id}`,
+            width: 205,
+            align: 'right',
+            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            render: (_: unknown, row: LineInput) => {
+              if (!isApplicable(row, loc.id)) return naCell;
+              const negFee = negFeeOf(row, loc.id);
+              if (!negFee) return '—';
+              const agreed = respFeeOf(row, loc.id)?.counterFeeAmount ?? negFee.targetFeeAmount;
+              return (
+                <Typography.Text strong>
+                  {formatMoney(agreed, currency, locale)}
+                </Typography.Text>
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.variance'),
+            key: `entry-fee-diff-${loc.id}`,
+            width: 195,
+            align: 'right',
+            onCell: (row: LineInput) => naCellStyle(row, loc.id),
+            render: (_: unknown, row: LineInput) => {
+              if (!isApplicable(row, loc.id)) return naCell;
+              const negFee = negFeeOf(row, loc.id);
+              if (!negFee) return '—';
+              const agreed = respFeeOf(row, loc.id)?.counterFeeAmount ?? negFee.targetFeeAmount;
+              return renderVariance(
+                negFee.currentFeeAmount,
+                agreed,
+                currency,
+                locale,
+              );
+            },
+          },
+            ] : []),
+        ],
+      }),
+    );
+
+    return [
       {
-        title: 'Description',
+        title: '#',
+        dataIndex: 'lineNumber',
+        key: 'lineNumber',
+        width: 64,
+        fixed: 'left',
+        align: 'center',
+      },
+      {
+        title: t('sourcingDetail.col.description'),
         key: 'description',
-        width: 200,
-        render: (_, line) => line.description || '—',
+        width: 540,
+        fixed: 'left',
+        render: (_: unknown, line: LineInput) => (
+          <strong>{line.description || '—'}</strong>
+        ),
+      },
+      {
+        title: t('pr.field.quantity'),
+        key: 'quantity',
+        width: 130,
+        align: 'right',
+        render: (_: unknown, line: LineInput) => formatIntQty(line.quantity),
       },
       {
         title: editable ? `${t('sourcingDetail.col.neededBy')} *` : t('sourcingDetail.col.neededBy'),
         key: 'neededByDate',
-        width: 170,
-        render: (_, line) =>
+        width: 220,
+        render: (_: unknown, line: LineInput) =>
           editable ? (
             <DatePicker
               format="YYYY-MM-DD"
@@ -877,154 +1274,14 @@ export function SupplierQuotationEditorPage() {
           ),
       },
       {
-        title: t('pr.field.deliveryPoint'),
-        key: 'deliveryPoint',
-        width: 230,
-        render: (_, line) => {
-          if (line.deliveryLocation) {
-            return (
-              <span>
-                <strong>
-                  {[line.deliveryLocation.code, line.deliveryLocation.name]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </strong>
-              </span>
-            );
-          }
-          if (line.deliveryLocations?.length) {
-            return (
-              <span>
-                {line.deliveryLocations.map((loc, i) => (
-                  <span
-                    key={`${loc.id}-${i}`}
-                    style={{ display: 'block', marginBottom: 6 }}
-                  >
-                    <strong>
-                      {[loc.code, loc.name].filter(Boolean).join(' · ')}
-                    </strong>
-                  </span>
-                ))}
-              </span>
-            );
-          }
-          return '\u2014';
-        },
-      },
-      {
-        title: t('master.field.address'),
-        key: 'deliveryAddress',
-        width: 200,
-        render: (_, line) => {
-          if (line.deliveryLocation) {
-            return line.deliveryLocation.address ? (
-              <Typography.Text type="secondary">
-                {line.deliveryLocation.address}
-              </Typography.Text>
-            ) : (
-              '—'
-            );
-          }
-          if (line.deliveryLocations?.length) {
-            return (
-              <span>
-                {line.deliveryLocations.map((loc, i) => (
-                  <span
-                    key={`${loc.id}-${i}`}
-                    style={{ display: 'block', marginBottom: 6 }}
-                  >
-                    <Typography.Text type="secondary">
-                      {loc.address || '—'}
-                    </Typography.Text>
-                  </span>
-                ))}
-              </span>
-            );
-          }
-          return '—';
-        },
-      },
-      {
-        title: t('pr.field.deliveryQty'),
-        key: 'deliveryQty',
-        width: 110,
-        align: 'right',
-        render: (_, line) => {
-          if (!line.deliveryLocations?.length) return '\u2014';
-          return (
-            <span>
-              {line.deliveryLocations.map((loc, i) => (
-                <span
-                  key={`${loc.id}-${i}`}
-                  style={{ display: 'block', marginBottom: 6 }}
-                >
-                  <Typography.Text strong>{formatIntQty(loc.quantity)}</Typography.Text>
-                </span>
-              ))}
-            </span>
-          );
-        },
-      },
-      {
-        title: t('pr.field.deliveryCharge'),
-        key: 'deliveryCharge',
-        width: 170,
-        render: (_, line) => {
-          if (!line.deliveryLocations?.length) return '\u2014';
-          return (
-            <span>
-              {line.deliveryLocations.map((loc, i) => (
-                <span
-                  key={`${loc.id}-${i}`}
-                  style={{ display: 'block', marginBottom: 6 }}
-                >
-                  <InputNumber
-                    min={0}
-                    precision={2}
-                    step={0.01}
-                    formatter={(v) => moneyInputFormatter(v, locale)}
-                    parser={(v) => moneyInputParser(v, locale)}
-                    value={
-                      line.deliveryFeeAmounts?.[i]
-                        ? Number(line.deliveryFeeAmounts[i]) || undefined
-                        : undefined
-                    }
-                    onChange={(v) =>
-                      setLines((prev) =>
-                        prev.map((r) =>
-                          r.sourcingEventLineId === line.sourcingEventLineId
-                            ? {
-                              ...r,
-                              deliveryFeeAmounts: (r.deliveryLocations ?? []).map(
-                                (_l, li) =>
-                                  li === i
-                                    ? (v?.toString() ?? '')
-                                    : (r.deliveryFeeAmounts?.[li] ?? ''),
-                              ),
-                            }
-                            : r,
-                        ),
-                      )
-                    }
-                    disabled={!editable}
-                    placeholder="0"
-                    aria-label={`Delivery fee line ${line.lineNumber} point ${i + 1}`}
-                    style={{ width: '100%' }}
-                  />
-                </span>
-              ))}
-            </span>
-          );
-        },
-      },
-      {
-        title: 'Unit price',
+        title: t('sourcingDetail.col.unitPrice'),
         key: 'unitPrice',
-        width: 120,
-        render: (_, line) => {
+        width: 220,
+        align: 'right',
+        render: (_: unknown, line: LineInput) => {
           const lockedAgreed = Boolean(
             line.latestNegotiation?.supplierResponse?.acceptedTarget &&
-              line.latestNegotiation.targetUnitPrice != null,
+            line.latestNegotiation.targetUnitPrice != null,
           );
           return (
             <span>
@@ -1034,7 +1291,13 @@ export function SupplierQuotationEditorPage() {
                 step={0.01}
                 formatter={(v) => moneyInputFormatter(v, locale)}
                 parser={(v) => moneyInputParser(v, locale)}
-                value={Number(line.unitPrice) || undefined}
+                value={
+                  line.unitPrice !== '' &&
+                    line.unitPrice != null &&
+                    Number.isFinite(Number(line.unitPrice))
+                    ? Number(line.unitPrice)
+                    : undefined
+                }
                 onChange={(v) =>
                   setLines((prev) =>
                     prev.map((r) =>
@@ -1045,8 +1308,9 @@ export function SupplierQuotationEditorPage() {
                   )
                 }
                 disabled={!editable || lockedAgreed}
-                aria-label={`Unit price line ${line.lineNumber}`}
-                style={{ width: '100%' }}
+                placeholder="—"
+                aria-label={`${t('sourcingDetail.col.unitPrice')} #${line.lineNumber}`}
+                style={{ width: '100%', height: 32 }}
               />
               {lockedAgreed ? (
                 <span style={{ display: 'block', marginTop: 2 }}>
@@ -1059,6 +1323,8 @@ export function SupplierQuotationEditorPage() {
           );
         },
       },
+      ...(showPriceComparison
+        ? [
       {
         title: (
           <div style={{ textAlign: 'center' }}>
@@ -1069,9 +1335,9 @@ export function SupplierQuotationEditorPage() {
           {
             title: t('supplier.quote.priceBefore'),
             key: 'priceBefore',
-            width: 165,
+            width: 205,
             align: 'right',
-            render: (_, line) => {
+            render: (_: unknown, line: LineInput) => {
               const neg = line.latestNegotiation;
               if (!neg) return '—';
               return formatMoney(
@@ -1084,9 +1350,9 @@ export function SupplierQuotationEditorPage() {
           {
             title: t('sourcingDetail.supplierQuotes.negotiationPrice'),
             key: 'negotiationPrice',
-            width: 165,
+            width: 205,
             align: 'right',
-            render: (_, line) => {
+            render: (_: unknown, line: LineInput) => {
               const neg = line.latestNegotiation;
               if (!neg) return '—';
               const resp = neg.supplierResponse;
@@ -1106,9 +1372,9 @@ export function SupplierQuotationEditorPage() {
           {
             title: t('sourcingDetail.supplierQuotes.variance'),
             key: 'priceVariance',
-            width: 165,
+            width: 190,
             align: 'right',
-            render: (_, line) => {
+            render: (_: unknown, line: LineInput) => {
               const neg = line.latestNegotiation;
               if (!neg) return '—';
               const resp = neg.supplierResponse;
@@ -1130,114 +1396,23 @@ export function SupplierQuotationEditorPage() {
           },
         ],
       },
-      {
-        title: (
-          <div style={{ textAlign: 'center' }}>
-            {t('sourcingDetail.supplierQuotes.groupShippingCost')}
-          </div>
-        ),
-        children: [
+        ]
+        : []),
+      ...(entryLocations.length
+        ? [
           {
-            title: t('sourcingDetail.supplierQuotes.feeBefore'),
-            key: 'feeBefore',
-            width: 165,
-            align: 'right',
-            onHeaderCell: () => ({
-              style: { borderLeft: '2px solid #d9d9d9' },
-            }),
-            onCell: () => ({
-              style: { borderLeft: '2px solid #d9d9d9' },
-            }),
-            render: (_, line) => {
-              const neg = line.latestNegotiation;
-              if (!neg?.deliveryFeeTargets.length) return '—';
-              return (
-                <span>
-                  {neg.deliveryFeeTargets.map((fee) => (
-                    <span
-                      key={fee.deliveryLocationId}
-                      style={{ display: 'block', marginBottom: 4 }}
-                    >
-                      {fee.currentFeeAmount != null
-                        ? formatMoney(fee.currentFeeAmount, currency, locale)
-                        : '—'}
-                    </span>
-                  ))}
-                </span>
-              );
-            },
+            title: t('sourcingDetail.supplierQuotes.groupShippingCost'),
+            key: 'entryShippingFees',
+            align: 'center' as const,
+            children: locationColumns,
           },
-          {
-            title: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
-            key: 'negotiatedDeliveryFees',
-            width: 175,
-            align: 'right',
-            render: (_, line) => {
-              const neg = line.latestNegotiation;
-              if (!neg?.deliveryFeeTargets.length) return '—';
-              return (
-                <span>
-                  {neg.deliveryFeeTargets.map((fee) => (
-                    <span
-                      key={fee.deliveryLocationId}
-                      style={{ display: 'block', marginBottom: 4 }}
-                    >
-                      <Typography.Text strong>
-                        {formatMoney(
-                          neg.supplierResponse?.deliveryFeeTargets.find(
-                            (r) =>
-                              r.deliveryLocationId === fee.deliveryLocationId,
-                          )?.counterFeeAmount ?? fee.targetFeeAmount,
-                          currency,
-                          locale,
-                        )}
-                      </Typography.Text>
-                    </span>
-                  ))}
-                </span>
-              );
-            },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.variance'),
-            key: 'feeVariance',
-            width: 175,
-            align: 'right',
-            render: (_, line) => {
-              const neg = line.latestNegotiation;
-              if (!neg?.deliveryFeeTargets.length) return '—';
-              return (
-                <span>
-                  {neg.deliveryFeeTargets.map((fee) => {
-                    const agreedFee =
-                      neg.supplierResponse?.deliveryFeeTargets.find(
-                        (r) => r.deliveryLocationId === fee.deliveryLocationId,
-                      )?.counterFeeAmount ?? fee.targetFeeAmount;
-                    return (
-                      <span
-                        key={fee.deliveryLocationId}
-                        style={{ display: 'block', marginBottom: 4 }}
-                      >
-                        {renderVariance(
-                          fee.currentFeeAmount,
-                          agreedFee,
-                          currency,
-                          locale,
-                        )}
-                      </span>
-                    );
-                  })}
-                </span>
-              );
-            },
-          },
-        ],
-      },
+        ]
+        : []),
       {
         title: t('infoSurvey.rfq.column'),
         key: 'buyerRequirements',
-        width: 300,
-        render: (_, line) => {
+        width: 380,
+        render: (_: unknown, line: LineInput) => {
           if (isCreate) {
             return (
               <Typography.Text type="secondary">
@@ -1258,27 +1433,37 @@ export function SupplierQuotationEditorPage() {
                   <Space wrap size={4}>
                     <RequirementLevelTag level={req.requirementLevel} />
                     <CompletionTag status={req.completionStatus} />
-                    <Typography.Text type="secondary">{req.progress}%</Typography.Text>
+                    <Typography.Text
+                      type={completionProgressTextType(req.completionStatus, req.progress)}
+                      strong={req.progress >= 100}
+                    >
+                      {req.progress}%
+                    </Typography.Text>
                     <Button
                       size="small"
                       onClick={() =>
                         setReqDrawer({ open: true, reqId: req.rfqLineRequirementId })
                       }
                     >
-                      {t('infoSurvey.rfq.openRequirement')}
+                      {req.completionStatus === 'completed'
+                        ? t('infoSurvey.rfq.viewRequirements')
+                        : t('infoSurvey.rfq.openRequirement')}
                     </Button>
                   </Space>
-                  <Progress percent={req.progress} showInfo={false} size="small" />
+                  {/* <Progress
+                    percent={req.progress}
+                    showInfo={false}
+                    size="small"
+                    strokeColor={completionProgressColor(req.completionStatus, req.progress)}
+                  /> */}
                 </div>
               ))}
             </Space>
           );
         },
       },
-    ],
-    [editable, currency, locale, t, quote?.buyerDecision, reqCtx, isCreate],
-  );
-
+    ];
+  }, [editable, currency, locale, t, lines, quote?.buyerDecision, reqCtx, isCreate, showPriceComparison]);
   function agreedUnitPrice(line: LineInput): string {
     const neg = line.latestNegotiation;
     if (!neg) return line.unitPrice;
@@ -1343,14 +1528,20 @@ export function SupplierQuotationEditorPage() {
     return Number.isFinite(n) ? n : undefined;
   };
 
-  // Unique delivery points across every negotiated fee target, in
+  // Unique delivery points across negotiated fee targets, in
   // first-seen order — drives the dynamic grouped shipping columns.
+  // Once the supplier ticks items, only the delivery points of the
+  // selected items are shown; before any selection every negotiated
+  // point previews with its inputs disabled.
   const negRespLocations = (() => {
     const map = new Map<
       string,
       { id: string; code: string; label: string; address: string }
     >();
-    for (const line of negotiatedLines) {
+    const sourceLines = respSelected.length
+      ? negotiatedLines.filter((l) => respSelected.includes(l.sourcingEventLineId))
+      : negotiatedLines;
+    for (const line of sourceLines) {
       for (const fee of line.latestNegotiation?.deliveryFeeTargets ?? []) {
         if (!map.has(fee.deliveryLocationId)) {
           const label = [fee.code, fee.name].filter(Boolean).join(' · ');
@@ -1450,7 +1641,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('sourcingDetail.supplierQuotes.negotiateColCurrentFee'),
           key: `resp-fee-current-${loc.id}`,
-          width: 140,
+          width: 205,
           align: 'right',
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
@@ -1475,7 +1666,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('sourcingDetail.supplierQuotes.negotiateColTargetFee'),
           key: `resp-fee-target-${loc.id}`,
-          width: 140,
+          width: 205,
           align: 'right',
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
@@ -1494,7 +1685,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('supplier.quote.counterDeliveryFee'),
           key: `resp-fee-counter-${loc.id}`,
-          width: 180,
+          width: 235,
           align: 'right',
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
@@ -1573,7 +1764,7 @@ export function SupplierQuotationEditorPage() {
         />
       ),
       key: 'respSelect',
-      width: 48,
+      width: 56,
       fixed: 'left',
       align: 'center',
       render: (_: unknown, line: LineInput) => (
@@ -1589,7 +1780,7 @@ export function SupplierQuotationEditorPage() {
     {
       title: '#',
       key: 'negIndex',
-      width: 48,
+      width: 64,
       fixed: 'left',
       align: 'center',
       render: (_: unknown, __: LineInput, index: number) => index + 1,
@@ -1597,7 +1788,7 @@ export function SupplierQuotationEditorPage() {
     {
       title: t('sourcingDetail.supplierQuotes.negotiateItem'),
       key: 'negItem',
-      width: 300,
+      width: 420,
       fixed: 'left',
       render: (_: unknown, line: LineInput) => (
         <strong>{`#${line.lineNumber} ${line.description || '—'}`}</strong>
@@ -1606,7 +1797,7 @@ export function SupplierQuotationEditorPage() {
     {
       title: t('rfq.col.qty'),
       key: 'negQty',
-      width: 90,
+      width: 120,
       align: 'right',
       render: (_: unknown, line: LineInput) => formatIntQty(line.quantity),
     },
@@ -1618,7 +1809,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('supplier.quote.priceBefore'),
           key: 'priceBefore',
-          width: 140,
+          width: 190,
           align: 'right',
           render: (_: unknown, line: LineInput) => (
             <Typography.Text type="secondary">
@@ -1633,7 +1824,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
           key: 'targetUnitPrice',
-          width: 140,
+          width: 190,
           align: 'right',
           render: (_: unknown, line: LineInput) =>
             line.latestNegotiation?.targetUnitPrice != null
@@ -1643,7 +1834,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('supplier.quote.negotiateAcceptTarget'),
           key: 'respAccept',
-          width: 110,
+          width: 125,
           align: 'center',
           render: (_: unknown, line: LineInput) => (
             <Checkbox
@@ -1661,7 +1852,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('supplier.quote.counterUnitPrice'),
           key: 'counterUnitPrice',
-          width: 170,
+          width: 220,
           align: 'right',
           render: (_: unknown, line: LineInput) => (
             <InputNumber
@@ -1690,7 +1881,7 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('supplier.quote.priceAfter'),
           key: 'priceAfter',
-          width: 140,
+          width: 190,
           align: 'right',
           render: (_: unknown, line: LineInput) => (
             <Typography.Text strong>
@@ -1701,27 +1892,27 @@ export function SupplierQuotationEditorPage() {
         {
           title: t('sourcingDetail.supplierQuotes.priceChange'),
           key: 'respPriceChange',
-          width: 160,
+          width: 195,
           align: 'right',
           render: (_: unknown, line: LineInput) =>
             respSelected.includes(line.sourcingEventLineId)
               ? renderPriceChange(
-                  line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
-                  agreedUnitPrice(line),
-                )
+                line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+                agreedUnitPrice(line),
+              )
               : '—',
         },
       ],
     },
     ...(negRespLocations.length
       ? [
-          {
-            title: t('sourcingDetail.supplierQuotes.negotiateColShippingFee'),
-            key: 'respShippingFees',
-            align: 'center' as const,
-            children: negRespLocationColumns,
-          },
-        ]
+        {
+          title: t('sourcingDetail.supplierQuotes.negotiateColShippingFee'),
+          key: 'respShippingFees',
+          align: 'center' as const,
+          children: negRespLocationColumns,
+        },
+      ]
       : []),
   ];
   const historyBeforeOf = (h: QuotationNegotiationHistoryEntry) =>
@@ -1966,18 +2157,21 @@ export function SupplierQuotationEditorPage() {
             {quote?.negotiationStatus === 'negotiating' ? (
               <Button
                 type="primary"
-                onClick={() =>
-                  document
-                    .getElementById('supplier-negotiation-panel')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
+                onClick={() => {
+                  setStageKey('commercial');
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('supplier-negotiation-panel')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 80);
+                }}
               >
                 {t('supplier.quote.performNegotiation')}
               </Button>
             ) : null}
             {quote?.status === 'submitted' &&
-            quote.negotiationStatus !== 'negotiating' &&
-            quote.buyerDecision !== 'accepted' ? (
+              quote.negotiationStatus !== 'negotiating' &&
+              quote.buyerDecision !== 'accepted' ? (
               <Button
                 loading={busy === 'revise'}
                 disabled={busy !== null}
@@ -2095,7 +2289,7 @@ export function SupplierQuotationEditorPage() {
       ) : null}
 
       {quote?.negotiationStatus === 'negotiating' &&
-      lines.some((l) => l.latestNegotiation) ? (
+        lines.some((l) => l.latestNegotiation) ? (
         <Alert
           type="warning"
           showIcon
@@ -2160,609 +2354,734 @@ export function SupplierQuotationEditorPage() {
             label: t('supplier.quote.tabDetail'),
             children: (
               <>
-      {showStageNav ? (
-        <div
-          style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 3,
-            background: '#fff',
-            padding: '4px 0 12px',
-            marginBottom: 12,
-          }}
-        >
-          <Steps size="small" current={currentStageIdx} items={stepItems} />
-        </div>
-      ) : null}
+                {showStageNav ? (
+                  <div
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 3,
+                      background: '#fff',
+                      padding: '4px 0 12px',
+                      marginBottom: 12,
+                    }}
+                  >
+                    <Steps size="small" current={currentStageIdx} items={stepItems} />
+                  </div>
+                ) : null}
 
-      {stageKey === 'requirements' ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
-          {requiredIncompleteCount ? (
-            <Alert type="warning" showIcon message={t('sourcing.suppliers.priceReqWarning')} />
-          ) : null}
-          <Table
-            size="small"
-            pagination={false}
-            rowKey={(row) => row.line.sourcingEventLineId}
-            dataSource={reqRows.filter((r) => r.reqs.length)}
-            columns={reqStageColumnsEditor}
-            scroll={{ x: 'max-content' }}
-          />
-        </Space>
-      ) : null}
-
-      {stageKey === 'review' ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
-          <Descriptions column={2} bordered size="small" title={t('sourcing.suppliers.reviewTitle')}>
-            <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
-              {paymentOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
-              {t(`terms.status.${payStatus}` as never)}
-            </Descriptions.Item>
-            <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
-              {deliveryOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
-              {t(`terms.status.${delStatus}` as never)}
-            </Descriptions.Item>
-          </Descriptions>
-          <Table
-            size="small"
-            pagination={false}
-            rowKey={(row) => row.line.sourcingEventLineId}
-            dataSource={reqRows.filter((r) => r.reqs.length)}
-            scroll={{ x: 'max-content' }}
-            columns={[
-              {
-                title: t('rfq.col.item'),
-                key: 'item',
-                width: 300,
-                render: (_: unknown, row: (typeof reqRows)[number]) => (
-                  <strong>{row.line.description || '—'}</strong>
-                ),
-              },
-              {
-                title: t('sourcing.suppliers.colReqTemplates'),
-                key: 'templates',
-                width: 240,
-                render: (_: unknown, row: (typeof reqRows)[number]) => (
-                  <Space size={4} wrap>
-                    {row.reqs.map((r) => (
-                      <Tag key={r.rfqLineRequirementId}>
-                        {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-                      </Tag>
-                    ))}
+                {stageKey === 'requirements' ? (
+                  <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
+                    {requiredIncompleteCount ? (
+                      <Alert type="warning" showIcon message={t('sourcing.suppliers.priceReqWarning')} />
+                    ) : null}
+                    <Table
+                      size="small"
+                      pagination={false}
+                      rowKey={(row) => row.line.sourcingEventLineId}
+                      dataSource={reqRows.filter((r) => r.reqs.length)}
+                      columns={reqStageColumnsEditor}
+                      scroll={{ x: 'max-content' }}
+                    />
                   </Space>
-                ),
-              },
-              {
-                title: t('common.status'),
-                key: 'status',
-                width: 150,
-                render: (_: unknown, row: (typeof reqRows)[number]) => (
-                  <CompletionTag status={row.status as never} />
-                ),
-              },
-            ]}
-          />
-          <Table
-            size="small"
-            pagination={false}
-            rowKey="sourcingEventLineId"
-            dataSource={lines}
-            scroll={{ x: 'max-content' }}
-            columns={[
-              {
-                title: t('rfq.col.item'),
-                key: 'item',
-                width: 280,
-                render: (_: unknown, row: LineInput) => (
-                  <strong>{row.description || '—'}</strong>
-                ),
-              },
-              {
-                title: t('rfq.col.qty'),
-                key: 'quantity',
-                width: 100,
-                align: 'right',
-                render: (_: unknown, row: LineInput) => formatIntQty(row.quantity),
-              },
-              {
-                title: t('sourcingDetail.col.unitPrice'),
-                key: 'unitPrice',
-                width: 160,
-                align: 'right',
-                render: (_: unknown, row: LineInput) =>
-                  row.unitPrice
-                    ? formatMoney(row.unitPrice, currency, locale)
-                    : '—',
-              },
-              {
-                title: t('sourcingDetail.col.neededBy'),
-                key: 'neededByDate',
-                width: 150,
-                render: (_: unknown, row: LineInput) =>
-                  row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
-              },
-              {
-                title: t('rfq.col.lineAmount'),
-                key: 'lineTotal',
-                width: 170,
-                align: 'right',
-                render: (_: unknown, row: LineInput) =>
-                  formatMoney(
-                    (((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)).toFixed(2)),
-                    currency,
-                    locale,
-                  ),
-              },
-            ]}
-          />
-          <Flex wrap gap={24} style={{ borderTop: '1px solid #f0f0f0', paddingTop: 10 }}>
-            <span>
-              {t('sourcing.suppliers.priceSummaryItems')}: <strong>{lines.length}</strong>
-            </span>
-            <span>
-              {t('sourcing.suppliers.priceLocations')}: <strong>{shippingTotals.byLoc.size}</strong>
-            </span>
-            {[...shippingTotals.byLoc.entries()].map(([locId, v]) => (
-              <span key={locId}>
-                {v.label}:{' '}
-                <strong>{formatMoney((v.cents / 100).toFixed(2), currency, locale)}</strong>
-              </span>
-            ))}
-            <span>
-              {t('sourcing.suppliers.reviewGrandTotal')}:{' '}
-              <strong>{formatMoney(reviewGrandTotal.toFixed(2), currency, locale)}</strong>
-            </span>
-          </Flex>
-        </Space>
-      ) : null}
+                ) : null}
 
-      {stageKey === 'commercial' && quote?.negotiationStatus === 'negotiating' ? (
-        <Card
-          id="supplier-negotiation-panel"
-          title={t('supplier.quote.negotiationPanel')}
-          variant="borderless"
-          style={{ marginBottom: 16 }}
-        >
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <div
-              style={{
-                border: '1px solid #f0f0f0',
-                borderRadius: 8,
-                padding: '10px 12px',
-              }}
-            >
-              <Flex wrap gap={32}>
-                <span>
-                  <Typography.Text type="secondary">
-                    {t('supplier.quote.respBeforeAmount')}:{' '}
-                  </Typography.Text>
-                  <Typography.Text strong>
-                    {formatMoney(negRespSummary.before.toFixed(2), currency, locale)}
-                  </Typography.Text>
-                </span>
-                <span>
-                  <Typography.Text type="secondary">
-                    {t('supplier.quote.respBuyerTargetAmount')}:{' '}
-                  </Typography.Text>
-                  <Typography.Text strong>
-                    {formatMoney(negRespSummary.target.toFixed(2), currency, locale)}
-                  </Typography.Text>
-                </span>
-                <span>
-                  <Typography.Text type="secondary">
-                    {t('supplier.quote.respAgreedAmount')}:{' '}
-                  </Typography.Text>
-                  <Typography.Text strong>
-                    {formatMoney(negRespSummary.agreed.toFixed(2), currency, locale)}
-                  </Typography.Text>
-                </span>
-                <span>
-                  <Typography.Text type="secondary">
-                    {t('supplier.quote.respChangeAmount')}:{' '}
-                  </Typography.Text>
-                  <Typography.Text type={negRespChangeType} strong>
-                    {formatMoney(negRespSummary.change.toFixed(2), currency, locale)} (
-                    {negRespSummary.change > 0 ? '+' : ''}
-                    {negRespSummary.pct.toFixed(1)}%)
-                  </Typography.Text>
-                </span>
-                <span>
-                  <Typography.Text type="secondary">
-                    {t('sourcingDetail.supplierQuotes.negotiateScopeSelected')}:{' '}
-                  </Typography.Text>
-                  <Typography.Text strong>
-                    {negRespSelectedCount}/{negotiatedLines.length}
-                  </Typography.Text>
-                </span>
-              </Flex>
-            </div>
-            <Flex justify="space-between" align="center" wrap gap="small">
-              <Space wrap>
-                <Button size="small" disabled={allRespSelected} onClick={selectAllRespLines}>
-                  {t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!negRespSelectedCount}
-                  onClick={clearRespSelection}
-                >
-                  {t('sourcingDetail.supplierQuotes.negotiateClearSelection')}
-                </Button>
-              </Space>
-              <Typography.Text type="secondary">
-                {t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}:{' '}
-                <Typography.Text strong>{negRespSelectedCount}</Typography.Text>
-              </Typography.Text>
-            </Flex>
-            <EnterpriseTable
-              bordered
-              size="small"
-              rowKey="sourcingEventLineId"
-              pagination={false}
-              columns={negotiationColumns}
-              dataSource={negotiatedLines}
-              scroll={{ x: 'max-content' }}
-            />
-            {quote.termRevisions?.filter((r) => r.status === 'pending').length ? (
-              <div>
-                <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
-                <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 8 }}>
-                  {quote.termRevisions
-                    .filter((r) => r.status === 'pending')
-                    .map((rev) => (
-                      <Space key={rev.id} wrap>
-                        <Tag>{rev.termType}</Tag>
-                        <Typography.Text>
-                          {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
+                {stageKey === 'review' ? (
+                  <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
+                    <Descriptions column={2} bordered size="small" title={t('sourcing.suppliers.reviewTitle')}>
+                      <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
+                        {paymentOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+                        {t(`terms.status.${payStatus}` as never)}
+                      </Descriptions.Item>
+                      <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+                        {deliveryOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+                        {t(`terms.status.${delStatus}` as never)}
+                      </Descriptions.Item>
+                    </Descriptions>
+                    <Table
+                      size="small"
+                      pagination={false}
+                      rowKey={(row) => row.line.sourcingEventLineId}
+                      dataSource={reqRows.filter((r) => r.reqs.length)}
+                      scroll={{ x: 'max-content' }}
+                      columns={[
+                        {
+                          title: t('rfq.col.item'),
+                          key: 'item',
+                          width: 300,
+                          render: (_: unknown, row: (typeof reqRows)[number]) => (
+                            <strong>{row.line.description || '—'}</strong>
+                          ),
+                        },
+                        {
+                          title: t('sourcing.suppliers.colReqTemplates'),
+                          key: 'templates',
+                          width: 240,
+                          render: (_: unknown, row: (typeof reqRows)[number]) => (
+                            <Space size={4} wrap>
+                              {row.reqs.map((r) => (
+                                <Tag key={r.rfqLineRequirementId}>
+                                  {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
+                                </Tag>
+                              ))}
+                            </Space>
+                          ),
+                        },
+                        {
+                          title: t('common.status'),
+                          key: 'status',
+                          width: 150,
+                          render: (_: unknown, row: (typeof reqRows)[number]) => (
+                            <CompletionTag status={row.status as never} />
+                          ),
+                        },
+                      ]}
+                    />
+                    <Table
+                      size="small"
+                      pagination={false}
+                      rowKey="sourcingEventLineId"
+                      dataSource={lines}
+                      scroll={{ x: 'max-content' }}
+                      columns={[
+                        {
+                          title: t('rfq.col.item'),
+                          key: 'item',
+                          width: 280,
+                          render: (_: unknown, row: LineInput) => (
+                            <strong>{row.description || '—'}</strong>
+                          ),
+                        },
+                        {
+                          title: t('rfq.col.qty'),
+                          key: 'quantity',
+                          width: 100,
+                          align: 'right',
+                          render: (_: unknown, row: LineInput) => formatIntQty(row.quantity),
+                        },
+                        {
+                          title: t('sourcingDetail.col.unitPrice'),
+                          key: 'unitPrice',
+                          width: 160,
+                          align: 'right',
+                          render: (_: unknown, row: LineInput) =>
+                            row.unitPrice
+                              ? formatMoney(row.unitPrice, currency, locale)
+                              : '—',
+                        },
+                        {
+                          title: t('sourcingDetail.col.neededBy'),
+                          key: 'neededByDate',
+                          width: 150,
+                          render: (_: unknown, row: LineInput) =>
+                            row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
+                        },
+                        {
+                          title: t('rfq.col.lineAmount'),
+                          key: 'lineTotal',
+                          width: 170,
+                          align: 'right',
+                          render: (_: unknown, row: LineInput) =>
+                            formatMoney(
+                              (((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)).toFixed(2)),
+                              currency,
+                              locale,
+                            ),
+                        },
+                      ]}
+                    />
+                    <Flex wrap gap={24} style={{ borderTop: '1px solid #f0f0f0', paddingTop: 10 }}>
+                      <span>
+                        {t('sourcing.suppliers.priceSummaryItems')}: <strong>{lines.length}</strong>
+                      </span>
+                      <span>
+                        {t('sourcing.suppliers.priceLocations')}: <strong>{shippingTotals.byLoc.size}</strong>
+                      </span>
+                      {[...shippingTotals.byLoc.entries()].map(([locId, v]) => (
+                        <span key={locId}>
+                          {v.label}:{' '}
+                          <strong>{formatMoney((v.cents / 100).toFixed(2), currency, locale)}</strong>
+                        </span>
+                      ))}
+                      <span>
+                        {t('sourcing.suppliers.reviewGrandTotal')}:{' '}
+                        <strong>{formatMoney(reviewGrandTotal.toFixed(2), currency, locale)}</strong>
+                      </span>
+                    </Flex>
+                  </Space>
+                ) : null}
+
+                {stageKey === 'commercial' && quote?.negotiationStatus === 'negotiating' ? (
+                  <Card
+                    id="supplier-negotiation-panel"
+                    title={t('supplier.quote.negotiationPanel')}
+                    variant="borderless"
+                    style={{ marginBottom: 16 }}
+                  >
+                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                      <div
+                        style={{
+                          border: '1px solid #f0f0f0',
+                          borderRadius: 8,
+                          padding: '10px 12px',
+                        }}
+                      >
+                        <Flex wrap gap={32}>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('supplier.quote.respBeforeAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {formatMoney(negRespSummary.before.toFixed(2), currency, locale)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('supplier.quote.respBuyerTargetAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {formatMoney(negRespSummary.target.toFixed(2), currency, locale)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('supplier.quote.respAgreedAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {formatMoney(negRespSummary.agreed.toFixed(2), currency, locale)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('supplier.quote.respChangeAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text type={negRespChangeType} strong>
+                              {formatMoney(negRespSummary.change.toFixed(2), currency, locale)} (
+                              {negRespSummary.change > 0 ? '+' : ''}
+                              {negRespSummary.pct.toFixed(1)}%)
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.negotiateScopeSelected')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {negRespSelectedCount}/{negotiatedLines.length}
+                            </Typography.Text>
+                          </span>
+                        </Flex>
+                      </div>
+                      <Flex justify="space-between" align="center" wrap gap="small">
+                        <Space wrap>
+                          <Button size="small" disabled={allRespSelected} onClick={selectAllRespLines}>
+                            {t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
+                          </Button>
+                          <Button
+                            size="small"
+                            disabled={!negRespSelectedCount}
+                            onClick={clearRespSelection}
+                          >
+                            {t('sourcingDetail.supplierQuotes.negotiateClearSelection')}
+                          </Button>
+                        </Space>
+                        <Typography.Text type="secondary">
+                          {t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}:{' '}
+                          <Typography.Text strong>{negRespSelectedCount}</Typography.Text>
                         </Typography.Text>
+                      </Flex>
+                      <Table
+                        bordered
+                        size="small"
+                        rowKey="sourcingEventLineId"
+                        pagination={false}
+                        columns={negotiationColumns}
+                        dataSource={negotiatedLines}
+                        scroll={{ x: columnsScrollX(negotiationColumns) }}
+                      />
+                      {quote.termRevisions?.filter((r) => r.status === 'pending').length ? (
+                        <div>
+                          <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
+                          <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 8 }}>
+                            {quote.termRevisions
+                              .filter((r) => r.status === 'pending')
+                              .map((rev) => (
+                                <Space key={rev.id} wrap>
+                                  <Tag>{rev.termType}</Tag>
+                                  <Typography.Text>
+                                    {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
+                                  </Typography.Text>
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    loading={respBusy}
+                                    disabled={respBusy}
+                                    onClick={() => void decideTermRevision(rev.id, true)}
+                                  >
+                                    {t('terms.accept')}
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    danger
+                                    disabled={respBusy}
+                                    onClick={() => void decideTermRevision(rev.id, false)}
+                                  >
+                                    {t('terms.status.rejected')}
+                                  </Button>
+                                </Space>
+                              ))}
+                          </Space>
+                        </div>
+                      ) : null}
+                      <div>
+                        <Typography.Text strong>
+                          {t('sourcingDetail.supplierQuotes.noteLabel')}
+                        </Typography.Text>
+                        <Input.TextArea
+                          value={respNote}
+                          onChange={(e) => setRespNote(e.target.value)}
+                          placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+                          rows={2}
+                          maxLength={1000}
+                          showCount
+                          style={{ marginTop: 8 }}
+                        />
+                      </div>
+                      <Flex justify="space-between" align="center" wrap gap="small">
+                        <span>
+                          {negRespSelectedCount > 0 && !negRespCanSend ? (
+                            <Typography.Text type="warning">
+                              {t('supplier.quote.respondEmpty')}
+                            </Typography.Text>
+                          ) : null}
+                        </span>
                         <Button
-                          size="small"
                           type="primary"
                           loading={respBusy}
-                          disabled={respBusy}
-                          onClick={() => void decideTermRevision(rev.id, true)}
+                          disabled={respBusy || !negRespCanSend}
+                          onClick={() => void submitNegotiationResponse()}
                         >
-                          {t('terms.accept')}
+                          {t('supplier.quote.negotiateRespond')}
                         </Button>
-                        <Button
-                          size="small"
-                          danger
-                          disabled={respBusy}
-                          onClick={() => void decideTermRevision(rev.id, false)}
-                        >
-                          {t('terms.status.rejected')}
-                        </Button>
-                      </Space>
-                    ))}
-                </Space>
-              </div>
-            ) : null}
-            <div>
-              <Typography.Text strong>
-                {t('sourcingDetail.supplierQuotes.noteLabel')}
-              </Typography.Text>
-              <Input.TextArea
-                value={respNote}
-                onChange={(e) => setRespNote(e.target.value)}
-                placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
-                rows={2}
-                maxLength={1000}
-                showCount
-                style={{ marginTop: 8 }}
-              />
-            </div>
-            <Flex justify="space-between" align="center" wrap gap="small">
-              <span>
-                {negRespSelectedCount > 0 && !negRespCanSend ? (
-                  <Typography.Text type="warning">
-                    {t('supplier.quote.respondEmpty')}
-                  </Typography.Text>
+                      </Flex>
+                    </Space>
+                  </Card>
                 ) : null}
-              </span>
-              <Button
-                type="primary"
-                loading={respBusy}
-                disabled={respBusy || !negRespCanSend}
-                onClick={() => void submitNegotiationResponse()}
-              >
-                {t('supplier.quote.negotiateRespond')}
-              </Button>
-            </Flex>
-          </Space>
-        </Card>
-      ) : null}
 
-      {stageKey === 'commercial' ? (<>
-      <Card title={t('terms.supplierSection')} variant="borderless" style={{ marginBottom: 16 }}>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <div>
-            <Space wrap size={6}>
-              <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
-              {paymentReq ? (
-                <>
-                  <Tag>{paymentOptions.map((o) => o.code).join(', ')}</Tag>
-                  <Typography.Text>
-                    {paymentOptions.map((o) => o.name).join(', ')}
-                  </Typography.Text>
-                  {paymentReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
-                  {paymentReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
-                  {!paymentReq.allowDeviation ? <Tag color="warning">{t('terms.allowDeviation')}</Tag> : null}
-                </>
-              ) : (
-                <Typography.Text type="secondary">{t('terms.noTerms')}</Typography.Text>
-              )}
-            </Space>
-            <div style={{ marginTop: 8 }}>
-              <Radio.Group
-                value={payStatus}
-                onChange={(e) => setPayStatus(e.target.value)}
-                disabled={!editable}
-              >
-                <Radio value="accepted">{t('terms.status.accepted')}</Radio>
-                <Radio
-                  value="deviation_proposed"
-                  disabled={!!paymentReq && !paymentReq.allowDeviation}
-                >
-                  {t('terms.deviation')}
-                </Radio>
-                <Radio value="rejected">{t('terms.status.rejected')}</Radio>
-              </Radio.Group>
-            </div>
-            {payStatus === 'accepted' && paymentOptions.length > 1 ? (
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 360, marginTop: 8 }}
-                placeholder={t('terms.paymentTerm')}
-                value={payProposedTermId}
-                onChange={(v) => setPayProposedTermId(v)}
-                disabled={!editable}
-                options={paymentOptions.map((o) => ({
-                  value: o.termId,
-                  label: `${o.code} — ${o.name} · ${paymentScheduleSummary(o.schedules)}`,
-                }))}
-              />
-            ) : null}
-            {payStatus === 'deviation_proposed' ? (
-              <Select
-                showSearch
-                optionFilterProp="label"
-                allowClear
-                style={{ width: 360, marginTop: 8 }}
-                placeholder={t('terms.proposedTerm')}
-                value={payProposedTermId}
-                onChange={(v) => setPayProposedTermId(v)}
-                disabled={!editable}
-                options={activePaymentTerms.map((x) => ({
-                  value: x.id,
-                  label: `${x.code} — ${x.name} · ${paymentScheduleSummary(x.schedules)}`,
-                }))}
-              />
-            ) : null}
-            <Input
-              style={{ marginTop: 8, maxWidth: 520 }}
-              placeholder={t('terms.supplierRemark')}
-              value={payRemark}
-              onChange={(e) => setPayRemark(e.target.value)}
-              disabled={!editable}
-            />
-          </div>
+                {stageKey === 'commercial' ? (<>
+                  <Card title={t('terms.supplierSection')} variant="borderless" style={{ marginBottom: 16 }}>
+                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                      <div
+                        style={{
+                          border: '1px solid #f0f0f0',
+                          borderRadius: 8,
+                          padding: 12,
+                        }}
+                      >
+                        <Flex justify="space-between" align="center" wrap gap="small">
+                          <Space wrap size={6}>
+                            <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
+                            {paymentReq?.isRequired ? (
+                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                            ) : null}
+                            {paymentReq?.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
+                            {paymentReq && !paymentReq.allowDeviation ? (
+                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                            ) : null}
+                          </Space>
+                          {paymentReq ? (
+                            <Radio.Group
+                              size="small"
+                              optionType="button"
+                              value={payStatus}
+                              disabled={!editable}
+                              onChange={(e) =>
+                                setPayStatus(e.target.value as TermResponseStatus)
+                              }
+                              options={[
+                                { label: t('terms.status.accepted'), value: 'accepted' },
+                                {
+                                  label: t('terms.status.deviation_proposed'),
+                                  value: 'deviation_proposed',
+                                  disabled: !paymentReq.allowDeviation,
+                                },
+                                { label: t('terms.status.rejected'), value: 'rejected' },
+                              ]}
+                            />
+                          ) : null}
+                        </Flex>
 
-          <div>
-            <Space wrap size={6}>
-              <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
-              {deliveryReq ? (
-                <>
-                  <Tag>{deliveryOptions.map((o) => o.code).join(', ')}</Tag>
-                  <Typography.Text>
-                    {deliveryOptions.map((o) => o.name).join(', ')} ·{' '}
-                    {leadTimeSummary(deliveryOptions[0] ?? {})}
-                  </Typography.Text>
-                  {deliveryReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
-                  {deliveryReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
-                  {!deliveryReq.allowDeviation ? <Tag color="warning">{t('terms.allowDeviation')}</Tag> : null}
-                </>
-              ) : (
-                <Typography.Text type="secondary">{t('terms.noTerms')}</Typography.Text>
-              )}
-            </Space>
-            <div style={{ marginTop: 8 }}>
-              <Radio.Group
-                value={delStatus}
-                onChange={(e) => setDelStatus(e.target.value)}
-                disabled={!editable}
-              >
-                <Radio value="accepted">{t('terms.status.accepted')}</Radio>
-                <Radio
-                  value="deviation_proposed"
-                  disabled={!!deliveryReq && !deliveryReq.allowDeviation}
-                >
-                  {t('terms.deviation')}
-                </Radio>
-                <Radio value="rejected">{t('terms.status.rejected')}</Radio>
-              </Radio.Group>
-            </div>
-            {delStatus === 'accepted' && deliveryOptions.length > 1 ? (
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 360, marginTop: 8 }}
-                placeholder={t('terms.deliveryTerm')}
-                value={delProposedTermId}
-                onChange={(v) => setDelProposedTermId(v)}
-                disabled={!editable}
-                options={deliveryOptions.map((o) => ({
-                  value: o.termId,
-                  label: `${o.code} — ${o.name} · ${leadTimeSummary(o)}`,
-                }))}
-              />
-            ) : null}
-            {delStatus === 'deviation_proposed' ? (
-              <Space wrap style={{ marginTop: 8 }}>
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  allowClear
-                  style={{ width: 320 }}
-                  placeholder={t('terms.proposedTerm')}
-                  value={delProposedTermId}
-                  onChange={(v) => setDelProposedTermId(v)}
-                  disabled={!editable}
-                  options={activeDeliveryTerms.map((x) => ({
-                    value: x.id,
-                    label: `${x.code} — ${x.name} · ${leadTimeSummary(x)}`,
-                  }))}
-                />
-                <InputNumber
-                  min={0}
-                  placeholder={t('terms.field.leadTime')}
-                  value={delLeadDays}
-                  onChange={(v) => setDelLeadDays(v ?? undefined)}
-                  disabled={!editable}
-                  style={{ width: 160 }}
-                />
-              </Space>
-            ) : null}
-            <Input
-              style={{ marginTop: 8, maxWidth: 520 }}
-              placeholder={t('terms.supplierRemark')}
-              value={delRemark}
-              onChange={(e) => setDelRemark(e.target.value)}
-              disabled={!editable}
-            />
-          </div>
-        </Space>
-      </Card>
+                        {paymentReq ? (
+                          <>
+                            {payStatus === 'accepted' ? (
+                              paymentOptions.length ? (
+                                <Radio.Group
+                                  value={payProposedTermId}
+                                  onChange={(e) => setPayProposedTermId(e.target.value)}
+                                  disabled={!editable}
+                                  style={{ marginTop: 10, width: '100%' }}
+                                >
+                                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                                    {paymentOptions.map((o) => (
+                                      <Radio
+                                        key={o.termId}
+                                        value={o.termId}
+                                        style={{ display: 'flex', marginInlineStart: 0 }}
+                                      >
+                                        <span>
+                                          <Typography.Text strong>{o.code}</Typography.Text>
+                                          <Typography.Text> — {o.name}</Typography.Text>
+                                          <Typography.Text type="secondary">
+                                            {' · '}
+                                            {paymentScheduleSummary(o.schedules)}
+                                          </Typography.Text>
+                                        </span>
+                                      </Radio>
+                                    ))}
+                                  </Space>
+                                </Radio.Group>
+                              ) : (
+                                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                                  {t('terms.noTerms')}
+                                </Typography.Text>
+                              )
+                            ) : payStatus === 'deviation_proposed' ? (
+                              <div style={{ marginTop: 10 }}>
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ display: 'block', marginBottom: 6 }}
+                                >
+                                  {t('terms.proposedTerm')}
+                                </Typography.Text>
+                                <Select
+                                  showSearch
+                                  optionFilterProp="label"
+                                  allowClear
+                                  style={{ width: '100%', maxWidth: 520 }}
+                                  placeholder={t('terms.proposedTerm')}
+                                  value={payProposedTermId}
+                                  onChange={(v) => setPayProposedTermId(v)}
+                                  disabled={!editable}
+                                  options={activePaymentTerms.map((x) => ({
+                                    value: x.id,
+                                    label: `${x.code} — ${x.name} · ${paymentScheduleSummary(x.schedules)}`,
+                                  }))}
+                                />
+                              </div>
+                            ) : null}
+                            {payStatus === 'accepted' &&
+                            paymentOptions.length > 1 &&
+                            !payProposedTermId ? (
+                              <Typography.Text
+                                type="warning"
+                                style={{ display: 'block', marginTop: 8 }}
+                              >
+                                {t('supplier.quote.payTermRequired')}
+                              </Typography.Text>
+                            ) : null}
+                          </>
+                        ) : (
+                          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                            {t('terms.noTerms')}
+                          </Typography.Text>
+                        )}
 
-      </>) : null}
+                        <Input
+                          style={{ marginTop: 10, width: '100%', maxWidth: 520 }}
+                          placeholder={t('terms.supplierRemark')}
+                          value={payRemark}
+                          onChange={(e) => setPayRemark(e.target.value)}
+                          disabled={!editable}
+                        />
+                      </div>
 
-      {stageKey === 'commercial' ? (<>
-      <Card variant="borderless">
-        <Form layout="vertical" onFinish={() => void saveDraft()}>
-          <FormFieldsGrid>
-            <Form.Item label="Currency">
-              <Input
-                value={currency}
-                maxLength={3}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                disabled={!editable}
-              />
-            </Form.Item>
-            <Form.Item label="Validity date">
-              <DatePicker
-                style={{ width: '100%' }}
-                value={validityDate ? dayjs(validityDate) : null}
-                onChange={(d) =>
-                  setValidityDate(d ? d.format('YYYY-MM-DD') : '')
-                }
-                disabled={!editable}
-              />
-            </Form.Item>
-            <Form.Item label="Lead time (days)">
-              <InputNumber
-                min={0}
-                style={{ width: '100%' }}
-                value={leadTimeDays}
-                onChange={(v) => setLeadTimeDays(typeof v === 'number' ? v : 0)}
-                disabled={!editable}
-              />
-            </Form.Item>
-          </FormFieldsGrid>
+                      <div
+                        style={{
+                          border: '1px solid #f0f0f0',
+                          borderRadius: 8,
+                          padding: 12,
+                        }}
+                      >
+                        <Flex justify="space-between" align="center" wrap gap="small">
+                          <Space wrap size={6}>
+                            <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
+                            {deliveryReq?.isRequired ? (
+                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                            ) : null}
+                            {deliveryReq?.isNegotiable ? (
+                              <Tag>{t('terms.isNegotiable')}</Tag>
+                            ) : null}
+                            {deliveryReq && !deliveryReq.allowDeviation ? (
+                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                            ) : null}
+                          </Space>
+                          {deliveryReq ? (
+                            <Radio.Group
+                              size="small"
+                              optionType="button"
+                              value={delStatus}
+                              disabled={!editable}
+                              onChange={(e) =>
+                                setDelStatus(e.target.value as TermResponseStatus)
+                              }
+                              options={[
+                                { label: t('terms.status.accepted'), value: 'accepted' },
+                                {
+                                  label: t('terms.status.deviation_proposed'),
+                                  value: 'deviation_proposed',
+                                  disabled: !deliveryReq.allowDeviation,
+                                },
+                                { label: t('terms.status.rejected'), value: 'rejected' },
+                              ]}
+                            />
+                          ) : null}
+                        </Flex>
 
-          <EnterpriseTable
-            bordered
-            rowKey="sourcingEventLineId"
-            pagination={false}
-            columns={lineColumns}
-            dataSource={lines}
-            style={{ marginTop: 16 }}
-          />
+                        {deliveryReq ? (
+                          <>
+                            {delStatus === 'accepted' ? (
+                              deliveryOptions.length ? (
+                                <Radio.Group
+                                  value={delProposedTermId}
+                                  onChange={(e) => setDelProposedTermId(e.target.value)}
+                                  disabled={!editable}
+                                  style={{ marginTop: 10, width: '100%' }}
+                                >
+                                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                                    {deliveryOptions.map((o) => (
+                                      <Radio
+                                        key={o.termId}
+                                        value={o.termId}
+                                        style={{ display: 'flex', marginInlineStart: 0 }}
+                                      >
+                                        <span>
+                                          <Typography.Text strong>{o.code}</Typography.Text>
+                                          <Typography.Text> — {o.name}</Typography.Text>
+                                          <Typography.Text type="secondary">
+                                            {' · '}
+                                            {leadTimeSummary(o)}
+                                          </Typography.Text>
+                                        </span>
+                                      </Radio>
+                                    ))}
+                                  </Space>
+                                </Radio.Group>
+                              ) : (
+                                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                                  {t('terms.noTerms')}
+                                </Typography.Text>
+                              )
+                            ) : delStatus === 'deviation_proposed' ? (
+                              <div style={{ marginTop: 10 }}>
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ display: 'block', marginBottom: 6 }}
+                                >
+                                  {t('terms.proposedTerm')}
+                                </Typography.Text>
+                                <Select
+                                  showSearch
+                                  optionFilterProp="label"
+                                  allowClear
+                                  style={{ width: '100%', maxWidth: 520 }}
+                                  placeholder={t('terms.proposedTerm')}
+                                  value={delProposedTermId}
+                                  onChange={(v) => setDelProposedTermId(v)}
+                                  disabled={!editable}
+                                  options={activeDeliveryTerms.map((x) => ({
+                                    value: x.id,
+                                    label: `${x.code} — ${x.name} · ${leadTimeSummary(x)}`,
+                                  }))}
+                                />
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ display: 'block', margin: '10px 0 6px' }}
+                                >
+                                  {t('terms.field.leadTime')}
+                                </Typography.Text>
+                                <InputNumber
+                                  min={0}
+                                  placeholder={t('terms.field.leadTime')}
+                                  value={delLeadDays}
+                                  onChange={(v) => setDelLeadDays(v ?? undefined)}
+                                  disabled={!editable}
+                                  style={{ width: 200 }}
+                                />
+                              </div>
+                            ) : null}
+                            {delStatus === 'accepted' &&
+                            deliveryOptions.length > 1 &&
+                            !delProposedTermId ? (
+                              <Typography.Text
+                                type="warning"
+                                style={{ display: 'block', marginTop: 8 }}
+                              >
+                                {t('supplier.quote.delTermRequired')}
+                              </Typography.Text>
+                            ) : null}
+                          </>
+                        ) : (
+                          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                            {t('terms.noTerms')}
+                          </Typography.Text>
+                        )}
 
-          {editable ? (
-            <div className="ws-form__actions">
-              <Typography.Text strong style={{ marginRight: 'auto' }}>
-                {t('common.total')}: {formatMoney(liveTotal.toFixed(2), currency, locale)}
-              </Typography.Text>
-              <Link to="/supplier/quotations">
-                <Button>Cancel</Button>
-              </Link>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={busy === 'save'}
-                disabled={busy !== null}
-              >
-                Save draft
-              </Button>
-            </div>
-          ) : null}
-        </Form>
-      </Card>
-              </>) : null}
+                        <Input
+                          style={{ marginTop: 10, width: '100%', maxWidth: 520 }}
+                          placeholder={t('terms.supplierRemark')}
+                          value={delRemark}
+                          onChange={(e) => setDelRemark(e.target.value)}
+                          disabled={!editable}
+                        />
+                      </div>
+                    </Space>
+                  </Card>
 
-      {showStageNav ? (
-        <Flex justify="space-between" align="center" wrap gap="small" style={{ marginTop: 16 }}>
-          <span>
-            {currentStageIdx > 0 ? (
-              <Button
-                onClick={() =>
-                  setStageKey(stageKeys[currentStageIdx - 1])
-                }
-              >
-                {t('sourcing.suppliers.prevStage')}
-              </Button>
-            ) : (
-              <span />
-            )}
-          </span>
-          <Space wrap>
-            {stageKey === 'requirements' && requiredIncompleteCount > 0 ? (
-              <Typography.Text type="warning">
-                {requiredIncompleteCount} {t('infoSurvey.rfq.requiredFieldsLeft')}
-              </Typography.Text>
-            ) : null}
-            {stageKey === 'commercial' && commercialMissing ? (
-              <Typography.Text type="warning">
-                {t('supplier.quote.neededByRequired')}
-              </Typography.Text>
-            ) : null}
-            {stageKey === 'requirements' ? (
-              <Button
-                type="primary"
-                disabled={requiredIncompleteCount > 0}
-                onClick={() => setStageKey('commercial')}
-              >
-                {t('sourcing.suppliers.nextStage')}
-              </Button>
-            ) : null}
-            {stageKey === 'commercial' ? (
-              <Button
-                type="primary"
-                disabled={commercialMissing}
-                onClick={() => setStageKey('review')}
-              >
-                {t('sourcing.suppliers.nextStage')}
-              </Button>
-            ) : null}
-            {stageKey === 'review' ? (
-              <Button
-                type="primary"
-                loading={busy === 'submit'}
-                disabled={
-                  busy !== null ||
-                  submitBlockedByReq ||
-                  submitBlockedByDate ||
-                  requiredIncompleteCount > 0
-                }
-                onClick={() => void submitQuotation()}
-              >
-                {t('sourcing.suppliers.priceComplete')}
-              </Button>
-            ) : null}
-          </Space>
-        </Flex>
-      ) : null}
-      </>
+                </>) : null}
+
+                {stageKey === 'commercial' ? (<>
+                  <Card variant="borderless">
+                    <Form layout="vertical" onFinish={() => void saveDraft()}>
+                      <FormFieldsGrid>
+                        <Form.Item label="Currency">
+                          <Input
+                            value={currency}
+                            maxLength={3}
+                            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                            disabled={!editable}
+                          />
+                        </Form.Item>
+                        <Form.Item label="Validity date">
+                          <DatePicker
+                            style={{ width: '100%' }}
+                            value={validityDate ? dayjs(validityDate) : null}
+                            onChange={(d) =>
+                              setValidityDate(d ? d.format('YYYY-MM-DD') : '')
+                            }
+                            disabled={!editable}
+                          />
+                        </Form.Item>
+                        <Form.Item label="Lead time (days)">
+                          <InputNumber
+                            min={0}
+                            style={{ width: '100%' }}
+                            value={leadTimeDays}
+                            onChange={(v) => setLeadTimeDays(typeof v === 'number' ? v : 0)}
+                            disabled={!editable}
+                          />
+                        </Form.Item>
+                      </FormFieldsGrid>
+
+                      <Flex
+                        justify="flex-end"
+                        align="center"
+                        gap="small"
+                        style={{ marginTop: 16 }}
+                      >
+                        <Typography.Text>
+                          {t('supplier.quote.togglePriceComparison')}
+                        </Typography.Text>
+                        <Switch
+                          checked={showPriceComparison}
+                          onChange={setShowPriceComparison}
+                          aria-label={t('supplier.quote.togglePriceComparison')}
+                        />
+                      </Flex>
+
+                      <Table
+                        bordered
+                        size="small"
+                        rowKey="sourcingEventLineId"
+                        pagination={false}
+                        columns={lineColumns}
+                        dataSource={lines}
+                        scroll={{ x: columnsScrollX(lineColumns) }}
+                        style={{ marginTop: 8 }}
+                      />
+
+                      {editable ? (
+                        <div className="ws-form__actions">
+                          <Typography.Text strong style={{ marginRight: 'auto' }}>
+                            {t('common.total')}: {formatMoney(liveTotal.toFixed(2), currency, locale)}
+                          </Typography.Text>
+                          <Link to="/supplier/quotations">
+                            <Button>Cancel</Button>
+                          </Link>
+                          <Button
+                            type="primary"
+                            htmlType="submit"
+                            loading={busy === 'save'}
+                            disabled={busy !== null}
+                          >
+                            Save draft
+                          </Button>
+                        </div>
+                      ) : null}
+                    </Form>
+                  </Card>
+                </>) : null}
+
+                {showStageNav ? (
+                  <Flex justify="space-between" align="center" wrap gap="small" style={{ marginTop: 16 }}>
+                    <span>
+                      {currentStageIdx > 0 ? (
+                        <Button
+                          onClick={() =>
+                            setStageKey(stageKeys[currentStageIdx - 1])
+                          }
+                        >
+                          {t('sourcing.suppliers.prevStage')}
+                        </Button>
+                      ) : (
+                        <span />
+                      )}
+                    </span>
+                    <Space wrap>
+                      {stageKey === 'requirements' && requiredIncompleteCount > 0 ? (
+                        <Typography.Text type="warning">
+                          {requiredIncompleteCount} {t('infoSurvey.rfq.requiredFieldsLeft')}
+                        </Typography.Text>
+                      ) : null}
+                      {stageKey === 'commercial' && commercialMissing ? (
+                        <Typography.Text type="warning">
+                          {t('supplier.quote.neededByRequired')}
+                        </Typography.Text>
+                      ) : null}
+                      {stageKey === 'requirements' ? (
+                        <Button
+                          type="primary"
+                          disabled={requiredIncompleteCount > 0}
+                          onClick={() => setStageKey('commercial')}
+                        >
+                          {t('sourcing.suppliers.nextStage')}
+                        </Button>
+                      ) : null}
+                      {stageKey === 'commercial' ? (
+                        <Button
+                          type="primary"
+                          disabled={commercialMissing}
+                          onClick={() => setStageKey('review')}
+                        >
+                          {t('sourcing.suppliers.nextStage')}
+                        </Button>
+                      ) : null}
+                      {stageKey === 'review' ? (
+                        <Button
+                          type="primary"
+                          loading={busy === 'submit'}
+                          disabled={
+                            busy !== null ||
+                            submitBlockedByReq ||
+                            submitBlockedByDate ||
+                            requiredIncompleteCount > 0
+                          }
+                          onClick={() => void submitQuotation()}
+                        >
+                          {t('sourcing.suppliers.priceComplete')}
+                        </Button>
+                      ) : null}
+                    </Space>
+                  </Flex>
+                ) : null}
+              </>
             ),
           },
           {
@@ -2770,18 +3089,18 @@ export function SupplierQuotationEditorPage() {
             label: t('sourcingDetail.negotiationHistory'),
             children: (
               <>
-      {quote?.negotiationHistory?.length ? (
-        <EnterpriseTable
-          rowKey="id"
-          pagination={false}
-          columns={negotiationHistoryColumns}
-          dataSource={quote.negotiationHistory}
-        />
-      ) : (
-        <Typography.Text type="secondary">
-          {t('sourcingDetail.negotiationHistoryEmpty')}
-        </Typography.Text>
-      )}
+                {quote?.negotiationHistory?.length ? (
+                  <EnterpriseTable
+                    rowKey="id"
+                    pagination={false}
+                    columns={negotiationHistoryColumns}
+                    dataSource={quote.negotiationHistory}
+                  />
+                ) : (
+                  <Typography.Text type="secondary">
+                    {t('sourcingDetail.negotiationHistoryEmpty')}
+                  </Typography.Text>
+                )}
 
               </>
             ),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   App as AntApp,
   Button,
@@ -9,6 +9,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Segmented,
   Select,
   Space,
   Table,
@@ -17,6 +18,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { useProcurementTermsApi } from '../../api/procurement-terms';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
@@ -35,6 +37,32 @@ function formatIntQty(value?: string | null): string {
   if (value == null) return '—';
   const n = Number(value);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
+}
+
+
+/** Sum of leaf column widths — used as a numeric scroll.x so AntD
+ * renders columns at their declared widths and scrolls horizontally
+ * instead of squeezing them into the container width. */
+function columnsScrollX(
+  columns:
+    | ReadonlyArray<{ width?: unknown; children?: ReadonlyArray<unknown> }>
+    | undefined,
+): number {
+  if (!columns?.length) return 0;
+  return columns.reduce((sum, col) => {
+    if (Array.isArray(col.children)) {
+      return (
+        sum +
+        columnsScrollX(
+          col.children as ReadonlyArray<{
+            width?: unknown;
+            children?: ReadonlyArray<unknown>;
+          }>,
+        )
+      );
+    }
+    return sum + (typeof col.width === 'number' ? col.width : 160);
+  }, 0);
 }
 
 function moneyInputFormatter(
@@ -115,6 +143,11 @@ export function SourcingSupplierQuotesPanel({
   const [negDiscount, setNegDiscount] = useState('');
   const [negShipDiscount, setNegShipDiscount] = useState('');
   const [confirmNegOpen, setConfirmNegOpen] = useState(false);
+  const [cmpSearch, setCmpSearch] = useState<Record<string, string>>({});
+  const [cmpLocFilter, setCmpLocFilter] = useState<Record<string, string[]>>({});
+  const [cmpViewMode, setCmpViewMode] = useState<
+    Record<string, 'all' | 'unit' | 'shipping'>
+  >({});
   const termsApi = useProcurementTermsApi();
   const { getSupplierManagement } = useSourcingInvitationsApi();
   const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
@@ -435,345 +468,509 @@ export function SourcingSupplierQuotesPanel({
     [locale],
   );
 
-  const lineColumns = useCallback(
-    (
-      currency: string,
-      buyerDecision?: string | null,
-    ): TableColumnsType<SupplierQuotationLineDetail> => {
-      // One allocation list per line so every column stacks in the
-      // same order. Delivery point, address, quantity to deliver and
-      // delivery fee are separate columns — never combined in one cell.
-      const allocationsOf = (line: SupplierQuotationLineDetail) => {
-        if (line.deliveryFees?.length) {
-          return line.deliveryFees.map((fee) => ({
-            key: fee.deliveryLocationId,
-            code: fee.code,
-            name: fee.name,
-            address: fee.address,
-            quantity: fee.quantity as string | null,
-            feeAmount: fee.feeAmount as string | null,
-          }));
-        }
-        if (line.deliveryLocations?.length) {
-          return line.deliveryLocations.map((loc, i) => ({
-            key: `${loc.id}-${i}`,
-            code: loc.code,
-            name: loc.name,
-            address: loc.address,
-            quantity: loc.quantity as string | null,
-            feeAmount: null as string | null,
-          }));
-        }
-        if (line.deliveryLocation) {
-          return [
-            {
-              key: line.deliveryLocation.id,
-              code: line.deliveryLocation.code,
-              name: line.deliveryLocation.name,
-              address: line.deliveryLocation.address,
-              quantity: null as string | null,
-              feeAmount: null as string | null,
-            },
-          ];
-        }
-        return [];
-      };
-      type Allocation = ReturnType<typeof allocationsOf>[number];
-      const stack = (
-        line: SupplierQuotationLineDetail,
-        renderOne: (alloc: Allocation) => ReactNode,
-      ) => {
-        const allocs = allocationsOf(line);
-        if (!allocs.length) return '\u2014';
-        return (
-          <span>
-            {allocs.map((alloc) => (
-              <span
-                key={alloc.key}
-                style={{ display: 'block', marginBottom: 4 }}
-              >
-                {renderOne(alloc)}
-              </span>
-            ))}
-          </span>
-        );
-      };
-      const renderVariance = (
-        before: string | null | undefined,
-        after: string | null | undefined,
-      ) => {
-        if (before == null || after == null) return '—';
-        const diff = Number(after) - Number(before);
-        if (!Number.isFinite(diff)) return '—';
-        if (diff === 0) {
-          return (
-            <Typography.Text type="secondary">
-              {money(0, currency)}
-            </Typography.Text>
-          );
-        }
-        return (
-          <Typography.Text
-            strong
-            style={{ color: diff < 0 ? '#389e0d' : '#cf1322', whiteSpace: 'nowrap' }}
-          >
-            {money(diff, currency)}
-          </Typography.Text>
-        );
-      };
-      return [
-        {
-          title: '#',
-          key: 'lineNumber',
-          width: 40,
-          render: (_, __, index) => index + 1,
-        },
-        {
-          title: t('sourcingDetail.col.description'),
-          key: 'description',
-          width: 130,
-          render: (_, line) => line.description || '—',
-        },
-        {
-          title: t('pr.field.deliveryPoint'),
-          key: 'deliveryPoint',
-          width: 135,
-          render: (_, line) =>
-            stack(line, (alloc) => (
-              <strong>
-                {[alloc.code, alloc.name].filter(Boolean).join(' · ') ||
-                  '\u2014'}
-              </strong>
-            )),
-        },
-        {
-          title: t('master.field.address'),
-          key: 'deliveryAddress',
-          width: 135,
-          render: (_, line) =>
-            stack(line, (alloc) =>
-              alloc.address ? (
-                <Typography.Text type="secondary">{alloc.address}</Typography.Text>
-              ) : (
-                '\u2014'
-              ),
-            ),
-        },
-        {
-          title: t('pr.field.deliveryQty'),
-          key: 'deliveryQty',
-          width: 70,
-          align: 'right',
-          render: (_, line) =>
-            stack(line, (alloc) => (
-              <Typography.Text strong>
-                {alloc.quantity != null ? formatIntQty(alloc.quantity) : '\u2014'}
-              </Typography.Text>
-            )),
-        },
-        {
-          title: t('pr.field.quantity'),
-          key: 'quantity',
-          width: 65,
-          align: 'right',
-          render: (_, line) => formatIntQty(line.quantity),
-        },
-        {
-          title: (
-            <div style={{ textAlign: 'center' }}>
-              {t('sourcingDetail.supplierQuotes.groupItemPrice')}
-            </div>
-          ),
-          children: [
-            {
-              title: t('supplier.quote.priceBefore'),
-              key: 'priceBefore',
-              width: 140,
-              align: 'right',
-              render: (_, line) => {
-                const neg = line.latestNegotiation;
-                return money(
-                  neg?.currentUnitPrice ?? line.unitPrice,
-                  currency,
-                );
-              },
-            },
-            {
-              title: t('sourcingDetail.supplierQuotes.negotiationPrice'),
-              key: 'negotiationPrice',
-              width: 140,
-              align: 'right',
-              render: (_, line) => {
-                const neg = line.latestNegotiation;
-                if (!neg) return '—';
-                const resp = neg.supplierResponse;
-                const agreed =
-                  buyerDecision === 'accepted'
-                    ? line.unitPrice
-                    : resp
-                      ? resp.acceptedTarget
-                        ? neg.targetUnitPrice
-                        : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                      : neg.targetUnitPrice;
-                return agreed != null ? money(agreed, currency) : '—';
-              },
-            },
-            {
-              title: t('sourcingDetail.supplierQuotes.variance'),
-              key: 'priceVariance',
-              width: 140,
-              align: 'right',
-              render: (_, line) => {
-                const neg = line.latestNegotiation;
-                if (!neg) return '—';
-                const resp = neg.supplierResponse;
-                const agreed =
-                  buyerDecision === 'accepted'
-                    ? line.unitPrice
-                    : resp
-                      ? resp.acceptedTarget
-                        ? neg.targetUnitPrice
-                        : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                      : neg.targetUnitPrice;
-                return renderVariance(
-                  neg.currentUnitPrice ?? line.unitPrice,
-                  agreed,
-                );
-              },
-            },
-          ],
-        },
-        {
-          title: (
-            <div style={{ textAlign: 'center' }}>
-              {t('sourcingDetail.supplierQuotes.groupShippingCost')}
-            </div>
-          ),
-          children: [
-            {
-              title: t('sourcingDetail.supplierQuotes.feeBefore'),
-              key: 'feeBefore',
-              width: 140,
-              align: 'right',
-              onHeaderCell: () => ({
-                style: { borderLeft: '2px solid #d9d9d9' },
-              }),
-              onCell: () => ({
-                style: { borderLeft: '2px solid #d9d9d9' },
-              }),
-              render: (_, line) => {
-                const targets = line.latestNegotiation?.deliveryFeeTargets;
-                const currentByLoc = new Map<string, string>();
-                for (const f of line.deliveryFees ?? []) {
-                  currentByLoc.set(f.deliveryLocationId, f.feeAmount);
-                }
-                for (const a of line.deliveryLocations ?? []) {
-                  if (!currentByLoc.has(a.id)) {
-                    currentByLoc.set(a.id, a.deliveryFeeAmount);
-                  }
-                }
-                const values = targets?.length
-                  ? targets.map(
-                    (f) =>
-                      f.currentFeeAmount ??
-                      currentByLoc.get(f.deliveryLocationId) ??
-                      null,
-                  )
-                  : [...currentByLoc.values()];
-                if (!values.length) return '—';
-                return (
-                  <span>
-                    {values.map((v, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          display: 'block',
-                          marginBottom: 4,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {v != null ? money(v, currency) : '—'}
-                      </span>
-                    ))}
-                  </span>
-                );
-              },
-            },
-            {
-              title: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
-              key: 'negotiatedDeliveryFees',
-              width: 145,
-              align: 'right',
-              render: (_, line) => {
-                const neg = line.latestNegotiation;
-                if (!neg?.deliveryFeeTargets.length) return '—';
-                return (
-                  <span>
-                    {neg.deliveryFeeTargets.map((fee) => (
-                      <span
-                        key={fee.deliveryLocationId}
-                        style={{ display: 'block', marginBottom: 4 }}
-                      >
-                        <Typography.Text strong>
-                          {money(
-                            neg.supplierResponse?.deliveryFeeTargets.find(
-                              (r) =>
-                                r.deliveryLocationId === fee.deliveryLocationId,
-                            )?.counterFeeAmount ?? fee.targetFeeAmount,
-                            currency,
-                          )}
-                        </Typography.Text>
-                      </span>
-                    ))}
-                  </span>
-                );
-              },
-            },
-            {
-              title: t('sourcingDetail.supplierQuotes.variance'),
-              key: 'feeVariance',
-              width: 145,
-              align: 'right',
-              render: (_, line) => {
-                const neg = line.latestNegotiation;
-                if (!neg?.deliveryFeeTargets.length) return '—';
-                return (
-                  <span>
-                    {neg.deliveryFeeTargets.map((fee) => {
-                      const agreedFee =
-                        neg.supplierResponse?.deliveryFeeTargets.find(
-                          (r) =>
-                            r.deliveryLocationId === fee.deliveryLocationId,
-                        )?.counterFeeAmount ?? fee.targetFeeAmount;
-                      return (
-                        <span
-                          key={fee.deliveryLocationId}
-                          style={{ display: 'block', marginBottom: 4 }}
-                        >
-                          {renderVariance(fee.currentFeeAmount, agreedFee)}
-                        </span>
-                      );
-                    })}
-                  </span>
-                );
-              },
-            },
-          ],
-        },
-        {
-          title: t('common.total'),
-          key: 'lineTotal',
-          width: 120,
-          align: 'right',
-          render: (_, line) => (
-            <Typography.Text strong>{money(line.lineTotal, currency)}</Typography.Text>
-          ),
-        },
-      ];
-    },
-    [money, t, locale],
-  );
+  // ---- Read-only comparison matrix (previous vs negotiated) ----
+  // Previous values come from the negotiation snapshot of the round
+  // being viewed; negotiated values come from the supplier response
+  // (accepted target / counter) or, before any response, the actual
+  // current line price — never the buyer target by itself. Every fee
+  // is mapped by deliveryLocationId, never by array position.
+  type CmpLocation = {
+    id: string;
+    code: string;
+    name: string;
+    address: string;
+  };
 
+  function cmpLocationsOf(quote: SupplierQuotationDetail): CmpLocation[] {
+    const map = new Map<string, CmpLocation>();
+    const add = (
+      id: string | null | undefined,
+      code: string | null | undefined,
+      name: string | null | undefined,
+      address: string | null | undefined,
+    ) => {
+      if (!id || map.has(id)) return;
+      map.set(id, {
+        id,
+        code: code?.trim() || id.slice(0, 8),
+        name: name?.trim() || '',
+        address: address?.trim() || '',
+      });
+    };
+    for (const line of quote.lines ?? []) {
+      for (const fee of line.deliveryFees ?? []) {
+        add(fee.deliveryLocationId, fee.code, fee.name, fee.address);
+      }
+      for (const loc of line.deliveryLocations ?? []) {
+        add(loc.id, loc.code, loc.name, loc.address);
+      }
+      if (line.deliveryLocation) {
+        add(
+          line.deliveryLocation.id,
+          line.deliveryLocation.code,
+          line.deliveryLocation.name,
+          line.deliveryLocation.address,
+        );
+      }
+      for (const f of line.latestNegotiation?.deliveryFeeTargets ?? []) {
+        add(f.deliveryLocationId, f.code, f.name, f.address);
+      }
+      for (const f of line.latestNegotiation?.supplierResponse?.deliveryFeeTargets ?? []) {
+        add(f.deliveryLocationId, f.code, f.name, f.address);
+      }
+    }
+    return [...map.values()];
+  }
+
+  function cmpCurrentFeeByLoc(line: SupplierQuotationLineDetail): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const fee of line.deliveryFees ?? []) {
+      map.set(fee.deliveryLocationId, fee.feeAmount);
+    }
+    for (const loc of line.deliveryLocations ?? []) {
+      if (!map.has(loc.id)) map.set(loc.id, loc.deliveryFeeAmount);
+    }
+    return map;
+  }
+
+  function cmpAllocQtyByLoc(
+    line: SupplierQuotationLineDetail,
+  ): Map<string, string | null> {
+    const map = new Map<string, string | null>();
+    for (const fee of line.deliveryFees ?? []) {
+      map.set(fee.deliveryLocationId, fee.quantity ?? null);
+    }
+    for (const loc of line.deliveryLocations ?? []) {
+      if (!map.has(loc.id)) map.set(loc.id, loc.quantity ?? null);
+    }
+    if (line.deliveryLocation && !map.has(line.deliveryLocation.id)) {
+      map.set(line.deliveryLocation.id, null);
+    }
+    return map;
+  }
+
+  function cmpPreviousUnit(line: SupplierQuotationLineDetail): string {
+    return line.latestNegotiation?.currentUnitPrice ?? line.unitPrice;
+  }
+
+  function cmpNegotiatedUnit(
+    line: SupplierQuotationLineDetail,
+    buyerDecision?: string | null,
+  ): string {
+    if (buyerDecision === 'accepted') return line.unitPrice;
+    const neg = line.latestNegotiation;
+    const resp = neg?.supplierResponse;
+    if (!neg || !resp) return line.unitPrice;
+    if (resp.acceptedTarget) return neg.targetUnitPrice ?? line.unitPrice;
+    return resp.counterUnitPrice ?? line.unitPrice;
+  }
+
+  function cmpPreviousFee(
+    line: SupplierQuotationLineDetail,
+    locId: string,
+    currentByLoc: Map<string, string>,
+  ): string | null {
+    const negFee = line.latestNegotiation?.deliveryFeeTargets.find(
+      (f) => f.deliveryLocationId === locId,
+    );
+    return negFee?.currentFeeAmount ?? currentByLoc.get(locId) ?? null;
+  }
+
+  function cmpNegotiatedFee(
+    line: SupplierQuotationLineDetail,
+    locId: string,
+    buyerDecision: string | null | undefined,
+    currentByLoc: Map<string, string>,
+  ): string | null {
+    if (buyerDecision === 'accepted') return currentByLoc.get(locId) ?? null;
+    const neg = line.latestNegotiation;
+    const respFee = neg?.supplierResponse?.deliveryFeeTargets.find(
+      (f) => f.deliveryLocationId === locId,
+    );
+    if (respFee) {
+      return (
+        respFee.counterFeeAmount ??
+        respFee.targetFeeAmount ??
+        neg?.deliveryFeeTargets.find((f) => f.deliveryLocationId === locId)
+          ?.targetFeeAmount ??
+        currentByLoc.get(locId) ??
+        null
+      );
+    }
+    return currentByLoc.get(locId) ?? null;
+  }
+
+  function cmpApplicable(line: SupplierQuotationLineDetail, locId: string): boolean {
+    if (cmpAllocQtyByLoc(line).has(locId)) return true;
+    if (
+      line.latestNegotiation?.deliveryFeeTargets.some(
+        (f) => f.deliveryLocationId === locId,
+      )
+    ) {
+      return true;
+    }
+    return (
+      line.latestNegotiation?.supplierResponse?.deliveryFeeTargets.some(
+        (f) => f.deliveryLocationId === locId,
+      ) ?? false
+    );
+  }
+
+  function cmpItemAmounts(
+    line: SupplierQuotationLineDetail,
+    buyerDecision: string | null | undefined,
+    locations: CmpLocation[],
+  ): { previous: number; negotiated: number } {
+    const qty = Number(line.quantity) || 0;
+    const currentByLoc = cmpCurrentFeeByLoc(line);
+    let previous = qty * (Number(cmpPreviousUnit(line)) || 0);
+    let negotiated = qty * (Number(cmpNegotiatedUnit(line, buyerDecision)) || 0);
+    for (const loc of locations) {
+      if (!cmpApplicable(line, loc.id)) continue;
+      const prevFee = cmpPreviousFee(line, loc.id, currentByLoc);
+      if (prevFee != null) previous += Number(prevFee) || 0;
+      const negFee = cmpNegotiatedFee(line, loc.id, buyerDecision, currentByLoc);
+      if (negFee != null) negotiated += Number(negFee) || 0;
+    }
+    return { previous, negotiated };
+  }
+
+  const cmpSummaryOf = (quote: SupplierQuotationDetail) => {
+    const locations = cmpLocationsOf(quote);
+    let previousItems = 0;
+    let negotiatedItems = 0;
+    let negotiatedScopeCount = 0;
+    for (const line of quote.lines ?? []) {
+      const amounts = cmpItemAmounts(line, quote.buyerDecision, locations);
+      previousItems += amounts.previous;
+      negotiatedItems += amounts.negotiated;
+      if (line.latestNegotiation) negotiatedScopeCount += 1;
+    }
+    // Both sides add the current tax amounts unchanged (the
+    // negotiation snapshot carries no tax), so the summary stays on
+    // the same basis as the matrix cells (response-based negotiated
+    // values, which may precede a resubmitted revision).
+    const taxTotal = (quote.lines ?? []).reduce(
+      (acc, l) => acc + (Number(l.taxAmount) || 0),
+      0,
+    );
+    const previous = previousItems + taxTotal;
+    const negotiated = negotiatedItems + taxTotal;
+    const diff = negotiated - previous;
+    const reductionPct = previous > 0 ? ((previous - negotiated) / previous) * 100 : 0;
+    return {
+      previous,
+      negotiated,
+      diff,
+      reductionPct,
+      totalItems: (quote.lines ?? []).length,
+      totalLocations: locations.length,
+      negotiatedScopeCount,
+    };
+  };
+
+  const renderCmpVariance = (
+    before: string | number | null | undefined,
+    after: string | number | null | undefined,
+    currency: string,
+  ) => {
+    if (before == null || after == null || before === '' || after === '') return '—';
+    const diff = Number(after) - Number(before);
+    if (!Number.isFinite(diff)) return '—';
+    if (diff === 0) {
+      return <Typography.Text type="secondary">{money(0, currency)}</Typography.Text>;
+    }
+    return (
+      <Typography.Text type={diff < 0 ? 'success' : 'danger'} strong>
+        {money(diff, currency)}
+      </Typography.Text>
+    );
+  };
+
+  function buildCmpColumns(
+    quote: SupplierQuotationDetail,
+    locIds: string[],
+    viewMode: 'all' | 'unit' | 'shipping',
+  ): TableColumnsType<SupplierQuotationLineDetail> {
+    const currency = quote.currency;
+    const buyerDecision = quote.buyerDecision;
+    const allLocations = cmpLocationsOf(quote);
+    const locations = locIds.length
+      ? allLocations.filter((l) => locIds.includes(l.id))
+      : allLocations;
+    const moneyOrDash = (v: string | null | undefined) =>
+      v != null && v !== '' ? money(v, currency) : '—';
+
+    const locationColumns: TableColumnsType<SupplierQuotationLineDetail> =
+      locations.map((loc) => ({
+        title: (
+          <Tooltip
+            title={[loc.name || loc.code, loc.address].filter(Boolean).join(' — ')}
+          >
+            <span style={{ cursor: 'help' }}>
+              <span style={{ fontWeight: 600, display: 'block' }}>{loc.code}</span>
+              {loc.name ? (
+                <span
+                  style={{
+                    display: 'block',
+                    fontWeight: 400,
+                    fontSize: 11,
+                    maxWidth: 280,
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {loc.name}
+                </span>
+              ) : null}
+            </span>
+          </Tooltip>
+        ),
+        key: `cmp-loc-${loc.id}`,
+        align: 'center',
+        children: [
+          {
+            title: t('pr.field.deliveryQty'),
+            key: `cmp-qty-${loc.id}`,
+            width: 150,
+            align: 'right',
+            onCell: (row: SupplierQuotationLineDetail) =>
+              cmpApplicable(row, loc.id)
+                ? {}
+                : { style: { background: '#fafafa' } },
+            render: (_: unknown, row: SupplierQuotationLineDetail) => {
+              if (!cmpApplicable(row, loc.id)) {
+                return <Typography.Text type="secondary">—</Typography.Text>;
+              }
+              const qty =
+                row.latestNegotiation?.deliveryFeeTargets.find(
+                  (f) => f.deliveryLocationId === loc.id,
+                )?.quantity ??
+                row.latestNegotiation?.supplierResponse?.deliveryFeeTargets.find(
+                  (f) => f.deliveryLocationId === loc.id,
+                )?.quantity ??
+                cmpAllocQtyByLoc(row).get(loc.id) ??
+                null;
+              return qty != null ? formatIntQty(qty) : '—';
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.feeBefore'),
+            key: `cmp-fee-prev-${loc.id}`,
+            width: 205,
+            align: 'right',
+            onCell: (row: SupplierQuotationLineDetail) =>
+              cmpApplicable(row, loc.id)
+                ? {}
+                : { style: { background: '#fafafa' } },
+            render: (_: unknown, row: SupplierQuotationLineDetail) => {
+              if (!cmpApplicable(row, loc.id)) {
+                return <Typography.Text type="secondary">—</Typography.Text>;
+              }
+              return (
+                <Typography.Text type="secondary">
+                  {moneyOrDash(cmpPreviousFee(row, loc.id, cmpCurrentFeeByLoc(row)))}
+                </Typography.Text>
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.cmpNegotiatedFee'),
+            key: `cmp-fee-neg-${loc.id}`,
+            width: 215,
+            align: 'right',
+            onCell: (row: SupplierQuotationLineDetail) =>
+              cmpApplicable(row, loc.id)
+                ? {}
+                : { style: { background: '#fafafa' } },
+            render: (_: unknown, row: SupplierQuotationLineDetail) => {
+              if (!cmpApplicable(row, loc.id)) {
+                return <Typography.Text type="secondary">—</Typography.Text>;
+              }
+              const v = cmpNegotiatedFee(
+                row,
+                loc.id,
+                buyerDecision,
+                cmpCurrentFeeByLoc(row),
+              );
+              return v != null ? (
+                <Typography.Text strong>{moneyOrDash(v)}</Typography.Text>
+              ) : (
+                '—'
+              );
+            },
+          },
+          {
+            title: t('sourcingDetail.supplierQuotes.variance'),
+            key: `cmp-fee-diff-${loc.id}`,
+            width: 195,
+            align: 'right',
+            onCell: (row: SupplierQuotationLineDetail) =>
+              cmpApplicable(row, loc.id)
+                ? {}
+                : { style: { background: '#fafafa' } },
+            render: (_: unknown, row: SupplierQuotationLineDetail) => {
+              if (!cmpApplicable(row, loc.id)) {
+                return <Typography.Text type="secondary">—</Typography.Text>;
+              }
+              const currentByLoc = cmpCurrentFeeByLoc(row);
+              return renderCmpVariance(
+                cmpPreviousFee(row, loc.id, currentByLoc),
+                cmpNegotiatedFee(row, loc.id, buyerDecision, currentByLoc),
+                currency,
+              );
+            },
+          },
+        ],
+      }));
+
+    return [
+      {
+        title: '#',
+        key: 'cmpIndex',
+        width: 64,
+        fixed: 'left',
+        align: 'center',
+        render: (_: unknown, row: SupplierQuotationLineDetail) =>
+          (quote.lines ?? []).findIndex(
+            (l) => l.sourcingEventLineId === row.sourcingEventLineId,
+          ) + 1,
+      },
+      {
+        title: t('sourcingDetail.col.description'),
+        key: 'cmpDescription',
+        width: 520,
+        fixed: 'left',
+        render: (_: unknown, row: SupplierQuotationLineDetail) => (
+          <strong>{row.description || '—'}</strong>
+        ),
+      },
+      {
+        title: t('pr.field.quantity'),
+        key: 'cmpQuantity',
+        width: 130,
+        align: 'right',
+        render: (_: unknown, row: SupplierQuotationLineDetail) =>
+          formatIntQty(row.quantity),
+      },
+      ...(viewMode !== 'shipping'
+        ? [
+            {
+              title: t('sourcingDetail.supplierQuotes.groupItemPrice'),
+              key: 'cmpUnitGroup',
+              align: 'center' as const,
+              children: [
+                {
+                  title: t('sourcingDetail.supplierQuotes.cmpPreviousUnitPrice'),
+                  key: 'cmpPrevUnit',
+                  width: 205,
+                  align: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) => (
+                    <Typography.Text type="secondary">
+                      {moneyOrDash(cmpPreviousUnit(row))}
+                    </Typography.Text>
+                  ),
+                },
+                {
+                  title: t('sourcingDetail.supplierQuotes.cmpNegotiatedUnitPrice'),
+                  key: 'cmpNegUnit',
+                  width: 205,
+                  align: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) => (
+                    <Typography.Text strong>
+                      {moneyOrDash(cmpNegotiatedUnit(row, buyerDecision))}
+                    </Typography.Text>
+                  ),
+                },
+                {
+                  title: t('sourcingDetail.supplierQuotes.variance'),
+                  key: 'cmpUnitDiff',
+                  width: 195,
+                  align: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) =>
+                    renderCmpVariance(
+                      cmpPreviousUnit(row),
+                      cmpNegotiatedUnit(row, buyerDecision),
+                      currency,
+                    ),
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(viewMode !== 'unit' && locations.length
+        ? [
+            {
+              title: t('sourcingDetail.supplierQuotes.groupShippingCost'),
+              key: 'cmpShippingGroup',
+              align: 'center' as const,
+              children: locationColumns,
+            },
+          ]
+        : []),
+      ...(viewMode === 'all'
+        ? [
+            {
+              title: t('sourcingDetail.supplierQuotes.cmpGroupAmount'),
+              key: 'cmpAmountGroup',
+              align: 'center' as const,
+              children: [
+                {
+                  title: t('sourcingDetail.supplierQuotes.cmpPrevItemAmount'),
+                  key: 'cmpPrevAmount',
+                  width: 215,
+                  align: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) => (
+                    <Typography.Text type="secondary">
+                      {money(
+                        cmpItemAmounts(row, buyerDecision, allLocations).previous.toFixed(2),
+                        currency,
+                      )}
+                    </Typography.Text>
+                  ),
+                },
+                {
+                  title: t('sourcingDetail.supplierQuotes.cmpNegItemAmount'),
+                  key: 'cmpNegAmount',
+                  width: 215,
+                  align: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) => (
+                    <Typography.Text strong>
+                      {money(
+                        cmpItemAmounts(row, buyerDecision, allLocations).negotiated.toFixed(2),
+                        currency,
+                      )}
+                    </Typography.Text>
+                  ),
+                },
+                {
+                  title: t('sourcingDetail.supplierQuotes.cmpTotalDifference'),
+                  key: 'cmpTotalDiff',
+                  width: 215,
+                  align: 'right' as const,
+                  fixed: 'right' as const,
+                  render: (_: unknown, row: SupplierQuotationLineDetail) => {
+                    const a = cmpItemAmounts(row, buyerDecision, allLocations);
+                    return renderCmpVariance(a.previous, a.negotiated, currency);
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+    ];
+  }
+
+  const cmpColumnsByQuote = useMemo(() => {
+    const map = new Map<string, TableColumnsType<SupplierQuotationLineDetail>>();
+    for (const quote of quotes) {
+      const mode = cmpViewMode[quote.id] ?? 'all';
+      const locFilter = cmpLocFilter[quote.id] ?? [];
+      map.set(quote.id, buildCmpColumns(quote, locFilter, mode));
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotes, money, t, cmpViewMode, cmpLocFilter]);
   const columns: TableColumnsType<SupplierQuotationDetail> = useMemo(
     () => [
       {
@@ -1324,14 +1521,153 @@ export function SourcingSupplierQuotesPanel({
                       {quote.buyerDecisionNote}
                     </div>
                   ) : null}
+                  {(() => {
+                    const sum = cmpSummaryOf(quote);
+                    return (
+                      <div
+                        style={{
+                          border: '1px solid #f0f0f0',
+                          background: '#fafafa',
+                          borderRadius: 8,
+                          padding: '10px 12px',
+                        }}
+                      >
+                        <Flex wrap gap={32}>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpPreviousQuotationAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {money(sum.previous.toFixed(2), quote.currency)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpNegotiatedQuotationAmount')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {money(sum.negotiated.toFixed(2), quote.currency)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpTotalDifference')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text
+                              type={sum.diff < 0 ? 'success' : sum.diff > 0 ? 'danger' : undefined}
+                              strong
+                            >
+                              {money(sum.diff.toFixed(2), quote.currency)}
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpReductionPct')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text
+                              type={sum.reductionPct > 0 ? 'success' : sum.reductionPct < 0 ? 'danger' : undefined}
+                              strong
+                            >
+                              {sum.reductionPct > 0 ? '+' : ''}
+                              {sum.reductionPct.toFixed(1)}%
+                            </Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpTotalItems')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>{sum.totalItems}</Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpTotalLocations')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>{sum.totalLocations}</Typography.Text>
+                          </span>
+                          <span>
+                            <Typography.Text type="secondary">
+                              {t('sourcingDetail.supplierQuotes.cmpNegotiatedScope')}:{' '}
+                            </Typography.Text>
+                            <Typography.Text strong>
+                              {sum.negotiatedScopeCount}/{sum.totalItems}
+                            </Typography.Text>
+                          </span>
+                        </Flex>
+                      </div>
+                    );
+                  })()}
+                  <Flex justify="space-between" align="center" wrap gap="small">
+                    <Space wrap>
+                      <Input
+                        allowClear
+                        prefix={<SearchOutlined />}
+                        placeholder={t('sourcingDetail.supplierQuotes.cmpSearchItem')}
+                        style={{ width: 220 }}
+                        value={cmpSearch[quote.id] ?? ''}
+                        onChange={(e) =>
+                          setCmpSearch((prev) => ({ ...prev, [quote.id]: e.target.value }))
+                        }
+                      />
+                      <Select
+                        mode="multiple"
+                        allowClear
+                        placeholder={t('sourcingDetail.supplierQuotes.cmpFilterLocation')}
+                        style={{ minWidth: 240, maxWidth: 380 }}
+                        value={cmpLocFilter[quote.id] ?? []}
+                        onChange={(v) =>
+                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: v }))
+                        }
+                        options={cmpLocationsOf(quote).map((l) => ({
+                          value: l.id,
+                          label: l.name ? `${l.code} · ${l.name}` : l.code,
+                        }))}
+                      />
+                      <Button
+                        onClick={() => {
+                          setCmpSearch((prev) => ({ ...prev, [quote.id]: '' }));
+                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: [] }));
+                          setCmpViewMode((prev) => ({ ...prev, [quote.id]: 'all' }));
+                        }}
+                      >
+                        {t('common.reset')}
+                      </Button>
+                    </Space>
+                    <Segmented
+                      value={cmpViewMode[quote.id] ?? 'all'}
+                      onChange={(v) =>
+                        setCmpViewMode((prev) => ({
+                          ...prev,
+                          [quote.id]: v as 'all' | 'unit' | 'shipping',
+                        }))
+                      }
+                      options={[
+                        { label: t('common.all'), value: 'all' },
+                        {
+                          label: t('sourcingDetail.supplierQuotes.cmpViewUnitOnly'),
+                          value: 'unit',
+                        },
+                        {
+                          label: t('sourcingDetail.supplierQuotes.cmpViewShippingOnly'),
+                          value: 'shipping',
+                        },
+                      ]}
+                    />
+                  </Flex>
                   <Table<SupplierQuotationLineDetail>
                     bordered
-                    rowKey="id"
+                    rowKey="sourcingEventLineId"
                     size="small"
                     pagination={false}
-                    columns={lineColumns(quote.currency, quote.buyerDecision)}
-                    dataSource={quote.lines ?? []}
-                    scroll={{ x: 'max-content' }}
+                    columns={cmpColumnsByQuote.get(quote.id) ?? []}
+                    dataSource={(quote.lines ?? []).filter((line) => {
+                      const q = (cmpSearch[quote.id] ?? '').trim().toLowerCase();
+                      return (
+                        !q ||
+                        (line.description ?? '').toLowerCase().includes(q) ||
+                        line.sourcingEventLineId.toLowerCase().includes(q)
+                      );
+                    })}
+                    scroll={{ x: columnsScrollX(cmpColumnsByQuote.get(quote.id) ?? []) }}
                   />
                 </Space>
               ),

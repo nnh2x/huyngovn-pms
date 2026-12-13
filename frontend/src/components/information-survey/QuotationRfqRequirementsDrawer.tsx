@@ -25,6 +25,8 @@ import { computeProgressClient } from '../../utils/dynamic-form';
 import { DynamicFormRenderer } from './DynamicFormRenderer';
 import {
   CompletionTag,
+  completionProgressColor,
+  completionProgressTextType,
   DocumentReviewTag,
   RequirementLevelTag,
 } from './rfq-requirement-shared';
@@ -158,6 +160,18 @@ export function QuotationRfqRequirementsDrawer({
       : current.progress
     : 0;
 
+  // No-op saves are blocked: re-saving unchanged answers/attachments
+  // would only create a duplicate draft revision on the backend.
+  const savedAttachmentIds = (current?.attachments ?? []).map((a) => a.id).sort();
+  const localAttachmentIds = Object.values(attachmentsByField)
+    .reduce<InformationAttachment[]>((acc, list) => [...acc, ...list], [])
+    .map((a) => a.id)
+    .sort();
+  const requirementDirty =
+    !!current &&
+    (JSON.stringify(answers) !== JSON.stringify(current.answers ?? {}) ||
+      JSON.stringify(savedAttachmentIds) !== JSON.stringify(localAttachmentIds));
+
   const patchCtxEntry = (reqId: string, patch: Partial<QuotationRequirementEntry>) => {
     setCtx((prev) =>
       prev
@@ -175,7 +189,7 @@ export function QuotationRfqRequirementsDrawer({
   };
 
   const saveDraft = async () => {
-    if (!quotationId || !current) return;
+    if (!quotationId || !current || !requirementDirty) return;
     setBusy(true);
     try {
       const res = await api.saveQuotationRequirementDraft({
@@ -189,6 +203,9 @@ export function QuotationRfqRequirementsDrawer({
         completionStatus: res.completionStatus as QuotationRequirementEntry['completionStatus'],
         progress: res.progress,
         answers,
+        attachments: Object.values(
+          attachmentsByReq[current.rfqLineRequirementId] ?? {},
+        ).reduce<InformationAttachment[]>((acc, list) => [...acc, ...list], []),
       });
       message.success(t('infoSurvey.rfq.saveRequirementDraft'));
       onChanged?.();
@@ -220,7 +237,11 @@ export function QuotationRfqRequirementsDrawer({
     }
   };
 
-  const isSupplierEditable = mode === 'supplier' && editable;
+  // An already-declared (completed) requirement is view-only: it
+  // must not be re-declared/re-saved — the supplier only proceeds to
+  // pricing from here. Incomplete entries stay editable.
+  const isSupplierEditable =
+    mode === 'supplier' && editable && current?.completionStatus !== 'completed';
 
   return (
     <Drawer
@@ -233,7 +254,12 @@ export function QuotationRfqRequirementsDrawer({
         <Space style={{ float: 'right' }} wrap>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           {isSupplierEditable && current ? (
-            <Button type="primary" loading={busy} onClick={() => void saveDraft()}>
+            <Button
+              type="primary"
+              loading={busy}
+              disabled={!requirementDirty}
+              onClick={() => void saveDraft()}
+            >
               {t('infoSurvey.rfq.saveRequirementDraft')}
             </Button>
           ) : null}
@@ -271,10 +297,17 @@ export function QuotationRfqRequirementsDrawer({
           </Space>
 
           <div>
-            <Typography.Text type="secondary">
+            <Typography.Text
+              type={completionProgressTextType(current.completionStatus, progress)}
+              strong={progress >= 100}
+            >
               {t('infoSurvey.rfq.completion')} {progress}%
             </Typography.Text>
-            <Progress percent={progress} showInfo={false} />
+            <Progress
+              percent={progress}
+              showInfo={false}
+              strokeColor={completionProgressColor(current.completionStatus, progress)}
+            />
           </div>
 
           {current.buyerInstructions ? (

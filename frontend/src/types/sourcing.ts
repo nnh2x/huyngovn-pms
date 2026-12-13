@@ -87,6 +87,13 @@ export type SupplierQuotationListItem = {
   id: string;
   documentNumber: string;
   sourcingEventId: string;
+  sourcingEventDocumentNumber?: string | null;
+  sourcingEventTitle?: string | null;
+  sourcePrDocumentNumbers?: string[];
+  paymentTermsRequired?: boolean;
+  deliveryTermsRequired?: boolean;
+  paymentTermsResponseStatus?: string | null;
+  deliveryTermsResponseStatus?: string | null;
   supplierTenantId?: string;
   sourcingEventSupplierInvitationId?: string;
   status: 'draft' | 'submitted' | 'withdrawn' | 'closed';

@@ -43,7 +43,10 @@ import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { QuotationRfqRequirementsDrawer } from '../information-survey/QuotationRfqRequirementsDrawer';
-import { CompletionTag } from '../information-survey/rfq-requirement-shared';
+import {
+  CompletionTag,
+  completionProgressColor,
+} from '../information-survey/rfq-requirement-shared';
 import { useI18n } from '../../i18n/LocaleProvider';
 import dayjs from 'dayjs';
 import type { MessageKey } from '../../i18n/messages';
@@ -1161,9 +1164,16 @@ export function SourcingSuppliersPanel({
       title: t('infoSurvey.my.progress'),
       key: 'progress',
       width: 160,
-      render: (_: unknown, row: (typeof priceLines)[number]) => (
-        <Progress percent={itemReqProgress(row)} size="small" />
-      ),
+      render: (_: unknown, row: (typeof priceLines)[number]) => {
+        const percent = itemReqProgress(row);
+        return (
+          <Progress
+            percent={percent}
+            size="small"
+            strokeColor={completionProgressColor(itemReqStatus(row), percent)}
+          />
+        );
+      },
     },
     {
       title: t('common.status'),
