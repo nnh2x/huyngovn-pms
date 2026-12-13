@@ -69,6 +69,24 @@ export class SourcingEvent {
 
   @Column({
     comment:
+      'Ảnh chụp điều kiện thanh toán Buyer yêu cầu tại thời điểm phát hành RFQ (kèm cấu hình bắt buộc/đàm phán/sai lệch).',
+    name: 'payment_terms_snapshot',
+    type: 'simple-json',
+    nullable: true,
+  })
+  paymentTermsSnapshot!: Record<string, unknown> | null;
+
+  @Column({
+    comment:
+      'Ảnh chụp điều kiện giao hàng Buyer yêu cầu tại thời điểm phát hành RFQ (kèm cấu hình bắt buộc/đàm phán/sai lệch).',
+    name: 'delivery_terms_snapshot',
+    type: 'simple-json',
+    nullable: true,
+  })
+  deliveryTermsSnapshot!: Record<string, unknown> | null;
+
+  @Column({
+    comment:
       'Thời gian bắt đầu báo giá: Supplier chỉ được tạo/sửa/nộp báo giá từ thời điểm này đến response_deadline; ngoài khoảng này chỉ được xem. Null = không chặn thời gian bắt đầu.',
     name: 'response_start_at',
     type: timestampColumnType,

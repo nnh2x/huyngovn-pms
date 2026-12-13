@@ -26,12 +26,21 @@ export type CreateSourcingEventBody = {
   title: string;
   responseDeadline: string;
   responseStartAt?: string;
+  paymentTermId?: string;
+  paymentTermRequired?: boolean;
+  paymentTermNegotiable?: boolean;
+  paymentTermAllowDeviation?: boolean;
+  deliveryTermId?: string;
+  deliveryTermRequired?: boolean;
+  deliveryTermNegotiable?: boolean;
+  deliveryTermAllowDeviation?: boolean;
   idempotencyKey: string;
   evaluationCriteria?: string;
   sourcingCriteria?: string;
   lines: {
     purchaseRequisitionLineId: string;
     amount: string;
+    deliveryTermId?: string;
     rfqRequirements?: Array<{
       templateId?: string;
       templateVersionId: string;

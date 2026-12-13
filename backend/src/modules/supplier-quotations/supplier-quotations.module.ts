@@ -16,6 +16,8 @@ import { SupplierQuotationNegotiationResponse } from '../../database/entities/su
 import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { InformationSurveyModule } from '../information-survey/information-survey.module';
+import { ProcurementTermsModule } from '../procurement-terms/procurement-terms.module';
+import { NegotiationTermRevision } from '../../database/entities/negotiation-term-revision.entity';
 import { SupplierQuotationsController } from './supplier-quotations.controller';
 import { SupplierQuotationsService } from './supplier-quotations.service';
 
@@ -36,9 +38,11 @@ import { SupplierQuotationsService } from './supplier-quotations.service';
       SupplierQuotationNegotiationDeliveryFee,
       SupplierQuotationNegotiationResponse,
       SupplierQuotationNegotiationResponseDeliveryFee,
+      NegotiationTermRevision,
     ]),
     CommonServicesModule,
     InformationSurveyModule,
+    ProcurementTermsModule,
   ],
   controllers: [SupplierQuotationsController],
   providers: [SupplierQuotationsService],

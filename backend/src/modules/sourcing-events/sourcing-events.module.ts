@@ -26,6 +26,7 @@ import { EmployeeProfile } from '../../database/entities/employee-profile.entity
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseOrdersModule } from '../purchase-orders/purchase-orders.module';
 import { InformationSurveyModule } from '../information-survey/information-survey.module';
+import { ProcurementTermsModule } from '../procurement-terms/procurement-terms.module';
 import { SourcingEventInvitationsController } from './sourcing-event-invitations.controller';
 import { SourcingEventInvitationsService } from './sourcing-event-invitations.service';
 import { SourcingEventsController } from './sourcing-events.controller';
@@ -64,6 +65,7 @@ import { SourcingEventsService } from './sourcing-events.service';
     CommonServicesModule,
     PurchaseOrdersModule,
     InformationSurveyModule,
+    ProcurementTermsModule,
   ],
   controllers: [SourcingEventsController, SourcingEventInvitationsController],
   providers: [

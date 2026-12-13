@@ -1,3 +1,4 @@
+import type { DeliveryTermSnapshot, PaymentTermSnapshot } from './procurement-terms';
 export type SourcingEventListItem = {
   id: string;
   documentNumber: string;
@@ -6,6 +7,8 @@ export type SourcingEventListItem = {
   status: string;
   responseDeadline: string;
   responseStartAt?: string | null;
+  paymentTermsSnapshot?: PaymentTermSnapshot | null;
+  deliveryTermsSnapshot?: DeliveryTermSnapshot | null;
   quotationsOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -161,6 +164,11 @@ export type SupplierQuotationLineDetail = {
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
   responseStartAt?: string | null;
   responseDeadline?: string | null;
+  paymentTerms?: PaymentTermSnapshot | null;
+  deliveryTerms?: DeliveryTermSnapshot | null;
+  paymentTermsResponse?: import('./procurement-terms').PaymentTermResponse | null;
+  deliveryTermsResponse?: import('./procurement-terms').DeliveryTermResponse | null;
+  termRevisions?: import('./procurement-terms').NegotiationTermRevision[];
   currency: string;
   validityDate: string;
   leadTimeDays: number | null;
@@ -175,6 +183,8 @@ export type QuoteFormContext = {
   title: string;
   responseDeadline: string;
   responseStartAt?: string | null;
+  paymentTerms?: PaymentTermSnapshot | null;
+  deliveryTerms?: DeliveryTermSnapshot | null;
   lines: {
     id: string;
     lineNumber: number;
@@ -184,6 +194,7 @@ export type QuoteFormContext = {
     lineType?: string | null;
     deliveryLocation?: DeliveryLocationRef | null;
     deliveryLocations?: AllocationLocationRef[];
+    deliveryTerms?: DeliveryTermSnapshot | null;
   }[];
 };
 
@@ -213,6 +224,7 @@ export type SourcingEventLine = {
    * live on the source PR line, not the event line. */
   purchaseRequisitionId?: string;
   purchaseRequisitionLineId?: string;
+  deliveryTermsSnapshot?: DeliveryTermSnapshot | null;
   lineNumber?: number;
   description?: string | null;
   amount: string;

@@ -19,6 +19,11 @@ import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import {
+  ProcurementTermsService,
+  type DeliveryTermSnapshot,
+  type PaymentTermSnapshot,
+} from '../procurement-terms/procurement-terms.service';
+import {
   assertAllocationsWithinCaps,
   groupPoInputBySupplier,
   totalAwardedAmount,
@@ -48,6 +53,7 @@ export class SourcingAwardService {
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly procurementTerms: ProcurementTermsService,
   ) {}
 
   private requireBuyer(user: RequestUser): string {
@@ -293,6 +299,38 @@ export class SourcingAwardService {
     });
     if (lines.length === 0) {
       throw new BadRequestException('Award has no allocations');
+    }
+
+    // Required commercial terms must be resolved before awarding.
+    const awardedQuoteIds = [
+      ...new Set(lines.map((l) => l.supplierQuotationId)),
+    ];
+    for (const quoteId of awardedQuoteIds) {
+      const quote = await this.quotations.findOne({
+        where: { id: quoteId, buyerTenantId: tenantId },
+      });
+      if (!quote) continue;
+      const paymentSnapshot = (event.paymentTermsSnapshot ??
+        null) as PaymentTermSnapshot | null;
+      const deliverySnapshot = (event.deliveryTermsSnapshot ??
+        null) as DeliveryTermSnapshot | null;
+      this.procurementTerms.assertTermResponses({
+        paymentSnapshot,
+        deliverySnapshot,
+        paymentResponse: quote.paymentTermsResponse,
+        deliveryResponse: quote.deliveryTermsResponse,
+      });
+      const revisions =
+        await this.procurementTerms.listTermRevisions(quoteId, tenantId);
+      const hasPending = revisions.some((r) => r.status === 'pending');
+      if (
+        hasPending &&
+        (paymentSnapshot?.isRequired || deliverySnapshot?.isRequired)
+      ) {
+        throw new BadRequestException(
+          'TERMS_NEGOTIATION_PENDING: required terms are still awaiting supplier response',
+        );
+      }
     }
 
     const approvedAt = new Date();

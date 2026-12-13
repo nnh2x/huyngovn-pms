@@ -55,6 +55,15 @@ export class SourcingEventLine {
   })
   amount!: string;
 
+  @Column({
+    comment:
+      'Ảnh chụp điều kiện giao hàng áp dụng cho dòng RFQ (override theo Item hoặc kế thừa từ header RFQ).',
+    name: 'delivery_terms_snapshot',
+    type: 'simple-json',
+    nullable: true,
+  })
+  deliveryTermsSnapshot!: Record<string, unknown> | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo dòng hàng trong sự kiện tìm nguồn cung.',
     name: 'created_at',

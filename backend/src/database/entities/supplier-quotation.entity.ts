@@ -87,6 +87,24 @@ export class SupplierQuotation {
   validityDate!: string;
 
   @Column({
+    comment:
+      'Phản hồi điều kiện thanh toán của Supplier: trạng thái, giá trị đề xuất, giá trị đã thống nhất và ghi chú.',
+    name: 'payment_terms_response',
+    type: 'simple-json',
+    nullable: true,
+  })
+  paymentTermsResponse!: Record<string, unknown> | null;
+
+  @Column({
+    comment:
+      'Phản hồi điều kiện giao hàng của Supplier: trạng thái, giá trị đề xuất, giá trị đã thống nhất và ghi chú.',
+    name: 'delivery_terms_response',
+    type: 'simple-json',
+    nullable: true,
+  })
+  deliveryTermsResponse!: Record<string, unknown> | null;
+
+  @Column({
     comment: 'Số ngày nhà cung cấp cần để giao hàng kể từ khi nhận đơn.',
     name: 'lead_time_days',
     type: 'int',

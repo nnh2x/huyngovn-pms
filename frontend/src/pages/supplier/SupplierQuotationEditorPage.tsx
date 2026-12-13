@@ -17,6 +17,8 @@ import {
   Input,
   InputNumber,
   Progress,
+  Select,
+  Radio,
   Space,
   Tag,
   Tabs,
@@ -26,6 +28,13 @@ import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
+import { useProcurementTermsApi } from '../../api/procurement-terms';
+import type {
+  DeliveryTerm,
+  PaymentTerm,
+  TermResponseStatus,
+} from '../../types/procurement-terms';
+import { leadTimeSummary, paymentScheduleSummary } from '../../types/procurement-terms';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -125,6 +134,7 @@ export function SupplierQuotationEditorPage() {
   const { session } = useAuth();
   const { t, locale } = useI18n();
   const { message } = AntApp.useApp();
+  const termsApi = useProcurementTermsApi();
   const navigate = useNavigate();
 
   const [quote, setQuote] = useState<SupplierQuotationDetail | null>(null);
@@ -142,6 +152,28 @@ export function SupplierQuotationEditorPage() {
   const [respCounterFees, setRespCounterFees] = useState<Record<string, Record<string, string>>>({});
   const [respNote, setRespNote] = useState('');
   const [respBusy, setRespBusy] = useState(false);
+  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
+  const [activeDeliveryTerms, setActiveDeliveryTerms] = useState<DeliveryTerm[]>([]);
+  const [payStatus, setPayStatus] = useState<TermResponseStatus>('accepted');
+  const [payProposedTermId, setPayProposedTermId] = useState<string | undefined>(undefined);
+  const [payRemark, setPayRemark] = useState('');
+  const [delStatus, setDelStatus] = useState<TermResponseStatus>('accepted');
+  const [delProposedTermId, setDelProposedTermId] = useState<string | undefined>(undefined);
+  const [delLeadDays, setDelLeadDays] = useState<number | undefined>(undefined);
+  const [delPartial, setDelPartial] = useState(false);
+  const [delRemark, setDelRemark] = useState('');
+
+  useEffect(() => {
+    if (!session?.token) return;
+    void Promise.allSettled([
+      termsApi.listActivePaymentTerms(),
+      termsApi.listActiveDeliveryTerms(),
+    ]).then(([pRes, dRes]) => {
+      if (pRes.status === 'fulfilled') setActivePaymentTerms(pRes.value);
+      if (dRes.status === 'fulfilled') setActiveDeliveryTerms(dRes.value);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token]);
   const [reqCtx, setReqCtx] = useState<QuotationRequirementsContext | null>(null);
   const [reqDrawer, setReqDrawer] = useState<{ open: boolean; reqId: string | null }>({
     open: false,
@@ -170,6 +202,8 @@ export function SupplierQuotationEditorPage() {
   const afterWindow = windowEnd ? nowMs > new Date(windowEnd).getTime() : false;
   const editable =
     (quote?.status === 'draft' || isCreate) && !beforeWindow && !afterWindow;
+  const paymentReq = quote?.paymentTerms ?? formCtx?.paymentTerms ?? null;
+  const deliveryReq = quote?.deliveryTerms ?? formCtx?.deliveryTerms ?? null;
 
   const liveTotal = useMemo(
     () =>
@@ -228,6 +262,31 @@ export function SupplierQuotationEditorPage() {
       } else if (id) {
         const detail = await getSupplierQuotation(id);
         setQuote(detail);
+        {
+          const pr = detail.paymentTermsResponse;
+          setPayStatus(pr?.status ?? 'accepted');
+          setPayProposedTermId(
+            (pr?.proposedValue as { termId?: string } | null)?.termId,
+          );
+          setPayRemark(pr?.remark ?? '');
+          const dr = detail.deliveryTermsResponse;
+          setDelStatus(dr?.status ?? 'accepted');
+          setDelProposedTermId(
+            (dr?.proposedValue as { termId?: string } | null)?.termId,
+          );
+          setDelLeadDays(
+            (dr?.proposedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
+              detail.leadTimeDays ??
+              undefined,
+          );
+          setDelPartial(
+            Boolean(
+              (dr?.proposedValue as { allowPartialDelivery?: boolean } | null)
+                ?.allowPartialDelivery,
+            ),
+          );
+          setDelRemark(dr?.remark ?? '');
+        }
         void refreshReqCtx(detail.id);
         setCurrency(detail.currency);
         setValidityDate(detail.validityDate.slice(0, 10));
@@ -273,6 +332,28 @@ export function SupplierQuotationEditorPage() {
     setError(null);
     try {
       const payload = {
+        paymentTermsResponse:
+          paymentReq || payStatus !== 'accepted' || payProposedTermId
+            ? {
+                status: payStatus,
+                proposedTermId:
+                  payStatus === 'deviation_proposed' ? payProposedTermId : undefined,
+                remark: payRemark.trim() || undefined,
+              }
+            : undefined,
+        deliveryTermsResponse:
+          deliveryReq || delStatus !== 'accepted' || delProposedTermId
+            ? {
+                status: delStatus,
+                proposedTermId:
+                  delStatus === 'deviation_proposed' ? delProposedTermId : undefined,
+                proposedLeadTimeDays:
+                  delStatus === 'deviation_proposed' ? delLeadDays : undefined,
+                proposedPartialDelivery:
+                  delStatus === 'deviation_proposed' ? delPartial : undefined,
+                remark: delRemark.trim() || undefined,
+              }
+            : undefined,
         currency,
         validityDate,
         leadTimeDays: Number(leadTimeDays) || 0,
@@ -374,6 +455,37 @@ export function SupplierQuotationEditorPage() {
         prev[lineId] == null ? { ...prev, [lineId]: true } : prev,
       );
     }
+  }
+
+  async function decideTermRevision(revisionId: string, accepted: boolean) {
+    if (!quote?.id) return;
+    setRespBusy(true);
+    try {
+      await respondNegotiationQuotation({
+        quotationId: quote.id,
+        lines: [],
+        termDecisions: [{ revisionId, accepted }],
+        note: respNote.trim() || undefined,
+      });
+      message.success(t('common.updatedSuccess'));
+      await load();
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Update failed');
+    } finally {
+      setRespBusy(false);
+    }
+  }
+
+  function termValueLabel(v: unknown): string {
+    if (v == null) return '—';
+    if (Array.isArray(v)) return paymentScheduleSummary(v as never);
+    if (typeof v === 'object') {
+      const o = v as { code?: string; name?: string; leadTimeDays?: number | null };
+      if (o.code) return o.name ? `${o.code} — ${o.name}` : o.code;
+      if (o.leadTimeDays != null) return leadTimeSummary(o as never);
+      return JSON.stringify(v);
+    }
+    return String(v);
   }
 
   async function submitNegotiationResponse() {
@@ -1580,6 +1692,40 @@ export function SupplierQuotationEditorPage() {
               columns={negotiationColumns}
               dataSource={lines.filter((l) => l.latestNegotiation)}
             />
+            {quote.termRevisions?.filter((r) => r.status === 'pending').length ? (
+              <div>
+                <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
+                <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 8 }}>
+                  {quote.termRevisions
+                    .filter((r) => r.status === 'pending')
+                    .map((rev) => (
+                      <Space key={rev.id} wrap>
+                        <Tag>{rev.termType}</Tag>
+                        <Typography.Text>
+                          {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
+                        </Typography.Text>
+                        <Button
+                          size="small"
+                          type="primary"
+                          loading={respBusy}
+                          disabled={respBusy}
+                          onClick={() => void decideTermRevision(rev.id, true)}
+                        >
+                          {t('terms.accept')}
+                        </Button>
+                        <Button
+                          size="small"
+                          danger
+                          disabled={respBusy}
+                          onClick={() => void decideTermRevision(rev.id, false)}
+                        >
+                          {t('terms.status.rejected')}
+                        </Button>
+                      </Space>
+                    ))}
+                </Space>
+              </div>
+            ) : null}
             <div>
               <Typography.Text strong>
                 {t('sourcingDetail.supplierQuotes.noteLabel')}
@@ -1606,6 +1752,144 @@ export function SupplierQuotationEditorPage() {
           </Space>
         </Card>
       ) : null}
+
+      <Card title={t('terms.supplierSection')} variant="borderless" style={{ marginBottom: 16 }}>
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <div>
+            <Space wrap size={6}>
+              <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
+              {paymentReq ? (
+                <>
+                  <Tag>{paymentReq.code}</Tag>
+                  <Typography.Text>
+                    {paymentReq.name} · {paymentScheduleSummary(paymentReq.schedules)}
+                  </Typography.Text>
+                  {paymentReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
+                  {paymentReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
+                  {!paymentReq.allowDeviation ? <Tag color="warning">{t('terms.allowDeviation')}</Tag> : null}
+                </>
+              ) : (
+                <Typography.Text type="secondary">{t('terms.noTerms')}</Typography.Text>
+              )}
+            </Space>
+            <div style={{ marginTop: 8 }}>
+              <Radio.Group
+                value={payStatus}
+                onChange={(e) => setPayStatus(e.target.value)}
+                disabled={!editable}
+              >
+                <Radio value="accepted">{t('terms.status.accepted')}</Radio>
+                <Radio
+                  value="deviation_proposed"
+                  disabled={!!paymentReq && !paymentReq.allowDeviation}
+                >
+                  {t('terms.deviation')}
+                </Radio>
+                <Radio value="rejected">{t('terms.status.rejected')}</Radio>
+              </Radio.Group>
+            </div>
+            {payStatus === 'deviation_proposed' ? (
+              <Select
+                showSearch
+                optionFilterProp="label"
+                allowClear
+                style={{ width: 360, marginTop: 8 }}
+                placeholder={t('terms.proposedTerm')}
+                value={payProposedTermId}
+                onChange={(v) => setPayProposedTermId(v)}
+                disabled={!editable}
+                options={activePaymentTerms.map((x) => ({
+                  value: x.id,
+                  label: `${x.code} — ${x.name} · ${paymentScheduleSummary(x.schedules)}`,
+                }))}
+              />
+            ) : null}
+            <Input
+              style={{ marginTop: 8, maxWidth: 520 }}
+              placeholder={t('terms.supplierRemark')}
+              value={payRemark}
+              onChange={(e) => setPayRemark(e.target.value)}
+              disabled={!editable}
+            />
+          </div>
+
+          <div>
+            <Space wrap size={6}>
+              <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
+              {deliveryReq ? (
+                <>
+                  <Tag>{deliveryReq.code}</Tag>
+                  <Typography.Text>
+                    {deliveryReq.name} · {leadTimeSummary(deliveryReq)}
+                  </Typography.Text>
+                  {deliveryReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
+                  {deliveryReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
+                  {!deliveryReq.allowDeviation ? <Tag color="warning">{t('terms.allowDeviation')}</Tag> : null}
+                </>
+              ) : (
+                <Typography.Text type="secondary">{t('terms.noTerms')}</Typography.Text>
+              )}
+            </Space>
+            <div style={{ marginTop: 8 }}>
+              <Radio.Group
+                value={delStatus}
+                onChange={(e) => setDelStatus(e.target.value)}
+                disabled={!editable}
+              >
+                <Radio value="accepted">{t('terms.status.accepted')}</Radio>
+                <Radio
+                  value="deviation_proposed"
+                  disabled={!!deliveryReq && !deliveryReq.allowDeviation}
+                >
+                  {t('terms.deviation')}
+                </Radio>
+                <Radio value="rejected">{t('terms.status.rejected')}</Radio>
+              </Radio.Group>
+            </div>
+            {delStatus === 'deviation_proposed' ? (
+              <Space wrap style={{ marginTop: 8 }}>
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  allowClear
+                  style={{ width: 320 }}
+                  placeholder={t('terms.proposedTerm')}
+                  value={delProposedTermId}
+                  onChange={(v) => setDelProposedTermId(v)}
+                  disabled={!editable}
+                  options={activeDeliveryTerms.map((x) => ({
+                    value: x.id,
+                    label: `${x.code} — ${x.name} · ${leadTimeSummary(x)}`,
+                  }))}
+                />
+                <InputNumber
+                  min={0}
+                  placeholder={t('terms.field.leadTime')}
+                  value={delLeadDays}
+                  onChange={(v) => setDelLeadDays(v ?? undefined)}
+                  disabled={!editable}
+                  style={{ width: 160 }}
+                />
+                <label>
+                  <Checkbox
+                    checked={delPartial}
+                    onChange={(e) => setDelPartial(e.target.checked)}
+                    disabled={!editable}
+                  />{' '}
+                  {t('terms.field.allowPartial')}
+                </label>
+              </Space>
+            ) : null}
+            <Input
+              style={{ marginTop: 8, maxWidth: 520 }}
+              placeholder={t('terms.supplierRemark')}
+              value={delRemark}
+              onChange={(e) => setDelRemark(e.target.value)}
+              disabled={!editable}
+            />
+          </div>
+        </Space>
+      </Card>
 
       <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void saveDraft()}>

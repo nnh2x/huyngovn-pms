@@ -28,6 +28,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
+import { ProcurementTermsService } from '../procurement-terms/procurement-terms.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
 import {
@@ -64,6 +65,7 @@ export class SourcingEventsService {
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
     private readonly rfqRequirements: RfqRequirementsService,
+    private readonly procurementTerms: ProcurementTermsService,
   ) {}
 
   private requireTenant(user: RequestUser): string {
@@ -228,6 +230,21 @@ export class SourcingEventsService {
         }
       }
 
+      const paymentTermsSnapshot = dto.paymentTermId
+        ? await this.procurementTerms.resolvePaymentSnapshot(tenantId, dto.paymentTermId, {
+            isRequired: dto.paymentTermRequired ?? true,
+            isNegotiable: dto.paymentTermNegotiable ?? true,
+            allowDeviation: dto.paymentTermAllowDeviation ?? true,
+          })
+        : null;
+      const deliveryTermsSnapshot = dto.deliveryTermId
+        ? await this.procurementTerms.resolveDeliverySnapshot(tenantId, dto.deliveryTermId, {
+            isRequired: dto.deliveryTermRequired ?? true,
+            isNegotiable: dto.deliveryTermNegotiable ?? true,
+            allowDeviation: dto.deliveryTermAllowDeviation ?? true,
+          })
+        : null;
+
       const event = await manager.getRepository(SourcingEvent).save(
         manager.getRepository(SourcingEvent).create({
           tenantId,
@@ -237,6 +254,8 @@ export class SourcingEventsService {
           title: dto.title.trim(),
           responseDeadline: deadline,
           responseStartAt,
+          paymentTermsSnapshot,
+          deliveryTermsSnapshot,
           sourcingCriteria: dto.sourcingCriteria?.trim() ?? null,
           evaluationCriteria: dto.evaluationCriteria?.trim() ?? null,
           idempotencyKey: dto.idempotencyKey,
@@ -258,6 +277,17 @@ export class SourcingEventsService {
             purchaseRequisitionId: line.purchaseRequisitionId,
             purchaseRequisitionLineId: line.id,
             amount: parseMoney(input.amount),
+            deliveryTermsSnapshot: input.deliveryTermId
+              ? await this.procurementTerms.resolveDeliverySnapshot(
+                  tenantId,
+                  input.deliveryTermId,
+                  {
+                    isRequired: dto.deliveryTermRequired ?? true,
+                    isNegotiable: dto.deliveryTermNegotiable ?? true,
+                    allowDeviation: dto.deliveryTermAllowDeviation ?? true,
+                  },
+                )
+              : deliveryTermsSnapshot,
           }),
         );
         // Inherit per-PR-line RFQ requirements as an immutable snapshot.

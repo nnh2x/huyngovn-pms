@@ -8,6 +8,11 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
 import { Tenant } from '../../database/entities/tenant.entity';
 import { addMoney, asMoney } from '../../common/money';
+import {
+  ProcurementTermsService,
+  paymentTermSummary,
+  type PaymentTermSnapshot,
+} from '../procurement-terms/procurement-terms.service';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { PurchaseOrderGeneration } from '../../database/entities/purchase-order-generation.entity';
 import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
@@ -59,6 +64,7 @@ export class PurchaseOrdersService {
     private readonly sequences: SequencesService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly procurementTerms: ProcurementTermsService,
   ) {}
 
   private requireBuyer(user: RequestUser): string {
@@ -315,6 +321,9 @@ export class PurchaseOrdersService {
           );
         });
 
+        const agreedTerms = quote
+          ? await this.procurementTerms.resolveAgreedTermsForQuotation(quote)
+          : { payment: null, delivery: null };
         const order = await orderRepo.save(
           orderRepo.create({
             tenantId,
@@ -328,7 +337,14 @@ export class PurchaseOrdersService {
             ...rateSnapshot,
             totalAmount: total,
             deliveryLocationId: dto.deliveryLocationId ?? null,
-            paymentTerms: dto.paymentTerms?.trim() ?? null,
+            paymentTerms:
+              dto.paymentTerms?.trim() ||
+              paymentTermSummary(
+                agreedTerms.payment as PaymentTermSnapshot | null,
+              ) ||
+              null,
+            paymentTermsSnapshot: agreedTerms.payment,
+            deliveryTermsSnapshot: agreedTerms.delivery,
             createdByUserId: user.sub,
           }),
         );

@@ -53,6 +53,7 @@ import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { RfqBuyerRequirementsPanel } from '../../components/information-survey/RfqBuyerRequirementsPanel';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatDate, formatMoney } from '../../utils/format';
+import { leadTimeSummary, paymentScheduleSummary } from '../../types/procurement-terms';
 
 import { SourcingEventTab } from '../../types/enums';
 
@@ -576,6 +577,30 @@ export function BuyerSourcingEventDetailPage() {
           <Descriptions.Item label={t('rfq.field.deadline')}>
             {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>
+          {event.paymentTermsSnapshot ? (
+            <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
+              {event.paymentTermsSnapshot.code} — {event.paymentTermsSnapshot.name} ·{' '}
+              {paymentScheduleSummary(event.paymentTermsSnapshot.schedules)}
+              {event.paymentTermsSnapshot.isRequired
+                ? ` · ${t('terms.isRequired')}`
+                : ''}
+              {event.paymentTermsSnapshot.allowDeviation
+                ? ''
+                : ` · ${t('terms.allowDeviation')}: ✗`}
+            </Descriptions.Item>
+          ) : null}
+          {event.deliveryTermsSnapshot ? (
+            <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+              {event.deliveryTermsSnapshot.code} — {event.deliveryTermsSnapshot.name} ·{' '}
+              {leadTimeSummary(event.deliveryTermsSnapshot)}
+              {event.deliveryTermsSnapshot.isRequired
+                ? ` · ${t('terms.isRequired')}`
+                : ''}
+              {event.deliveryTermsSnapshot.allowDeviation
+                ? ''
+                : ` · ${t('terms.allowDeviation')}: ✗`}
+            </Descriptions.Item>
+          ) : null}
           <Descriptions.Item label={t('sourcingDetail.openedAt')}>
             {event.quotationsOpenedAt
               ? formatDate(event.quotationsOpenedAt, locale, true)

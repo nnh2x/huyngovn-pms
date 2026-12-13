@@ -7,6 +7,8 @@ import type {
   SupplierQuotationDetail,
 } from '../../../types/sourcing';
 import { formatDate, formatMoney } from '../../../utils/format';
+import { leadTimeSummary, paymentScheduleSummary } from '../../../types/procurement-terms';
+import { Tag } from 'antd';
 import {
   agreedPoint,
   firstQuotedPoint,
@@ -139,6 +141,72 @@ export function SupplierNegotiationDrawer({
               )}
             </Descriptions.Item>
           </Descriptions>
+
+          {quoteDetail.paymentTerms || quoteDetail.deliveryTerms ? (
+            <Descriptions size="small" column={2} bordered title={t('terms.rfqSection')}>
+              {quoteDetail.paymentTerms ? (
+                <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
+                  {quoteDetail.paymentTerms.code} — {quoteDetail.paymentTerms.name} ·{' '}
+                  {paymentScheduleSummary(quoteDetail.paymentTerms.schedules)}
+                  {quoteDetail.paymentTermsResponse ? (
+                    <>
+                      {' · '}
+                      <Tag>
+                        {t(`terms.status.${quoteDetail.paymentTermsResponse.status}` as never)}
+                      </Tag>
+                    </>
+                  ) : null}
+                </Descriptions.Item>
+              ) : null}
+              {quoteDetail.deliveryTerms ? (
+                <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+                  {quoteDetail.deliveryTerms.code} — {quoteDetail.deliveryTerms.name} ·{' '}
+                  {leadTimeSummary(quoteDetail.deliveryTerms)} ·{' '}
+                  {quoteDetail.deliveryTermsResponse
+                    ? t(`terms.status.${quoteDetail.deliveryTermsResponse.status}` as never)
+                    : '—'}
+                </Descriptions.Item>
+              ) : null}
+            </Descriptions>
+          ) : null}
+
+          {quoteDetail.termRevisions?.length ? (
+            <div>
+              <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
+              <Timeline
+                style={{ marginTop: 12 }}
+                items={quoteDetail.termRevisions.map((rev) => ({
+                  key: rev.id,
+                  children: (
+                    <div>
+                      <Tag>{rev.termType}</Tag>{' '}
+                      <Typography.Text strong>{rev.fieldKey}</Typography.Text>{' '}
+                      <Tag color={rev.status === 'accepted' ? 'success' : rev.status === 'countered' ? 'processing' : rev.status === 'rejected' ? 'error' : 'default'}>
+                        {rev.status}
+                      </Tag>
+                      <div>
+                        {t('terms.buyerProposed')}:{' '}
+                        {rev.buyerProposedValue != null
+                          ? typeof rev.buyerProposedValue === 'object'
+                            ? (((rev.buyerProposedValue as { code?: string }).code ?? JSON.stringify(rev.buyerProposedValue)))
+                            : String(rev.buyerProposedValue)
+                          : '—'}
+                        {rev.agreedValue != null ? (
+                          <>
+                            {' · '}
+                            {t('terms.agreedValue')}:{' '}
+                            {typeof rev.agreedValue === 'object'
+                              ? (((rev.agreedValue as { code?: string }).code ?? JSON.stringify(rev.agreedValue)))
+                              : String(rev.agreedValue)}
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  ),
+                }))}
+              />
+            </div>
+          ) : null}
 
           {singleSeriesTrend ? (
             <>

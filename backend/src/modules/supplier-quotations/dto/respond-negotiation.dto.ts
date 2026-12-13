@@ -1,3 +1,4 @@
+import { NegotiationTermDecisionDto } from '../../procurement-terms/dto/procurement-terms.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
@@ -75,10 +76,20 @@ export class RespondNegotiationDto {
       'Items the supplier responds to: accept the buyer target or counter with their own prices, per item.',
   })
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => RespondNegotiationLineDto)
   lines!: RespondNegotiationLineDto[];
+
+  @ApiPropertyOptional({
+    type: [NegotiationTermDecisionDto],
+    description:
+      'Supplier decisions on pending term revisions: accept the buyer target or counter with a value.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => NegotiationTermDecisionDto)
+  termDecisions?: NegotiationTermDecisionDto[];
 
   @ApiPropertyOptional({
     description: 'Optional response note sent to the buyer.',

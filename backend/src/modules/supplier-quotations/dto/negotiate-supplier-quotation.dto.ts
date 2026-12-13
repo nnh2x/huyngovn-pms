@@ -1,3 +1,4 @@
+import { NegotiationTermInputDto } from '../../procurement-terms/dto/procurement-terms.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
@@ -70,6 +71,17 @@ export class NegotiateSupplierQuotationDto {
   @ValidateNested({ each: true })
   @Type(() => NegotiateQuotationLineDto)
   lines!: NegotiateQuotationLineDto[];
+
+  @ApiPropertyOptional({
+    type: [NegotiationTermInputDto],
+    description:
+      'Optional commercial-term proposals for this round (payment schedule / term, lead time, shipping cost type, partial delivery...). Each becomes a negotiation term revision.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => NegotiationTermInputDto)
+  terms?: NegotiationTermInputDto[];
 
   @ApiPropertyOptional({
     description: 'Optional negotiation note sent to the supplier.',

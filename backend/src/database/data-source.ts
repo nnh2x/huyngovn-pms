@@ -57,6 +57,12 @@ import { UomConversion } from './entities/uom-conversion.entity';
 import { Currency } from './entities/currency.entity';
 import { CurrencyExchangeRate } from './entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './entities/delivery-location.entity';
+import { PaymentMethod } from './entities/payment-method.entity';
+import { ShippingMethod } from './entities/shipping-method.entity';
+import { PaymentTerm } from './entities/payment-term.entity';
+import { PaymentTermSchedule } from './entities/payment-term-schedule.entity';
+import { DeliveryTerm } from './entities/delivery-term.entity';
+import { NegotiationTermRevision } from './entities/negotiation-term-revision.entity';
 import { ProcurementConfig } from './entities/procurement-config.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { FiscalPeriod } from './entities/fiscal-period.entity';
@@ -175,6 +181,12 @@ export const AppDataSource = new DataSource({
     Currency,
     CurrencyExchangeRate,
     DeliveryLocation,
+    PaymentMethod,
+    ShippingMethod,
+    PaymentTerm,
+    PaymentTermSchedule,
+    DeliveryTerm,
+    NegotiationTermRevision,
     ProcurementConfig,
     FiscalYear,
     FiscalPeriod,

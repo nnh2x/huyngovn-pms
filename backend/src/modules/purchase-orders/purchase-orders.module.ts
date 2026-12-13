@@ -40,6 +40,7 @@ import { GoodsReturnsService } from './goods-returns.service';
 import { PoDeliveryShipmentsService } from './po-delivery-shipments.service';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import { ProcurementTermsModule } from '../procurement-terms/procurement-terms.module';
 import { PoAmendmentsController } from './po-amendments.controller';
 import { PoAmendmentsService } from './po-amendments.service';
 import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
@@ -87,6 +88,7 @@ import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-
     PoBudgetCommitmentsModule,
     ApprovalInstancesModule,
     SupplierInvoicesModule,
+    ProcurementTermsModule,
   ],
   controllers: [
     PurchaseOrdersController,

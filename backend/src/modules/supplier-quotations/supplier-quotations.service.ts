@@ -36,6 +36,12 @@ import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
+import { NegotiationTermRevision } from '../../database/entities/negotiation-term-revision.entity';
+import {
+  ProcurementTermsService,
+  type DeliveryTermSnapshot,
+  type PaymentTermSnapshot,
+} from '../procurement-terms/procurement-terms.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
 import type { CreateSupplierQuotationDto } from './dto/create-supplier-quotation.dto';
@@ -112,6 +118,9 @@ export class SupplierQuotationsService
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly rfqRequirements: RfqRequirementsService,
+    @InjectRepository(NegotiationTermRevision)
+    private readonly termRevisions: Repository<NegotiationTermRevision>,
+    private readonly procurementTerms: ProcurementTermsService,
   ) {}
 
   private requireSupplier(user: RequestUser): string {
@@ -605,10 +614,19 @@ export class SupplierQuotationsService
       };
     });
     const latestNegotiationAt = negotiationRows[0]?.createdAt ?? null;
+    const termRevisions = await this.termRevisions.find({
+      where: { supplierQuotationId: quote.id },
+      order: { createdAt: 'ASC' },
+    });
     return {
       ...quote,
       responseStartAt: event?.responseStartAt ?? null,
       responseDeadline: event?.responseDeadline ?? null,
+      paymentTerms: event?.paymentTermsSnapshot ?? null,
+      deliveryTerms: event?.deliveryTermsSnapshot ?? null,
+      paymentTermsResponse: quote.paymentTermsResponse ?? null,
+      deliveryTermsResponse: quote.deliveryTermsResponse ?? null,
+      termRevisions,
       totalAmount: asMoney(quote.totalAmount),
       negotiationStatus:
         quote.negotiationStatus ??
@@ -878,6 +896,19 @@ export class SupplierQuotationsService
     }
     this.assertQuotationWindowOpen(event);
 
+    const paymentTermsResponse =
+      await this.procurementTerms.buildPaymentTermResponse(
+        (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | null,
+        dto.paymentTermsResponse,
+        invitation.tenantId,
+      );
+    const deliveryTermsResponse =
+      await this.procurementTerms.buildDeliveryTermResponse(
+        (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | null,
+        dto.deliveryTermsResponse,
+        invitation.tenantId,
+      );
+
     const eventLines = await this.resolveEventLines(
       {
         buyerTenantId: invitation.tenantId,
@@ -929,6 +960,8 @@ export class SupplierQuotationsService
           currency: (dto.currency ?? 'VND').toUpperCase(),
           validityDate: dto.validityDate,
           leadTimeDays: dto.leadTimeDays ?? null,
+          paymentTermsResponse,
+          deliveryTermsResponse,
           totalAmount: asMoney(totalAmount),
           submitIdempotencyKey: null,
           submittedAt: null,
@@ -1052,6 +1085,22 @@ export class SupplierQuotationsService
     if (dto.currency != null) quote.currency = dto.currency.toUpperCase();
     if (dto.validityDate != null) quote.validityDate = dto.validityDate;
     if (dto.leadTimeDays !== undefined) quote.leadTimeDays = dto.leadTimeDays;
+    if (dto.paymentTermsResponse !== undefined) {
+      quote.paymentTermsResponse =
+        await this.procurementTerms.buildPaymentTermResponse(
+          (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | null,
+          dto.paymentTermsResponse,
+          quote.buyerTenantId,
+        );
+    }
+    if (dto.deliveryTermsResponse !== undefined) {
+      quote.deliveryTermsResponse =
+        await this.procurementTerms.buildDeliveryTermResponse(
+          (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | null,
+          dto.deliveryTermsResponse,
+          quote.buyerTenantId,
+        );
+    }
 
     let lineTotals: string[] | null = null;
     let normalizedLines = dto.lines;
@@ -1333,6 +1382,49 @@ export class SupplierQuotationsService
           .join(',')}`,
       );
     }
+    const paymentSnapshot = (event.paymentTermsSnapshot ??
+      null) as PaymentTermSnapshot | null;
+    const deliverySnapshot = (event.deliveryTermsSnapshot ??
+      null) as DeliveryTermSnapshot | null;
+    this.procurementTerms.assertTermResponses({
+      paymentSnapshot,
+      deliverySnapshot,
+      paymentResponse: quote.paymentTermsResponse,
+      deliveryResponse: quote.deliveryTermsResponse,
+    });
+    const pendingTermRevisions = await this.termRevisions.count({
+      where: { supplierQuotationId: quote.id, status: 'pending' },
+    });
+    if (
+      pendingTermRevisions > 0 &&
+      (paymentSnapshot?.isRequired || deliverySnapshot?.isRequired)
+    ) {
+      throw new BadRequestException(
+        'TERMS_NEGOTIATION_PENDING: negotiated terms are still awaiting supplier response',
+      );
+    }
+    const allTermRevisions = await this.termRevisions.find({
+      where: { supplierQuotationId: quote.id },
+      order: { createdAt: 'ASC' },
+    });
+    const agreedTerms = this.procurementTerms.resolveAgreedTerms(
+      quote.paymentTermsResponse,
+      quote.deliveryTermsResponse,
+      allTermRevisions,
+    );
+    const feeRows = lines.length
+      ? await this.dataSource.getRepository(SupplierQuotationLineDeliveryFee).find({
+          where: { supplierQuotationLineId: In(lines.map((l) => l.id)) },
+        })
+      : [];
+    const feesTotal = feeRows.reduce(
+      (acc, f) => addMoney(acc, asMoney(f.feeAmount)),
+      '0.00',
+    );
+    this.procurementTerms.assertShippingCostAllowed(
+      agreedTerms.delivery as DeliveryTermSnapshot | null,
+      feesTotal,
+    );
     await this.assertAgreedUnitPricesLocked(
       quote.id,
       lines.map((l) => ({
@@ -1781,6 +1873,105 @@ export class SupplierQuotationsService
         eventLineById.get(eventLineId)?.purchaseRequisitionLineId ?? '',
       )?.description ?? eventLineId.slice(0, 8);
 
+    // Commercial-term proposals for this round: new revision rows only,
+    // the supplier's submitted terms are never overwritten.
+    if (dto.terms?.length) {
+      const latestRoundId = negotiations[negotiations.length - 1]?.id ?? null;
+      const paymentAgreed = (quote.paymentTermsResponse?.agreedValue ??
+        quote.paymentTermsResponse?.proposedValue ??
+        quote.paymentTermsResponse?.requestedValue) as Record<
+        string,
+        unknown
+      > | null;
+      const deliveryAgreed = (quote.deliveryTermsResponse?.agreedValue ??
+        quote.deliveryTermsResponse?.proposedValue ??
+        quote.deliveryTermsResponse?.requestedValue) as Record<
+        string,
+        unknown
+      > | null;
+      for (const term of dto.terms) {
+        let initialValue: unknown = null;
+        let buyerValue: unknown = term.proposedValue;
+        if (term.termType === 'payment') {
+          if (term.fieldKey === 'paymentTerm') {
+            initialValue = paymentAgreed;
+            if (typeof term.proposedValue === 'string') {
+              buyerValue =
+                await this.procurementTerms.resolvePaymentSnapshot(
+                  buyerTenantId,
+                  term.proposedValue,
+                );
+            }
+          } else if (term.fieldKey === 'paymentSchedule') {
+            initialValue = paymentAgreed?.schedules ?? null;
+            const scheds = term.proposedValue as Array<
+              Record<string, unknown>
+            >;
+            if (!Array.isArray(scheds)) {
+              throw new BadRequestException(
+                'Proposed payment schedule must be an array of schedule entries',
+              );
+            }
+            this.procurementTerms.validateScheduleSet(
+              scheds as never,
+              scheds.length === 1 ? 'single' : 'installment',
+            );
+            buyerValue = scheds.map((sc, i) => ({
+              sequence: (sc.sequence as number | undefined) ?? i + 1,
+              milestoneName: sc.milestoneName,
+              paymentPercentage: parseMoney(
+                String(sc.paymentPercentage),
+                'paymentPercentage',
+              ),
+              paymentTrigger: sc.paymentTrigger,
+              customTriggerDescription:
+                (sc.customTriggerDescription as string | undefined) ?? null,
+              dueDays: (sc.dueDays as number | undefined) ?? 0,
+              remark: (sc.remark as string | undefined) ?? null,
+            }));
+          }
+        } else {
+          if (term.fieldKey === 'deliveryTerm') {
+            initialValue = deliveryAgreed;
+            if (typeof term.proposedValue === 'string') {
+              buyerValue =
+                await this.procurementTerms.resolveDeliverySnapshot(
+                  buyerTenantId,
+                  term.proposedValue,
+                );
+          }
+          } else {
+            initialValue = deliveryAgreed?.[term.fieldKey] ?? null;
+            if (
+              term.fieldKey === 'leadTimeDays' &&
+              !(typeof buyerValue === 'number' && buyerValue >= 0)
+            ) {
+              throw new BadRequestException(
+                'Proposed lead time days must be a non-negative number',
+              );
+            }
+          }
+        }
+        await this.termRevisions.save(
+          this.termRevisions.create({
+            tenantId: buyerTenantId,
+            supplierQuotationId: quote.id,
+            negotiationId: latestRoundId,
+            termType: term.termType as never,
+            fieldKey: term.fieldKey,
+            initialValue,
+            supplierProposedValue: initialValue,
+            buyerProposedValue: buyerValue,
+            agreedValue: null,
+            status: 'pending',
+            remark: term.remark ?? null,
+            createdBy: user.sub,
+            updatedBy: user.sub,
+          }),
+        );
+      }
+    }
+
     const eventType = 'supplier_quotation.negotiated';
     const payload: Record<string, unknown> = {
       quotationId: quote.id,
@@ -1879,6 +2070,11 @@ export class SupplierQuotationsService
     if (quote.status !== 'submitted') {
       throw new BadRequestException(
         'Only submitted quotations can respond to negotiations',
+      );
+    }
+    if (!dto.lines.length && !dto.termDecisions?.length) {
+      throw new BadRequestException(
+        'Provide at least one negotiation line or term decision',
       );
     }
     if (
@@ -2088,6 +2284,76 @@ export class SupplierQuotationsService
         eventLineById.get(eventLineId)?.purchaseRequisitionLineId ?? '',
       )?.description ?? eventLineId.slice(0, 8);
 
+    if (dto.termDecisions?.length) {
+      for (const decision of dto.termDecisions) {
+        const revision = await this.termRevisions.findOne({
+          where: {
+            id: decision.revisionId,
+            supplierQuotationId: quote.id,
+          },
+        });
+        if (!revision) {
+          throw new BadRequestException(
+            'Negotiated term revision not found for this quotation',
+          );
+        }
+        if (revision.status !== 'pending') {
+          throw new BadRequestException(
+            'Negotiated term revision has already been decided',
+          );
+        }
+        if (decision.accepted) {
+          revision.status = 'accepted';
+          revision.agreedValue = revision.buyerProposedValue;
+        } else if (decision.counterValue !== undefined) {
+          let counterValue = decision.counterValue;
+          if (revision.fieldKey === 'paymentSchedule') {
+            const scheds = decision.counterValue as Array<
+              Record<string, unknown>
+            >;
+            if (!Array.isArray(scheds)) {
+              throw new BadRequestException(
+                'Counter payment schedule must be an array of schedule entries',
+              );
+            }
+            this.procurementTerms.validateScheduleSet(
+              scheds as never,
+              scheds.length === 1 ? 'single' : 'installment',
+            );
+            counterValue = scheds.map((sc, i) => ({
+                sequence: (sc.sequence as number | undefined) ?? i + 1,
+                milestoneName: sc.milestoneName,
+                paymentPercentage: parseMoney(
+                  String(sc.paymentPercentage),
+                  'paymentPercentage',
+                ),
+                paymentTrigger: sc.paymentTrigger,
+                customTriggerDescription:
+                  (sc.customTriggerDescription as string | undefined) ?? null,
+                dueDays: (sc.dueDays as number | undefined) ?? 0,
+                remark: (sc.remark as string | undefined) ?? null,
+              }));
+          }
+          if (
+            revision.fieldKey === 'leadTimeDays' &&
+            !(
+              typeof counterValue === 'number' && counterValue >= 0
+            )
+          ) {
+            throw new BadRequestException(
+              'Counter lead time days must be a non-negative number',
+            );
+          }
+          revision.status = 'countered';
+          revision.supplierProposedValue = counterValue;
+        } else {
+          revision.status = 'rejected';
+        }
+        revision.updatedBy = user.sub;
+        await this.termRevisions.save(revision);
+      }
+    }
+
     const eventType = 'supplier_quotation.negotiation_responded';
     const payload: Record<string, unknown> = {
       quotationId: quote.id,
@@ -2106,7 +2372,7 @@ export class SupplierQuotationsService
       note,
     };
     await this.outbox.enqueue({
-      idempotencyKey: `supplier-quotation-negotiation-response:${responses[0].id}:b${responses.length}`,
+      idempotencyKey: `supplier-quotation-negotiation-response:${responses[0]?.id ?? quote.id}:b${responses.length}`,
       eventType,
       payload,
     });

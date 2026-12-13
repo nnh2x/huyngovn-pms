@@ -153,6 +153,24 @@ export class PurchaseOrder {
 
   @Column({
     comment:
+      'Điều kiện thanh toán đã thống nhất được kế thừa vào PO tại thời điểm tạo từ Award; độc lập với Master Data.',
+    name: 'payment_terms_snapshot',
+    type: 'simple-json',
+    nullable: true,
+  })
+  paymentTermsSnapshot!: Record<string, unknown> | null;
+
+  @Column({
+    comment:
+      'Điều kiện giao hàng đã thống nhất được kế thừa vào PO tại thời điểm tạo từ Award; độc lập với Master Data.',
+    name: 'delivery_terms_snapshot',
+    type: 'simple-json',
+    nullable: true,
+  })
+  deliveryTermsSnapshot!: Record<string, unknown> | null;
+
+  @Column({
+    comment:
       'Thời điểm hoàn tất thao tác cam kết ngân sách đối với đơn mua hàng.',
     name: 'budget_committed_at',
     type: timestampColumnType,

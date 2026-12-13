@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsObject,
@@ -52,6 +53,14 @@ export class CreateSourcingEventLineDto {
   @IsString()
   @MaxLength(32)
   amount!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Per-line delivery term override selected at RFQ creation; omit to inherit the RFQ header delivery terms.',
+  })
+  @IsOptional()
+  @IsUUID()
+  deliveryTermId?: string;
 
   @ApiPropertyOptional({
     type: [RfqLineRequirementInputDto],
@@ -110,6 +119,28 @@ export class CreateSourcingEventDto {
   @IsString()
   @MaxLength(8000)
   evaluationCriteria?: string;
+
+  @ApiPropertyOptional({
+    description: 'Payment term (master data) required for this RFQ.',
+  })
+  @IsOptional()
+  @IsUUID()
+  paymentTermId?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermRequired?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermNegotiable?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermAllowDeviation?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Delivery term (master data) required for this RFQ.',
+  })
+  @IsOptional()
+  @IsUUID()
+  deliveryTermId?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermRequired?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermNegotiable?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermAllowDeviation?: boolean;
 
   @ApiProperty({ type: [CreateSourcingEventLineDto] })
   @IsArray()

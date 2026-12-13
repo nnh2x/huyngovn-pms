@@ -240,13 +240,27 @@ export function AppShell({
           key: MASTER_MENU_KEY,
           icon: navIconForPath(MASTER_MENU_KEY),
           label: t(masterItem.labelKey),
-          children: MASTER_NAV_ITEMS.filter((sub) => !sub.sectionKey).map(
-            (sub) => ({
-              key: sub.to,
-              icon: navIconForPath(sub.to),
-              label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
-            }),
-          ),
+          children: [
+            ...MASTER_NAV_ITEMS.filter((sub) => !sub.sectionKey).map(
+              (sub) => ({
+                key: sub.to,
+                icon: navIconForPath(sub.to),
+                label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+              }),
+            ),
+            {
+              key: '/buyer/master/procurement-terms',
+              icon: navIconForPath('/buyer/master/payment-terms'),
+              label: t('nav.group.procurementTerms'),
+              children: MASTER_NAV_ITEMS.filter(
+                (sub) => sub.sectionKey === 'nav.group.procurementTerms',
+              ).map((sub) => ({
+                key: sub.to,
+                icon: navIconForPath(sub.to),
+                label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+              })),
+            },
+          ],
         });
         continue;
       }
@@ -270,7 +284,9 @@ export function AppShell({
             location.pathname.startsWith(`${item.to}/`)),
       );
       const keysToAdd = section
-        ? ['/buyer/master/integration']
+        ? section.sectionKey === 'nav.group.integration'
+          ? ['/buyer/master/integration']
+          : [MASTER_MENU_KEY, '/buyer/master/procurement-terms']
         : [MASTER_MENU_KEY];
       setOpenKeys((prev) => {
         const missing = keysToAdd.filter((key) => !prev.includes(key));

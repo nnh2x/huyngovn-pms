@@ -8,6 +8,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Select,
   Space,
   Table,
   Tag,
@@ -15,6 +16,8 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
+import { useProcurementTermsApi } from '../../api/procurement-terms';
+import type { PaymentTerm } from '../../types/procurement-terms';
 import { StatusTag } from '../layout/StatusTag';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
@@ -102,6 +105,17 @@ export function SourcingSupplierQuotesPanel({
   const [negFees, setNegFees] = useState<Record<string, Record<string, string>>>({});
   const [negNote, setNegNote] = useState('');
   const [negBusy, setNegBusy] = useState(false);
+  const termsApi = useProcurementTermsApi();
+  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
+  const [negPaymentTermId, setNegPaymentTermId] = useState<string | undefined>(undefined);
+  const [negLeadDays, setNegLeadDays] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    void termsApi.listActivePaymentTerms().then((rows) => {
+      setActivePaymentTerms(rows);
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -176,6 +190,8 @@ export function SourcingSupplierQuotesPanel({
     setNegUnitPrices({});
     setNegFees({});
     setNegNote('');
+    setNegPaymentTermId(undefined);
+    setNegLeadDays(undefined);
   }
 
   function toggleNegLine(lineId: string, checked: boolean) {
@@ -218,7 +234,15 @@ export function SourcingSupplierQuotesPanel({
           .filter((fee) => fee.targetFeeAmount !== ''),
       }))
       .filter((line) => line.targetUnitPrice || line.deliveryFeeTargets.length > 0);
-    if (!lines.length) {
+    const terms = [
+      ...(negPaymentTermId
+        ? [{ termType: 'payment', fieldKey: 'paymentTerm', proposedValue: negPaymentTermId }]
+        : []),
+      ...(negLeadDays !== undefined
+        ? [{ termType: 'delivery', fieldKey: 'leadTimeDays', proposedValue: negLeadDays }]
+        : []),
+    ];
+    if (!lines.length && !terms.length) {
       message.error(t('sourcingDetail.supplierQuotes.negotiateEmpty'));
       return;
     }
@@ -228,6 +252,7 @@ export function SourcingSupplierQuotesPanel({
         quotationId: negQuote.id,
         eventId,
         lines,
+        terms: terms.length ? terms : undefined,
         note: negNote.trim() || undefined,
       });
       message.success(t('sourcingDetail.supplierQuotes.negotiatedSent'));
@@ -1044,6 +1069,32 @@ export function SourcingSupplierQuotesPanel({
               </div>
             );
           })}
+
+          <div>
+            <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
+            <Space wrap style={{ marginTop: 8, display: 'flex' }}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ width: 320 }}
+                placeholder={t('terms.paymentTerm')}
+                value={negPaymentTermId}
+                onChange={(v) => setNegPaymentTermId(v)}
+                options={activePaymentTerms.map((x) => ({
+                  value: x.id,
+                  label: `${x.code} — ${x.name}`,
+                }))}
+              />
+              <InputNumber
+                min={0}
+                placeholder={t('terms.field.leadTime')}
+                value={negLeadDays}
+                onChange={(v) => setNegLeadDays(v ?? undefined)}
+                style={{ width: 160 }}
+              />
+            </Space>
+          </div>
 
           <div>
             <Typography.Text strong>

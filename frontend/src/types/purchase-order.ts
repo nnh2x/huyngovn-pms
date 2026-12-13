@@ -32,6 +32,8 @@ export type PurchaseOrderDetail = {
   currency: string;
   totalAmount: string;
   paymentTerms: string | null;
+  paymentTermsSnapshot?: import('./procurement-terms').PaymentTermSnapshot | null;
+  deliveryTermsSnapshot?: import('./procurement-terms').DeliveryTermSnapshot | null;
   issuedAt: string | null;
   issuedVersionNumber: number | null;
   lines: PurchaseOrderLine[];

@@ -44,6 +44,12 @@ import { UomConversion } from './database/entities/uom-conversion.entity';
 import { Currency } from './database/entities/currency.entity';
 import { CurrencyExchangeRate } from './database/entities/currency-exchange-rate.entity';
 import { DeliveryLocation } from './database/entities/delivery-location.entity';
+import { PaymentMethod } from './database/entities/payment-method.entity';
+import { ShippingMethod } from './database/entities/shipping-method.entity';
+import { PaymentTerm } from './database/entities/payment-term.entity';
+import { PaymentTermSchedule } from './database/entities/payment-term-schedule.entity';
+import { DeliveryTerm } from './database/entities/delivery-term.entity';
+import { NegotiationTermRevision } from './database/entities/negotiation-term-revision.entity';
 import { ProcurementConfig } from './database/entities/procurement-config.entity';
 import { FiscalYear } from './database/entities/fiscal-year.entity';
 import { FiscalPeriod } from './database/entities/fiscal-period.entity';
@@ -98,6 +104,7 @@ import { ItemsModule } from './modules/items/items.module';
 import { UnitsOfMeasureModule } from './modules/units-of-measure/units-of-measure.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
 import { DeliveryLocationsModule } from './modules/delivery-locations/delivery-locations.module';
+import { ProcurementTermsModule } from './modules/procurement-terms/procurement-terms.module';
 import { ProcurementConfigModule } from './modules/procurement-config/procurement-config.module';
 import { FiscalModule } from './modules/fiscal/fiscal.module';
 import { BudgetAccount } from './database/entities/budget-account.entity';
@@ -244,6 +251,12 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               Currency,
               CurrencyExchangeRate,
               DeliveryLocation,
+              PaymentMethod,
+              ShippingMethod,
+              PaymentTerm,
+              PaymentTermSchedule,
+              DeliveryTerm,
+              NegotiationTermRevision,
               ProcurementConfig,
               FiscalYear,
               FiscalPeriod,
@@ -381,6 +394,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     UnitsOfMeasureModule,
     CurrenciesModule,
     DeliveryLocationsModule,
+    ProcurementTermsModule,
     ProcurementConfigModule,
     FiscalModule,
     CostCentersModule,

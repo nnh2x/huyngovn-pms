@@ -106,6 +106,14 @@ const BuyerMasterDataImportHistoryPage = lazyNamed(
   'BuyerMasterDataImportHistoryPage',
 );
 
+const MasterDataPaymentTermsPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataPaymentTermsPanel'),
+  'MasterDataPaymentTermsPanel',
+);
+const MasterDataDeliveryTermsPanel = lazyNamed(
+  () => import('./components/master-data/MasterDataDeliveryTermsPanel'),
+  'MasterDataDeliveryTermsPanel',
+);
 const MasterDataUomPanel = lazyNamed(
   () => import('./components/master-data/MasterDataUomPanel'),
   'MasterDataUomPanel',
@@ -438,6 +446,8 @@ function AppRoutes() {
                   <Route path="employee-delegations" element={<MasterDataEmployeeDelegationsPanel />} />
                   <Route path="suppliers" element={<MasterDataSuppliersPanel />} />
                   <Route path="suppliers/:id" element={<MasterDataSuppliersPanel />} />
+                  <Route path="payment-terms" element={<MasterDataPaymentTermsPanel />} />
+                  <Route path="delivery-terms" element={<MasterDataDeliveryTermsPanel />} />
                 </Route>
                 <Route path="information-survey" element={<Navigate to="/buyer/information-survey/overview" replace />} />
                 <Route path="information-survey/overview" element={<InformationSurveyOverviewPage />} />

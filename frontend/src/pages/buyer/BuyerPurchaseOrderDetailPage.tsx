@@ -33,6 +33,7 @@ import type {
   PurchaseOrderDetail,
 } from '../../types/purchase-order';
 import { formatDate, formatMoney } from '../../utils/format';
+import { leadTimeSummary } from '../../types/procurement-terms';
 
 export function BuyerPurchaseOrderDetailPage() {
   const { getPurchaseOrder, getPoChangeHistory, listPoDeliveryShipments, listPoGoodsReceipts, listPoConfirmationEvents, submitBuyerPoConfirmationRespond, cancelPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
@@ -293,6 +294,12 @@ export function BuyerPurchaseOrderDetailPage() {
               <Descriptions.Item label="Payment terms">
                 {po.paymentTerms ?? '—'}
               </Descriptions.Item>
+              {po.deliveryTermsSnapshot ? (
+                <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+                  {po.deliveryTermsSnapshot.code} — {po.deliveryTermsSnapshot.name} ·{' '}
+                  {leadTimeSummary(po.deliveryTermsSnapshot)}
+                </Descriptions.Item>
+              ) : null}
             </Descriptions>
           </Card>
           <Card title="Change history" size="small" variant="borderless">

@@ -40,6 +40,8 @@ export const MASTER_NAV_ITEMS: NavItem[] = [
   { to: '/buyer/master/employees', labelKey: 'nav.employees', groupKey: 'nav.group.master', icon: '▦' },
   { to: '/buyer/master/employee-delegations', labelKey: 'nav.employeeDelegations', groupKey: 'nav.group.master', icon: '↪' },
   { to: '/buyer/master/suppliers', labelKey: 'nav.suppliers', groupKey: 'nav.group.master', icon: '▦' },
+  { to: '/buyer/master/payment-terms', labelKey: 'nav.paymentTerms', groupKey: 'nav.group.master', sectionKey: 'nav.group.procurementTerms', icon: '▦' },
+  { to: '/buyer/master/delivery-terms', labelKey: 'nav.deliveryTerms', groupKey: 'nav.group.master', sectionKey: 'nav.group.procurementTerms', icon: '▦' },
   { to: '/buyer/master/import-history', labelKey: 'nav.importHistory', groupKey: 'nav.group.master', sectionKey: 'nav.group.integration', icon: '▤' },
 ];
 
@@ -100,6 +102,7 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
           { key: 'forms', labelKey: 'nav.group.forms' },
           { key: 'finance', labelKey: 'nav.group.finance' },
           { key: 'master', labelKey: 'nav.group.master' },
+          { key: 'procurementTerms', labelKey: 'nav.group.procurementTerms' },
           { key: 'integration', labelKey: 'nav.group.integration' },
         ];
 
@@ -112,6 +115,10 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
             ? MASTER_NAV_ITEMS.filter(
                 (item) => item.sectionKey === 'nav.group.integration',
               )
+            : portal === 'buyer' && group.key === 'procurementTerms'
+              ? MASTER_NAV_ITEMS.filter(
+                  (item) => item.sectionKey === 'nav.group.procurementTerms',
+                )
             : items.filter((item) => groupKeyOf(item, portal) === group.key);
       return {
         key: group.key,
@@ -126,6 +133,7 @@ export function navGroupsForPortal(portal: PortalRole): NavGroup[] {
 function groupKeyOf(item: NavItem, portal: PortalRole): string {
   if (portal === 'supplier') return 'workspace';
   if (item.sectionKey === 'nav.group.integration') return 'integration';
+  if (item.sectionKey === 'nav.group.procurementTerms') return 'procurementTerms';
   if (item.to.startsWith('/buyer/information-survey/templates')) return 'forms';
   if (item.to.startsWith('/buyer/information-survey')) return 'surveys';
   if (item.to.startsWith('/buyer/master')) return 'master';

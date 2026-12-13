@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { TermResponseDto } from '../../procurement-terms/dto/procurement-terms.dto';
 import { CreateSupplierQuotationLineDto } from './create-supplier-quotation.dto';
 
 export class UpdateSupplierQuotationDto {
@@ -38,4 +39,16 @@ export class UpdateSupplierQuotationDto {
   @ValidateNested({ each: true })
   @Type(() => CreateSupplierQuotationLineDto)
   lines?: CreateSupplierQuotationLineDto[];
+
+  @ApiPropertyOptional({ type: TermResponseDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TermResponseDto)
+  paymentTermsResponse?: TermResponseDto;
+
+  @ApiPropertyOptional({ type: TermResponseDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TermResponseDto)
+  deliveryTermsResponse?: TermResponseDto;
 }

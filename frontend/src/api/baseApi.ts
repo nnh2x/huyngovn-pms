@@ -94,6 +94,7 @@ export const baseApi = createApi({
     'BudgetReport',
     'CompanyProfile',
     'ProcurementConfig',
+    'ProcurementTerm',
     'UnitOfMeasure',
     'UomConversion',
     'Currency',

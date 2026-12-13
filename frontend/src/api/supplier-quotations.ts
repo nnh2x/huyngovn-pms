@@ -102,9 +102,10 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           }[];
         }[];
         note?: string;
+        terms?: Array<{ termType: string; fieldKey: string; proposedValue: unknown; remark?: string }>;
       }
     >({
-      query: ({ quotationId, lines, note }) => ({
+      query: ({ quotationId, lines, note, terms }) => ({
         url: `/supplier-quotations/${quotationId}/negotiate`,
         method: 'POST',
         body: {
@@ -115,6 +116,7 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
               ? line.deliveryFeeTargets
               : undefined,
           })),
+          terms,
           note: note?.trim() ? note.trim() : undefined,
         },
       }),
@@ -140,13 +142,16 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           }[];
         }[];
         note?: string;
+        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
+        terms?: unknown;
       }
     >({
-      query: ({ quotationId, lines, note }) => ({
+      query: ({ quotationId, lines, note, termDecisions }) => ({
         url: `/supplier-quotations/${quotationId}/negotiation-response`,
         method: 'POST',
         body: {
           lines,
+          termDecisions,
           note: note?.trim() ? note.trim() : undefined,
         },
       }),
@@ -229,6 +234,7 @@ export function useSupplierQuotationsApi() {
           }[];
         }[];
         note?: string;
+        terms?: Array<{ termType: string; fieldKey: string; proposedValue: unknown; remark?: string }>;
       }) =>
         settle(
           dispatch(
@@ -249,6 +255,7 @@ export function useSupplierQuotationsApi() {
           }[];
         }[];
         note?: string;
+        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
       }) =>
         settle(
           dispatch(

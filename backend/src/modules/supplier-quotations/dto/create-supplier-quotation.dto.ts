@@ -13,6 +13,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { TermResponseDto } from '../../procurement-terms/dto/procurement-terms.dto';
+
 function numericString({ value }: TransformFnParams): unknown {
   return typeof value === 'number' ? String(value) : value;
 }
@@ -104,4 +106,24 @@ export class CreateSupplierQuotationDto {
   @ValidateNested({ each: true })
   @Type(() => CreateSupplierQuotationLineDto)
   lines!: CreateSupplierQuotationLineDto[];
+
+  @ApiPropertyOptional({
+    type: TermResponseDto,
+    description:
+      'Supplier response to the buyer-required payment terms (accept or propose a deviation). Required before submit when the RFQ marks payment terms as required.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TermResponseDto)
+  paymentTermsResponse?: TermResponseDto;
+
+  @ApiPropertyOptional({
+    type: TermResponseDto,
+    description:
+      'Supplier response to the buyer-required delivery terms (accept or propose a deviation).',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TermResponseDto)
+  deliveryTermsResponse?: TermResponseDto;
 }
