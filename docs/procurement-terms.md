@@ -60,8 +60,9 @@ Vietnamese column comments, FKs to `tenants` / `payment_methods` / `shipping_met
   `custom` trigger requires a description; early-payment discount `0–100%` and days `> 0` when used.
 - Code unique per tenant per kind; at most one default per kind; a default must be `active`;
   only `active` records are selectable for new transactions; inactive historical snapshots stay readable.
-- Delivery: `leadTimeDays ≥ 0` (empty = by agreement); freight/shipping-cost consistency
-  (`free_shipping` ∉ buyer-paid, `buyer_arranged` ⇒ buyer freight, `included_in_item_price` ⇒ supplier freight).
+- Delivery: `leadTimeDays ≥ 0` (empty = by agreement). Shipping method / freight / cost-type
+  fields were **removed from delivery terms** (2026-12-14): shipping fees are declared by the
+  supplier per quotation line, so no master-data shipping configuration is kept.
 - Used terms cannot be hard-deleted (delete deactivates instead); duplicate creates an inactive copy.
 - Tenant isolation on every endpoint; supplier resolution of proposed terms is scoped to the
   **buyer** tenant of the RFQ, never to a client-supplied tenant id.
@@ -81,7 +82,7 @@ negotiate (`terms[]`), negotiation-response (`termDecisions[]`).
 
 - Master Data → **Payment Terms** (list + drawer form with Payment Schedule Builder:
   add/remove/reorder milestones, trigger select, live total/remaining %, save locked ≠ 100%).
-- Master Data → **Delivery Terms** (list + grouped form: general, lead time, shipping, requirements).
+- Master Data → **Delivery Terms** (list + form: general information + lead-time configuration).
 - RFQ Create: Payment & Delivery Terms section (selects + required/negotiable/deviation switches,
   per-line delivery override) and RFQ Detail overview shows the snapshotted terms.
 - Supplier Quotation Editor: terms section (buyer requirement, response radio, proposed term/
@@ -105,6 +106,8 @@ as a buyer of that tenant once (or call `GET /api/v1/procurement-terms/payment-t
   counter-proposals, with UI follow-up possible.
 - Negotiation rounds still require at least one priced line from the buyer side (existing DTO);
   term-only rounds are accepted from the supplier side (`lines: []` + `termDecisions`).
+- Delivery-terms records created before 2026-12-14 keep their historical snapshots on
+  RFQ/PO JSON; the dropped master-data columns are not recoverable from the form anymore.
 - No due-date computation from trigger events: schedules store trigger + due days; actual due-date
   calculation belongs to the payment/AP module when it consumes PO snapshots.
 - No automated test suite was added (per task §16 precedent); verified by HTTP E2E on the FMCG demo

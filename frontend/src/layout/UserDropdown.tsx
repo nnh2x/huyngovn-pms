@@ -53,7 +53,7 @@ export function UserDropdown() {
       }
     >
       <Button type="text" aria-label={t('shell.account')} icon={<UserOutlined />}>
-        <span className="global-header__email">{email}</span>
+        <span className="global-header__email" title={email}>{email}</span>
       </Button>
     </Popover>
   );

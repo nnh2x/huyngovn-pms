@@ -71,6 +71,14 @@ export type PaymentTermSnapshot = {
   schedules: PaymentScheduleSnapshot[];
 } & TermConfig;
 
+export type PaymentTermsSnapshot = {
+  terms: PaymentTermSnapshot[];
+} & TermConfig;
+
+export type DeliveryTermsSnapshot = {
+  terms: DeliveryTermSnapshot[];
+} & TermConfig;
+
 export type DeliveryTermSnapshot = {
   termId: string;
   code: string;
@@ -79,17 +87,6 @@ export type DeliveryTermSnapshot = {
   leadTimeUnit: string | null;
   leadTimeBasis: string | null;
   leadTimeTrigger: string | null;
-  shippingMethodId: string | null;
-  shippingMethod: { code: string; name: string } | null;
-  freightResponsibility: string;
-  shippingCostType: string;
-  allowPartialDelivery: boolean;
-  allowEarlyDelivery: boolean;
-  shippingInsuranceRequired: boolean;
-  packagingRequirements: string | null;
-  inspectionRequired: boolean;
-  deliveryInstructions: string | null;
-  additionalTerms: string | null;
 } & TermConfig;
 
 const DEFAULT_CONFIG: TermConfig = {
@@ -279,9 +276,6 @@ export class ProcurementTermsService {
       }
     }
     if ((await this.deliveryTerms.count({ where: { tenantId } })) === 0) {
-      const road = await this.methodByCodeShipping(tenantId, 'ROAD');
-      const pickup = await this.methodByCodeShipping(tenantId, 'BUYER_PICKUP');
-      const express = await this.methodByCodeShipping(tenantId, 'EXPRESS');
       await this.deliveryTerms.save([
         this.deliveryTerms.create({
           tenantId,
@@ -291,9 +285,6 @@ export class ProcurementTermsService {
           leadTimeUnit: 'day',
           leadTimeBasis: 'calendar_days',
           leadTimeTrigger: 'po_issued',
-          shippingMethodId: road?.id ?? null,
-          freightResponsibility: 'supplier',
-          shippingCostType: 'separate_charge',
           isDefault: true,
           status: 'active',
           createdBy: userId,
@@ -307,9 +298,6 @@ export class ProcurementTermsService {
           leadTimeUnit: 'day',
           leadTimeBasis: 'calendar_days',
           leadTimeTrigger: 'po_issued',
-          shippingMethodId: express?.id ?? null,
-          freightResponsibility: 'supplier',
-          shippingCostType: 'separate_charge',
           isDefault: false,
           status: 'active',
           createdBy: userId,
@@ -323,9 +311,6 @@ export class ProcurementTermsService {
           leadTimeUnit: null,
           leadTimeBasis: null,
           leadTimeTrigger: null,
-          shippingMethodId: pickup?.id ?? null,
-          freightResponsibility: 'buyer',
-          shippingCostType: 'buyer_arranged',
           isDefault: false,
           status: 'active',
           createdBy: userId,
@@ -408,24 +393,6 @@ export class ProcurementTermsService {
           'Early payment days must be greater than 0 when an early payment discount applies',
         );
       }
-    }
-  }
-
-  private validateFreightConsistency(freight: string, costType: string): void {
-    if (costType === 'free_shipping' && freight === 'buyer') {
-      throw new BadRequestException(
-        'Free shipping cannot be assigned to buyer freight responsibility',
-      );
-    }
-    if (costType === 'buyer_arranged' && freight !== 'buyer') {
-      throw new BadRequestException(
-        'Buyer-arranged shipping requires buyer freight responsibility',
-      );
-    }
-    if (costType === 'included_in_item_price' && freight !== 'supplier') {
-      throw new BadRequestException(
-        'Shipping included in item price requires supplier freight responsibility',
-      );
     }
   }
 
@@ -670,7 +637,6 @@ export class ProcurementTermsService {
           paymentMethodId: dto.paymentMethodId,
           earlyPaymentDiscount: dto.earlyPaymentDiscount ?? null,
           earlyPaymentDays: dto.earlyPaymentDays ?? null,
-          additionalTerms: dto.additionalTerms ?? null,
           isDefault: dto.isDefault ?? false,
           status,
           createdBy: user.sub,
@@ -818,7 +784,6 @@ export class ProcurementTermsService {
         paymentMethodId: source.paymentMethodId,
         earlyPaymentDiscount: source.earlyPaymentDiscount ?? undefined,
         earlyPaymentDays: source.earlyPaymentDays ?? undefined,
-        additionalTerms: source.additionalTerms ?? undefined,
         isDefault: false,
         status: 'inactive',
         schedules: source.schedules.map((s) => ({
@@ -844,22 +809,6 @@ export class ProcurementTermsService {
     const term = await this.deliveryTerms.findOne({ where: { id, tenantId } });
     if (!term) throw new NotFoundException('Delivery term not found');
     return term;
-  }
-
-  private async assertShippingMethodUsable(
-    tenantId: string,
-    methodId: string | null | undefined,
-  ) {
-    if (!methodId) return null;
-    const method = await this.shippingMethods.findOne({
-      where: { id: methodId, tenantId },
-    });
-    if (!method)
-      throw new BadRequestException('Shipping method not found in tenant');
-    if (method.status !== 'active') {
-      throw new BadRequestException('Shipping method is inactive');
-    }
-    return method;
   }
 
   async listDeliveryTerms(
@@ -901,11 +850,6 @@ export class ProcurementTermsService {
   async createDeliveryTerm(dto: CreateDeliveryTermDto, user: RequestUser) {
     const tenantId = this.tenantId(user);
     await this.ensureDefaultMethods(tenantId, user.sub);
-    await this.assertShippingMethodUsable(tenantId, dto.shippingMethodId);
-    this.validateFreightConsistency(
-      dto.freightResponsibility,
-      dto.shippingCostType,
-    );
     if (
       await this.deliveryTerms.findOne({ where: { tenantId, code: dto.code } })
     ) {
@@ -935,16 +879,6 @@ export class ProcurementTermsService {
           leadTimeUnit: (dto.leadTimeUnit as never) ?? null,
           leadTimeBasis: (dto.leadTimeBasis as never) ?? null,
           leadTimeTrigger: (dto.leadTimeTrigger as never) ?? null,
-          shippingMethodId: dto.shippingMethodId ?? null,
-          freightResponsibility: dto.freightResponsibility as never,
-          shippingCostType: dto.shippingCostType as never,
-          allowPartialDelivery: dto.allowPartialDelivery ?? false,
-          allowEarlyDelivery: dto.allowEarlyDelivery ?? false,
-          shippingInsuranceRequired: dto.shippingInsuranceRequired ?? false,
-          packagingRequirements: dto.packagingRequirements ?? null,
-          inspectionRequired: dto.inspectionRequired ?? false,
-          deliveryInstructions: dto.deliveryInstructions ?? null,
-          additionalTerms: dto.additionalTerms ?? null,
           isDefault: dto.isDefault ?? false,
           status,
           createdBy: user.sub,
@@ -969,12 +903,6 @@ export class ProcurementTermsService {
   ) {
     const tenantId = this.tenantId(user);
     const existing = await this.loadDeliveryTerm(tenantId, id);
-    if (dto.shippingMethodId !== undefined && dto.shippingMethodId !== null) {
-      await this.assertShippingMethodUsable(tenantId, dto.shippingMethodId);
-    }
-    const nextEth = dto.freightResponsibility ?? existing.freightResponsibility;
-    const nextCost = dto.shippingCostType ?? existing.shippingCostType;
-    this.validateFreightConsistency(nextEth, nextCost);
     const nextIsDefault = dto.isDefault ?? existing.isDefault;
     const nextStatus = dto.status ?? existing.status;
     if (nextIsDefault && nextStatus !== 'active') {
@@ -1004,36 +932,6 @@ export class ProcurementTermsService {
           : {}),
         ...(dto.leadTimeTrigger !== undefined
           ? { leadTimeTrigger: dto.leadTimeTrigger }
-          : {}),
-        ...(dto.shippingMethodId !== undefined
-          ? { shippingMethodId: dto.shippingMethodId ?? null }
-          : {}),
-        ...(dto.freightResponsibility
-          ? { freightResponsibility: dto.freightResponsibility }
-          : {}),
-        ...(dto.shippingCostType
-          ? { shippingCostType: dto.shippingCostType }
-          : {}),
-        ...(dto.allowPartialDelivery !== undefined
-          ? { allowPartialDelivery: dto.allowPartialDelivery }
-          : {}),
-        ...(dto.allowEarlyDelivery !== undefined
-          ? { allowEarlyDelivery: dto.allowEarlyDelivery }
-          : {}),
-        ...(dto.shippingInsuranceRequired !== undefined
-          ? { shippingInsuranceRequired: dto.shippingInsuranceRequired }
-          : {}),
-        ...(dto.packagingRequirements !== undefined
-          ? { packagingRequirements: dto.packagingRequirements ?? null }
-          : {}),
-        ...(dto.inspectionRequired !== undefined
-          ? { inspectionRequired: dto.inspectionRequired }
-          : {}),
-        ...(dto.deliveryInstructions !== undefined
-          ? { deliveryInstructions: dto.deliveryInstructions ?? null }
-          : {}),
-        ...(dto.additionalTerms !== undefined
-          ? { additionalTerms: dto.additionalTerms ?? null }
           : {}),
       });
       existing.isDefault = nextIsDefault;
@@ -1073,16 +971,6 @@ export class ProcurementTermsService {
         leadTimeUnit: source.leadTimeUnit ?? undefined,
         leadTimeBasis: source.leadTimeBasis ?? undefined,
         leadTimeTrigger: source.leadTimeTrigger ?? undefined,
-        shippingMethodId: source.shippingMethodId ?? undefined,
-        freightResponsibility: source.freightResponsibility,
-        shippingCostType: source.shippingCostType,
-        allowPartialDelivery: source.allowPartialDelivery,
-        allowEarlyDelivery: source.allowEarlyDelivery,
-        shippingInsuranceRequired: source.shippingInsuranceRequired,
-        packagingRequirements: source.packagingRequirements ?? undefined,
-        inspectionRequired: source.inspectionRequired,
-        deliveryInstructions: source.deliveryInstructions ?? undefined,
-        additionalTerms: source.additionalTerms ?? undefined,
         isDefault: false,
         status: 'inactive',
       },
@@ -1193,11 +1081,6 @@ export class ProcurementTermsService {
     if (term.status !== 'active') {
       throw new BadRequestException('Delivery term is inactive');
     }
-    const method = term.shippingMethodId
-      ? await this.shippingMethods.findOne({
-          where: { id: term.shippingMethodId, tenantId },
-        })
-      : null;
     return {
       termId: term.id,
       code: term.code,
@@ -1206,30 +1089,51 @@ export class ProcurementTermsService {
       leadTimeUnit: term.leadTimeUnit,
       leadTimeBasis: term.leadTimeBasis,
       leadTimeTrigger: term.leadTimeTrigger,
-      shippingMethodId: term.shippingMethodId,
-      shippingMethod: method ? { code: method.code, name: method.name } : null,
-      freightResponsibility: term.freightResponsibility,
-      shippingCostType: term.shippingCostType,
-      allowPartialDelivery: term.allowPartialDelivery,
-      allowEarlyDelivery: term.allowEarlyDelivery,
-      shippingInsuranceRequired: term.shippingInsuranceRequired,
-      packagingRequirements: term.packagingRequirements,
-      inspectionRequired: term.inspectionRequired,
-      deliveryInstructions: term.deliveryInstructions,
-      additionalTerms: term.additionalTerms,
       ...DEFAULT_CONFIG,
       ...config,
     };
   }
 
+  async resolvePaymentSnapshots(
+    tenantId: string,
+    termIds: string[],
+    config?: Partial<TermConfig>,
+  ): Promise<PaymentTermsSnapshot> {
+    const unique = [...new Set(termIds)];
+    const terms: PaymentTermSnapshot[] = [];
+    for (const id of unique) {
+      terms.push(await this.resolvePaymentSnapshot(tenantId, id));
+    }
+    return { terms, ...DEFAULT_CONFIG, ...config };
+  }
+
+  async resolveDeliverySnapshots(
+    tenantId: string,
+    termIds: string[],
+    config?: Partial<TermConfig>,
+  ): Promise<DeliveryTermsSnapshot> {
+    const unique = [...new Set(termIds)];
+    const terms: DeliveryTermSnapshot[] = [];
+    for (const id of unique) {
+      terms.push(await this.resolveDeliverySnapshot(tenantId, id));
+    }
+    return { terms, ...DEFAULT_CONFIG, ...config };
+  }
+
   // ---------- supplier term responses ----------
 
   async buildPaymentTermResponse(
-    requested: PaymentTermSnapshot | null,
+    requested: PaymentTermSnapshot | PaymentTermsSnapshot | null,
     input: TermResponseDto | null | undefined,
     buyerTenantId: string,
   ): Promise<Record<string, unknown> | null> {
     if (!input) return null;
+    const options: PaymentTermSnapshot[] =
+      requested && Array.isArray((requested as PaymentTermsSnapshot).terms)
+        ? (requested as PaymentTermsSnapshot).terms
+        : requested
+          ? [requested as PaymentTermSnapshot]
+          : [];
     let proposedValue: unknown = null;
     let agreedValue: unknown = null;
     if (input.status === 'deviation_proposed') {
@@ -1238,7 +1142,14 @@ export class ProcurementTermsService {
           'Buyer does not allow deviation from the requested payment terms',
         );
       }
-      if (input.customSchedules?.length) {
+      const chosenOption = input.proposedTermId
+        ? options.find((o) => o.termId === input.proposedTermId)
+        : undefined;
+      if (chosenOption) {
+        // Selecting one of the RFQ-offered terms is an acceptance selection.
+        proposedValue = chosenOption;
+        agreedValue = chosenOption;
+      } else if (input.customSchedules?.length) {
         const type =
           input.customSchedules.length === 1 ? 'single' : 'installment';
         this.validateScheduleSet(input.customSchedules, type);
@@ -1268,14 +1179,29 @@ export class ProcurementTermsService {
         );
       }
     } else if (input.status === 'accepted') {
-      agreedValue =
-        requested ??
-        (input.proposedTermId
-          ? await this.resolvePaymentSnapshot(
-              buyerTenantId,
-              input.proposedTermId,
-            )
-          : null);
+      if (options.length > 1) {
+        if (!input.proposedTermId) {
+          throw new BadRequestException(
+            'PAYMENT_TERM_SELECTION_REQUIRED: select exactly one of the payment terms offered on this RFQ',
+          );
+        }
+        const chosen = options.find((o) => o.termId === input.proposedTermId);
+        if (!chosen) {
+          throw new BadRequestException(
+            'Selected payment term is not one of the options offered on this RFQ',
+          );
+        }
+        agreedValue = chosen;
+      } else {
+        agreedValue =
+          options[0] ??
+          (input.proposedTermId
+            ? await this.resolvePaymentSnapshot(
+                buyerTenantId,
+                input.proposedTermId,
+              )
+            : null);
+      }
       proposedValue = agreedValue;
     }
     return {
@@ -1289,11 +1215,17 @@ export class ProcurementTermsService {
   }
 
   async buildDeliveryTermResponse(
-    requested: DeliveryTermSnapshot | null,
+    requested: DeliveryTermSnapshot | DeliveryTermsSnapshot | null,
     input: TermResponseDto | null | undefined,
     buyerTenantId: string,
   ): Promise<Record<string, unknown> | null> {
     if (!input) return null;
+    const options: DeliveryTermSnapshot[] =
+      requested && Array.isArray((requested as DeliveryTermsSnapshot).terms)
+        ? (requested as DeliveryTermsSnapshot).terms
+        : requested
+          ? [requested as DeliveryTermSnapshot]
+          : [];
     let proposedValue: unknown = null;
     let agreedValue: unknown = null;
     if (input.status === 'deviation_proposed') {
@@ -1302,47 +1234,56 @@ export class ProcurementTermsService {
           'Buyer does not allow deviation from the requested delivery terms',
         );
       }
-      if (input.proposedTermId) {
+      const chosenOption = input.proposedTermId
+        ? options.find((o) => o.termId === input.proposedTermId)
+        : undefined;
+      if (chosenOption) {
+        proposedValue = chosenOption;
+        agreedValue = chosenOption;
+      } else if (input.proposedTermId) {
         proposedValue = await this.resolveDeliverySnapshot(
           buyerTenantId,
           input.proposedTermId,
         );
       } else if (
         input.proposedLeadTimeDays != null ||
-        input.proposedLeadTimeUnit != null ||
-        input.proposedPartialDelivery != null
+        input.proposedLeadTimeUnit != null
       ) {
+        const base = options[0] ?? null;
         proposedValue = {
-          ...(requested ?? {}),
-          leadTimeDays:
-            input.proposedLeadTimeDays ?? requested?.leadTimeDays ?? null,
-          leadTimeUnit:
-            input.proposedLeadTimeUnit ?? requested?.leadTimeUnit ?? null,
-          allowPartialDelivery:
-            input.proposedPartialDelivery ??
-            requested?.allowPartialDelivery ??
-            false,
+          ...(base ?? {}),
+          leadTimeDays: input.proposedLeadTimeDays ?? base?.leadTimeDays ?? null,
+          leadTimeUnit: input.proposedLeadTimeUnit ?? base?.leadTimeUnit ?? null,
         };
-        this.validateFreightConsistency(
-          (proposedValue as DeliveryTermSnapshot).freightResponsibility ??
-            'supplier',
-          (proposedValue as DeliveryTermSnapshot).shippingCostType ??
-            'separate_charge',
-        );
       } else {
         throw new BadRequestException(
           'Deviating delivery terms require a proposed term or proposed values',
         );
       }
     } else if (input.status === 'accepted') {
-      agreedValue =
-        requested ??
-        (input.proposedTermId
-          ? await this.resolveDeliverySnapshot(
-              buyerTenantId,
-              input.proposedTermId,
-            )
-          : null);
+      if (options.length > 1) {
+        if (!input.proposedTermId) {
+          throw new BadRequestException(
+            'DELIVERY_TERM_SELECTION_REQUIRED: select exactly one of the delivery terms offered on this RFQ',
+          );
+        }
+        const chosen = options.find((o) => o.termId === input.proposedTermId);
+        if (!chosen) {
+          throw new BadRequestException(
+            'Selected delivery term is not one of the options offered on this RFQ',
+          );
+        }
+        agreedValue = chosen;
+      } else {
+        agreedValue =
+          options[0] ??
+          (input.proposedTermId
+            ? await this.resolveDeliverySnapshot(
+                buyerTenantId,
+                input.proposedTermId,
+              )
+            : null);
+      }
       proposedValue = agreedValue;
     }
     return {
@@ -1356,8 +1297,8 @@ export class ProcurementTermsService {
   }
 
   assertTermResponses(args: {
-    paymentSnapshot: PaymentTermSnapshot | null;
-    deliverySnapshot: DeliveryTermSnapshot | null;
+    paymentSnapshot: PaymentTermSnapshot | PaymentTermsSnapshot | null;
+    deliverySnapshot: DeliveryTermSnapshot | DeliveryTermsSnapshot | null;
     paymentResponse: Record<string, unknown> | null;
     deliveryResponse: Record<string, unknown> | null;
   }): void {
@@ -1384,22 +1325,6 @@ export class ProcurementTermsService {
     };
     check('PAYMENT', args.paymentSnapshot, args.paymentResponse);
     check('DELIVERY', args.deliverySnapshot, args.deliveryResponse);
-  }
-
-  assertShippingCostAllowed(
-    deliverySnapshot: DeliveryTermSnapshot | null,
-    feesTotal: string,
-  ): void {
-    if (!deliverySnapshot) return;
-    if (
-      (deliverySnapshot.shippingCostType === 'free_shipping' ||
-        deliverySnapshot.shippingCostType === 'included_in_item_price') &&
-      compareMoney(parseMoney(feesTotal), '0.00') > 0
-    ) {
-      throw new BadRequestException(
-        'SHIPPING_COST_NOT_ALLOWED: shipping is already covered by the agreed delivery terms',
-      );
-    }
   }
 
   async listTermRevisions(

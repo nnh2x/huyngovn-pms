@@ -40,7 +40,9 @@ import { NegotiationTermRevision } from '../../database/entities/negotiation-ter
 import {
   ProcurementTermsService,
   type DeliveryTermSnapshot,
+  type DeliveryTermsSnapshot,
   type PaymentTermSnapshot,
+  type PaymentTermsSnapshot,
 } from '../procurement-terms/procurement-terms.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { BuyerQuotationDecisionDto } from './dto/buyer-quotation-decision.dto';
@@ -54,8 +56,7 @@ import { computeQuoteLineTotal } from './quote-line-total';
 
 @Injectable()
 export class SupplierQuotationsService
-  implements OnModuleInit, OnModuleDestroy
-{
+  implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SupplierQuotationsService.name);
   private negotiationStatusTimer: NodeJS.Timeout | null = null;
   private refreshingNegotiationStatuses = false;
@@ -121,7 +122,7 @@ export class SupplierQuotationsService
     @InjectRepository(NegotiationTermRevision)
     private readonly termRevisions: Repository<NegotiationTermRevision>,
     private readonly procurementTerms: ProcurementTermsService,
-  ) {}
+  ) { }
 
   private requireSupplier(user: RequestUser): string {
     if (user.role !== 'supplier') throw new ForbiddenException();
@@ -174,7 +175,7 @@ export class SupplierQuotationsService
       !!quote.submittedAt &&
       !!latestNegotiationAt &&
       new Date(latestNegotiationAt).getTime() >
-        new Date(quote.submittedAt).getTime()
+      new Date(quote.submittedAt).getTime()
     );
   }
 
@@ -224,10 +225,10 @@ export class SupplierQuotationsService
       });
       const responses = negotiationRows.length
         ? await this.negotiationResponses.find({
-            where: {
-              negotiationId: In(negotiationRows.map((n) => n.id)),
-            },
-          })
+          where: {
+            negotiationId: In(negotiationRows.map((n) => n.id)),
+          },
+        })
         : [];
       const respondedIds = new Set(responses.map((r) => r.negotiationId));
       const byQuote = new Map<string, SupplierQuotationNegotiation[]>();
@@ -316,8 +317,8 @@ export class SupplierQuotationsService
     const eventLineIds = lines.map((l) => l.sourcingEventLineId);
     const eventLines = eventLineIds.length
       ? await this.eventLines.find({
-          where: { id: In(eventLineIds), tenantId: quote.buyerTenantId },
-        })
+        where: { id: In(eventLineIds), tenantId: quote.buyerTenantId },
+      })
       : [];
     const eventLineById = new Map(eventLines.map((l) => [l.id, l]));
     const prLineIds = eventLines
@@ -325,14 +326,14 @@ export class SupplierQuotationsService
       .filter((v): v is string => Boolean(v));
     const prLines = prLineIds.length
       ? await this.dataSource.getRepository(PurchaseRequisitionLine).find({
-          where: { id: In(prLineIds), tenantId: quote.buyerTenantId },
-        })
+        where: { id: In(prLineIds), tenantId: quote.buyerTenantId },
+      })
       : [];
     const prLineById = new Map(prLines.map((l) => [l.id, l]));
     const allocations = prLineIds.length
       ? await this.dataSource
-          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
-          .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
+        .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+        .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
       : [];
     const locationIds = [
       ...new Set([
@@ -344,8 +345,8 @@ export class SupplierQuotationsService
     ];
     const locations = locationIds.length
       ? await this.dataSource.getRepository(DeliveryLocation).find({
-          where: { id: In(locationIds), tenantId: quote.buyerTenantId },
-        })
+        where: { id: In(locationIds), tenantId: quote.buyerTenantId },
+      })
       : [];
     const locationById = new Map(
       locations.map((loc) => [
@@ -378,10 +379,10 @@ export class SupplierQuotationsService
         : (locationById.get(id) ?? null);
     const feeRows = lines.length
       ? await this.dataSource
-          .getRepository(SupplierQuotationLineDeliveryFee)
-          .find({
-            where: { supplierQuotationLineId: In(lines.map((l) => l.id)) },
-          })
+        .getRepository(SupplierQuotationLineDeliveryFee)
+        .find({
+          where: { supplierQuotationLineId: In(lines.map((l) => l.id)) },
+        })
       : [];
     const feesByLineId = new Map<string, SupplierQuotationLineDeliveryFee[]>();
     for (const fee of feeRows) {
@@ -391,14 +392,14 @@ export class SupplierQuotationsService
     }
     const negotiationRows = lines.length
       ? await this.negotiations.find({
-          where: { supplierQuotationId: quote.id },
-          order: { createdAt: 'DESC' },
-        })
+        where: { supplierQuotationId: quote.id },
+        order: { createdAt: 'DESC' },
+      })
       : [];
     const negotiationFeeRows = negotiationRows.length
       ? await this.negotiationFees.find({
-          where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
-        })
+        where: { negotiationId: In(negotiationRows.map((n) => n.id)) },
+      })
       : [];
     const negFeesByNegotiation = new Map<
       string,
@@ -492,11 +493,11 @@ export class SupplierQuotationsService
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId
           ? snapshotLocation(
-              prLine.deliveryLocationId,
-              prLine.deliveryLocationCode,
-              prLine.deliveryLocationName,
-              prLine.deliveryAddress,
-            )
+            prLine.deliveryLocationId,
+            prLine.deliveryLocationCode,
+            prLine.deliveryLocationName,
+            prLine.deliveryAddress,
+          )
           : null,
         deliveryFees: (feesByLineId.get(row.id) ?? []).map((fee) => ({
           deliveryLocationId: fee.deliveryLocationId,
@@ -525,14 +526,14 @@ export class SupplierQuotationsService
     });
     const responseRows = negotiationRows.length
       ? await this.negotiationResponses.find({
-          where: { supplierQuotationId: quote.id },
-          order: { createdAt: 'ASC' },
-        })
+        where: { supplierQuotationId: quote.id },
+        order: { createdAt: 'ASC' },
+      })
       : [];
     const responseFeeRows = responseRows.length
       ? await this.negotiationResponseFees.find({
-          where: { responseId: In(responseRows.map((r) => r.id)) },
-        })
+        where: { responseId: In(responseRows.map((r) => r.id)) },
+      })
       : [];
     const respFeesByResponse = new Map<
       string,
@@ -675,8 +676,8 @@ export class SupplierQuotationsService
       .filter((v): v is string => Boolean(v));
     const allocations = prLineIds.length
       ? await this.dataSource
-          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
-          .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
+        .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+        .find({ where: { purchaseRequisitionLineId: In(prLineIds) } })
       : [];
     const byEventLine = new Map<
       string,
@@ -753,8 +754,8 @@ export class SupplierQuotationsService
       const live = allocation
         ? null
         : await locationRepo.findOne({
-            where: { id: fee.deliveryLocationId, tenantId: buyerTenantId },
-          });
+          where: { id: fee.deliveryLocationId, tenantId: buyerTenantId },
+        });
       await feeRepo.save(
         feeRepo.create({
           tenantId,
@@ -768,14 +769,14 @@ export class SupplierQuotationsService
             allocation?.deliveryAddress ??
             (live
               ? [
-                  live.addressLine1,
-                  live.addressLine2,
-                  live.city,
-                  live.postalCode,
-                  live.country,
-                ]
-                  .filter(Boolean)
-                  .join(', ')
+                live.addressLine1,
+                live.addressLine2,
+                live.city,
+                live.postalCode,
+                live.country,
+              ]
+                .filter(Boolean)
+                .join(', ')
               : null),
           quantity: allocation ? String(allocation.quantity) : '0.0000',
           feeAmount: parseMoney(fee.feeAmount, 'feeAmount'),
@@ -878,6 +879,8 @@ export class SupplierQuotationsService
             validityDate: dto.validityDate,
             leadTimeDays: dto.leadTimeDays,
             lines: dto.lines,
+            paymentTermsResponse: dto.paymentTermsResponse,
+            deliveryTermsResponse: dto.deliveryTermsResponse,
           },
           user,
         );
@@ -898,13 +901,13 @@ export class SupplierQuotationsService
 
     const paymentTermsResponse =
       await this.procurementTerms.buildPaymentTermResponse(
-        (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | null,
+        (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | PaymentTermsSnapshot | null,
         dto.paymentTermsResponse,
         invitation.tenantId,
       );
     const deliveryTermsResponse =
       await this.procurementTerms.buildDeliveryTermResponse(
-        (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | null,
+        (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | DeliveryTermsSnapshot | null,
         dto.deliveryTermsResponse,
         invitation.tenantId,
       );
@@ -1088,7 +1091,7 @@ export class SupplierQuotationsService
     if (dto.paymentTermsResponse !== undefined) {
       quote.paymentTermsResponse =
         await this.procurementTerms.buildPaymentTermResponse(
-          (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | null,
+          (event.paymentTermsSnapshot ?? null) as PaymentTermSnapshot | PaymentTermsSnapshot | null,
           dto.paymentTermsResponse,
           quote.buyerTenantId,
         );
@@ -1096,7 +1099,7 @@ export class SupplierQuotationsService
     if (dto.deliveryTermsResponse !== undefined) {
       quote.deliveryTermsResponse =
         await this.procurementTerms.buildDeliveryTermResponse(
-          (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | null,
+          (event.deliveryTermsSnapshot ?? null) as DeliveryTermSnapshot | DeliveryTermsSnapshot | null,
           dto.deliveryTermsResponse,
           quote.buyerTenantId,
         );
@@ -1123,12 +1126,12 @@ export class SupplierQuotationsService
       });
       const existingFees = existingLines.length
         ? await this.dataSource
-            .getRepository(SupplierQuotationLineDeliveryFee)
-            .find({
-              where: {
-                supplierQuotationLineId: In(existingLines.map((l) => l.id)),
-              },
-            })
+          .getRepository(SupplierQuotationLineDeliveryFee)
+          .find({
+            where: {
+              supplierQuotationLineId: In(existingLines.map((l) => l.id)),
+            },
+          })
         : [];
       const existingFeesByEventLine = new Map<
         string,
@@ -1344,6 +1347,89 @@ export class SupplierQuotationsService
     }
   }
 
+  /**
+   * Buyer enters a quotation on behalf of the invited supplier. The
+   * regular supplier create/update pipeline runs under a synthetic
+   * supplier actor scoped to the invitation's supplier tenant, so all
+   * window/terms/needed-by validations apply identically; the audit
+   * trail keeps the real buyer actor via the synthetic user's sub.
+   */
+  async createOnBehalf(
+    dto: CreateSupplierQuotationDto,
+    user: RequestUser,
+  ) {
+    const buyerTenantId = this.requireBuyer(user);
+    const invitation = await this.invitations.findOne({
+      where: {
+        id: dto.sourcingEventSupplierInvitationId,
+        tenantId: buyerTenantId,
+      },
+    });
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    if (invitation.status === 'declined' || invitation.status === 'revoked') {
+      throw new BadRequestException(
+        'Cannot enter a quotation for a declined or revoked invitation',
+      );
+    }
+    if (invitation.status === 'pending') {
+      // Buyer is recording the supplier's quote on their behalf: mark
+      // the invitation accepted (respondedBy stays null = on-behalf).
+      invitation.status = 'accepted';
+      invitation.respondedAt = new Date();
+      invitation.respondedByUserId = null;
+      await this.invitations.save(invitation);
+    }
+    const synthetic: RequestUser = {
+      sub: user.sub,
+      email: user.email,
+      role: 'supplier',
+      tenantId: invitation.supplierTenantId,
+      supplierPortalRole: null,
+    };
+    const created = await this.create(dto, synthetic);
+    await this.audit.log({
+      tenantId: buyerTenantId,
+      actorUserId: user.sub,
+      action: 'supplier_quotation.created_on_behalf',
+      resourceType: 'supplier_quotation',
+      resourceId: created.id,
+      metadata: {
+        invitationId: invitation.id,
+        supplierTenantId: invitation.supplierTenantId,
+      },
+    });
+    return created;
+  }
+
+  async updateOnBehalf(
+    id: string,
+    dto: UpdateSupplierQuotationDto,
+    user: RequestUser,
+  ) {
+    const buyerTenantId = this.requireBuyer(user);
+    const quote = await this.quotations.findOne({
+      where: { id, buyerTenantId },
+    });
+    if (!quote) throw new NotFoundException('Quotation not found');
+    const synthetic: RequestUser = {
+      sub: user.sub,
+      email: user.email,
+      role: 'supplier',
+      tenantId: quote.supplierTenantId,
+      supplierPortalRole: null,
+    };
+    const updated = await this.updateDraft(id, dto, synthetic);
+    await this.audit.log({
+      tenantId: buyerTenantId,
+      actorUserId: user.sub,
+      action: 'supplier_quotation.updated_on_behalf',
+      resourceType: 'supplier_quotation',
+      resourceId: id,
+      metadata: { supplierTenantId: quote.supplierTenantId },
+    });
+    return updated;
+  }
+
   async submit(id: string, dto: SubmitSupplierQuotationDto, user: RequestUser) {
     const supplierTenantId = this.requireSupplier(user);
 
@@ -1383,9 +1469,9 @@ export class SupplierQuotationsService
       );
     }
     const paymentSnapshot = (event.paymentTermsSnapshot ??
-      null) as PaymentTermSnapshot | null;
+      null) as PaymentTermSnapshot | PaymentTermsSnapshot | null;
     const deliverySnapshot = (event.deliveryTermsSnapshot ??
-      null) as DeliveryTermSnapshot | null;
+      null) as DeliveryTermSnapshot | DeliveryTermsSnapshot | null;
     this.procurementTerms.assertTermResponses({
       paymentSnapshot,
       deliverySnapshot,
@@ -1407,24 +1493,6 @@ export class SupplierQuotationsService
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'ASC' },
     });
-    const agreedTerms = this.procurementTerms.resolveAgreedTerms(
-      quote.paymentTermsResponse,
-      quote.deliveryTermsResponse,
-      allTermRevisions,
-    );
-    const feeRows = lines.length
-      ? await this.dataSource.getRepository(SupplierQuotationLineDeliveryFee).find({
-          where: { supplierQuotationLineId: In(lines.map((l) => l.id)) },
-        })
-      : [];
-    const feesTotal = feeRows.reduce(
-      (acc, f) => addMoney(acc, asMoney(f.feeAmount)),
-      '0.00',
-    );
-    this.procurementTerms.assertShippingCostAllowed(
-      agreedTerms.delivery as DeliveryTermSnapshot | null,
-      feesTotal,
-    );
     await this.assertAgreedUnitPricesLocked(
       quote.id,
       lines.map((l) => ({
@@ -1533,11 +1601,43 @@ export class SupplierQuotationsService
       where: { id: eventId, tenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
+    // Drafts entered by the buyer on behalf of a supplier are visible to
+    // the buyer even before quotations are opened (the buyer typed them);
+    // supplier-created drafts stay sealed with the submitted quotations.
+    const draftRows = await this.quotations.find({
+      where: {
+        sourcingEventId: eventId,
+        buyerTenantId: tenantId,
+        status: 'draft',
+      },
+      order: { createdAt: 'DESC' },
+    });
+    const draftCreatorIds = [
+      ...new Set(draftRows.map((d) => d.createdByUserId)),
+    ];
+    const draftCreators = draftCreatorIds.length
+      ? await this.dataSource.getRepository('users').find({
+          where: { id: In(draftCreatorIds) },
+          select: ['id', 'role'],
+        })
+      : [];
+    const buyerCreatorIds = new Set(
+      (draftCreators as Array<{ id: string; role: string }>).filter(
+        (u) => u.role === 'buyer' || u.role === 'platform_admin',
+      ).map((u) => u.id),
+    );
+    const onBehalfDrafts = draftRows.filter((d) =>
+      buyerCreatorIds.has(d.createdByUserId),
+    );
+    const draftQuotations = await Promise.all(
+      onBehalfDrafts.map((quote) => this.mapQuoteResponse(quote)),
+    );
     if (!event.quotationsOpenedAt) {
       return {
         sourcingEventId: event.id,
         quotationsOpenedAt: null,
         quotations: [],
+        draftQuotations,
       };
     }
     const quotes = await this.quotations.find({
@@ -1555,6 +1655,7 @@ export class SupplierQuotationsService
       sourcingEventId: event.id,
       quotationsOpenedAt: event.quotationsOpenedAt,
       quotations,
+      draftQuotations,
     };
   }
 
@@ -1817,11 +1918,11 @@ export class SupplierQuotationsService
             alloc.deliveryLocationCode || alloc.deliveryLocationName
               ? null
               : await locationRepo.findOne({
-                  where: {
-                    id: fee.deliveryLocationId,
-                    tenantId: buyerTenantId,
-                  },
-                });
+                where: {
+                  id: fee.deliveryLocationId,
+                  tenantId: buyerTenantId,
+                },
+              });
           await feeRepo.save(
             feeRepo.create({
               tenantId: buyerTenantId,
@@ -1835,14 +1936,14 @@ export class SupplierQuotationsService
                 alloc.deliveryAddress ??
                 (live
                   ? [
-                      live.addressLine1,
-                      live.addressLine2,
-                      live.city,
-                      live.postalCode,
-                      live.country,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
+                    live.addressLine1,
+                    live.addressLine2,
+                    live.city,
+                    live.postalCode,
+                    live.country,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
                   : null),
               quantity: String(alloc.quantity),
               currentFeeAmount:
@@ -1864,8 +1965,8 @@ export class SupplierQuotationsService
       .filter((v): v is string => Boolean(v));
     const prLines = prLineIds.length
       ? await this.dataSource
-          .getRepository(PurchaseRequisitionLine)
-          .find({ where: { id: In(prLineIds) } })
+        .getRepository(PurchaseRequisitionLine)
+        .find({ where: { id: In(prLineIds) } })
       : [];
     const prLineById = new Map(prLines.map((l) => [l.id, l]));
     const labelOf = (eventLineId: string) =>
@@ -1880,15 +1981,15 @@ export class SupplierQuotationsService
       const paymentAgreed = (quote.paymentTermsResponse?.agreedValue ??
         quote.paymentTermsResponse?.proposedValue ??
         quote.paymentTermsResponse?.requestedValue) as Record<
-        string,
-        unknown
-      > | null;
+          string,
+          unknown
+        > | null;
       const deliveryAgreed = (quote.deliveryTermsResponse?.agreedValue ??
         quote.deliveryTermsResponse?.proposedValue ??
         quote.deliveryTermsResponse?.requestedValue) as Record<
-        string,
-        unknown
-      > | null;
+          string,
+          unknown
+        > | null;
       for (const term of dto.terms) {
         let initialValue: unknown = null;
         let buyerValue: unknown = term.proposedValue;
@@ -1939,7 +2040,7 @@ export class SupplierQuotationsService
                   buyerTenantId,
                   term.proposedValue,
                 );
-          }
+            }
           } else {
             initialValue = deliveryAgreed?.[term.fieldKey] ?? null;
             if (
@@ -2172,8 +2273,8 @@ export class SupplierQuotationsService
         : null;
       const counterUnitPrice =
         !input.acceptedTarget &&
-        parsedCounterUnit &&
-        Number(parsedCounterUnit) > 0
+          parsedCounterUnit &&
+          Number(parsedCounterUnit) > 0
           ? parsedCounterUnit
           : null;
       if (
@@ -2230,11 +2331,11 @@ export class SupplierQuotationsService
             alloc.deliveryLocationCode || alloc.deliveryLocationName
               ? null
               : await locationRepo.findOne({
-                  where: {
-                    id: fee.deliveryLocationId,
-                    tenantId: buyerTenantId,
-                  },
-                });
+                where: {
+                  id: fee.deliveryLocationId,
+                  tenantId: buyerTenantId,
+                },
+              });
           await feeRepo.save(
             feeRepo.create({
               tenantId: supplierTenantId,
@@ -2248,14 +2349,14 @@ export class SupplierQuotationsService
                 alloc.deliveryAddress ??
                 (live
                   ? [
-                      live.addressLine1,
-                      live.addressLine2,
-                      live.city,
-                      live.postalCode,
-                      live.country,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
+                    live.addressLine1,
+                    live.addressLine2,
+                    live.city,
+                    live.postalCode,
+                    live.country,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
                   : null),
               quantity: String(alloc.quantity),
               targetFeeAmount:
@@ -2274,8 +2375,8 @@ export class SupplierQuotationsService
       .filter((v): v is string => Boolean(v));
     const prLines = prLineIds.length
       ? await this.dataSource
-          .getRepository(PurchaseRequisitionLine)
-          .find({ where: { id: In(prLineIds) } })
+        .getRepository(PurchaseRequisitionLine)
+        .find({ where: { id: In(prLineIds) } })
       : [];
     const prLineById = new Map(prLines.map((l) => [l.id, l]));
     const eventLineById = new Map(eventLines.map((l) => [l.id, l]));
@@ -2321,18 +2422,18 @@ export class SupplierQuotationsService
               scheds.length === 1 ? 'single' : 'installment',
             );
             counterValue = scheds.map((sc, i) => ({
-                sequence: (sc.sequence as number | undefined) ?? i + 1,
-                milestoneName: sc.milestoneName,
-                paymentPercentage: parseMoney(
-                  String(sc.paymentPercentage),
-                  'paymentPercentage',
-                ),
-                paymentTrigger: sc.paymentTrigger,
-                customTriggerDescription:
-                  (sc.customTriggerDescription as string | undefined) ?? null,
-                dueDays: (sc.dueDays as number | undefined) ?? 0,
-                remark: (sc.remark as string | undefined) ?? null,
-              }));
+              sequence: (sc.sequence as number | undefined) ?? i + 1,
+              milestoneName: sc.milestoneName,
+              paymentPercentage: parseMoney(
+                String(sc.paymentPercentage),
+                'paymentPercentage',
+              ),
+              paymentTrigger: sc.paymentTrigger,
+              customTriggerDescription:
+                (sc.customTriggerDescription as string | undefined) ?? null,
+              dueDays: (sc.dueDays as number | undefined) ?? 0,
+              remark: (sc.remark as string | undefined) ?? null,
+            }));
           }
           if (
             revision.fieldKey === 'leadTimeDays' &&

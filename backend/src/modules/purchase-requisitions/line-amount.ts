@@ -49,6 +49,12 @@ function centsFromParts(qty: string, unitPrice: string): string {
   return `${whole}.${frac}`;
 }
 
+export function quantityTimesPrice(quantity: string, unitPrice: string): string {
+  assertQuantity(quantity);
+  parseMoney(unitPrice, 'unitPrice');
+  return centsFromParts(quantity, unitPrice);
+}
+
 export function sumLineAmounts(amounts: string[]): string {
   return amounts.reduce((acc, value) => addMoney(acc, asMoney(value)), '0.00');
 }

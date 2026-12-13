@@ -38,6 +38,33 @@ export class SourcingEventInvitationsController {
     return this.invitations.listForEvent(id, user);
   }
 
+  @Get('sourcing-events/:id/supplier-management')
+  @Roles('buyer', 'platform_admin')
+  supplierManagement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.invitations.getSupplierManagement(id, user);
+  }
+
+  @Post('sourcing-event-invitations/:id/resend')
+  @Roles('buyer', 'platform_admin')
+  resend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.invitations.resendInvitation(id, user);
+  }
+
+  @Post('sourcing-event-invitations/:id/revoke')
+  @Roles('buyer', 'platform_admin')
+  revoke(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.invitations.revokeInvitation(id, user);
+  }
+
   @Get('sourcing-event-invitations/inbox')
   @Roles('supplier')
   inbox(@CurrentUser() user: RequestUser) {
@@ -45,7 +72,7 @@ export class SourcingEventInvitationsController {
   }
 
   @Get('sourcing-event-invitations/:id/quote-form')
-  @Roles('supplier')
+  @Roles('buyer', 'supplier', 'platform_admin')
   quoteForm(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,

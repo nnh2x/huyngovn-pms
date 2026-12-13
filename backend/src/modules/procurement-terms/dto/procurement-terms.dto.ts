@@ -248,7 +248,11 @@ export class CreateDeliveryTermDto {
 }
 
 export class UpdateDeliveryTermDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) name?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  name?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() description?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) leadTimeDays?: number;
   @ApiPropertyOptional({ enum: LEAD_TIME_UNITS })

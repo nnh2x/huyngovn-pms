@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   App as AntApp,
   Button,
@@ -21,7 +21,7 @@ import {
 import { useProcurementTermsApi } from '../../api/procurement-terms';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { MessageKey } from '../../i18n/messages';
-import type { DeliveryTerm, ShippingMethod } from '../../types/procurement-terms';
+import type { DeliveryTerm } from '../../types/procurement-terms';
 import { leadTimeSummary } from '../../types/procurement-terms';
 import { formatDate } from '../../utils/format';
 import { confirmDialog } from '../ui/ConfirmDialog';
@@ -54,18 +54,6 @@ const LEAD_TRIGGER_LABELS: Record<string, MessageKey> = {
   specification_approved: 'terms.trigger.specification_approved',
   custom: 'terms.trigger.custom',
 };
-const FREIGHT_LABELS: Record<string, MessageKey> = {
-  buyer: 'terms.freight.buyer',
-  supplier: 'terms.freight.supplier',
-  shared: 'terms.freight.shared',
-};
-const SHIP_COST_LABELS: Record<string, MessageKey> = {
-  included_in_item_price: 'terms.shipCost.included_in_item_price',
-  separate_charge: 'terms.shipCost.separate_charge',
-  free_shipping: 'terms.shipCost.free_shipping',
-  buyer_arranged: 'terms.shipCost.buyer_arranged',
-  to_be_confirmed: 'terms.shipCost.to_be_confirmed',
-};
 
 export function MasterDataDeliveryTermsPanel() {
   const api = useProcurementTermsApi();
@@ -74,7 +62,6 @@ export function MasterDataDeliveryTermsPanel() {
   const { message } = AntApp.useApp();
 
   const [rows, setRows] = useState<DeliveryTerm[]>([]);
-  const [methods, setMethods] = useState<ShippingMethod[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
@@ -96,16 +83,6 @@ export function MasterDataDeliveryTermsPanel() {
   const [leadTimeUnit, setLeadTimeUnit] = useState<string | undefined>(undefined);
   const [leadTimeBasis, setLeadTimeBasis] = useState<string | undefined>(undefined);
   const [leadTimeTrigger, setLeadTimeTrigger] = useState<string | undefined>(undefined);
-  const [shippingMethodId, setShippingMethodId] = useState<string | undefined>(undefined);
-  const [freight, setFreight] = useState<string>('supplier');
-  const [shipCost, setShipCost] = useState<string>('separate_charge');
-  const [allowPartial, setAllowPartial] = useState(false);
-  const [allowEarly, setAllowEarly] = useState(false);
-  const [insurance, setInsurance] = useState(false);
-  const [packaging, setPackaging] = useState('');
-  const [inspection, setInspection] = useState(false);
-  const [instructions, setInstructions] = useState('');
-  const [additionalTerms, setAdditionalTerms] = useState('');
   const [isDefault, setIsDefault] = useState(false);
   const [termStatus, setTermStatus] = useState<string>('active');
 
@@ -113,17 +90,15 @@ export function MasterDataDeliveryTermsPanel() {
     if (!token) return;
     setLoading(true);
     try {
-      const [res, meth] = await Promise.all([
+      const [res] = await Promise.all([
         api.listDeliveryTerms({
           page, limit: pageSize,
           search: search.trim() || undefined,
           status: status || undefined,
         }),
-        api.listShippingMethods({ activeOnly: true }),
       ]);
       setRows(res.data);
       setTotal(res.meta.total);
-      setMethods(meth);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Load failed');
     } finally {
@@ -150,12 +125,6 @@ export function MasterDataDeliveryTermsPanel() {
     setPage(1);
   }
 
-  const methodById = useMemo(() => {
-    const map = new Map<string, ShippingMethod>();
-    for (const m of methods) map.set(m.id, m);
-    return map;
-  }, [methods]);
-
   function resetForm() {
     setEditing(null);
     setCode('');
@@ -165,16 +134,6 @@ export function MasterDataDeliveryTermsPanel() {
     setLeadTimeUnit(undefined);
     setLeadTimeBasis(undefined);
     setLeadTimeTrigger(undefined);
-    setShippingMethodId(methods[0]?.id);
-    setFreight('supplier');
-    setShipCost('separate_charge');
-    setAllowPartial(false);
-    setAllowEarly(false);
-    setInsurance(false);
-    setPackaging('');
-    setInspection(false);
-    setInstructions('');
-    setAdditionalTerms('');
     setIsDefault(false);
     setTermStatus('active');
   }
@@ -193,16 +152,6 @@ export function MasterDataDeliveryTermsPanel() {
     setLeadTimeUnit(term.leadTimeUnit ?? undefined);
     setLeadTimeBasis(term.leadTimeBasis ?? undefined);
     setLeadTimeTrigger(term.leadTimeTrigger ?? undefined);
-    setShippingMethodId(term.shippingMethodId ?? undefined);
-    setFreight(term.freightResponsibility);
-    setShipCost(term.shippingCostType);
-    setAllowPartial(term.allowPartialDelivery);
-    setAllowEarly(term.allowEarlyDelivery);
-    setInsurance(term.shippingInsuranceRequired);
-    setPackaging(term.packagingRequirements ?? '');
-    setInspection(term.inspectionRequired);
-    setInstructions(term.deliveryInstructions ?? '');
-    setAdditionalTerms(term.additionalTerms ?? '');
     setIsDefault(term.isDefault);
     setTermStatus(term.status);
     setDrawerOpen(true);
@@ -220,16 +169,6 @@ export function MasterDataDeliveryTermsPanel() {
         leadTimeUnit,
         leadTimeBasis,
         leadTimeTrigger,
-        shippingMethodId,
-        freightResponsibility: freight,
-        shippingCostType: shipCost,
-        allowPartialDelivery: allowPartial,
-        allowEarlyDelivery: allowEarly,
-        shippingInsuranceRequired: insurance,
-        packagingRequirements: packaging.trim() || undefined,
-        inspectionRequired: inspection,
-        deliveryInstructions: instructions.trim() || undefined,
-        additionalTerms: additionalTerms.trim() || undefined,
         isDefault,
         status: termStatus as 'active' | 'inactive',
       };
@@ -342,10 +281,6 @@ export function MasterDataDeliveryTermsPanel() {
             t('master.field.code'),
             t('master.field.name'),
             t('terms.field.leadTime'),
-            t('terms.field.shippingMethod'),
-            t('terms.field.freight'),
-            t('terms.field.shippingCost'),
-            t('terms.field.allowPartial'),
             t('terms.field.isDefault'),
             t('common.status'),
             '',
@@ -355,12 +290,6 @@ export function MasterDataDeliveryTermsPanel() {
             <strong key={`${r.id}-code`}>{r.code}</strong>,
             r.name,
             leadTimeSummary(r),
-            r.shippingMethodId
-              ? (methodById.get(r.shippingMethodId)?.name ?? `#${r.shippingMethodId.slice(0, 8)}`)
-              : '—',
-            t(FREIGHT_LABELS[r.freightResponsibility] ?? 'terms.freight.supplier'),
-            t(SHIP_COST_LABELS[r.shippingCostType] ?? 'terms.shipCost.separate_charge'),
-            r.allowPartialDelivery ? '✓' : '—',
             r.isDefault ? <Tag color="gold" key={`${r.id}-def`}>★</Tag> : '—',
             <Badge key={`${r.id}-status`} status={r.status} />,
             <RowActions
@@ -419,53 +348,6 @@ export function MasterDataDeliveryTermsPanel() {
                 </Form.Item>
               </Space>
 
-              <SectionTitle>{t('terms.field.shippingMethod')}</SectionTitle>
-              <Space size="large" wrap>
-                <Form.Item label={t('terms.field.shippingMethod')}>
-                  <Select
-                    showSearch
-                    optionFilterProp="label"
-                    allowClear
-                    value={shippingMethodId}
-                    onChange={(v) => setShippingMethodId(v)}
-                    options={methods.map((m) => ({ value: m.id, label: `${m.code} — ${m.name}` }))}
-                    style={{ width: 260 }}
-                  />
-                </Form.Item>
-                <Form.Item label={t('terms.field.freight')} required>
-                  <Select value={freight} onChange={setFreight} options={enumOptions(FREIGHT_LABELS)} style={{ width: 180 }} />
-                </Form.Item>
-                <Form.Item label={t('terms.field.shippingCost')} required>
-                  <Select value={shipCost} onChange={setShipCost} options={enumOptions(SHIP_COST_LABELS)} style={{ width: 220 }} />
-                </Form.Item>
-                <Form.Item label={t('terms.field.insurance')}>
-                  <Switch checked={insurance} onChange={setInsurance} />
-                </Form.Item>
-              </Space>
-
-              <SectionTitle>{t('terms.field.deliveryInstructions')}</SectionTitle>
-              <Space size="large" wrap>
-                <Form.Item label={t('terms.field.allowPartial')}>
-                  <Switch checked={allowPartial} onChange={setAllowPartial} />
-                </Form.Item>
-                <Form.Item label={t('terms.field.allowEarly')}>
-                  <Switch checked={allowEarly} onChange={setAllowEarly} />
-                </Form.Item>
-                <Form.Item label={t('terms.field.inspection')}>
-                  <Switch checked={inspection} onChange={setInspection} />
-                </Form.Item>
-              </Space>
-              <Form.Item label={t('terms.field.packaging')}>
-                <Input.TextArea rows={2} value={packaging} onChange={(e) => setPackaging(e.target.value)} />
-              </Form.Item>
-              <Form.Item label={t('terms.field.deliveryInstructions')}>
-                <Input.TextArea rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-              </Form.Item>
-
-              <SectionTitle>{t('terms.field.additionalTerms')}</SectionTitle>
-              <Form.Item label={t('terms.field.additionalTerms')}>
-                <Input.TextArea rows={2} value={additionalTerms} onChange={(e) => setAdditionalTerms(e.target.value)} />
-              </Form.Item>
               <Space size="large" wrap>
                 <Form.Item label={t('terms.field.isDefault')}>
                   <Switch checked={isDefault} onChange={setIsDefault} />

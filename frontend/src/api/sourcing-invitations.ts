@@ -3,6 +3,7 @@ import type {
   QuoteFormContext,
   SourcingEventInvitation,
   SourcingInvitationInboxItem,
+  SupplierManagement,
 } from '../types/sourcing';
 import { baseApi, settle } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
@@ -36,6 +37,30 @@ const sourcingInvitationsApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, invitationId) => [
         { type: 'SourcingInvitation', id: invitationId },
       ],
+    }),
+    getSupplierManagement: build.query<SupplierManagement, string>({
+      query: (sourcingEventId) => ({
+        url: `/sourcing-events/${sourcingEventId}/supplier-management`,
+      }),
+      providesTags: (_result, _error, sourcingEventId) => [
+        { type: 'SourcingInvitation', id: `MGMT:${sourcingEventId}` },
+      ],
+    }),
+    resendSourcingInvitation: build.mutation<SourcingEventInvitation, string>({
+      query: (invitationId) => ({
+        url: `/sourcing-event-invitations/${invitationId}/resend`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+    }),
+    revokeSourcingInvitation: build.mutation<SourcingEventInvitation, string>({
+      query: (invitationId) => ({
+        url: `/sourcing-event-invitations/${invitationId}/revoke`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
     }),
     listSourcingEventInvitations: build.query<SourcingEventInvitation[], string>({
       query: (sourcingEventId) => ({
@@ -100,6 +125,30 @@ export function useSourcingInvitationsApi() {
         settle(
           dispatch(
             sourcingInvitationsApi.endpoints.getInvitationQuoteForm.initiate(
+              invitationId,
+            ),
+          ),
+        ),
+      getSupplierManagement: (sourcingEventId: string) =>
+        settle(
+          dispatch(
+            sourcingInvitationsApi.endpoints.getSupplierManagement.initiate(
+              sourcingEventId,
+            ),
+          ),
+        ),
+      resendSourcingInvitation: (invitationId: string) =>
+        settle(
+          dispatch(
+            sourcingInvitationsApi.endpoints.resendSourcingInvitation.initiate(
+              invitationId,
+            ),
+          ),
+        ),
+      revokeSourcingInvitation: (invitationId: string) =>
+        settle(
+          dispatch(
+            sourcingInvitationsApi.endpoints.revokeSourcingInvitation.initiate(
               invitationId,
             ),
           ),

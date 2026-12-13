@@ -63,7 +63,7 @@ export class NegotiationTermRevision {
 
   @Column({
     comment:
-      'Trường điều khoản được đàm phán (ví dụ paymentTerm, paymentSchedule, leadTimeDays, shippingCostType, allowPartialDelivery).',
+      'Trường điều khoản được đàm phán (ví dụ paymentTerm, paymentSchedule, leadTimeDays).',
     name: 'field_key',
     type: 'varchar',
     length: 64,

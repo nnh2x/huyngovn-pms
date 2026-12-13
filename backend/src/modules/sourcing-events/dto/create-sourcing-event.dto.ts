@@ -121,22 +121,44 @@ export class CreateSourcingEventDto {
   evaluationCriteria?: string;
 
   @ApiPropertyOptional({
-    description: 'Payment term (master data) required for this RFQ.',
+    description:
+      'Payment term (master data) required for this RFQ (legacy single form). Prefer paymentTermIds.',
   })
   @IsOptional()
   @IsUUID()
   paymentTermId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Payment terms offered on this RFQ; the supplier must select exactly one when quoting.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  paymentTermIds?: string[];
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermRequired?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermNegotiable?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermAllowDeviation?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Delivery term (master data) required for this RFQ.',
+    description:
+      'Delivery term (master data) required for this RFQ (legacy single form). Prefer deliveryTermIds.',
   })
   @IsOptional()
   @IsUUID()
   deliveryTermId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Delivery terms offered on this RFQ; the supplier must select exactly one when quoting.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  deliveryTermIds?: string[];
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermRequired?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermNegotiable?: boolean;

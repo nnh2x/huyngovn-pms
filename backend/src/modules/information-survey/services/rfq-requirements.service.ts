@@ -634,9 +634,16 @@ export class RfqRequirementsService {
     user: RequestUser,
   ) {
     const quote = await this.loadQuotationForParty(quotationId, user);
-    if (user.role !== 'supplier') {
+    // Suppliers edit their own responses; buyers may also edit them when
+    // entering a quotation on behalf of the supplier (tenant already
+    // enforced by loadQuotationForParty).
+    if (
+      user.role !== 'supplier' &&
+      user.role !== 'buyer' &&
+      user.role !== 'platform_admin'
+    ) {
       throw new ForbiddenException(
-        'Only the supplier can edit requirement responses',
+        'Only the supplier (or the buyer on their behalf) can edit requirement responses',
       );
     }
     if (quote.status !== 'draft') {

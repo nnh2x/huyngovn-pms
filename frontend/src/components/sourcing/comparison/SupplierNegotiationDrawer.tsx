@@ -7,7 +7,12 @@ import type {
   SupplierQuotationDetail,
 } from '../../../types/sourcing';
 import { formatDate, formatMoney } from '../../../utils/format';
-import { leadTimeSummary, paymentScheduleSummary } from '../../../types/procurement-terms';
+import {
+  deliveryOptionsOf,
+  leadTimeSummary,
+  paymentOptionsOf,
+  paymentScheduleSummary,
+} from '../../../types/procurement-terms';
 import { Tag } from 'antd';
 import {
   agreedPoint,
@@ -146,8 +151,10 @@ export function SupplierNegotiationDrawer({
             <Descriptions size="small" column={2} bordered title={t('terms.rfqSection')}>
               {quoteDetail.paymentTerms ? (
                 <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
-                  {quoteDetail.paymentTerms.code} — {quoteDetail.paymentTerms.name} ·{' '}
-                  {paymentScheduleSummary(quoteDetail.paymentTerms.schedules)}
+                  {paymentOptionsOf(quoteDetail.paymentTerms)
+                    .map((o) => `${o.code} — ${o.name}`)
+                    .join(', ')}{' '}
+                  · {paymentScheduleSummary(paymentOptionsOf(quoteDetail.paymentTerms)[0]?.schedules)}
                   {quoteDetail.paymentTermsResponse ? (
                     <>
                       {' · '}
@@ -160,8 +167,10 @@ export function SupplierNegotiationDrawer({
               ) : null}
               {quoteDetail.deliveryTerms ? (
                 <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
-                  {quoteDetail.deliveryTerms.code} — {quoteDetail.deliveryTerms.name} ·{' '}
-                  {leadTimeSummary(quoteDetail.deliveryTerms)} ·{' '}
+                  {deliveryOptionsOf(quoteDetail.deliveryTerms)
+                    .map((o) => `${o.code} — ${o.name}`)
+                    .join(', ')}{' '}
+                  · {leadTimeSummary(deliveryOptionsOf(quoteDetail.deliveryTerms)[0] ?? {})} ·{' '}
                   {quoteDetail.deliveryTermsResponse
                     ? t(`terms.status.${quoteDetail.deliveryTermsResponse.status}` as never)
                     : '—'}

@@ -1,4 +1,8 @@
-import type { DeliveryTermSnapshot, PaymentTermSnapshot } from './procurement-terms';
+import type {
+  DeliveryTermSnapshot,
+  DeliveryTermsSnapshotInput,
+  PaymentTermsSnapshotInput,
+} from './procurement-terms';
 export type SourcingEventListItem = {
   id: string;
   documentNumber: string;
@@ -7,11 +11,52 @@ export type SourcingEventListItem = {
   status: string;
   responseDeadline: string;
   responseStartAt?: string | null;
-  paymentTermsSnapshot?: PaymentTermSnapshot | null;
-  deliveryTermsSnapshot?: DeliveryTermSnapshot | null;
+  paymentTermsSnapshot?: PaymentTermsSnapshotInput | null;
+  deliveryTermsSnapshot?: DeliveryTermsSnapshotInput | null;
   quotationsOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type SupplierResponseStatus =
+  | 'pending_response'
+  | 'accepted'
+  | 'quotation_submitted'
+  | 'declined'
+  | 'expired'
+  | 'revoked';
+
+export type SupplierManagementRow = {
+  id: string;
+  supplierTenantId: string;
+  supplierCode: string;
+  supplierName: string;
+  taxCode: string | null;
+  contactPerson: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  status: string;
+  responseStatus: SupplierResponseStatus;
+  hasQuotation: boolean;
+  draftQuotationId?: string | null;
+  invitedAt: string;
+  respondedAt: string | null;
+};
+
+export type SupplierManagementSummary = {
+  totalInvited: number;
+  pendingResponse: number;
+  quotationSubmitted: number;
+  declined: number;
+  accepted: number;
+  expired: number;
+  revoked: number;
+};
+
+export type SupplierManagement = {
+  sourcingEventId: string;
+  summary: SupplierManagementSummary;
+  invitations: SupplierManagementRow[];
 };
 
 export type SourcingEventInvitation = {
@@ -64,6 +109,7 @@ export type SupplierQuotationsByEvent = {
   sourcingEventId: string;
   quotationsOpenedAt: string | null;
   quotations: SupplierQuotationDetail[];
+  draftQuotations?: SupplierQuotationDetail[];
 };
 
 export type DeliveryLocationRef = {
@@ -164,8 +210,8 @@ export type SupplierQuotationLineDetail = {
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
   responseStartAt?: string | null;
   responseDeadline?: string | null;
-  paymentTerms?: PaymentTermSnapshot | null;
-  deliveryTerms?: DeliveryTermSnapshot | null;
+  paymentTerms?: PaymentTermsSnapshotInput | null;
+  deliveryTerms?: DeliveryTermsSnapshotInput | null;
   paymentTermsResponse?: import('./procurement-terms').PaymentTermResponse | null;
   deliveryTermsResponse?: import('./procurement-terms').DeliveryTermResponse | null;
   termRevisions?: import('./procurement-terms').NegotiationTermRevision[];
@@ -183,18 +229,26 @@ export type QuoteFormContext = {
   title: string;
   responseDeadline: string;
   responseStartAt?: string | null;
-  paymentTerms?: PaymentTermSnapshot | null;
-  deliveryTerms?: DeliveryTermSnapshot | null;
+  currency?: string;
+  paymentTerms?: PaymentTermsSnapshotInput | null;
+  deliveryTerms?: DeliveryTermsSnapshotInput | null;
   lines: {
     id: string;
     lineNumber: number;
     amount: string;
     description?: string | null;
     neededByDate?: string | null;
+    quantity?: string | null;
     lineType?: string | null;
     deliveryLocation?: DeliveryLocationRef | null;
     deliveryLocations?: AllocationLocationRef[];
-    deliveryTerms?: DeliveryTermSnapshot | null;
+    deliveryTerms?: DeliveryTermsSnapshotInput | null;
+    requirements?: Array<{
+      rfqLineRequirementId: string;
+      templateName: string | null;
+      requirementLevel: string;
+      buyerInstructions: string | null;
+    }>;
   }[];
 };
 

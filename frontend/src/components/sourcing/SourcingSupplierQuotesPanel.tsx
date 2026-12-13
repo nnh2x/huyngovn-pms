@@ -92,6 +92,7 @@ export function SourcingSupplierQuotesPanel({
   const { getSupplierLabel } = useSupplierLookup();
 
   const [quotes, setQuotes] = useState<SupplierQuotationDetail[]>([]);
+  const [drafts, setDrafts] = useState<SupplierQuotationDetail[]>([]);
   const [openedAt, setOpenedAt] = useState<string | null>(
     quotationsOpenedAt ?? null,
   );
@@ -122,6 +123,7 @@ export function SourcingSupplierQuotesPanel({
     try {
       const res = await listSupplierQuotationsByEvent(eventId);
       setQuotes(res.quotations ?? []);
+      setDrafts(res.draftQuotations ?? []);
       setOpenedAt(res.quotationsOpenedAt ?? null);
       onError?.(null);
     } catch (err) {
@@ -744,15 +746,7 @@ export function SourcingSupplierQuotesPanel({
     [getSupplierLabel, locale, money, t],
   );
 
-  if (!loading && !openedAt) {
-    return (
-      <Card variant="borderless">
-        <Typography.Text type="secondary">
-          {t('sourcingDetail.quotesNotOpened')}
-        </Typography.Text>
-      </Card>
-    );
-  }
+  const showNotOpened = !loading && !openedAt;
 
   const targetQuote = target?.quote;
 
@@ -764,7 +758,59 @@ export function SourcingSupplierQuotesPanel({
   return (
     <>
       <Card variant="borderless">
-        {quotes.length === 0 && !loading ? (
+        {showNotOpened ? (
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: drafts.length ? 12 : 0 }}>
+            {t('sourcingDetail.quotesNotOpened')}
+          </Typography.Text>
+        ) : null}
+        {drafts.length ? (
+          <div style={{ marginBottom: 16 }}>
+            <Table<SupplierQuotationDetail>
+              rowKey="id"
+              size="small"
+              pagination={false}
+              loading={loading}
+              scroll={{ x: 'max-content' }}
+              dataSource={drafts}
+              columns={[
+                {
+                  title: t('sourcingDetail.documentNumber'),
+                  dataIndex: 'documentNumber',
+                  key: 'documentNumber',
+                  render: (v: string) => <strong>{v}</strong>,
+                },
+                {
+                  title: t('po.col.supplier'),
+                  key: 'supplier',
+                  render: (_: unknown, row: SupplierQuotationDetail) =>
+                    getSupplierLabel(row.supplierTenantId),
+                },
+                {
+                  title: t('common.total'),
+                  dataIndex: 'totalAmount',
+                  key: 'totalAmount',
+                  align: 'right',
+                  render: (v: string, row: SupplierQuotationDetail) =>
+                    money(v, row.currency),
+                },
+                {
+                  title: t('common.status'),
+                  key: 'status',
+                  render: (_: unknown, row: SupplierQuotationDetail) => (
+                    <StatusTag status={row.status} />
+                  ),
+                },
+                {
+                  title: t('common.updated'),
+                  dataIndex: 'updatedAt',
+                  key: 'updatedAt',
+                  render: (v: string) => formatDate(v, locale, true),
+                },
+              ]}
+            />
+          </div>
+        ) : null}
+        {quotes.length === 0 && !loading && openedAt ? (
           <Typography.Text type="secondary">
             {t('sourcingDetail.supplierQuotes.empty')}
           </Typography.Text>

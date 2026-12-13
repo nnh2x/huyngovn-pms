@@ -53,15 +53,6 @@ export type DeliveryTerm = {
   leadTimeUnit?: string | null;
   leadTimeBasis?: string | null;
   leadTimeTrigger?: string | null;
-  shippingMethodId?: string | null;
-  freightResponsibility: string;
-  shippingCostType: string;
-  allowPartialDelivery: boolean;
-  allowEarlyDelivery: boolean;
-  shippingInsuranceRequired: boolean;
-  packagingRequirements?: string | null;
-  inspectionRequired: boolean;
-  deliveryInstructions?: string | null;
   additionalTerms?: string | null;
   isDefault: boolean;
   status: 'active' | 'inactive';
@@ -96,18 +87,42 @@ export type DeliveryTermSnapshot = {
   leadTimeUnit?: string | null;
   leadTimeBasis?: string | null;
   leadTimeTrigger?: string | null;
-  shippingMethodId?: string | null;
-  shippingMethod?: { code: string; name: string } | null;
-  freightResponsibility: string;
-  shippingCostType: string;
-  allowPartialDelivery: boolean;
-  allowEarlyDelivery: boolean;
-  shippingInsuranceRequired: boolean;
-  packagingRequirements?: string | null;
-  inspectionRequired: boolean;
-  deliveryInstructions?: string | null;
   additionalTerms?: string | null;
 } & TermConfig;
+
+export type PaymentTermsSnapshot = {
+  terms: PaymentTermSnapshot[];
+} & TermConfig;
+
+export type DeliveryTermsSnapshot = {
+  terms: DeliveryTermSnapshot[];
+} & TermConfig;
+
+export type PaymentTermsSnapshotInput =
+  | PaymentTermSnapshot
+  | PaymentTermsSnapshot;
+
+export type DeliveryTermsSnapshotInput =
+  | DeliveryTermSnapshot
+  | DeliveryTermsSnapshot;
+
+export function paymentOptionsOf(
+  snapshot: PaymentTermsSnapshotInput | null | undefined,
+): PaymentTermSnapshot[] {
+  if (!snapshot) return [];
+  return Array.isArray((snapshot as PaymentTermsSnapshot).terms)
+    ? (snapshot as PaymentTermsSnapshot).terms
+    : [snapshot as PaymentTermSnapshot];
+}
+
+export function deliveryOptionsOf(
+  snapshot: DeliveryTermsSnapshotInput | null | undefined,
+): DeliveryTermSnapshot[] {
+  if (!snapshot) return [];
+  return Array.isArray((snapshot as DeliveryTermsSnapshot).terms)
+    ? (snapshot as DeliveryTermsSnapshot).terms
+    : [snapshot as DeliveryTermSnapshot];
+}
 
 export type TermResponseStatus =
   | 'pending'
@@ -139,7 +154,6 @@ export type TermResponseInput = {
   customSchedules?: PaymentSchedule[];
   proposedLeadTimeDays?: number;
   proposedLeadTimeUnit?: string;
-  proposedPartialDelivery?: boolean;
   remark?: string;
 };
 

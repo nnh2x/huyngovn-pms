@@ -23,10 +23,7 @@ import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { EnterpriseSelect } from '../../components/ui/Select';
 import { ErrorState } from '../../components/ui/ErrorState';
-import {
-  DeliveryPointsDropdown,
-  formatQtyDisplay,
-} from '../../components/ui/DeliveryPointsDropdown';
+import { formatQtyDisplay } from '../../components/ui/DeliveryPointsDropdown';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -36,7 +33,6 @@ import { formatDate, formatMoney } from '../../utils/format';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { useProcurementTermsApi } from '../../api/procurement-terms';
 import type { DeliveryTerm, PaymentTerm } from '../../types/procurement-terms';
-import { paymentScheduleSummary } from '../../types/procurement-terms';
 import { RequirementLevelTag, summarizePrRequirements } from '../../components/information-survey/rfq-requirement-shared';
 import type {
   InformationTemplate,
@@ -55,7 +51,6 @@ type LineDraft = EligiblePrLine & {
   selected: boolean;
   amount: string;
   adHocRequirements: DraftRfqRequirement[];
-  deliveryOverrideId?: string;
 };
 
 export function BuyerCreateRfqPage({
@@ -106,8 +101,8 @@ export function BuyerCreateRfqPage({
   const [rfqTemplates, setRfqTemplates] = useState<InformationTemplate[]>([]);
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
   const [deliveryTerms, setDeliveryTerms] = useState<DeliveryTerm[]>([]);
-  const [paymentTermId, setPaymentTermId] = useState<string | undefined>(undefined);
-  const [deliveryTermId, setDeliveryTermId] = useState<string | undefined>(undefined);
+  const [paymentTermIds, setPaymentTermIds] = useState<string[]>([]);
+  const [deliveryTermIds, setDeliveryTermIds] = useState<string[]>([]);
   const [paymentRequired, setPaymentRequired] = useState(true);
   const [paymentNegotiable, setPaymentNegotiable] = useState(true);
   const [paymentAllowDeviation, setPaymentAllowDeviation] = useState(true);
@@ -123,15 +118,13 @@ export function BuyerCreateRfqPage({
     ]).then(([pRes, dRes]) => {
       if (pRes.status === 'fulfilled') {
         setPaymentTerms(pRes.value);
-        setPaymentTermId(
-          pRes.value.find((x) => x.isDefault)?.id ?? pRes.value[0]?.id,
-        );
+        const def = pRes.value.find((x) => x.isDefault)?.id ?? pRes.value[0]?.id;
+        if (def) setPaymentTermIds([def]);
       }
       if (dRes.status === 'fulfilled') {
         setDeliveryTerms(dRes.value);
-        setDeliveryTermId(
-          dRes.value.find((x) => x.isDefault)?.id ?? dRes.value[0]?.id,
-        );
+        const def = dRes.value.find((x) => x.isDefault)?.id ?? dRes.value[0]?.id;
+        if (def) setDeliveryTermIds([def]);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -308,21 +301,20 @@ export function BuyerCreateRfqPage({
         responseStartAt: responseStart
           ? new Date(responseStart).toISOString()
           : undefined,
-        paymentTermId,
-        paymentTermRequired: paymentTermId ? paymentRequired : undefined,
-        paymentTermNegotiable: paymentTermId ? paymentNegotiable : undefined,
-        paymentTermAllowDeviation: paymentTermId ? paymentAllowDeviation : undefined,
-        deliveryTermId,
-        deliveryTermRequired: deliveryTermId ? deliveryRequired : undefined,
-        deliveryTermNegotiable: deliveryTermId ? deliveryNegotiable : undefined,
-        deliveryTermAllowDeviation: deliveryTermId ? deliveryAllowDeviation : undefined,
+        paymentTermIds: paymentTermIds.length ? paymentTermIds : undefined,
+        paymentTermRequired: paymentTermIds.length ? paymentRequired : undefined,
+        paymentTermNegotiable: paymentTermIds.length ? paymentNegotiable : undefined,
+        paymentTermAllowDeviation: paymentTermIds.length ? paymentAllowDeviation : undefined,
+        deliveryTermIds: deliveryTermIds.length ? deliveryTermIds : undefined,
+        deliveryTermRequired: deliveryTermIds.length ? deliveryRequired : undefined,
+        deliveryTermNegotiable: deliveryTermIds.length ? deliveryNegotiable : undefined,
+        deliveryTermAllowDeviation: deliveryTermIds.length ? deliveryAllowDeviation : undefined,
         idempotencyKey: crypto.randomUUID(),
         evaluationCriteria:
           eventType === 'rfp' ? evaluationCriteria.trim() : undefined,
         lines: chosen.map((l) => ({
           purchaseRequisitionLineId: l.purchaseRequisitionLineId,
           amount: l.amount,
-          deliveryTermId: l.deliveryOverrideId || undefined,
           rfqRequirements: l.adHocRequirements?.length
             ? l.adHocRequirements.map((r) => ({
                 templateId: r.templateId,
@@ -498,71 +490,6 @@ export function BuyerCreateRfqPage({
         },
       },
       {
-        title: t('pr.field.deliveryPoint'),
-        key: 'deliveryLocation',
-        width: 280,
-        render: (_, line) => {
-          const pointNode = line.deliveryLocations?.length ? (
-            <DeliveryPointsDropdown
-              points={line.deliveryLocations.map((loc) => ({
-                key: loc.id,
-                label: [loc.code, loc.name].filter(Boolean).join(' \u00b7 '),
-                address: loc.address ?? '',
-                quantity: loc.quantity ?? '',
-              }))}
-              pointTitle={t('pr.field.deliveryPoint')}
-              qtyTitle={t('rfq.col.qty')}
-            />
-          ) : line.deliveryLocation ? (
-            <span>
-              <strong>
-                {[line.deliveryLocation.code, line.deliveryLocation.name]
-                  .filter(Boolean)
-                  .join(' \u00b7 ')}
-              </strong>
-              {line.deliveryLocation.address ? (
-                <>
-                  <br />
-                  <Typography.Text type="secondary">
-                    {line.deliveryLocation.address}
-                  </Typography.Text>
-                </>
-              ) : null}
-            </span>
-          ) : (
-            '\u2014'
-          );
-          return (
-            <Space direction="vertical" size={4} style={{ width: '100%' }}>
-              {pointNode}
-              <Select
-                size="small"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                style={{ width: '100%' }}
-                placeholder={t('terms.perLineDelivery')}
-                aria-label={`${t('terms.perLineDelivery')} #${line.lineNumber}`}
-                value={line.deliveryOverrideId}
-                options={deliveryTerms.map((x) => ({
-                  value: x.id,
-                  label: `${x.code} — ${x.name}`,
-                }))}
-                onChange={(v) =>
-                  setLines((prev) =>
-                    prev.map((row) =>
-                      row.purchaseRequisitionLineId === line.purchaseRequisitionLineId
-                        ? { ...row, deliveryOverrideId: v }
-                        : row,
-                    ),
-                  )
-                }
-              />
-            </Space>
-          );
-        },
-      },
-      {
         title: t('sourcingDetail.col.neededBy'),
         dataIndex: 'neededByDate',
         key: 'neededByDate',
@@ -712,59 +639,92 @@ export function BuyerCreateRfqPage({
           <Typography.Title level={5} style={{ marginTop: 0 }}>
             {t('terms.rfqSection')}
           </Typography.Title>
-          <Space size="large" wrap align="start" style={{ marginBottom: 12 }}>
-            <Form.Item label={t('terms.paymentTerm')} style={{ marginBottom: 0, minWidth: 280 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: 16,
+              marginBottom: 12,
+            }}
+          >
+            <div
+              style={{
+                border: '1px solid #f0f0f0',
+                borderRadius: 8,
+                padding: '12px 16px',
+                background: '#fafafa',
+              }}
+            >
+              <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
               <Select
+                mode="multiple"
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 placeholder={t('terms.noTerms')}
-                value={paymentTermId}
-                onChange={(v) => setPaymentTermId(v)}
+                value={paymentTermIds}
+                onChange={(v) => setPaymentTermIds(v)}
                 options={paymentTerms.map((x) => ({
                   value: x.id,
                   label: `${x.code} — ${x.name}${x.isDefault ? ' ★' : ''}`,
                 }))}
+                style={{ width: '100%', marginTop: 8 }}
               />
-              {paymentTermId ? (
-                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
-                  {paymentScheduleSummary(paymentTerms.find((x) => x.id === paymentTermId)?.schedules)}
-                </Typography.Text>
-              ) : null}
-            </Form.Item>
-            <Form.Item label={t('terms.deliveryTerm')} style={{ marginBottom: 0, minWidth: 280 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.isRequired')}</Typography.Text>
+                  <Switch size="small" checked={paymentRequired} onChange={setPaymentRequired} disabled={!paymentTermIds.length} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.isNegotiable')}</Typography.Text>
+                  <Switch size="small" checked={paymentNegotiable} onChange={setPaymentNegotiable} disabled={!paymentTermIds.length} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.allowDeviation')}</Typography.Text>
+                  <Switch size="small" checked={paymentAllowDeviation} onChange={setPaymentAllowDeviation} disabled={!paymentTermIds.length} />
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                border: '1px solid #f0f0f0',
+                borderRadius: 8,
+                padding: '12px 16px',
+                background: '#fafafa',
+              }}
+            >
+              <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
               <Select
+                mode="multiple"
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 placeholder={t('terms.noTerms')}
-                value={deliveryTermId}
-                onChange={(v) => setDeliveryTermId(v)}
+                value={deliveryTermIds}
+                onChange={(v) => setDeliveryTermIds(v)}
                 options={deliveryTerms.map((x) => ({
                   value: x.id,
                   label: `${x.code} — ${x.name}${x.isDefault ? ' ★' : ''}`,
                 }))}
+                style={{ width: '100%', marginTop: 8 }}
               />
-            </Form.Item>
-          </Space>
-          <Space size="large" wrap style={{ marginBottom: 8 }}>
-            <span>
-              {t('terms.paymentTerm')}:{' '}
-              <Space size={12}>
-                <label><Switch size="small" checked={paymentRequired} onChange={setPaymentRequired} /> {t('terms.isRequired')}</label>
-                <label><Switch size="small" checked={paymentNegotiable} onChange={setPaymentNegotiable} /> {t('terms.isNegotiable')}</label>
-                <label><Switch size="small" checked={paymentAllowDeviation} onChange={setPaymentAllowDeviation} /> {t('terms.allowDeviation')}</label>
-              </Space>
-            </span>
-            <span>
-              {t('terms.deliveryTerm')}:{' '}
-              <Space size={12}>
-                <label><Switch size="small" checked={deliveryRequired} onChange={setDeliveryRequired} /> {t('terms.isRequired')}</label>
-                <label><Switch size="small" checked={deliveryNegotiable} onChange={setDeliveryNegotiable} /> {t('terms.isNegotiable')}</label>
-                <label><Switch size="small" checked={deliveryAllowDeviation} onChange={setDeliveryAllowDeviation} /> {t('terms.allowDeviation')}</label>
-              </Space>
-            </span>
-          </Space>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.isRequired')}</Typography.Text>
+                  <Switch size="small" checked={deliveryRequired} onChange={setDeliveryRequired} disabled={!deliveryTermIds.length} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.isNegotiable')}</Typography.Text>
+                  <Switch size="small" checked={deliveryNegotiable} onChange={setDeliveryNegotiable} disabled={!deliveryTermIds.length} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text>{t('terms.allowDeviation')}</Typography.Text>
+                  <Switch size="small" checked={deliveryAllowDeviation} onChange={setDeliveryAllowDeviation} disabled={!deliveryTermIds.length} />
+                </div>
+              </div>
+            </div>
+          </div>
 
           {eventType === 'rfp' ? (
             <Form.Item label={t('rfq.field.criteria')} required>

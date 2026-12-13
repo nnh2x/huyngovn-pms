@@ -121,7 +121,7 @@ export class RfqRequirementsController {
   }
 
   @Post('supplier-quotations/:id/rfq-requirements/:reqId/draft')
-  @Roles('supplier', 'platform_admin')
+  @Roles('buyer', 'supplier', 'platform_admin')
   saveDraft(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('reqId', ParseUUIDPipe) reqId: string,
@@ -132,7 +132,7 @@ export class RfqRequirementsController {
   }
 
   @Post('supplier-quotations/:id/rfq-requirements/:reqId/attachments')
-  @Roles('supplier', 'platform_admin')
+  @Roles('buyer', 'supplier', 'platform_admin')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -151,7 +151,7 @@ export class RfqRequirementsController {
   }
 
   @Delete('supplier-quotations/:id/rfq-requirements/:reqId/attachments/:attachmentId')
-  @Roles('supplier', 'platform_admin')
+  @Roles('buyer', 'supplier', 'platform_admin')
   removeAttachment(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('reqId', ParseUUIDPipe) reqId: string,

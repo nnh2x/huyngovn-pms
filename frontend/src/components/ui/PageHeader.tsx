@@ -61,7 +61,7 @@ export function PageHeader({
             </Typography.Text>
           ) : null}
           <div className="page-header__title-row">
-            <Typography.Title level={3} className="page-header__title">
+            <Typography.Title level={1} className="page-header__title">
               {title}
             </Typography.Title>
             {status}

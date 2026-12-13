@@ -27,6 +27,8 @@ export type CreateSourcingEventBody = {
   responseDeadline: string;
   responseStartAt?: string;
   paymentTermId?: string;
+  paymentTermIds?: string[];
+  deliveryTermIds?: string[];
   paymentTermRequired?: boolean;
   paymentTermNegotiable?: boolean;
   paymentTermAllowDeviation?: boolean;

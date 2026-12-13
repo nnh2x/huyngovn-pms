@@ -230,19 +230,39 @@ export class SourcingEventsService {
         }
       }
 
-      const paymentTermsSnapshot = dto.paymentTermId
-        ? await this.procurementTerms.resolvePaymentSnapshot(tenantId, dto.paymentTermId, {
-            isRequired: dto.paymentTermRequired ?? true,
-            isNegotiable: dto.paymentTermNegotiable ?? true,
-            allowDeviation: dto.paymentTermAllowDeviation ?? true,
-          })
+      const paymentTermIds = [
+        ...new Set([
+          ...(dto.paymentTermIds ?? []),
+          ...(dto.paymentTermId ? [dto.paymentTermId] : []),
+        ]),
+      ];
+      const deliveryTermIds = [
+        ...new Set([
+          ...(dto.deliveryTermIds ?? []),
+          ...(dto.deliveryTermId ? [dto.deliveryTermId] : []),
+        ]),
+      ];
+      const paymentTermsSnapshot = paymentTermIds.length
+        ? await this.procurementTerms.resolvePaymentSnapshots(
+            tenantId,
+            paymentTermIds,
+            {
+              isRequired: dto.paymentTermRequired ?? true,
+              isNegotiable: dto.paymentTermNegotiable ?? true,
+              allowDeviation: dto.paymentTermAllowDeviation ?? true,
+            },
+          )
         : null;
-      const deliveryTermsSnapshot = dto.deliveryTermId
-        ? await this.procurementTerms.resolveDeliverySnapshot(tenantId, dto.deliveryTermId, {
-            isRequired: dto.deliveryTermRequired ?? true,
-            isNegotiable: dto.deliveryTermNegotiable ?? true,
-            allowDeviation: dto.deliveryTermAllowDeviation ?? true,
-          })
+      const deliveryTermsSnapshot = deliveryTermIds.length
+        ? await this.procurementTerms.resolveDeliverySnapshots(
+            tenantId,
+            deliveryTermIds,
+            {
+              isRequired: dto.deliveryTermRequired ?? true,
+              isNegotiable: dto.deliveryTermNegotiable ?? true,
+              allowDeviation: dto.deliveryTermAllowDeviation ?? true,
+            },
+          )
         : null;
 
       const event = await manager.getRepository(SourcingEvent).save(

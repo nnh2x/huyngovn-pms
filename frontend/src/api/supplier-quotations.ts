@@ -4,6 +4,7 @@ import type {
   SupplierQuotationListItem,
   SupplierQuotationsByEvent,
 } from '../types/sourcing';
+import type { TermResponseInput } from '../types/procurement-terms';
 import { baseApi, settle } from './baseApi';
 import { useAppDispatch } from '../store/hooks';
 
@@ -21,6 +22,8 @@ type CreateQuotationBody = {
   validityDate: string;
   leadTimeDays?: number;
   lines: QuotationLineInput[];
+  paymentTermsResponse?: TermResponseInput;
+  deliveryTermsResponse?: TermResponseInput;
 };
 
 type UpdateQuotationBody = {
@@ -28,6 +31,8 @@ type UpdateQuotationBody = {
   validityDate?: string;
   leadTimeDays?: number;
   lines?: QuotationLineInput[];
+  paymentTermsResponse?: TermResponseInput;
+  deliveryTermsResponse?: TermResponseInput;
 };
 
 const supplierQuotationsApi = baseApi.injectEndpoints({
@@ -72,6 +77,21 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
     }),
     createSupplierQuotation: build.mutation<SupplierQuotationDetail, CreateQuotationBody>({
       query: (body) => ({ url: '/supplier-quotations', method: 'POST', body }),
+      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+    }),
+    createQuotationOnBehalf: build.mutation<SupplierQuotationDetail, CreateQuotationBody>({
+      query: (body) => ({ url: '/supplier-quotations/on-behalf', method: 'POST', body }),
+      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+    }),
+    updateQuotationOnBehalf: build.mutation<
+      SupplierQuotationDetail,
+      { quotationId: string; body: UpdateQuotationBody }
+    >({
+      query: ({ quotationId, body }) => ({
+        url: `/supplier-quotations/${quotationId}/on-behalf`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
     }),
     updateSupplierQuotationDraft: build.mutation<
@@ -208,6 +228,24 @@ export function useSupplierQuotationsApi() {
         settle(
           dispatch(
             supplierQuotationsApi.endpoints.createSupplierQuotation.initiate(body),
+          ),
+        ),
+      createQuotationOnBehalf: (body: CreateQuotationBody) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.createQuotationOnBehalf.initiate(body),
+          ),
+        ),
+      updateQuotationOnBehalf: (
+        quotationId: string,
+        body: UpdateQuotationBody,
+      ) =>
+        settle(
+          dispatch(
+            supplierQuotationsApi.endpoints.updateQuotationOnBehalf.initiate({
+              quotationId,
+              body,
+            }),
           ),
         ),
       updateSupplierQuotationDraft: (

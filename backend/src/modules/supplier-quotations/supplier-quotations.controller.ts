@@ -71,6 +71,25 @@ export class SupplierQuotationsController {
     return this.service.buyerDecision(id, dto, user);
   }
 
+  @Post('on-behalf')
+  @Roles('buyer', 'platform_admin')
+  createOnBehalf(
+    @Body() dto: CreateSupplierQuotationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createOnBehalf(dto, user);
+  }
+
+  @Patch(':id/on-behalf')
+  @Roles('buyer', 'platform_admin')
+  updateOnBehalf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSupplierQuotationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.updateOnBehalf(id, dto, user);
+  }
+
   @Post()
   @Roles('supplier')
   create(

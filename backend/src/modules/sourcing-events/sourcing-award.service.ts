@@ -54,7 +54,7 @@ export class SourcingAwardService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly procurementTerms: ProcurementTermsService,
-  ) {}
+  ) { }
 
   private requireBuyer(user: RequestUser): string {
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {

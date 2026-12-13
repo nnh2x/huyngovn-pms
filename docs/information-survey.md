@@ -326,6 +326,18 @@ until the certificate is uploaded) → buyer reviews documents in the RFQ Buyer 
 Verified end-to-end over HTTP on the FMCG demo tenant (2026-12-13), including revise → resubmit with
 carried-over files.
 
+### Stage-gated quotation workflow
+
+Both quotation entry flows (Supplier Portal editor and Buyer on-behalf modal) use the same
+conditional stages, derived from actual saved data on every open (no stored stage index):
+**no item requirements** → Commercial Quotation → Review & Complete; **with requirements** →
+Item Requirements → Commercial Quotation → Review & Complete. Optional templates never block;
+required templates lock the later stages until completed (backend submit gate
+`assertQuotationCanSubmit` remains the authoritative enforcement shared by both portals).
+Draft saves stay allowed while incomplete; completion is re-validated at stage transitions
+and again at submit. Buyer on-behalf entry reuses the supplier pipeline (audit actor = buyer),
+so requirement responses, amounts and terms behave identically.
+
 ### Known limitations (RFQ requirements)
 
 - RFQ Create UI selects a single PR (backend supports multi-PR consolidation already; see §11).

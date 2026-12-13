@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -13,6 +14,8 @@ import {
   Card,
   Checkbox,
   DatePicker,
+  Flex,
+  Descriptions,
   Form,
   Input,
   InputNumber,
@@ -20,11 +23,14 @@ import {
   Select,
   Radio,
   Space,
+  Steps,
+  Table,
   Tag,
   Tabs,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { CheckOutlined, LockOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
@@ -34,7 +40,12 @@ import type {
   PaymentTerm,
   TermResponseStatus,
 } from '../../types/procurement-terms';
-import { leadTimeSummary, paymentScheduleSummary } from '../../types/procurement-terms';
+import {
+  deliveryOptionsOf,
+  leadTimeSummary,
+  paymentOptionsOf,
+  paymentScheduleSummary,
+} from '../../types/procurement-terms';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -160,7 +171,6 @@ export function SupplierQuotationEditorPage() {
   const [delStatus, setDelStatus] = useState<TermResponseStatus>('accepted');
   const [delProposedTermId, setDelProposedTermId] = useState<string | undefined>(undefined);
   const [delLeadDays, setDelLeadDays] = useState<number | undefined>(undefined);
-  const [delPartial, setDelPartial] = useState(false);
   const [delRemark, setDelRemark] = useState('');
 
   useEffect(() => {
@@ -175,6 +185,8 @@ export function SupplierQuotationEditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
   const [reqCtx, setReqCtx] = useState<QuotationRequirementsContext | null>(null);
+  const [stageKey, setStageKey] = useState<'requirements' | 'commercial' | 'review'>('commercial');
+  const stageInitRef = useRef(false);
   const [reqDrawer, setReqDrawer] = useState<{ open: boolean; reqId: string | null }>({
     open: false,
     reqId: null,
@@ -204,6 +216,241 @@ export function SupplierQuotationEditorPage() {
     (quote?.status === 'draft' || isCreate) && !beforeWindow && !afterWindow;
   const paymentReq = quote?.paymentTerms ?? formCtx?.paymentTerms ?? null;
   const deliveryReq = quote?.deliveryTerms ?? formCtx?.deliveryTerms ?? null;
+  const paymentOptions = paymentOptionsOf(paymentReq);
+  const deliveryOptions = deliveryOptionsOf(deliveryReq);
+  const paymentOptionIds = paymentOptions.map((o) => o.termId).join(',');
+  const deliveryOptionIds = deliveryOptions.map((o) => o.termId).join(',');
+
+  const reqCtxByLine = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof reqCtx>['lines'][number]['requirements']>();
+    for (const l of reqCtx?.lines ?? []) map.set(l.sourcingEventLineId, l.requirements);
+    return map;
+  }, [reqCtx]);
+  const hasReqs =
+    (reqCtx?.lines.some((l) => l.requirements.length) ?? false) ||
+    (formCtx?.lines.some((l) => l.requirements?.length) ?? false);
+  const stageKeys: Array<'requirements' | 'commercial' | 'review'> = hasReqs
+    ? ['requirements', 'commercial', 'review']
+    : ['commercial', 'review'];
+  const requiredIncompleteCount = reqCtx
+    ? reqCtx.lines
+        .flatMap((l) => l.requirements)
+        .filter(
+          (r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed',
+        ).length
+    : formCtx
+      ? formCtx.lines
+          .flatMap((l) => l.requirements ?? [])
+          .filter((r) => r.requirementLevel === 'required').length
+      : 0;
+  const commercialMissing =
+    lines.length === 0 ||
+    lines.some(
+      (l) => !l.unitPrice || Number(l.unitPrice) <= 0 || !l.neededByDate,
+    );
+  const commercialComplete = !commercialMissing;
+  const stageStatusOf = (k: (typeof stageKeys)[number]) => {
+    if (k === 'requirements') {
+      return requiredIncompleteCount === 0 ? 'finish' : 'process';
+    }
+    if (k === 'commercial') {
+      if (requiredIncompleteCount > 0) return 'wait';
+      return commercialComplete ? 'finish' : 'process';
+    }
+    return requiredIncompleteCount > 0 || !commercialComplete ? 'wait' : 'process';
+  };
+  const stepItems = stageKeys.map((k) => {
+    const st = stageStatusOf(k);
+    const locked =
+      (k === 'commercial' && requiredIncompleteCount > 0) ||
+      (k === 'review' && (requiredIncompleteCount > 0 || !commercialComplete));
+    return {
+      title: t(
+        k === 'requirements'
+          ? 'sourcing.suppliers.stageRequirements'
+          : k === 'commercial'
+            ? 'sourcing.suppliers.stageCommercial'
+            : 'sourcing.suppliers.stageReview',
+      ),
+      status: st as 'wait' | 'process' | 'finish',
+      icon:
+        st === 'finish' ? (
+          <CheckOutlined />
+        ) : locked ? (
+          <LockOutlined />
+        ) : undefined,
+    };
+  });
+  const currentStageIdx = Math.max(0, stageKeys.indexOf(stageKey));
+  const showStageNav = !loading;
+
+  // Resume at the furthest valid stage from actual saved data (once).
+  useEffect(() => {
+    if (stageInitRef.current) return;
+    if (isCreate) {
+      if (!formCtx) return;
+      stageInitRef.current = true;
+      setStageKey(requiredIncompleteCount > 0 ? 'requirements' : 'commercial');
+      return;
+    }
+    if (!quote || !reqCtx) return;
+    stageInitRef.current = true;
+    if (requiredIncompleteCount > 0) setStageKey('requirements');
+    else if (commercialComplete) setStageKey('review');
+    else setStageKey('commercial');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quote?.id, formCtx && !isCreate ? null : formCtx, reqCtx]);
+
+  const ctxReqOf = (reqId: string) =>
+    reqCtx?.lines.flatMap((l) => l.requirements).find((x) => x.rfqLineRequirementId === reqId);
+
+  const reqRows = lines.map((line, index) => {
+    const reqs =
+      reqCtxByLine.get(line.sourcingEventLineId) ??
+      formCtx?.lines.find((l) => l.id === line.sourcingEventLineId)?.requirements ??
+      [];
+    const requiredReqs = reqs.filter((r) => r.requirementLevel === 'required');
+    const progress = requiredReqs.length
+      ? Math.round(
+          requiredReqs.reduce(
+            (acc, r) => acc + (ctxReqOf(r.rfqLineRequirementId)?.progress ?? 0),
+            0,
+          ) / requiredReqs.length,
+        )
+      : 100;
+    const status =
+      requiredReqs.length &&
+      requiredReqs.every(
+        (r) => ctxReqOf(r.rfqLineRequirementId)?.completionStatus === 'completed',
+      )
+        ? 'completed'
+        : reqs.some((r) => {
+            const st = ctxReqOf(r.rfqLineRequirementId)?.completionStatus;
+            return st && st !== 'not_started';
+          })
+          ? 'in_progress'
+          : 'not_started';
+    return { line, index, reqs, progress, status };
+  });
+
+  const reqStageColumnsEditor: TableColumnsType<(typeof reqRows)[number]> = [
+    {
+      title: '#',
+      key: 'index',
+      width: 48,
+      align: 'center',
+      render: (_: unknown, row: (typeof reqRows)[number]) => row.index + 1,
+    },
+    {
+      title: t('rfq.col.item'),
+      key: 'item',
+      width: 300,
+      render: (_: unknown, row: (typeof reqRows)[number]) => (
+        <strong>{row.line.description || '—'}</strong>
+      ),
+    },
+    {
+      title: t('sourcing.suppliers.colReqTemplates'),
+      key: 'templates',
+      width: 220,
+      render: (_: unknown, row: (typeof reqRows)[number]) =>
+        row.reqs.length ? (
+          <Space size={4} wrap>
+            {row.reqs.map((r) => (
+              <Tag key={r.rfqLineRequirementId}>
+                {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
+              </Tag>
+            ))}
+          </Space>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: t('sourcing.suppliers.colRequiredReqs'),
+      key: 'requiredReqs',
+      width: 200,
+      render: (_: unknown, row: (typeof reqRows)[number]) => {
+        const reqd = row.reqs.filter((r) => r.requirementLevel === 'required');
+        return reqd.length
+          ? reqd.map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8)).join(', ')
+          : '—';
+      },
+    },
+    {
+      title: t('sourcing.suppliers.colOptionalReqs'),
+      key: 'optionalReqs',
+      width: 200,
+      render: (_: unknown, row: (typeof reqRows)[number]) => {
+        const opt = row.reqs.filter((r) => r.requirementLevel !== 'required');
+        return opt.length
+          ? opt.map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8)).join(', ')
+          : '—';
+      },
+    },
+    {
+      title: t('infoSurvey.my.progress'),
+      key: 'progress',
+      width: 150,
+      render: (_: unknown, row: (typeof reqRows)[number]) => (
+        <Progress percent={row.progress} size="small" />
+      ),
+    },
+    {
+      title: t('common.status'),
+      key: 'status',
+      width: 150,
+      render: (_: unknown, row: (typeof reqRows)[number]) => (
+        <CompletionTag status={row.status as never} />
+      ),
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 150,
+      render: (_: unknown, row: (typeof reqRows)[number]) => {
+        const target =
+          row.reqs.find(
+            (r) =>
+              r.requirementLevel === 'required' &&
+              ctxReqOf(r.rfqLineRequirementId)?.completionStatus !== 'completed',
+          ) ?? row.reqs[0];
+        if (!target) return '—';
+        const completed =
+          ctxReqOf(target.rfqLineRequirementId)?.completionStatus === 'completed';
+        return (
+          <Button
+            size="small"
+            onClick={() => {
+              if (!quote?.id) {
+                void saveDraft();
+                return;
+              }
+              setReqDrawer({ open: true, reqId: target.rfqLineRequirementId });
+            }}
+          >
+            {completed
+              ? t('infoSurvey.rfq.viewRequirements')
+              : t('infoSurvey.rfq.openRequirement')}
+          </Button>
+        );
+      },
+    },
+  ];
+
+
+  useEffect(() => {
+    if (!payProposedTermId && paymentOptions[0]) {
+      setPayProposedTermId(paymentOptions[0].termId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentOptionIds]);
+  useEffect(() => {
+    if (!delProposedTermId && deliveryOptions[0]) {
+      setDelProposedTermId(deliveryOptions[0].termId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliveryOptionIds]);
 
   const liveTotal = useMemo(
     () =>
@@ -249,7 +496,7 @@ export function SupplierQuotationEditorPage() {
             lineNumber: l.lineNumber,
             amount: l.amount,
             unitPrice: l.amount,
-            quantity: '1.0000',
+            quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
             lineType: l.lineType,
@@ -278,12 +525,6 @@ export function SupplierQuotationEditorPage() {
             (dr?.proposedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
               detail.leadTimeDays ??
               undefined,
-          );
-          setDelPartial(
-            Boolean(
-              (dr?.proposedValue as { allowPartialDelivery?: boolean } | null)
-                ?.allowPartialDelivery,
-            ),
           );
           setDelRemark(dr?.remark ?? '');
         }
@@ -349,8 +590,6 @@ export function SupplierQuotationEditorPage() {
                   delStatus === 'deviation_proposed' ? delProposedTermId : undefined,
                 proposedLeadTimeDays:
                   delStatus === 'deviation_proposed' ? delLeadDays : undefined,
-                proposedPartialDelivery:
-                  delStatus === 'deviation_proposed' ? delPartial : undefined,
                 remark: delRemark.trim() || undefined,
               }
             : undefined,
@@ -1431,6 +1670,32 @@ export function SupplierQuotationEditorPage() {
       },
     ];
 
+  const shippingTotals = (() => {
+    const byLoc = new Map<string, { label: string; cents: number }>();
+    let grand = 0;
+    for (const l of lines) {
+      (l.deliveryLocations ?? []).forEach((loc, i) => {
+        const fee = Number(l.deliveryFeeAmounts?.[i] || 0);
+        if (!fee) return;
+        const cents = Math.round(fee * 100);
+        grand += cents;
+        const cur = byLoc.get(loc.id) ?? {
+          label: loc.code ?? loc.name ?? loc.id.slice(0, 8),
+          cents: 0,
+        };
+        cur.cents += cents;
+        byLoc.set(loc.id, cur);
+      });
+    }
+    return { byLoc, grand };
+  })();
+  const reviewGrandTotal =
+    lines.reduce(
+      (acc, l) => acc + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0),
+      0,
+    ) +
+    shippingTotals.grand / 100;
+
   if (loading) {
     return (
       <LoadingSkeleton
@@ -1678,7 +1943,163 @@ export function SupplierQuotationEditorPage() {
             label: t('supplier.quote.tabDetail'),
             children: (
               <>
-      {quote?.negotiationStatus === 'negotiating' ? (
+      {showStageNav ? (
+        <div
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 3,
+            background: '#fff',
+            padding: '4px 0 12px',
+            marginBottom: 12,
+          }}
+        >
+          <Steps size="small" current={currentStageIdx} items={stepItems} />
+        </div>
+      ) : null}
+
+      {stageKey === 'requirements' ? (
+        <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
+          {requiredIncompleteCount ? (
+            <Alert type="warning" showIcon message={t('sourcing.suppliers.priceReqWarning')} />
+          ) : null}
+          <Table
+            size="small"
+            pagination={false}
+            rowKey={(row) => row.line.sourcingEventLineId}
+            dataSource={reqRows.filter((r) => r.reqs.length)}
+            columns={reqStageColumnsEditor}
+            scroll={{ x: 'max-content' }}
+          />
+        </Space>
+      ) : null}
+
+      {stageKey === 'review' ? (
+        <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
+          <Descriptions column={2} bordered size="small" title={t('sourcing.suppliers.reviewTitle')}>
+            <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
+              {paymentOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+              {t(`terms.status.${payStatus}` as never)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+              {deliveryOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+              {t(`terms.status.${delStatus}` as never)}
+            </Descriptions.Item>
+          </Descriptions>
+          <Table
+            size="small"
+            pagination={false}
+            rowKey={(row) => row.line.sourcingEventLineId}
+            dataSource={reqRows.filter((r) => r.reqs.length)}
+            scroll={{ x: 'max-content' }}
+            columns={[
+              {
+                title: t('rfq.col.item'),
+                key: 'item',
+                width: 300,
+                render: (_: unknown, row: (typeof reqRows)[number]) => (
+                  <strong>{row.line.description || '—'}</strong>
+                ),
+              },
+              {
+                title: t('sourcing.suppliers.colReqTemplates'),
+                key: 'templates',
+                width: 240,
+                render: (_: unknown, row: (typeof reqRows)[number]) => (
+                  <Space size={4} wrap>
+                    {row.reqs.map((r) => (
+                      <Tag key={r.rfqLineRequirementId}>
+                        {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
+                      </Tag>
+                    ))}
+                  </Space>
+                ),
+              },
+              {
+                title: t('common.status'),
+                key: 'status',
+                width: 150,
+                render: (_: unknown, row: (typeof reqRows)[number]) => (
+                  <CompletionTag status={row.status as never} />
+                ),
+              },
+            ]}
+          />
+          <Table
+            size="small"
+            pagination={false}
+            rowKey="sourcingEventLineId"
+            dataSource={lines}
+            scroll={{ x: 'max-content' }}
+            columns={[
+              {
+                title: t('rfq.col.item'),
+                key: 'item',
+                width: 280,
+                render: (_: unknown, row: LineInput) => (
+                  <strong>{row.description || '—'}</strong>
+                ),
+              },
+              {
+                title: t('rfq.col.qty'),
+                key: 'quantity',
+                width: 100,
+                align: 'right',
+                render: (_: unknown, row: LineInput) => formatIntQty(row.quantity),
+              },
+              {
+                title: t('sourcingDetail.col.unitPrice'),
+                key: 'unitPrice',
+                width: 160,
+                align: 'right',
+                render: (_: unknown, row: LineInput) =>
+                  row.unitPrice
+                    ? formatMoney(row.unitPrice, currency, locale)
+                    : '—',
+              },
+              {
+                title: t('sourcingDetail.col.neededBy'),
+                key: 'neededByDate',
+                width: 150,
+                render: (_: unknown, row: LineInput) =>
+                  row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
+              },
+              {
+                title: t('rfq.col.lineAmount'),
+                key: 'lineTotal',
+                width: 170,
+                align: 'right',
+                render: (_: unknown, row: LineInput) =>
+                  formatMoney(
+                    (((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)).toFixed(2)),
+                    currency,
+                    locale,
+                  ),
+              },
+            ]}
+          />
+          <Flex wrap gap={24} style={{ borderTop: '1px solid #f0f0f0', paddingTop: 10 }}>
+            <span>
+              {t('sourcing.suppliers.priceSummaryItems')}: <strong>{lines.length}</strong>
+            </span>
+            <span>
+              {t('sourcing.suppliers.priceLocations')}: <strong>{shippingTotals.byLoc.size}</strong>
+            </span>
+            {[...shippingTotals.byLoc.entries()].map(([locId, v]) => (
+              <span key={locId}>
+                {v.label}:{' '}
+                <strong>{formatMoney((v.cents / 100).toFixed(2), currency, locale)}</strong>
+              </span>
+            ))}
+            <span>
+              {t('sourcing.suppliers.reviewGrandTotal')}:{' '}
+              <strong>{formatMoney(reviewGrandTotal.toFixed(2), currency, locale)}</strong>
+            </span>
+          </Flex>
+        </Space>
+      ) : null}
+
+      {stageKey === 'commercial' && quote?.negotiationStatus === 'negotiating' ? (
         <Card
           id="supplier-negotiation-panel"
           title={t('supplier.quote.negotiationPanel')}
@@ -1753,6 +2174,7 @@ export function SupplierQuotationEditorPage() {
         </Card>
       ) : null}
 
+      {stageKey === 'commercial' ? (<>
       <Card title={t('terms.supplierSection')} variant="borderless" style={{ marginBottom: 16 }}>
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <div>
@@ -1760,9 +2182,9 @@ export function SupplierQuotationEditorPage() {
               <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
               {paymentReq ? (
                 <>
-                  <Tag>{paymentReq.code}</Tag>
+                  <Tag>{paymentOptions.map((o) => o.code).join(', ')}</Tag>
                   <Typography.Text>
-                    {paymentReq.name} · {paymentScheduleSummary(paymentReq.schedules)}
+                    {paymentOptions.map((o) => o.name).join(', ')}
                   </Typography.Text>
                   {paymentReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
                   {paymentReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
@@ -1788,6 +2210,21 @@ export function SupplierQuotationEditorPage() {
                 <Radio value="rejected">{t('terms.status.rejected')}</Radio>
               </Radio.Group>
             </div>
+            {payStatus === 'accepted' && paymentOptions.length > 1 ? (
+              <Select
+                showSearch
+                optionFilterProp="label"
+                style={{ width: 360, marginTop: 8 }}
+                placeholder={t('terms.paymentTerm')}
+                value={payProposedTermId}
+                onChange={(v) => setPayProposedTermId(v)}
+                disabled={!editable}
+                options={paymentOptions.map((o) => ({
+                  value: o.termId,
+                  label: `${o.code} — ${o.name} · ${paymentScheduleSummary(o.schedules)}`,
+                }))}
+              />
+            ) : null}
             {payStatus === 'deviation_proposed' ? (
               <Select
                 showSearch
@@ -1818,9 +2255,10 @@ export function SupplierQuotationEditorPage() {
               <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
               {deliveryReq ? (
                 <>
-                  <Tag>{deliveryReq.code}</Tag>
+                  <Tag>{deliveryOptions.map((o) => o.code).join(', ')}</Tag>
                   <Typography.Text>
-                    {deliveryReq.name} · {leadTimeSummary(deliveryReq)}
+                    {deliveryOptions.map((o) => o.name).join(', ')} ·{' '}
+                    {leadTimeSummary(deliveryOptions[0] ?? {})}
                   </Typography.Text>
                   {deliveryReq.isRequired ? <Tag color="error">{t('terms.isRequired')}</Tag> : null}
                   {deliveryReq.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
@@ -1846,6 +2284,21 @@ export function SupplierQuotationEditorPage() {
                 <Radio value="rejected">{t('terms.status.rejected')}</Radio>
               </Radio.Group>
             </div>
+            {delStatus === 'accepted' && deliveryOptions.length > 1 ? (
+              <Select
+                showSearch
+                optionFilterProp="label"
+                style={{ width: 360, marginTop: 8 }}
+                placeholder={t('terms.deliveryTerm')}
+                value={delProposedTermId}
+                onChange={(v) => setDelProposedTermId(v)}
+                disabled={!editable}
+                options={deliveryOptions.map((o) => ({
+                  value: o.termId,
+                  label: `${o.code} — ${o.name} · ${leadTimeSummary(o)}`,
+                }))}
+              />
+            ) : null}
             {delStatus === 'deviation_proposed' ? (
               <Space wrap style={{ marginTop: 8 }}>
                 <Select
@@ -1870,14 +2323,6 @@ export function SupplierQuotationEditorPage() {
                   disabled={!editable}
                   style={{ width: 160 }}
                 />
-                <label>
-                  <Checkbox
-                    checked={delPartial}
-                    onChange={(e) => setDelPartial(e.target.checked)}
-                    disabled={!editable}
-                  />{' '}
-                  {t('terms.field.allowPartial')}
-                </label>
               </Space>
             ) : null}
             <Input
@@ -1891,6 +2336,9 @@ export function SupplierQuotationEditorPage() {
         </Space>
       </Card>
 
+      </>) : null}
+
+      {stageKey === 'commercial' ? (<>
       <Card variant="borderless">
         <Form layout="vertical" onFinish={() => void saveDraft()}>
           <FormFieldsGrid>
@@ -1952,7 +2400,71 @@ export function SupplierQuotationEditorPage() {
           ) : null}
         </Form>
       </Card>
-              </>
+              </>) : null}
+
+      {showStageNav ? (
+        <Flex justify="space-between" align="center" wrap gap="small" style={{ marginTop: 16 }}>
+          <span>
+            {currentStageIdx > 0 ? (
+              <Button
+                onClick={() =>
+                  setStageKey(stageKeys[currentStageIdx - 1])
+                }
+              >
+                {t('sourcing.suppliers.prevStage')}
+              </Button>
+            ) : (
+              <span />
+            )}
+          </span>
+          <Space wrap>
+            {stageKey === 'requirements' && requiredIncompleteCount > 0 ? (
+              <Typography.Text type="warning">
+                {requiredIncompleteCount} {t('infoSurvey.rfq.requiredFieldsLeft')}
+              </Typography.Text>
+            ) : null}
+            {stageKey === 'commercial' && commercialMissing ? (
+              <Typography.Text type="warning">
+                {t('supplier.quote.neededByRequired')}
+              </Typography.Text>
+            ) : null}
+            {stageKey === 'requirements' ? (
+              <Button
+                type="primary"
+                disabled={requiredIncompleteCount > 0}
+                onClick={() => setStageKey('commercial')}
+              >
+                {t('sourcing.suppliers.nextStage')}
+              </Button>
+            ) : null}
+            {stageKey === 'commercial' ? (
+              <Button
+                type="primary"
+                disabled={commercialMissing}
+                onClick={() => setStageKey('review')}
+              >
+                {t('sourcing.suppliers.nextStage')}
+              </Button>
+            ) : null}
+            {stageKey === 'review' ? (
+              <Button
+                type="primary"
+                loading={busy === 'submit'}
+                disabled={
+                  busy !== null ||
+                  submitBlockedByReq ||
+                  submitBlockedByDate ||
+                  requiredIncompleteCount > 0
+                }
+                onClick={() => void submitQuotation()}
+              >
+                {t('sourcing.suppliers.priceComplete')}
+              </Button>
+            ) : null}
+          </Space>
+        </Flex>
+      ) : null}
+      </>
             ),
           },
           {

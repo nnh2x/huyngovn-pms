@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Descriptions,
+  Drawer,
   Result,
   Select,
   Tag,
@@ -15,6 +16,8 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType, TabsProps } from 'antd';
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
+import type { ReactNode } from 'react';
 import { QuotationComparisonWorkspace } from '../../components/sourcing/comparison/QuotationComparisonWorkspace';
 import { SupplierNegotiationDrawer } from '../../components/sourcing/comparison/SupplierNegotiationDrawer';
 import { AiAssistantDrawer } from '../../components/ai/AiAssistantDrawer';
@@ -29,7 +32,7 @@ import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { RobotOutlined, SendOutlined } from '@ant-design/icons';
+import { RobotOutlined, SendOutlined, UnlockOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -51,16 +54,59 @@ import type {
 } from '../../types/sourcing';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import { RfqBuyerRequirementsPanel } from '../../components/information-survey/RfqBuyerRequirementsPanel';
+import { DynamicFormRenderer } from '../../components/information-survey/DynamicFormRenderer';
+import { flattenFields } from '../../utils/dynamic-form';
+import { useInformationSurveyApi } from '../../api/information-survey';
+import type { RfqLineRequirementEntry } from '../../types/information-survey';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatDate, formatMoney } from '../../utils/format';
-import { leadTimeSummary, paymentScheduleSummary } from '../../types/procurement-terms';
+import {
+  deliveryOptionsOf,
+  paymentOptionsOf,
+} from '../../types/procurement-terms';
 
 import { SourcingEventTab } from '../../types/enums';
 
 type TabKey = SourcingEventTab;
 
+function CollapsibleCell({
+  summary,
+  children,
+}: {
+  summary: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <Button
+        type="text"
+        size="small"
+        icon={open ? <DownOutlined /> : <RightOutlined />}
+        onClick={() => setOpen((v) => !v)}
+        style={{ paddingInline: 4, maxWidth: '100%' }}
+      >
+        <span
+          style={{
+            display: 'inline-block',
+            maxWidth: 520,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            verticalAlign: 'bottom',
+          }}
+        >
+          {summary}
+        </span>
+      </Button>
+      {open ? <div style={{ marginTop: 6 }}>{children}</div> : null}
+    </div>
+  );
+}
+
 export function BuyerSourcingEventDetailPage() {
   const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+  const infoApi = useInformationSurveyApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listItems } = useItemsApi();
@@ -99,6 +145,13 @@ export function BuyerSourcingEventDetailPage() {
   const [drawerFocusRound, setDrawerFocusRound] = useState<number | null>(null);
   const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
   const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
+  const [previewReq, setPreviewReq] = useState<RfqLineRequirementEntry | null>(null);
+  const [reqByRfqLine, setReqByRfqLine] = useState<
+    Record<string, RfqLineRequirementEntry[]>
+  >({});
+  const [reqTemplateNameById, setReqTemplateNameById] = useState<
+    Record<string, string>
+  >({});
   /** Linked PR details + lookup tables used to enrich the Overview tab
    * (source PR, budget account, item name per line). */
   const [prDetails, setPrDetails] = useState<Record<string, PurchaseRequisitionDetail>>({});
@@ -142,7 +195,8 @@ export function BuyerSourcingEventDetailPage() {
             .filter((v): v is string => Boolean(v)),
         ),
       ];
-      const [prList, budgets, items, deliveryLocations] = await Promise.all([
+      const [prList, budgets, items, deliveryLocations, eventReqs, reqTemplates] =
+        await Promise.all([
         Promise.all(
           prIds.map((prId) =>
             getPurchaseRequisition(prId)
@@ -153,7 +207,23 @@ export function BuyerSourcingEventDetailPage() {
         listBudgetAccounts().catch(() => []),
         listItems().catch(() => []),
         listActiveDeliveryLocations().catch(() => []),
+        infoApi.listEventRfqRequirements(id).catch(() => []),
+        infoApi
+          .listTemplates({
+            templateType: 'rfq_pr_item_requirement',
+            page: 1,
+            limit: 100,
+          })
+          .catch(() => null),
       ]);
+      setReqByRfqLine(
+        Object.fromEntries(eventReqs.map((l) => [l.rfqLineId, l.requirements])),
+      );
+      if (reqTemplates) {
+        setReqTemplateNameById(
+          Object.fromEntries(reqTemplates.data.map((x) => [x.id, x.name])),
+        );
+      }
       setPrDetails(
         Object.fromEntries(prList.filter(Boolean).map((e) => [e![0], e![1]])),
       );
@@ -444,6 +514,38 @@ export function BuyerSourcingEventDetailPage() {
           },
         },
         {
+          title: t('infoSurvey.rfq.column'),
+          key: 'rfqInfoTemplates',
+          width: 260,
+          render: (_, record) => {
+            const reqs = reqByRfqLine[record.id] ?? [];
+            if (!reqs.length) return '—';
+            return (
+              <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                {reqs.map((r) => (
+                  <div key={r.id}>
+                    <Tag
+                      color={r.requirementLevel === 'required' ? 'error' : 'blue'}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setPreviewReq(r)}
+                    >
+                      {reqTemplateNameById[r.templateId] ?? r.templateId.slice(0, 8)}
+                    </Tag>
+                    {r.buyerInstructions ? (
+                      <Typography.Text
+                        type="secondary"
+                        style={{ display: 'block', fontSize: 12 }}
+                      >
+                        {r.buyerInstructions}
+                      </Typography.Text>
+                    ) : null}
+                  </div>
+                ))}
+              </Space>
+            );
+          },
+        },
+        {
           title: t('sourcingDetail.col.amount'),
           dataIndex: 'amount',
           width: 150,
@@ -454,7 +556,7 @@ export function BuyerSourcingEventDetailPage() {
         },
       ],
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [prDetails, prLineById, budgetById, itemById, deliveryLocationById, t, locale],
+      [prDetails, prLineById, budgetById, itemById, deliveryLocationById, t, locale, reqByRfqLine, reqTemplateNameById],
     );
 
   const evalColumns: TableColumnsType<SourcingEvaluationResult> = useMemo(
@@ -579,26 +681,50 @@ export function BuyerSourcingEventDetailPage() {
           </Descriptions.Item>
           {event.paymentTermsSnapshot ? (
             <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
-              {event.paymentTermsSnapshot.code} — {event.paymentTermsSnapshot.name} ·{' '}
-              {paymentScheduleSummary(event.paymentTermsSnapshot.schedules)}
-              {event.paymentTermsSnapshot.isRequired
-                ? ` · ${t('terms.isRequired')}`
-                : ''}
-              {event.paymentTermsSnapshot.allowDeviation
-                ? ''
-                : ` · ${t('terms.allowDeviation')}: ✗`}
+              <CollapsibleCell
+                summary={paymentOptionsOf(event.paymentTermsSnapshot)
+                  .map((o) => o.code)
+                  .join(', ')}
+              >
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  {paymentOptionsOf(event.paymentTermsSnapshot).map((o) => (
+                    <div key={o.termId}>
+                      <Tag>{o.code}</Tag>
+                    </div>
+                  ))}
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t('terms.isRequired')}: {event.paymentTermsSnapshot.isRequired ? '✓' : '—'}
+                    {' · '}
+                    {t('terms.isNegotiable')}: {event.paymentTermsSnapshot.isNegotiable ? '✓' : '—'}
+                    {' · '}
+                    {t('terms.allowDeviation')}: {event.paymentTermsSnapshot.allowDeviation ? '✓' : '✗'}
+                  </Typography.Text>
+                </Space>
+              </CollapsibleCell>
             </Descriptions.Item>
           ) : null}
           {event.deliveryTermsSnapshot ? (
             <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
-              {event.deliveryTermsSnapshot.code} — {event.deliveryTermsSnapshot.name} ·{' '}
-              {leadTimeSummary(event.deliveryTermsSnapshot)}
-              {event.deliveryTermsSnapshot.isRequired
-                ? ` · ${t('terms.isRequired')}`
-                : ''}
-              {event.deliveryTermsSnapshot.allowDeviation
-                ? ''
-                : ` · ${t('terms.allowDeviation')}: ✗`}
+              <CollapsibleCell
+                summary={deliveryOptionsOf(event.deliveryTermsSnapshot)
+                  .map((o) => o.code)
+                  .join(', ')}
+              >
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  {deliveryOptionsOf(event.deliveryTermsSnapshot).map((o) => (
+                    <div key={o.termId}>
+                      <Tag>{o.code}</Tag>
+                    </div>
+                  ))}
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t('terms.isRequired')}: {event.deliveryTermsSnapshot.isRequired ? '✓' : '—'}
+                    {' · '}
+                    {t('terms.isNegotiable')}: {event.deliveryTermsSnapshot.isNegotiable ? '✓' : '—'}
+                    {' · '}
+                    {t('terms.allowDeviation')}: {event.deliveryTermsSnapshot.allowDeviation ? '✓' : '✗'}
+                  </Typography.Text>
+                </Space>
+              </CollapsibleCell>
             </Descriptions.Item>
           ) : null}
           <Descriptions.Item label={t('sourcingDetail.openedAt')}>
@@ -1103,6 +1229,8 @@ export function BuyerSourcingEventDetailPage() {
             token={session.token}
             eventId={event.id}
             onError={setError}
+          
+            onViewQuotation={() => setSearchParams({ tab: SourcingEventTab.SupplierQuotes })}
           />
         ) : null,
     },
@@ -1168,12 +1296,12 @@ export function BuyerSourcingEventDetailPage() {
               </Button>
             ) : null}
             {!event.quotationsOpenedAt ? (
-              <Button type="primary" loading={openBusy} onClick={() => void openQuotations()}>
+              <Button type="primary" icon={<UnlockOutlined />} loading={openBusy} onClick={() => void openQuotations()}>
                 {t('sourcingDetail.openQuotations')}
               </Button>
             ) : null}
             <Link to={`/buyer/${event.eventType}`}>
-              <Button>
+              <Button icon={<UnorderedListOutlined />}>
                 {event.eventType === 'rfp' ? t('sourcing.backRfp') : t('sourcing.backRfq')}
               </Button>
             </Link>
@@ -1198,6 +1326,50 @@ export function BuyerSourcingEventDetailPage() {
           view: aiWsContext?.view,
         }}
       />
+
+      <Drawer
+        title={
+          previewReq
+            ? `${reqTemplateNameById[previewReq.templateId] ?? previewReq.templateId.slice(0, 8)}`
+            : ''
+        }
+        open={previewReq != null}
+        onClose={() => setPreviewReq(null)}
+        width={880}
+        destroyOnHidden
+      >
+        {previewReq ? (
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Space wrap>
+              <Tag color={previewReq.requirementLevel === 'required' ? 'error' : 'blue'}>
+                {previewReq.requirementLevel === 'required'
+                  ? t('infoSurvey.rfq.requiredLevel')
+                  : t('infoSurvey.rfq.optionalLevel')}
+              </Tag>
+              {previewReq.conflict ? (
+                <Tag color="warning">{t('infoSurvey.rfq.conflict')}</Tag>
+              ) : null}
+            </Space>
+            {previewReq.buyerInstructions ? (
+              <Alert type="info" showIcon message={previewReq.buyerInstructions} />
+            ) : null}
+            <DynamicFormRenderer
+              schema={(() => {
+                const schema = structuredClone(previewReq.schemaSnapshot);
+                for (const { field } of flattenFields(schema)) {
+                  const override = previewReq.fieldOverrides?.[field.key];
+                  if (override && typeof override.required === 'boolean') {
+                    field.required = override.required;
+                  }
+                }
+                return schema;
+              })()}
+              answers={{}}
+              mode="readonly"
+            />
+          </Space>
+        ) : null}
+      </Drawer>
 
       <Tabs
         activeKey={tab}
