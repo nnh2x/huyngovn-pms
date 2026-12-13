@@ -224,9 +224,10 @@ export async function uploadInformationAttachment(assignmentId: string, fieldKey
   const form = new FormData();
   form.append('file', file);
   form.append('fieldKey', fieldKey);
-  const res = await http.post<InformationAttachment>(`${BASE}/my-assignments/${assignmentId}/attachments`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  // NOTE: do not set Content-Type manually — the browser must add the
+  // multipart boundary, otherwise the backend rejects with
+  // "Multipart: Boundary not found" (verified end-to-end).
+  const res = await http.post<InformationAttachment>(`${BASE}/my-assignments/${assignmentId}/attachments`, form);
   return res.data;
 }
 

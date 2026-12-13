@@ -13,7 +13,7 @@ import { DatePicker } from 'antd';
 import {
   downloadInformationFile, useInformationSurveyApi,
 } from '../../../api/information-survey';
-import { DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
+import { AttachmentThumbnail, DynamicFormRenderer } from '../../../components/information-survey/DynamicFormRenderer';
 import { ComparisonMatrix, DemandConsolidationPanel } from '../../../components/information-survey/analytics-panels';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { FullScreenLoading } from '../../../components/ui/FullScreenLoading';
@@ -119,7 +119,8 @@ function ReviewDrawer({ responseId, onClose, onChanged }: {
             <Divider />
             <Typography.Title level={5}>{t('infoSurvey.review.attachments')}</Typography.Title>
             {detail.attachments.length ? detail.attachments.map((a) => (
-              <div key={a.id}>
+              <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {a.mimeType?.startsWith('image/') ? <AttachmentThumbnail attachment={a} /> : null}
                 <Button
                   type="link" icon={<DownloadOutlined />}
                   onClick={() => void downloadInformationFile(`/information-survey/attachments/${a.id}/download`, a.originalName)}

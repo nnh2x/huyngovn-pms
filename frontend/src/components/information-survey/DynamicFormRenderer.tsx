@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Button, Checkbox, DatePicker, Input, InputNumber, Popconfirm, Radio, Rate,
-  Select, Space, Table, Typography, Upload,
+  Image, Select, Space, Table, Typography, Upload,
 } from 'antd';
 import {
   DeleteOutlined, DownloadOutlined, PaperClipOutlined, PlusOutlined, UploadOutlined,
@@ -131,6 +131,47 @@ function SelectorField({ field, value, disabled, tenantId, onChange }: {
   );
 }
 
+/** Authenticated thumbnail for uploaded images (fetches the protected download as a blob). */
+export function AttachmentThumbnail({ attachment }: { attachment: InformationAttachment }) {
+  const [url, setUrl] = useState<string | undefined>(() =>
+    attachment.id.startsWith('blob:') ? attachment.id : undefined,
+  );
+  useEffect(() => {
+    if (attachment.id.startsWith('blob:')) {
+      setUrl(attachment.id);
+      return;
+    }
+    let objectUrl: string | undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await http.get<Blob>(`/information-survey/attachments/${attachment.id}/download`, {
+          responseType: 'blob',
+        });
+        if (!cancelled) {
+          objectUrl = URL.createObjectURL(res.data);
+          setUrl(objectUrl);
+        }
+      } catch { /* keep the text-only row */ }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [attachment.id]);
+  if (!url) return null;
+  return (
+    <Image
+      src={url}
+      alt={attachment.originalName}
+      width={64}
+      height={64}
+      style={{ objectFit: 'cover', borderRadius: 6 }}
+      preview={{ src: url }}
+    />
+  );
+}
+
 function FileField({ field, assignmentId, attachments, disabled, onAttachmentsChanged, onRemoveAttachment }: {
   field: InformationFormField; assignmentId?: string; attachments: InformationAttachment[];
   disabled?: boolean;
@@ -139,16 +180,41 @@ function FileField({ field, assignmentId, attachments, disabled, onAttachmentsCh
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
+  // Preview mode (no assignment): keep picked files locally so the builder
+  // preview feels real; they are never sent to the backend.
+  const [localFiles, setLocalFiles] = useState<InformationAttachment[]>([]);
+  const isLocalPreview = !assignmentId;
+  const displayed = isLocalPreview ? localFiles : attachments;
   const accept = field.validation?.allowedExtensions?.map((e) => `.${e.replace('.', '')}`).join(',');
+  const removeLocal = (a: InformationAttachment) => {
+    setLocalFiles((prev) => prev.filter((x) => x.id !== a.id));
+    if (a.id.startsWith('blob:')) URL.revokeObjectURL(a.id);
+  };
   return (
     <div>
       <Upload
         accept={accept || undefined}
         multiple
         showUploadList={false}
-        disabled={disabled || !assignmentId || busy}
+        disabled={disabled || busy}
         beforeUpload={async (file) => {
-          if (!assignmentId) return Upload.LIST_IGNORE;
+          if (isLocalPreview) {
+            const picked = file as unknown as File;
+            const local: InformationAttachment = {
+              id: URL.createObjectURL(picked),
+              responseId: '',
+              responseVersionId: null,
+              fieldKey: field.key,
+              originalName: picked.name,
+              mimeType: picked.type || 'application/octet-stream',
+              sizeBytes: picked.size,
+              version: 1,
+              uploadedBy: '',
+              createdAt: new Date().toISOString(),
+            };
+            setLocalFiles((prev) => [...prev, local]);
+            return Upload.LIST_IGNORE;
+          }
           setBusy(true);
           try {
             const saved = await uploadInformationAttachment(assignmentId, field.key, file as unknown as File);
@@ -158,33 +224,44 @@ function FileField({ field, assignmentId, attachments, disabled, onAttachmentsCh
           return Upload.LIST_IGNORE;
         }}
       >
-        <Button icon={<UploadOutlined />} loading={busy} disabled={disabled || !assignmentId}>
-          {assignmentId ? t('infoSurvey.renderer.upload') : t('infoSurvey.renderer.uploadWhenResponding')}
+        <Button icon={<UploadOutlined />} loading={busy} disabled={disabled}>
+          {t('infoSurvey.renderer.upload')}
         </Button>
       </Upload>
       {field.validation?.maxFiles ? (
         <Typography.Text type="secondary"> {t('infoSurvey.renderer.maxFilesHint').replace('{n}', String(field.validation.maxFiles))}</Typography.Text>
       ) : null}
-      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {attachments.map((a) => (
-          <Space key={a.id} size={4}>
-            <PaperClipOutlined />
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {displayed.map((a) => (
+          <Space key={a.id} size={8} align="center">
+            {(a.mimeType?.startsWith('image/') || a.id.startsWith('blob:')) ? (
+              <AttachmentThumbnail attachment={a} />
+            ) : (
+              <PaperClipOutlined />
+            )}
             <Typography.Text>{a.originalName}</Typography.Text>
             <Typography.Text type="secondary">({Math.max(1, Math.round(a.sizeBytes / 1024))} KB)</Typography.Text>
             <Button
               type="link" size="small" icon={<DownloadOutlined />}
-              onClick={() => void downloadInformationFile(`/information-survey/attachments/${a.id}/download`, a.originalName)}
+              onClick={() => {
+                if (a.id.startsWith('blob:')) window.open(a.id, '_blank');
+                else void downloadInformationFile(`/information-survey/attachments/${a.id}/download`, a.originalName);
+              }}
             >
               {t('infoSurvey.renderer.download')}
             </Button>
-            {!disabled && onRemoveAttachment ? (
+            {!disabled && isLocalPreview ? (
+              <Popconfirm title={t('infoSurvey.renderer.removeConfirm')} onConfirm={() => removeLocal(a)}>
+                <Button type="link" size="small" danger icon={<DeleteOutlined />}>{t('infoSurvey.renderer.removeFile')}</Button>
+              </Popconfirm>
+            ) : !disabled && onRemoveAttachment ? (
               <Popconfirm title={t('infoSurvey.renderer.removeConfirm')} onConfirm={() => void onRemoveAttachment(a)}>
                 <Button type="link" size="small" danger icon={<DeleteOutlined />}>{t('infoSurvey.renderer.removeFile')}</Button>
               </Popconfirm>
             ) : null}
           </Space>
         ))}
-        {!attachments.length ? <Typography.Text type="secondary">{t('infoSurvey.renderer.noFile')}</Typography.Text> : null}
+        {!displayed.length ? <Typography.Text type="secondary">{t('infoSurvey.renderer.noFile')}</Typography.Text> : null}
       </div>
     </div>
   );
