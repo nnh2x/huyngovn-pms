@@ -12,6 +12,7 @@ export type QuotationLineInput = {
   unitPrice: string;
   lineTotal?: string;
   taxAmount?: string;
+  neededByDate?: string;
 };
 
 type CreateQuotationBody = {

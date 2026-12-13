@@ -5,6 +5,8 @@ import {
   IsArray,
   IsDateString,
   IsEnum,
+  IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -15,6 +17,32 @@ import type { SourcingEventType } from '../../../database/entities/sourcing-even
 
 const EVENT_TYPES: SourcingEventType[] = ['rfq', 'rfp'];
 
+export class RfqLineRequirementInputDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+
+  @ApiProperty()
+  @IsUUID()
+  templateVersionId!: string;
+
+  @ApiProperty({ enum: ['required', 'optional'] })
+  @IsIn(['required', 'optional'])
+  requirementLevel!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  buyerInstructions?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  fieldOverrides?: Record<string, { required?: boolean }>;
+}
+
 export class CreateSourcingEventLineDto {
   @ApiProperty()
   @IsUUID()
@@ -24,6 +52,17 @@ export class CreateSourcingEventLineDto {
   @IsString()
   @MaxLength(32)
   amount!: string;
+
+  @ApiPropertyOptional({
+    type: [RfqLineRequirementInputDto],
+    description:
+      'Information/document requirement templates the supplier must answer for this line, selected at RFQ creation (in addition to PR-inherited ones).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RfqLineRequirementInputDto)
+  rfqRequirements?: RfqLineRequirementInputDto[];
 }
 
 export class CreateSourcingEventAttachmentDto {
@@ -51,6 +90,14 @@ export class CreateSourcingEventDto {
   @ApiProperty({ description: 'ISO-8601 deadline for supplier responses' })
   @IsDateString()
   responseDeadline!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'ISO-8601 start of the quotation window. Suppliers can only quote from this time until the deadline; before/after they can only view. Omit for no start restriction.',
+  })
+  @IsOptional()
+  @IsDateString()
+  responseStartAt?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

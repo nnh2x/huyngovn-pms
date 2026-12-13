@@ -25,10 +25,21 @@ export type CreateSourcingEventBody = {
   eventType: 'rfq' | 'rfp';
   title: string;
   responseDeadline: string;
+  responseStartAt?: string;
   idempotencyKey: string;
   evaluationCriteria?: string;
   sourcingCriteria?: string;
-  lines: { purchaseRequisitionLineId: string; amount: string }[];
+  lines: {
+    purchaseRequisitionLineId: string;
+    amount: string;
+    rfqRequirements?: Array<{
+      templateId?: string;
+      templateVersionId: string;
+      requirementLevel: string;
+      buyerInstructions?: string;
+      fieldOverrides?: Record<string, { required?: boolean }>;
+    }>;
+  }[];
 };
 
 export type CreatePosFromAwardResult = {

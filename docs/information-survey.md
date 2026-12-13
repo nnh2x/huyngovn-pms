@@ -164,7 +164,7 @@ publish/extend/remind/add-recipients/convert/export actions) · My Assignments �
 
 Supplier (`/supplier/information-survey`): My Assignments + Response form (same components, own-data only).
 
-RFQ integration screens: RFQ Create from PR (inherited-requirement summary per line) ·
+RFQ integration screens: RFQ Create from PR (per-line requirement template selection + inherited summary) ·
 Supplier Quotation Editor (Buyer Requirements column, progress, requirement drawer, submit gating) ·
 RFQ Detail → Buyer Requirements tab (inherited snapshot with sources/conflicts + separate
 commercial-vs-requirement comparison matrix with filters and per-quotation document review).
@@ -271,7 +271,10 @@ supplier submits the quotation. No pricing, budget, award, PO, or ledger behavio
    level `required|optional`, buyer instructions, per-field required overrides (stored separately, never
    mutating the published template), preview, apply-to-other-lines, copy-from-another-line, bulk configure
    for selected items.
-3. RFQ created from PR line(s) → per-line snapshot (`schema_snapshot` + merged level/overrides/instructions)
+3. RFQ created from PR line(s) → per-line snapshot (`schema_snapshot` + merged level/overrides/instructions).
+   Templates can also be picked per RFQ line directly at RFQ creation (published
+   `RFQ_PR_ITEM_REQUIREMENT` templates + level, `lines[].rfqRequirements`); they are snapshotted in
+   addition to PR-inherited ones, skipping duplicates of the same template version
    with full source mapping. Same template version from several source lines is deduplicated with
    *Required wins* per field; differing configurations are flagged as conflicts for buyer review.
    Later template/PR edits never update the snapshot.

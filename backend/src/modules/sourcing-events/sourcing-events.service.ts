@@ -16,6 +16,7 @@ import {
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
 import { SourcingEventAttachment } from '../../database/entities/sourcing-event-attachment.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
@@ -113,6 +114,19 @@ export class SourcingEventsService {
     const deadline = new Date(dto.responseDeadline);
     if (Number.isNaN(deadline.getTime())) {
       throw new BadRequestException('Invalid response deadline');
+    }
+    const responseStartAt = dto.responseStartAt
+      ? new Date(dto.responseStartAt)
+      : null;
+    if (responseStartAt) {
+      if (Number.isNaN(responseStartAt.getTime())) {
+        throw new BadRequestException('Invalid response start time');
+      }
+      if (responseStartAt >= deadline) {
+        throw new BadRequestException(
+          'Response start must be before the response deadline',
+        );
+      }
     }
 
     const lineIds = dto.lines.map((l) => l.purchaseRequisitionLineId);
@@ -222,6 +236,7 @@ export class SourcingEventsService {
           status: 'draft',
           title: dto.title.trim(),
           responseDeadline: deadline,
+          responseStartAt,
           sourcingCriteria: dto.sourcingCriteria?.trim() ?? null,
           evaluationCriteria: dto.evaluationCriteria?.trim() ?? null,
           idempotencyKey: dto.idempotencyKey,
@@ -253,6 +268,16 @@ export class SourcingEventsService {
           [line.id],
           user.sub,
         );
+        // Buyer-selected templates on this RFQ line (chosen at creation).
+        if (input.rfqRequirements?.length) {
+          await this.rfqRequirements.createSnapshotsForRfqLine(
+            manager,
+            tenantId,
+            savedLine,
+            input.rfqRequirements,
+            user,
+          );
+        }
       }
 
       for (const att of dto.attachments ?? []) {
@@ -503,6 +528,33 @@ export class SourcingEventsService {
       ]),
     );
 
+    // Per-point delivery splits (PRs requiring delivery at specified
+    // points carry no single line delivery location).
+    const allocRows = lineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+          .find({
+            where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+            order: { createdAt: 'ASC' },
+          })
+      : [];
+    const allocLocIds = [...new Set(allocRows.map((a) => a.deliveryLocationId))];
+    const allocLocs = allocLocIds.length
+      ? await this.dataSource.getRepository(DeliveryLocation).find({
+          where: { id: In(allocLocIds), tenantId },
+        })
+      : [];
+    const allocLocById = new Map(allocLocs.map((l) => [l.id, l]));
+    const allocsByLine = new Map<
+      string,
+      PurchaseRequisitionLineDeliveryAllocation[]
+    >();
+    for (const a of allocRows) {
+      const group = allocsByLine.get(a.purchaseRequisitionLineId) ?? [];
+      group.push(a);
+      allocsByLine.set(a.purchaseRequisitionLineId, group);
+    }
+
     return lines
       .map((line) => {
         const already =
@@ -517,6 +569,35 @@ export class SourcingEventsService {
           description: line.description,
           neededByDate: line.neededByDate ?? null,
           lineType: line.lineType,
+          deliveryLocations: (
+            allocsByLine.get(line.purchaseRequisitionLineId) ?? []
+          ).map((a) => {
+            const loc = allocLocById.get(a.deliveryLocationId);
+            const hasSnapshot =
+              a.deliveryLocationCode || a.deliveryLocationName || a.deliveryAddress;
+            return {
+              id: a.deliveryLocationId,
+              code: hasSnapshot
+                ? (a.deliveryLocationCode ?? null)
+                : (loc?.code ?? null),
+              name: hasSnapshot
+                ? (a.deliveryLocationName ?? null)
+                : (loc?.name ?? null),
+              address: hasSnapshot
+                ? (a.deliveryAddress ?? '')
+                : [
+                    loc?.addressLine1,
+                    loc?.addressLine2,
+                    loc?.city,
+                    loc?.postalCode,
+                    loc?.country,
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
+              quantity: String(a.quantity),
+              deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
+            };
+          }),
           deliveryLocation: line.deliveryLocationId
             ? {
                 id: line.deliveryLocationId,

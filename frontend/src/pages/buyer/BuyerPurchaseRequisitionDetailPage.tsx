@@ -13,7 +13,6 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { useItemsApi } from '../../api/items';
 import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
@@ -24,6 +23,7 @@ import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { DeliveryPointsDropdown } from '../../components/ui/DeliveryPointsDropdown';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -32,80 +32,6 @@ import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition
 import { formatDate, formatMoney } from '../../utils/format';
 
 type LineRow = PurchaseRequisitionDetail['lines'][number];
-
-type DeliveryPointRow = { key: string; label: string; address: string; quantity: string };
-
-/** Delivery points for a line: collapsed by default, expand to see every point + quantity. */
-function DeliveryPointsDropdown({
-  points,
-  pointTitle,
-  qtyTitle,
-}: {
-  points: DeliveryPointRow[];
-  pointTitle: string;
-  qtyTitle: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const first = points[0];
-  const pointCell = (label: string, address: string) => (
-    <span>
-      <Typography.Text strong style={{ fontSize: 12 }}>
-        {label}
-      </Typography.Text>
-      {address ? (
-        <>
-          <br />
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            {address}
-          </Typography.Text>
-        </>
-      ) : null}
-    </span>
-  );
-  return (
-    <div>
-      <Button
-        type="text"
-        size="small"
-        icon={open ? <DownOutlined /> : <RightOutlined />}
-        onClick={() => setOpen((v) => !v)}
-        style={{ paddingInline: 4, maxWidth: '100%' }}
-      >
-        <span style={{ fontWeight: 600, fontSize: 12 }}>{first?.label ?? '\u2014'}</span>
-        <Tag color="processing" style={{ marginLeft: 4 }}>
-          {points.length}
-        </Tag>
-      </Button>
-      {open ? (
-        <Table
-          className="pr-delivery-mini-table"
-          size="small"
-          bordered
-          tableLayout="fixed"
-          style={{ width: '100%', marginTop: 6 }}
-          pagination={false}
-          rowKey="key"
-          columns={[
-            {
-              title: pointTitle,
-              key: 'point',
-              width: 200,
-              render: (_: unknown, row: DeliveryPointRow) => pointCell(row.label, row.address),
-            },
-            {
-              title: qtyTitle,
-              key: 'quantity',
-              align: 'right',
-              width: 56,
-              render: (_: unknown, row: DeliveryPointRow) => row.quantity,
-            },
-          ]}
-          dataSource={points}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 export function BuyerPurchaseRequisitionDetailPage() {
   const { getPurchaseRequisition, submitPurchaseRequisition } =
@@ -251,12 +177,11 @@ export function BuyerPurchaseRequisitionDetailPage() {
                 a.deliveryLocationName,
                 a.deliveryAddress,
               );
-              const qty = Number(a.quantity);
               return {
                 key: a.deliveryLocationId,
                 label,
                 address,
-                quantity: Number.isFinite(qty) ? String(qty) : a.quantity,
+                quantity: a.quantity,
               };
             });
             return (

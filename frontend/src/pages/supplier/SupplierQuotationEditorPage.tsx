@@ -163,7 +163,13 @@ export function SupplierQuotationEditorPage() {
     [infoApi],
   );
 
-  const editable = quote?.status === 'draft' || isCreate;
+  const windowStart = formCtx?.responseStartAt ?? quote?.responseStartAt ?? null;
+  const windowEnd = formCtx?.responseDeadline ?? quote?.responseDeadline ?? null;
+  const nowMs = Date.now();
+  const beforeWindow = windowStart ? nowMs < new Date(windowStart).getTime() : false;
+  const afterWindow = windowEnd ? nowMs > new Date(windowEnd).getTime() : false;
+  const editable =
+    (quote?.status === 'draft' || isCreate) && !beforeWindow && !afterWindow;
 
   const liveTotal = useMemo(
     () =>
@@ -272,6 +278,7 @@ export function SupplierQuotationEditorPage() {
         leadTimeDays: Number(leadTimeDays) || 0,
         lines: lines.map((l) => ({
           sourcingEventLineId: l.sourcingEventLineId,
+          neededByDate: l.neededByDate ?? undefined,
           unitPrice: l.unitPrice,
           quantity: l.quantity || '1.0000',
           lineTotal: (
@@ -316,7 +323,14 @@ export function SupplierQuotationEditorPage() {
       message.success(t('common.submittedSuccess'));
       await load();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Submit failed';
+      const rawMsg = err instanceof Error ? err.message : 'Submit failed';
+      const msg = rawMsg.includes('NEEDED_BY_DATE_REQUIRED')
+        ? t('supplier.quote.neededByRequired')
+        : rawMsg.includes('QUOTATION_WINDOW_NOT_STARTED')
+          ? t('supplier.quote.windowNotStarted')
+          : rawMsg.includes('Response deadline has passed')
+            ? t('supplier.quote.windowEnded')
+            : rawMsg;
       setError(msg);
       // Backend requirement gate: keep the entered quotation data intact and
       // open the first incomplete required item so the supplier can fix it.
@@ -484,10 +498,31 @@ export function SupplierQuotationEditorPage() {
         render: (_, line) => line.description || '—',
       },
       {
-        title: t('sourcingDetail.col.neededBy'),
+        title: editable ? `${t('sourcingDetail.col.neededBy')} *` : t('sourcingDetail.col.neededBy'),
         key: 'neededByDate',
-        width: 140,
-        render: (_, line) => (line.neededByDate ? formatDate(line.neededByDate, locale) : '—'),
+        width: 170,
+        render: (_, line) =>
+          editable ? (
+            <DatePicker
+              format="YYYY-MM-DD"
+              style={{ width: '100%' }}
+              value={line.neededByDate ? dayjs(line.neededByDate) : null}
+              onChange={(d) =>
+                setLines((prev) =>
+                  prev.map((r) =>
+                    r.sourcingEventLineId === line.sourcingEventLineId
+                      ? { ...r, neededByDate: d?.format('YYYY-MM-DD') ?? null }
+                      : r,
+                  ),
+                )
+              }
+              aria-label={`${t('sourcingDetail.col.neededBy')} #${line.lineNumber}`}
+            />
+          ) : line.neededByDate ? (
+            formatDate(line.neededByDate, locale)
+          ) : (
+            '—'
+          ),
       },
       {
         title: t('pr.field.deliveryPoint'),
@@ -1308,6 +1343,8 @@ export function SupplierQuotationEditorPage() {
       .map((r) => ({ ...r, lineLabel: lines.find((x) => x.sourcingEventLineId === l.sourcingEventLineId)?.description ?? l.sourcingEventLineId.slice(0, 8) })),
   );
   const submitBlockedByReq = quote?.status === 'draft' && incompleteRequired.length > 0;
+  const missingNeededByLines = quote?.status === 'draft' ? lines.filter((l) => !l.neededByDate) : [];
+  const submitBlockedByDate = missingNeededByLines.length > 0;
 
   return (
     <div className="ws-form">
@@ -1324,7 +1361,9 @@ export function SupplierQuotationEditorPage() {
               <Button
                 type="primary"
                 loading={busy === 'submit'}
-                disabled={busy !== null || submitBlockedByReq}
+                disabled={
+                  busy !== null || submitBlockedByReq || submitBlockedByDate || beforeWindow || afterWindow
+                }
                 onClick={() => void submitQuotation()}
               >
                 Submit quotation
@@ -1400,6 +1439,38 @@ export function SupplierQuotationEditorPage() {
               </Link>
             ) : undefined
           }
+        />
+      ) : null}
+
+      {beforeWindow ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.windowNotStarted')}
+          description={windowStart ? formatDate(windowStart, locale, true) : ''}
+        />
+      ) : null}
+
+      {afterWindow ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.windowEnded')}
+          description={windowEnd ? formatDate(windowEnd, locale, true) : ''}
+        />
+      ) : null}
+
+      {submitBlockedByDate ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.neededByRequired')}
+          description={missingNeededByLines
+            .map((l) => `#${l.lineNumber} ${l.description || ''}`)
+            .join('; ')}
         />
       ) : null}
 

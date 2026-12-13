@@ -363,6 +363,7 @@ export class SourcingEventInvitationsService {
       documentNumber: event.documentNumber,
       title: event.title,
       responseDeadline: event.responseDeadline,
+      responseStartAt: event.responseStartAt ?? null,
       lines: lines.map((line, index) => {
         const prLine = line.purchaseRequisitionLineId
           ? prLineById.get(line.purchaseRequisitionLineId)

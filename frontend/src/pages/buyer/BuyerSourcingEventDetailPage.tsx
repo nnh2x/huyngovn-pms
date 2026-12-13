@@ -568,6 +568,11 @@ export function BuyerSourcingEventDetailPage() {
           <Descriptions.Item label={t('pr.field.title')}>
             {event.title || '—'}
           </Descriptions.Item>
+          {event.responseStartAt ? (
+            <Descriptions.Item label={t('rfq.field.responseStart')}>
+              {formatDate(event.responseStartAt, locale, true)}
+            </Descriptions.Item>
+          ) : null}
           <Descriptions.Item label={t('rfq.field.deadline')}>
             {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>

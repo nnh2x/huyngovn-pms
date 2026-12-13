@@ -5,6 +5,7 @@ export type SourcingEventListItem = {
   title: string;
   status: string;
   responseDeadline: string;
+  responseStartAt?: string | null;
   quotationsOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -158,6 +159,8 @@ export type SupplierQuotationLineDetail = {
 };
 
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
+  responseStartAt?: string | null;
+  responseDeadline?: string | null;
   currency: string;
   validityDate: string;
   leadTimeDays: number | null;
@@ -171,6 +174,7 @@ export type QuoteFormContext = {
   documentNumber: string;
   title: string;
   responseDeadline: string;
+  responseStartAt?: string | null;
   lines: {
     id: string;
     lineNumber: number;
@@ -195,6 +199,9 @@ export type EligiblePrLine = {
   unitPrice?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
+  deliveryLocations?: Array<
+    DeliveryLocationRef & { quantity?: string; deliveryFeeAmount?: string }
+  >;
   lineAmount: string;
   sourcedAmount: string;
   remainingAmount: string;

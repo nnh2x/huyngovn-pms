@@ -482,6 +482,52 @@ export class RfqRequirementsService {
     }
   }
 
+  /** Buyer-selected templates at RFQ creation for one RFQ line, snapshotted
+   * in addition to PR inheritance (duplicates of already-inherited
+   * template versions are skipped). */
+  async createSnapshotsForRfqLine(
+    manager: EntityManager,
+    tenantId: string,
+    rfqLine: SourcingEventLine,
+    items: Array<{
+      templateVersionId: string;
+      requirementLevel: string;
+      buyerInstructions?: string;
+      fieldOverrides?: FieldOverrides;
+    }>,
+    user: RequestUser,
+  ): Promise<void> {
+    const rfqReqRepo = manager.getRepository(RfqLineRequirement);
+    for (const item of items) {
+      const { template, version } = await this.loadPublishableVersion(
+        item.templateVersionId,
+        user,
+      );
+      const existing = await rfqReqRepo.findOne({
+        where: {
+          tenantId,
+          rfqLineId: rfqLine.id,
+          templateVersionId: version.id,
+        },
+      });
+      if (existing) continue;
+      const schema = version.schema as unknown as InformationFormSchema;
+      const overrides = this.validateOverrides(schema, item.fieldOverrides);
+      await rfqReqRepo.save(
+        rfqReqRepo.create({
+          tenantId,
+          rfqLineId: rfqLine.id,
+          templateId: template.id,
+          templateVersionId: version.id,
+          requirementLevel: item.requirementLevel as never,
+          schemaSnapshot: structuredClone(version.schema),
+          fieldOverrides: overrides,
+          buyerInstructions: item.buyerInstructions?.trim() || null,
+        }),
+      );
+    }
+  }
+
   async listForEvent(eventId: string, user: RequestUser) {
     const event = await this.events.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Sourcing event not found');
