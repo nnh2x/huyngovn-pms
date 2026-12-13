@@ -36,7 +36,33 @@ Key design decisions:
 
 ## 2. Business workflow
 
+```mermaid
+flowchart TD
+    A["Template Builder<br/>Thiết kế mục + câu hỏi<br/>mỗi câu: nhãn, kiểu, bắt buộc,<br/>hướng dẫn text + file đính kèm"] --> B["Lưu nháp<br/>schema JSON + đồng bộ<br/>bảng fields & file hướng dẫn"]
+    B --> C["Xem trước<br/>cùng DynamicFormRenderer<br/>cột: STT · Câu hỏi · Câu trả lời · Hướng dẫn"]
+    C --> D{"Phát hành?"}
+    D -->|Rồi| E["Phiên bản Published<br/>bất biến, chốt schema"]
+    D -->|Sửa tiếp| A
+    E --> F["Tạo Yêu cầu / Khảo sát<br/>chọn phiên bản đã phát hành<br/>đối tượng nhận + file hướng dẫn yêu cầu (S3)"]
+    F --> G["Phát hành yêu cầu<br/>chụp snapshot assignment<br/>+ thông báo người nhận"]
+    G --> H["Người trả lời: Việc được giao"]
+    H --> I["Biểu mẫu phản hồi<br/>cột Hướng dẫn: đọc text / tải file<br/>trả lời + đính kèm chứng từ (S3)"]
+    I --> J["Lưu nháp / tự lưu<br/>optimistic concurrency"]
+    J --> K["Nộp phản hồi<br/>tạo phiên bản bất biến v(n)"]
+    K --> L["Reviewer đánh giá<br/>nhận xét theo trường, điểm thủ công"]
+    L -->|Chấp nhận| M["Accepted — kết thúc"]
+    L -->|Từ chối| N["Rejected — kết thúc"]
+    L -->|Yêu cầu bổ sung| O["Revision Required<br/>sao chép bản nháp làm việc<br/>gồm câu trả lời + chứng từ"]
+    O --> I
+    M --> P["Tổng hợp & Phân tích<br/>so sánh nhà cung cấp / tổng hợp nhu cầu"]
+    N --> P
+    P --> Q["Xuất Excel / ZIP<br/>đồng bộ hoặc job nền"]
+    P --> R["Chuyển đổi kết quả<br/>chỉ ghi liên kết nguồn<br/>không phát sinh ngân sách"]
 ```
+
+Lifecycle (`Overdue` là trạng thái tính toán theo hạn, không thay thế trạng thái vòng đời):
+
+```text
 Template:  Draft ──publish──▶ Published (immutable) ──new version──▶ Draft v(n+1)
            any ──archive──▶ Archived (no new requests; existing requests keep pinned version)
 Request:   Draft ──publish──▶ Open ─▶ In Progress ─▶ Under Review ─▶ Completed ─▶ Closed
@@ -46,7 +72,6 @@ Assignment/Response:
                             ▲         │
                             └─ Revision Required (reviewer implies reason; working copy cloned
                                from last submitted version incl. attachments) ─▶ Draft ─▶ Submitted (v2…)
-           Overdue = computed from dueDate + editable status (never replaces lifecycle status)
 ```
 
 Request status is recomputed server-side from assignment states after submit/review/publish/add-recipients
