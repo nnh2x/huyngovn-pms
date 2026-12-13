@@ -63,6 +63,7 @@ import { InformationSurveyWorkerModule } from './modules/information-survey/info
 import { InformationTemplate } from './database/entities/information-template.entity';
 import { InformationTemplateVersion } from './database/entities/information-template-version.entity';
 import { InformationTemplateSection } from './database/entities/information-template-section.entity';
+import { InformationFieldGuideAttachment } from './database/entities/information-field-guide-attachment.entity';
 import { InformationTemplateField } from './database/entities/information-template-field.entity';
 import { InformationRequest } from './database/entities/information-request.entity';
 import { InformationRequestTarget } from './database/entities/information-request-target.entity';
@@ -305,6 +306,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               InformationTemplateVersion,
               InformationTemplateSection,
               InformationTemplateField,
+              InformationFieldGuideAttachment,
               InformationRequest,
               InformationRequestTarget,
               InformationRequestItem,

@@ -8,6 +8,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { InformationRequest } from '../../../database/entities/information-request.entity';
 import { InformationTemplate } from '../../../database/entities/information-template.entity';
+import { InformationFieldGuideAttachment } from '../../../database/entities/information-field-guide-attachment.entity';
 import { InformationTemplateField } from '../../../database/entities/information-template-field.entity';
 import { InformationTemplateSection } from '../../../database/entities/information-template-section.entity';
 import { InformationTemplateVersion } from '../../../database/entities/information-template-version.entity';
@@ -58,6 +59,9 @@ export class InformationTemplatesService {
     schema: InformationFormSchema,
   ): Promise<void> {
     await this.db.transaction(async (manager) => {
+      await manager.delete(InformationFieldGuideAttachment, {
+        versionId: version.id,
+      });
       await manager.delete(InformationTemplateField, { versionId: version.id });
       await manager.delete(InformationTemplateSection, {
         versionId: version.id,
@@ -92,9 +96,30 @@ export class InformationTemplatesService {
               fieldType: field.type,
               required: Boolean(field.required),
               sortOrder: field.sortOrder ?? 0,
+              options: field.options ?? null,
+              guideText: field.guideText ?? null,
+              semanticRole: field.semanticRole ?? null,
+              masterDataRef: field.masterDataRef ?? null,
               config: field as unknown as Record<string, unknown>,
             }),
           );
+          // Relational projection of per-question guide files (one row per
+          // file) so they stay queryable/reusable outside the schema JSON.
+          for (const [gi, g] of (field.guideAttachments ?? []).entries()) {
+            if (!g.storageKey) continue;
+            await manager.save(
+              manager.create(InformationFieldGuideAttachment, {
+                tenantId,
+                versionId: version.id,
+                fieldKey: field.key,
+                storageKey: g.storageKey,
+                originalName: g.originalName,
+                mimeType: g.mimeType ?? null,
+                sizeBytes: g.sizeBytes ?? null,
+                sortOrder: gi,
+              }),
+            );
+          }
         }
       }
     });

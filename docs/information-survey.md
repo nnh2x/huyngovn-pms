@@ -96,6 +96,11 @@ Tables (16): `information_templates`, `information_template_versions`, `informat
   **all 216 columns** of the 16 tables (verified in `information_schema` + `col_description`: 216/216).
   The TypeORM entities carry the same Vietnamese `comment:` metadata, following the existing
   `AddEntityColumnComments` convention.
+- `1731998900000-CreateInformationFieldGuideAttachments.ts`: per-question guide files normalized into
+  `information_field_guide_attachments` (one row per file, backfilled from schema JSON).
+- `1731999000000-AddInformationTemplateFieldAttributeColumns.ts`: per-question attributes
+  (`options`, `guide_text`, `semantic_role`, `master_data_ref`) promoted from field config JSON
+  into real columns on `information_template_fields`, backfilled from existing configs.
 
 ## 5. API endpoints (base `/api/v1/information-survey`)
 

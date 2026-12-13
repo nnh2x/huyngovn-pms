@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { InformationTemplate } from './entities/information-template.entity';
 import { InformationTemplateVersion } from './entities/information-template-version.entity';
 import { InformationTemplateSection } from './entities/information-template-section.entity';
+import { InformationFieldGuideAttachment } from './entities/information-field-guide-attachment.entity';
 import { InformationTemplateField } from './entities/information-template-field.entity';
 import { InformationRequest } from './entities/information-request.entity';
 import { InformationRequestTarget } from './entities/information-request-target.entity';

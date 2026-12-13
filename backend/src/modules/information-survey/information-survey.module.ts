@@ -17,6 +17,7 @@ import { InformationResponseComment } from '../../database/entities/information-
 import { InformationResponseReview } from '../../database/entities/information-response-review.entity';
 import { InformationResponseVersion } from '../../database/entities/information-response-version.entity';
 import { InformationTemplate } from '../../database/entities/information-template.entity';
+import { InformationFieldGuideAttachment } from '../../database/entities/information-field-guide-attachment.entity';
 import { InformationTemplateField } from '../../database/entities/information-template-field.entity';
 import { InformationTemplateSection } from '../../database/entities/information-template-section.entity';
 import { InformationTemplateVersion } from '../../database/entities/information-template-version.entity';
@@ -51,6 +52,7 @@ import { InformationTemplatesService } from './services/information-templates.se
       InformationTemplateVersion,
       InformationTemplateSection,
       InformationTemplateField,
+      InformationFieldGuideAttachment,
       InformationRequest,
       InformationRequestTarget,
       InformationRequestItem,

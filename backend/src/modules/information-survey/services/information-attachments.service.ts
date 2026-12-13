@@ -21,6 +21,7 @@ import { InformationRequest } from '../../../database/entities/information-reque
 import { InformationRequestTarget } from '../../../database/entities/information-request-target.entity';
 import { InformationResponse } from '../../../database/entities/information-response.entity';
 import { InformationResponseAttachment } from '../../../database/entities/information-response-attachment.entity';
+import { InformationFieldGuideAttachment } from '../../../database/entities/information-field-guide-attachment.entity';
 import { InformationTemplateVersion } from '../../../database/entities/information-template-version.entity';
 import type { AppConfiguration } from '../../../config/configuration';
 import type { RequestUser } from '../../auth/jwt.strategy';
@@ -76,6 +77,8 @@ export class InformationAttachmentsService {
     private readonly requests: Repository<InformationRequest>,
     @InjectRepository(InformationTemplateVersion)
     private readonly versions: Repository<InformationTemplateVersion>,
+    @InjectRepository(InformationFieldGuideAttachment)
+    private readonly fieldGuides: Repository<InformationFieldGuideAttachment>,
     private readonly access: InformationAccessService,
     private readonly s3: S3ObjectStorage,
     config: ConfigService<AppConfiguration, true>,
@@ -548,7 +551,22 @@ export class InformationAttachmentsService {
       const field = flattenFields(schema).find(
         ({ field: f }) => f.key === input.fieldKey,
       )?.field;
-      const item = field?.guideAttachments?.[input.index];
+      // Prefer the relational row (queryable/reusable); fall back to the
+      // schema JSON for versions published before the guide table existed.
+      const row = await this.fieldGuides.findOne({
+        where: {
+          versionId: request.templateVersionId,
+          fieldKey: input.fieldKey,
+          sortOrder: input.index,
+        },
+      });
+      const item = row
+        ? {
+            storageKey: row.storageKey,
+            originalName: row.originalName,
+            mimeType: row.mimeType ?? undefined,
+          }
+        : field?.guideAttachments?.[input.index];
       if (!item?.storageKey) {
         throw new NotFoundException('Guide attachment not found');
       }

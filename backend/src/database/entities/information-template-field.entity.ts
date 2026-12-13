@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
+import type { InformationFieldOption } from '../../modules/information-survey/information-survey.types';
 
 @Entity({ name: 'information_template_fields' })
 @Index(['versionId', 'fieldKey'], { unique: true })
@@ -78,8 +79,39 @@ export class InformationTemplateField {
   })
   sortOrder!: number;
   @Column({
+    comment: 'Danh sách lựa chọn cho trường chọn một/nhiều/dropdown dạng JSON.',
+    type: 'simple-json',
+    nullable: true,
+  })
+  options!: InformationFieldOption[] | null;
+  @Column({
+    comment: 'Nội dung hướng dẫn hiển thị cho người trả lời của câu hỏi này.',
+    name: 'guide_text',
+    type: 'text',
+    nullable: true,
+  })
+  guideText!: string | null;
+  @Column({
     comment:
-      'Cấu hình đầy đủ của field (validation, options, conditional, scoring…) dạng JSONB.',
+      'Vai trò nghiệp vụ cho tổng hợp (itemId, quantity, expectedDate…) nếu ánh xạ ở cấp field.',
+    name: 'semantic_role',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  semanticRole!: string | null;
+  @Column({
+    comment:
+      'Tham chiếu master data cho field chọn (item, supplier, user, department, org_unit, cost_center).',
+    name: 'master_data_ref',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  masterDataRef!: string | null;
+  @Column({
+    comment:
+      'Cấu hình đầy đủ của field (validation, conditional, scoring…) dạng JSONB — bản chụp để render, các cột trên là bản chiếu truy vấn được.',
     type: 'simple-json',
   })
   config!: Record<string, unknown>;
