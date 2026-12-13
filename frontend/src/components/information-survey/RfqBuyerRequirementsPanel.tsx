@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   App as AntApp,
   Button,
   Card,
@@ -256,12 +255,6 @@ export function RfqBuyerRequirementsPanel({
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card title={t('infoSurvey.rfq.inheritedTitle')} variant="borderless">
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={t('infoSurvey.rfq.snapshotHint')}
-        />
         {inheritedRows.length ? (
           <Table
             size="small"

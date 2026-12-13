@@ -27,6 +27,7 @@ import {
   Table,
   Tag,
   Tabs,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -1318,13 +1319,264 @@ export function SupplierQuotationEditorPage() {
     );
   }
 
+  const negotiatedLines = lines.filter((l) => l.latestNegotiation);
+
+  function selectAllRespLines() {
+    const ids = negotiatedLines.map((l) => l.sourcingEventLineId);
+    setRespSelected(ids);
+    setRespAccepted((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (next[id] == null) next[id] = true;
+      }
+      return next;
+    });
+  }
+
+  function clearRespSelection() {
+    setRespSelected([]);
+  }
+
+  const rawRespValue = (raw?: string): number | undefined => {
+    if (raw == null || raw === '') return undefined;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : undefined;
+  };
+
+  // Unique delivery points across every negotiated fee target, in
+  // first-seen order — drives the dynamic grouped shipping columns.
+  const negRespLocations = (() => {
+    const map = new Map<
+      string,
+      { id: string; code: string; label: string; address: string }
+    >();
+    for (const line of negotiatedLines) {
+      for (const fee of line.latestNegotiation?.deliveryFeeTargets ?? []) {
+        if (!map.has(fee.deliveryLocationId)) {
+          const label = [fee.code, fee.name].filter(Boolean).join(' · ');
+          map.set(fee.deliveryLocationId, {
+            id: fee.deliveryLocationId,
+            code: fee.code?.trim() || label.split(' · ')[0]?.trim() || fee.deliveryLocationId.slice(0, 8),
+            label: label || fee.deliveryLocationId.slice(0, 8),
+            address: fee.address ?? '',
+          });
+        }
+      }
+    }
+    return [...map.values()];
+  })();
+
+  function agreedCounterFee(
+    line: LineInput,
+    fee: NonNullable<LineInput['latestNegotiation']>['deliveryFeeTargets'][number],
+  ): string {
+    if (!respSelected.includes(line.sourcingEventLineId)) {
+      return fee.currentFeeAmount ?? '';
+    }
+    const accepted = respAccepted[line.sourcingEventLineId] ?? true;
+    if (accepted) return fee.targetFeeAmount;
+    const counter = respCounterFees[line.sourcingEventLineId]?.[fee.deliveryLocationId];
+    return counter && Number(counter) > 0 ? counter : (fee.currentFeeAmount ?? '');
+  }
+
+  // Comparable amounts over the selected negotiated lines only:
+  // before = negotiated snapshot prices, buyer target = buyer
+  // proposal (blank falls back to before), agreed = accept/counter
+  // outcome currently entered by the supplier.
+  const negRespSummary = (() => {
+    let before = 0;
+    let target = 0;
+    let agreed = 0;
+    for (const line of negotiatedLines) {
+      if (!respSelected.includes(line.sourcingEventLineId)) continue;
+      const neg = line.latestNegotiation!;
+      const qty = Number(line.quantity) || 0;
+      const beforeUnit = Number(neg.currentUnitPrice ?? line.unitPrice) || 0;
+      const targetUnit = Number(neg.targetUnitPrice ?? beforeUnit) || 0;
+      const agreedUnit = Number(agreedUnitPrice(line)) || 0;
+      before += qty * beforeUnit;
+      target += qty * targetUnit;
+      agreed += qty * agreedUnit;
+      for (const fee of neg.deliveryFeeTargets) {
+        const curFee = Number(fee.currentFeeAmount ?? 0) || 0;
+        const tgtFee = Number(fee.targetFeeAmount) || 0;
+        const agrFee = Number(agreedCounterFee(line, fee)) || 0;
+        before += curFee;
+        target += tgtFee;
+        agreed += agrFee;
+      }
+    }
+    const change = agreed - before;
+    const pct = before > 0 ? (change / before) * 100 : 0;
+    return { before, target, agreed, change, pct };
+  })();
+
+  const negRespChangeType: 'success' | 'danger' | undefined =
+    negRespSummary.change < -0.005
+      ? 'success'
+      : negRespSummary.change > 0.005
+        ? 'danger'
+        : undefined;
+
+  const negRespSelectedCount = negotiatedLines.filter((l) =>
+    respSelected.includes(l.sourcingEventLineId),
+  ).length;
+  const allRespSelected =
+    negotiatedLines.length > 0 && negRespSelectedCount === negotiatedLines.length;
+  const someRespSelected = negRespSelectedCount > 0 && !allRespSelected;
+
+  // Mirrors the payload filter in submitNegotiationResponse.
+  const negRespCanSend = negotiatedLines.some((line) => {
+    if (!respSelected.includes(line.sourcingEventLineId)) return false;
+    if (respAccepted[line.sourcingEventLineId] ?? true) return true;
+    if (Number(respCounterUnit[line.sourcingEventLineId]) > 0) return true;
+    const neg = line.latestNegotiation!;
+    return neg.deliveryFeeTargets.some((f) => {
+      const c = respCounterFees[line.sourcingEventLineId]?.[f.deliveryLocationId];
+      return Boolean(c) && Number(c) > 0;
+    });
+  });
+
+  const negRespLocationColumns: TableColumnsType<LineInput> =
+    negRespLocations.map((loc) => ({
+      title: (
+        <Tooltip title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}>
+          <span style={{ fontWeight: 600, cursor: 'help' }}>{loc.code}</span>
+        </Tooltip>
+      ),
+      key: `resp-loc-${loc.id}`,
+      align: 'center',
+      children: [
+        {
+          title: t('sourcingDetail.supplierQuotes.negotiateColCurrentFee'),
+          key: `resp-fee-current-${loc.id}`,
+          width: 140,
+          align: 'right',
+          onCell: (row: LineInput) =>
+            row.latestNegotiation?.deliveryFeeTargets.some(
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : { style: { background: '#fafafa' } },
+          render: (_: unknown, row: LineInput) => {
+            const fee = row.latestNegotiation?.deliveryFeeTargets.find(
+              (f) => f.deliveryLocationId === loc.id,
+            );
+            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            return (
+              <Typography.Text type="secondary">
+                {fee.currentFeeAmount != null
+                  ? formatMoney(fee.currentFeeAmount, currency, locale)
+                  : '—'}
+              </Typography.Text>
+            );
+          },
+        },
+        {
+          title: t('sourcingDetail.supplierQuotes.negotiateColTargetFee'),
+          key: `resp-fee-target-${loc.id}`,
+          width: 140,
+          align: 'right',
+          onCell: (row: LineInput) =>
+            row.latestNegotiation?.deliveryFeeTargets.some(
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : { style: { background: '#fafafa' } },
+          render: (_: unknown, row: LineInput) => {
+            const fee = row.latestNegotiation?.deliveryFeeTargets.find(
+              (f) => f.deliveryLocationId === loc.id,
+            );
+            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            return formatMoney(fee.targetFeeAmount, currency, locale);
+          },
+        },
+        {
+          title: t('supplier.quote.counterDeliveryFee'),
+          key: `resp-fee-counter-${loc.id}`,
+          width: 180,
+          align: 'right',
+          onCell: (row: LineInput) =>
+            row.latestNegotiation?.deliveryFeeTargets.some(
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : { style: { background: '#fafafa' } },
+          render: (_: unknown, row: LineInput) => {
+            const fee = row.latestNegotiation?.deliveryFeeTargets.find(
+              (f) => f.deliveryLocationId === loc.id,
+            );
+            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            const lineId = row.sourcingEventLineId;
+            const selected = respSelected.includes(lineId);
+            const accepted = respAccepted[lineId] ?? true;
+            const agreedFee = agreedCounterFee(row, fee);
+            if (selected && accepted) {
+              return (
+                <span>
+                  <Typography.Text strong>
+                    {formatMoney(fee.targetFeeAmount, currency, locale)}
+                  </Typography.Text>
+                  {fee.currentFeeAmount ? (
+                    <span style={{ display: 'block', marginTop: 4 }}>
+                      {renderPriceChange(fee.currentFeeAmount, agreedFee)}
+                    </span>
+                  ) : null}
+                </span>
+              );
+            }
+            return (
+              <span>
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  step={0.01}
+                  formatter={(v) => moneyInputFormatter(v, locale)}
+                  parser={(v) => moneyInputParser(v, locale)}
+                  style={{ width: '100%', height: 32 }}
+                  placeholder="—"
+                  disabled={!selected || accepted}
+                  value={rawRespValue(respCounterFees[lineId]?.[loc.id])}
+                  onChange={(v) =>
+                    setRespCounterFees((prev) => ({
+                      ...prev,
+                      [lineId]: {
+                        ...(prev[lineId] ?? {}),
+                        [loc.id]: v?.toString() ?? '',
+                      },
+                    }))
+                  }
+                  aria-label={`${t('supplier.quote.counterDeliveryFee')} ${loc.label}`}
+                />
+                {selected && agreedFee && fee.currentFeeAmount ? (
+                  <span style={{ display: 'block', marginTop: 4 }}>
+                    {renderPriceChange(fee.currentFeeAmount, agreedFee)}
+                  </span>
+                ) : null}
+              </span>
+            );
+          },
+        },
+      ],
+    }));
+
   const negotiationColumns: TableColumnsType<LineInput> = [
     {
-      title: '',
+      title: (
+        <Checkbox
+          checked={allRespSelected}
+          indeterminate={someRespSelected}
+          onChange={(e) =>
+            e.target.checked ? selectAllRespLines() : clearRespSelection()
+          }
+          aria-label={t('supplier.quote.negotiationPanel')}
+        />
+      ),
       key: 'respSelect',
-      width: 56,
+      width: 48,
+      fixed: 'left',
       align: 'center',
-      render: (_, line) => (
+      render: (_: unknown, line: LineInput) => (
         <Checkbox
           checked={respSelected.includes(line.sourcingEventLineId)}
           onChange={(e) =>
@@ -1335,178 +1587,143 @@ export function SupplierQuotationEditorPage() {
       ),
     },
     {
+      title: '#',
+      key: 'negIndex',
+      width: 48,
+      fixed: 'left',
+      align: 'center',
+      render: (_: unknown, __: LineInput, index: number) => index + 1,
+    },
+    {
       title: t('sourcingDetail.supplierQuotes.negotiateItem'),
       key: 'negItem',
-      width: 220,
-      render: (_, line) => (
+      width: 300,
+      fixed: 'left',
+      render: (_: unknown, line: LineInput) => (
         <strong>{`#${line.lineNumber} ${line.description || '—'}`}</strong>
       ),
     },
     {
-      title: t('supplier.quote.priceBefore'),
-      key: 'priceBefore',
-      width: 150,
+      title: t('rfq.col.qty'),
+      key: 'negQty',
+      width: 90,
       align: 'right',
-      render: (_, line) =>
-        formatMoney(
-          line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
-          currency,
-          locale,
-        ),
+      render: (_: unknown, line: LineInput) => formatIntQty(line.quantity),
     },
     {
-      title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
-      key: 'targetUnitPrice',
-      width: 150,
-      align: 'right',
-      render: (_, line) =>
-        line.latestNegotiation?.targetUnitPrice != null
-          ? formatMoney(line.latestNegotiation.targetUnitPrice, currency, locale)
-          : '—',
-    },
-    {
-      title: t('supplier.quote.negotiateAcceptTarget'),
-      key: 'respAccept',
-      width: 140,
+      title: t('sourcingDetail.supplierQuotes.negotiateColUnitPrice'),
+      key: 'respUnitPriceGroup',
       align: 'center',
-      render: (_, line) => (
-        <Checkbox
-          checked={respAccepted[line.sourcingEventLineId] ?? true}
-          disabled={!respSelected.includes(line.sourcingEventLineId)}
-          onChange={(e) =>
-            setRespAccepted((prev) => ({
-              ...prev,
-              [line.sourcingEventLineId]: e.target.checked,
-            }))
-          }
-        />
-      ),
+      children: [
+        {
+          title: t('supplier.quote.priceBefore'),
+          key: 'priceBefore',
+          width: 140,
+          align: 'right',
+          render: (_: unknown, line: LineInput) => (
+            <Typography.Text type="secondary">
+              {formatMoney(
+                line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+                currency,
+                locale,
+              )}
+            </Typography.Text>
+          ),
+        },
+        {
+          title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
+          key: 'targetUnitPrice',
+          width: 140,
+          align: 'right',
+          render: (_: unknown, line: LineInput) =>
+            line.latestNegotiation?.targetUnitPrice != null
+              ? formatMoney(line.latestNegotiation.targetUnitPrice, currency, locale)
+              : '—',
+        },
+        {
+          title: t('supplier.quote.negotiateAcceptTarget'),
+          key: 'respAccept',
+          width: 110,
+          align: 'center',
+          render: (_: unknown, line: LineInput) => (
+            <Checkbox
+              checked={respAccepted[line.sourcingEventLineId] ?? true}
+              disabled={!respSelected.includes(line.sourcingEventLineId)}
+              onChange={(e) =>
+                setRespAccepted((prev) => ({
+                  ...prev,
+                  [line.sourcingEventLineId]: e.target.checked,
+                }))
+              }
+            />
+          ),
+        },
+        {
+          title: t('supplier.quote.counterUnitPrice'),
+          key: 'counterUnitPrice',
+          width: 170,
+          align: 'right',
+          render: (_: unknown, line: LineInput) => (
+            <InputNumber
+              min={0}
+              precision={2}
+              step={0.01}
+              formatter={(v) => moneyInputFormatter(v, locale)}
+              parser={(v) => moneyInputParser(v, locale)}
+              value={rawRespValue(respCounterUnit[line.sourcingEventLineId])}
+              onChange={(v) =>
+                setRespCounterUnit((prev) => ({
+                  ...prev,
+                  [line.sourcingEventLineId]: v?.toString() ?? '',
+                }))
+              }
+              disabled={
+                !respSelected.includes(line.sourcingEventLineId) ||
+                (respAccepted[line.sourcingEventLineId] ?? true)
+              }
+              placeholder="—"
+              style={{ width: '100%', height: 32 }}
+              aria-label={`${t('supplier.quote.counterUnitPrice')} #${line.lineNumber}`}
+            />
+          ),
+        },
+        {
+          title: t('supplier.quote.priceAfter'),
+          key: 'priceAfter',
+          width: 140,
+          align: 'right',
+          render: (_: unknown, line: LineInput) => (
+            <Typography.Text strong>
+              {formatMoney(agreedUnitPrice(line), currency, locale)}
+            </Typography.Text>
+          ),
+        },
+        {
+          title: t('sourcingDetail.supplierQuotes.priceChange'),
+          key: 'respPriceChange',
+          width: 160,
+          align: 'right',
+          render: (_: unknown, line: LineInput) =>
+            respSelected.includes(line.sourcingEventLineId)
+              ? renderPriceChange(
+                  line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+                  agreedUnitPrice(line),
+                )
+              : '—',
+        },
+      ],
     },
-    {
-      title: t('supplier.quote.counterUnitPrice'),
-      key: 'counterUnitPrice',
-      width: 170,
-      align: 'right',
-      render: (_, line) => (
-        <InputNumber
-          min={0}
-          precision={2}
-          step={0.01}
-          formatter={(v) => moneyInputFormatter(v, locale)}
-          parser={(v) => moneyInputParser(v, locale)}
-          value={
-            respCounterUnit[line.sourcingEventLineId]
-              ? Number(respCounterUnit[line.sourcingEventLineId]) || undefined
-              : undefined
-          }
-          onChange={(v) =>
-            setRespCounterUnit((prev) => ({
-              ...prev,
-              [line.sourcingEventLineId]: v?.toString() ?? '',
-            }))
-          }
-          disabled={
-            !respSelected.includes(line.sourcingEventLineId) ||
-            (respAccepted[line.sourcingEventLineId] ?? true)
-          }
-          placeholder="0"
-          style={{ width: '100%' }}
-          aria-label={`${t('supplier.quote.counterUnitPrice')} #${line.lineNumber}`}
-        />
-      ),
-    },
-    {
-      title: t('supplier.quote.priceAfter'),
-      key: 'priceAfter',
-      width: 150,
-      align: 'right',
-      render: (_, line) => (
-        <Typography.Text strong>
-          {formatMoney(agreedUnitPrice(line), currency, locale)}
-        </Typography.Text>
-      ),
-    },
-    {
-      title: t('sourcingDetail.supplierQuotes.priceChange'),
-      key: 'respPriceChange',
-      width: 160,
-      align: 'right',
-      render: (_, line) =>
-        respSelected.includes(line.sourcingEventLineId)
-          ? renderPriceChange(
-            line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
-            agreedUnitPrice(line),
-          )
-          : '—',
-    },
-    {
-      title: t('supplier.quote.counterDeliveryFee'),
-      key: 'counterFees',
-      width: 200,
-      align: 'right',
-      render: (_, line) => {
-        const neg = line.latestNegotiation;
-        if (!neg?.deliveryFeeTargets.length) return '—';
-        const lineId = line.sourcingEventLineId;
-        const selected = respSelected.includes(lineId);
-        const accepted = respAccepted[lineId] ?? true;
-        return (
-          <span>
-            {neg.deliveryFeeTargets.map((fee) => {
-              const counterVal =
-                respCounterFees[lineId]?.[fee.deliveryLocationId];
-              const agreedFee =
-                selected && accepted
-                  ? fee.targetFeeAmount
-                  : counterVal && Number(counterVal) > 0
-                    ? counterVal
-                    : null;
-              return (
-                <span
-                  key={fee.deliveryLocationId}
-                  style={{ display: 'block', marginBottom: 6 }}
-                >
-                  {selected && accepted ? (
-                    <Typography.Text strong>
-                      {formatMoney(fee.targetFeeAmount, currency, locale)}
-                    </Typography.Text>
-                  ) : (
-                    <InputNumber
-                      min={0}
-                      precision={2}
-                      step={0.01}
-                      formatter={(v) => moneyInputFormatter(v, locale)}
-                      parser={(v) => moneyInputParser(v, locale)}
-                      value={
-                        counterVal ? Number(counterVal) || undefined : undefined
-                      }
-                      onChange={(v) =>
-                        setRespCounterFees((prev) => ({
-                          ...prev,
-                          [lineId]: {
-                            ...(prev[lineId] ?? {}),
-                            [fee.deliveryLocationId]: v?.toString() ?? '',
-                          },
-                        }))
-                      }
-                      disabled={!selected || accepted}
-                      placeholder="0"
-                      style={{ width: 140 }}
-                      aria-label={t('supplier.quote.counterDeliveryFee')}
-                    />
-                  )}
-                  {selected && agreedFee && fee.currentFeeAmount
-                    ? renderPriceChange(fee.currentFeeAmount, agreedFee)
-                    : null}
-                </span>
-              );
-            })}
-          </span>
-        );
-      },
-    },
+    ...(negRespLocations.length
+      ? [
+          {
+            title: t('sourcingDetail.supplierQuotes.negotiateColShippingFee'),
+            key: 'respShippingFees',
+            align: 'center' as const,
+            children: negRespLocationColumns,
+          },
+        ]
+      : []),
   ];
-
   const historyBeforeOf = (h: QuotationNegotiationHistoryEntry) =>
     h.currentUnitPrice ??
     quote?.lines.find((l) => l.sourcingEventLineId === h.sourcingEventLineId)
@@ -2107,11 +2324,84 @@ export function SupplierQuotationEditorPage() {
           style={{ marginBottom: 16 }}
         >
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <div
+              style={{
+                border: '1px solid #f0f0f0',
+                borderRadius: 8,
+                padding: '10px 12px',
+              }}
+            >
+              <Flex wrap gap={32}>
+                <span>
+                  <Typography.Text type="secondary">
+                    {t('supplier.quote.respBeforeAmount')}:{' '}
+                  </Typography.Text>
+                  <Typography.Text strong>
+                    {formatMoney(negRespSummary.before.toFixed(2), currency, locale)}
+                  </Typography.Text>
+                </span>
+                <span>
+                  <Typography.Text type="secondary">
+                    {t('supplier.quote.respBuyerTargetAmount')}:{' '}
+                  </Typography.Text>
+                  <Typography.Text strong>
+                    {formatMoney(negRespSummary.target.toFixed(2), currency, locale)}
+                  </Typography.Text>
+                </span>
+                <span>
+                  <Typography.Text type="secondary">
+                    {t('supplier.quote.respAgreedAmount')}:{' '}
+                  </Typography.Text>
+                  <Typography.Text strong>
+                    {formatMoney(negRespSummary.agreed.toFixed(2), currency, locale)}
+                  </Typography.Text>
+                </span>
+                <span>
+                  <Typography.Text type="secondary">
+                    {t('supplier.quote.respChangeAmount')}:{' '}
+                  </Typography.Text>
+                  <Typography.Text type={negRespChangeType} strong>
+                    {formatMoney(negRespSummary.change.toFixed(2), currency, locale)} (
+                    {negRespSummary.change > 0 ? '+' : ''}
+                    {negRespSummary.pct.toFixed(1)}%)
+                  </Typography.Text>
+                </span>
+                <span>
+                  <Typography.Text type="secondary">
+                    {t('sourcingDetail.supplierQuotes.negotiateScopeSelected')}:{' '}
+                  </Typography.Text>
+                  <Typography.Text strong>
+                    {negRespSelectedCount}/{negotiatedLines.length}
+                  </Typography.Text>
+                </span>
+              </Flex>
+            </div>
+            <Flex justify="space-between" align="center" wrap gap="small">
+              <Space wrap>
+                <Button size="small" disabled={allRespSelected} onClick={selectAllRespLines}>
+                  {t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
+                </Button>
+                <Button
+                  size="small"
+                  disabled={!negRespSelectedCount}
+                  onClick={clearRespSelection}
+                >
+                  {t('sourcingDetail.supplierQuotes.negotiateClearSelection')}
+                </Button>
+              </Space>
+              <Typography.Text type="secondary">
+                {t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}:{' '}
+                <Typography.Text strong>{negRespSelectedCount}</Typography.Text>
+              </Typography.Text>
+            </Flex>
             <EnterpriseTable
+              bordered
+              size="small"
               rowKey="sourcingEventLineId"
               pagination={false}
               columns={negotiationColumns}
-              dataSource={lines.filter((l) => l.latestNegotiation)}
+              dataSource={negotiatedLines}
+              scroll={{ x: 'max-content' }}
             />
             {quote.termRevisions?.filter((r) => r.status === 'pending').length ? (
               <div>
@@ -2157,19 +2447,27 @@ export function SupplierQuotationEditorPage() {
                 placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
                 rows={2}
                 maxLength={1000}
+                showCount
                 style={{ marginTop: 8 }}
               />
             </div>
-            <div>
+            <Flex justify="space-between" align="center" wrap gap="small">
+              <span>
+                {negRespSelectedCount > 0 && !negRespCanSend ? (
+                  <Typography.Text type="warning">
+                    {t('supplier.quote.respondEmpty')}
+                  </Typography.Text>
+                ) : null}
+              </span>
               <Button
                 type="primary"
                 loading={respBusy}
-                disabled={respBusy}
+                disabled={respBusy || !negRespCanSend}
                 onClick={() => void submitNegotiationResponse()}
               >
                 {t('supplier.quote.negotiateRespond')}
               </Button>
-            </div>
+            </Flex>
           </Space>
         </Card>
       ) : null}

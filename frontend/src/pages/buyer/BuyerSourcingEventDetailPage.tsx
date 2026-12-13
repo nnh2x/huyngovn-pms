@@ -1240,6 +1240,7 @@ export function BuyerSourcingEventDetailPage() {
       children: (
         <SourcingSupplierQuotesPanel
           eventId={event.id}
+          eventDocumentNumber={event.documentNumber}
           quotationsOpenedAt={event.quotationsOpenedAt}
           onError={setError}
           onChanged={() => void load()}
