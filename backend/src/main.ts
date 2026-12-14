@@ -1,3 +1,4 @@
+import './load-env';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -56,4 +57,3 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, '0.0.0.0');
 }
 void bootstrap();
-
