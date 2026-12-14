@@ -9,7 +9,7 @@ Browser ──► Cloudflare Pages ──► Cloud Run pms-api ──► Neon Po
 Cloud Run pms-worker ─────────► Neon + Redis + S3-compatible storage
 ```
 
-| Phần | Nền tảng | Free tier / lưu ý |
+| Phần | Nền tảng | Free tier / lưu ý | a
 |---|---|---|
 | Frontend | Cloudflare Pages | Đã có `frontend/wrangler.toml` + `frontend/public/_redirects` (SPA fallback) |
 | Backend API | Google Cloud Run | API nhận upload nhanh; cần Redis và object storage |
