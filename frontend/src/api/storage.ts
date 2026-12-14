@@ -41,5 +41,21 @@ export function useStorageApi() {
     [],
   );
 
-  return { listBucket, loadObject };
+  const deleteObject = useCallback(
+    (key: string) =>
+      http
+        .delete<{ deleted: number }>('/storage/bucket/object', { params: { key } })
+        .then((response) => response.data),
+    [],
+  );
+
+  const deleteFolder = useCallback(
+    (prefix: string) =>
+      http
+        .delete<{ deleted: number }>('/storage/bucket/folder', { params: { prefix } })
+        .then((response) => response.data),
+    [],
+  );
+
+  return { listBucket, loadObject, deleteObject, deleteFolder };
 }

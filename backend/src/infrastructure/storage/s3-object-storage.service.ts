@@ -6,6 +6,7 @@ import {
   PutObjectCommand,
   S3Client,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
 } from '@aws-sdk/client-s3';
 
 const IMAGE_EXTENSIONS = new Set([
@@ -26,7 +27,11 @@ export class S3ObjectStorage {
 
   constructor() {
     const endpoint = process.env.S3_ENDPOINT;
-    this.bucket = process.env.S3_BUCKET ?? 'pms-files';
+    const configured = process.env.S3_BUCKET?.trim();
+    if (!configured) {
+      throw new ServiceUnavailableException('S3 bucket is not configured');
+    }
+    this.bucket = configured;
     this.client = new S3Client({
       region: process.env.S3_REGION ?? 'ap-southeast-1',
       ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
@@ -94,6 +99,65 @@ export class S3ObjectStorage {
     );
   }
 
+  async removeObject(key: string): Promise<{ deleted: number }> {
+    const safe = safeKey(key);
+    try {
+      await this.delete(safe);
+      return { deleted: 1 };
+    } catch (error) {
+      throw storageError(error);
+    }
+  }
+
+  async removePrefix(prefix: string): Promise<{ deleted: number }> {
+    const folder = safePrefix(prefix);
+    if (!folder.endsWith('/')) {
+      throw new BadRequestException('Invalid prefix');
+    }
+    let token: string | undefined;
+    let deleted = 0;
+    try {
+      for (let page = 0; page < 200; page += 1) {
+        const response = await this.client.send(
+          new ListObjectsV2Command({
+            Bucket: this.bucket,
+            Prefix: folder,
+            ContinuationToken: token,
+            MaxKeys: 1000,
+          }),
+        );
+        const keys = (response.Contents ?? [])
+          .map((object) => object.Key ?? '')
+          .filter((key) => key.length > 0);
+        if (keys.length > 0) {
+          const result = await this.client.send(
+            new DeleteObjectsCommand({
+              Bucket: this.bucket,
+              Delete: {
+                Objects: keys.map((Key) => ({ Key })),
+                Quiet: true,
+              },
+            }),
+          );
+          if (result.Errors?.length) {
+            throw new ServiceUnavailableException('Object storage is unavailable');
+          }
+          deleted += keys.length;
+        }
+        if (!response.IsTruncated || !response.NextContinuationToken) {
+          return { deleted };
+        }
+        token = response.NextContinuationToken;
+      }
+      return { deleted };
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException || error instanceof BadRequestException) {
+        throw error;
+      }
+      throw storageError(error);
+    }
+  }
+
   async list(prefix?: string, token?: string) {
     const folder = safePrefix(prefix);
     try {
@@ -158,6 +222,14 @@ function contentTypeOf(extension: string): { type: string; inline: boolean } {
   if (extension === 'json') return { type: 'application/json', inline: true };
   if (extension === 'xml') return { type: 'application/xml', inline: true };
   return { type: 'application/octet-stream', inline: false };
+}
+
+function storageError(error: unknown): ServiceUnavailableException {
+  const name = error instanceof Error ? error.name : 'S3Error';
+  if (name === 'AccessDenied' || name === 'AccessDeniedException') {
+    return new ServiceUnavailableException('The storage key cannot change this bucket');
+  }
+  return new ServiceUnavailableException('Object storage is unavailable');
 }
 
 function safePrefix(prefix?: string): string {

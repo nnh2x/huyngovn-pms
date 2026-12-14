@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Breadcrumb, Button, List, Space, Table, Typography } from 'antd';
-import { FolderOutlined } from '@ant-design/icons';
+import { Breadcrumb, Button, List, Space, Typography } from 'antd';
+import { DeleteOutlined, FileOutlined, FolderOutlined } from '@ant-design/icons';
 import { useStorageApi, type BucketObject } from '../../api/storage';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -14,13 +15,14 @@ function formatBytes(size: number): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function folderName(prefix: string): string {
+function parentPrefix(prefix: string): string {
   const parts = prefix.split('/').filter(Boolean);
-  return parts[parts.length - 1] ?? prefix;
+  parts.pop();
+  return parts.length === 0 ? '' : `${parts.join('/')}/`;
 }
 
 export function BuyerBucketPage() {
-  const { listBucket, loadObject } = useStorageApi();
+  const { listBucket, loadObject, deleteObject, deleteFolder } = useStorageApi();
   const { t, locale } = useI18n();
   const [bucket, setBucket] = useState('');
   const [folders, setFolders] = useState<string[]>([]);
@@ -30,6 +32,7 @@ export function BuyerBucketPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
@@ -62,6 +65,28 @@ export function BuyerBucketPage() {
 
   function enter(nextPrefix: string) {
     setPrefix(nextPrefix);
+  }
+
+  function askDelete(target: string, folder: boolean) {
+    confirmDialog({
+      title: folder ? t('bucket.deleteFolder') : t('bucket.deleteFile'),
+      content: target,
+      okText: t('bucket.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+      onOk: async () => {
+        setDeleting(target);
+        try {
+          if (folder) await deleteFolder(target);
+          else await deleteObject(target);
+          await load(prefix);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t('bucket.unavailable'));
+        } finally {
+          setDeleting(null);
+        }
+      },
+    });
   }
 
   async function openFile(row: BucketObject) {
@@ -103,65 +128,91 @@ export function BuyerBucketPage() {
           })),
         ]}
       />
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }} copyable={prefix ? { text: prefix } : false}>
+        {prefix || '/'}
+      </Typography.Paragraph>
       {loading ? (
         <LoadingSkeleton />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load(prefix)} />
       ) : (
         <>
-          <Typography.Title level={5}>{t('bucket.folders')}</Typography.Title>
-          {folders.length === 0 ? (
-            <Typography.Text type="secondary">{t('bucket.empty')}</Typography.Text>
-          ) : (
-            <List
-              dataSource={folders}
-              renderItem={(folder) => (
-                <List.Item>
-                  <Button type="link" icon={<FolderOutlined />} onClick={() => enter(folder)}>
-                    {folderName(folder)}
-                  </Button>
-                </List.Item>
-              )}
-            />
-          )}
-          <Typography.Title level={5} style={{ marginTop: 24 }}>
-            {t('bucket.files')}
-          </Typography.Title>
-          <Table<BucketObject>
-            rowKey="key"
-            size="small"
-            pagination={false}
-            dataSource={rows}
-            locale={{ emptyText: t('bucket.empty') }}
-            columns={[
-              {
-                title: t('bucket.name'),
-                dataIndex: 'key',
-                render: (key: string) => key.split('/').pop(),
-              },
-              {
-                title: t('bucket.size'),
-                dataIndex: 'size',
-                width: 120,
-                render: (size: number) => formatBytes(size),
-              },
-              {
-                title: t('bucket.modified'),
-                dataIndex: 'lastModified',
-                width: 200,
-                render: (value: string | null) => (value ? formatDate(value, locale, true) : ''),
-              },
-              {
-                title: t('bucket.open'),
-                key: 'open',
-                width: 100,
-                render: (_value, row) => (
-                  <Button size="small" loading={opening === row.key} onClick={() => void openFile(row)}>
-                    {t('bucket.open')}
-                  </Button>
-                ),
-              },
+          <List
+            bordered
+            dataSource={[
+              ...(prefix
+                ? [{ kind: 'up' as const, key: '..' }]
+                : []),
+              ...folders.map((folder) => ({ kind: 'folder' as const, key: folder, folder })),
+              ...rows.map((row) => ({ kind: 'file' as const, key: row.key, row })),
             ]}
+            locale={{ emptyText: t('bucket.empty') }}
+            renderItem={(item) => {
+              if (item.kind === 'up') {
+                return (
+                  <List.Item style={{ cursor: 'pointer' }} onClick={() => enter(parentPrefix(prefix))}>
+                    <Typography.Text>{t('bucket.up')}</Typography.Text>
+                  </List.Item>
+                );
+              }
+              if (item.kind === 'folder') {
+                return (
+                  <List.Item style={{ cursor: 'pointer' }} onClick={() => enter(item.folder)}>
+                    <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                      <Space>
+                        <FolderOutlined />
+                        <Typography.Text style={{ wordBreak: 'break-all' }}>{item.folder}</Typography.Text>
+                      </Space>
+                      <Button
+                        danger
+                        size="small"
+                        icon={<DeleteOutlined />}
+                        loading={deleting === item.folder}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          askDelete(item.folder, true);
+                        }}
+                      >
+                        {t('bucket.delete')}
+                      </Button>
+                    </Space>
+                  </List.Item>
+                );
+              }
+              return (
+                <List.Item
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => void openFile(item.row)}
+                >
+                  <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                    <Space>
+                      <FileOutlined />
+                      <Typography.Text style={{ wordBreak: 'break-all' }}>
+                        {opening === item.row.key ? `${item.row.key}…` : item.row.key}
+                      </Typography.Text>
+                    </Space>
+                    <Space>
+                      <Typography.Text type="secondary">
+                        {formatBytes(item.row.size)}
+                        {item.row.lastModified ? ` · ${formatDate(item.row.lastModified, locale, true)}` : ''}
+                      </Typography.Text>
+                      <Button
+                        danger
+                        size="small"
+                        icon={<DeleteOutlined />}
+                        loading={deleting === item.row.key}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          askDelete(item.row.key, false);
+                        }}
+                      >
+                        {t('bucket.delete')}
+                      </Button>
+                    </Space>
+                  </Space>
+                </List.Item>
+              );
+            }}
           />
           {nextToken ? (
             <Space style={{ marginTop: 16 }}>

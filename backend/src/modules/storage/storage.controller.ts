@@ -1,4 +1,4 @@
-import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
+import { Controller, Delete, Get, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage.service';
@@ -13,6 +13,18 @@ export class StorageController {
   @Roles('buyer', 'platform_admin')
   list(@Query('prefix') prefix?: string, @Query('token') token?: string) {
     return this.storage.list(prefix?.trim(), token?.trim());
+  }
+
+  @Delete('bucket/object')
+  @Roles('buyer', 'platform_admin')
+  removeObject(@Query('key') key: string) {
+    return this.storage.removeObject(key ?? '');
+  }
+
+  @Delete('bucket/folder')
+  @Roles('buyer', 'platform_admin')
+  removeFolder(@Query('prefix') prefix: string) {
+    return this.storage.removePrefix(prefix ?? '');
   }
 
   @Get('bucket/object')
