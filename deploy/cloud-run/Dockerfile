@@ -1,5 +1,6 @@
 # PMS API for Google Cloud Run — build context = repo root.
 #   docker build -f deploy/cloud-run/Dockerfile -t pms-api .
+# Mirrored at repo-root Dockerfile for Cloud Run source deploy — keep in sync.
 #   docker run --rm -p 8080:8080 -e DATABASE_URL=... -e MIGRATIONS_RUN=true pms-api
 # Cloud Run injects PORT (default 8080); backend/src/config/configuration.ts reads it.
 # Node 22 (not 20): lockfile deps require >=22, and native modules
