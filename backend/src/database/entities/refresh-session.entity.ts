@@ -56,6 +56,24 @@ export class RefreshSession {
   })
   revokedAt!: Date | null;
 
+  @Column({
+    comment: 'Địa chỉ IP ghi nhận tại thời điểm tạo phiên đăng nhập.',
+    name: 'ip_address',
+    type: 'varchar',
+    length: 45,
+    nullable: true,
+  })
+  ipAddress!: string | null;
+
+  @Column({
+    comment: 'User-Agent của trình duyệt tại thời điểm tạo phiên đăng nhập.',
+    name: 'user_agent',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  userAgent!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo phiên làm mới đăng nhập.',
     name: 'created_at',

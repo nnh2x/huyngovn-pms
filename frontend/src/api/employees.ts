@@ -20,6 +20,8 @@ export type TenantDirectoryUser = {
   email: string;
   role: string;
   accountStatus: 'active' | 'inactive';
+  lastLoginIp: string | null;
+  lastLoginAt: string | null;
 };
 
 export type ApprovalDelegationRow = {

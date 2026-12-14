@@ -16,6 +16,8 @@ services:
         value: api
       - key: API_VERSION
         value: "1"
+      - key: TRUST_PROXY
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: JWT_ACCESS_SECRET

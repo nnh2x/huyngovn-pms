@@ -25,6 +25,14 @@ async function bootstrap(): Promise<void> {
     defaultVersion: apiVersion,
   });
   app.enableCors({ origin: corsOrigins, credentials: true });
+  if (config.get('trustProxy', { infer: true })) {
+    // Behind Cloud Run/Render: derive req.ip from X-Forwarded-For.
+    (
+      app.getHttpAdapter().getInstance() as {
+        set: (key: string, value: unknown) => void;
+      }
+    ).set('trust proxy', 1);
+  }
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

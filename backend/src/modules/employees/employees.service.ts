@@ -44,6 +44,8 @@ export type TenantDirectoryUser = {
   email: string;
   role: string;
   accountStatus: 'active' | 'inactive';
+  lastLoginIp: string | null;
+  lastLoginAt: Date | null;
 };
 
 export type DelegationListItem = {
@@ -145,6 +147,8 @@ export class EmployeesService {
       email: u.email,
       role: u.role,
       accountStatus: u.accountStatus,
+      lastLoginIp: u.lastLoginIp,
+      lastLoginAt: u.lastLoginAt,
     }));
   }
 
@@ -188,6 +192,8 @@ export class EmployeesService {
       email: saved.email,
       role: saved.role,
       accountStatus: saved.accountStatus,
+      lastLoginIp: saved.lastLoginIp,
+      lastLoginAt: saved.lastLoginAt,
     };
   }
 

@@ -14,6 +14,8 @@ export type AppConfiguration = {
     url: string;
   };
   logLevel: string;
+  /** Trust X-Forwarded-For (only behind a reverse proxy / PaaS edge). */
+  trustProxy: boolean;
   auth: {
     accessSecret: string;
     refreshSecret: string;
@@ -93,6 +95,7 @@ export default (): AppConfiguration => ({
     url: (process.env.DATABASE_URL ?? '').trim(),
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
+  trustProxy: (process.env.TRUST_PROXY ?? 'false') === 'true',
   auth: {
     accessSecret: process.env.JWT_ACCESS_SECRET ?? '',
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? '',

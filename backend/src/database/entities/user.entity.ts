@@ -104,6 +104,23 @@ export class User {
   @OneToMany(() => TenantMembership, (m) => m.user)
   memberships!: TenantMembership[];
 
+  @Column({
+    comment: 'Địa chỉ IP của lần đăng nhập gần nhất.',
+    name: 'last_login_ip',
+    type: 'varchar',
+    length: 45,
+    nullable: true,
+  })
+  lastLoginIp!: string | null;
+
+  @Column({
+    comment: 'Thời điểm đăng nhập gần nhất.',
+    name: 'last_login_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  lastLoginAt!: Date | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo người dùng.',
     name: 'created_at',

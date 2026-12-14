@@ -1,8 +1,15 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { AllowPasswordChange } from '../../common/decorators/allow-password-change.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import {
+  buildLoginRequestContext,
+  type LoginRequestContext,
+} from '../../common/http/client-ip';
+import type { AppConfiguration } from '../../config/configuration';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dto/login.dto';
@@ -15,30 +22,39 @@ import type { RequestUser } from './jwt.strategy';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: ConfigService<AppConfiguration, true>,
+  ) {}
+
+  private loginContext(req: Request): LoginRequestContext {
+    return buildLoginRequestContext(req, {
+      trustProxy: this.config.get('trustProxy', { infer: true }),
+    });
+  }
 
   @Public()
   @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
+  register(@Body() dto: RegisterDto, @Req() req: Request) {
+    return this.auth.register(dto, this.loginContext(req));
   }
 
   @Public()
   @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.login(dto, this.loginContext(req));
   }
 
   @Public()
   @Post('supplier/login')
-  loginSupplier(@Body() dto: LoginDto) {
-    return this.auth.loginSupplier(dto);
+  loginSupplier(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.loginSupplier(dto, this.loginContext(req));
   }
 
   @Public()
   @Post('refresh')
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken);
+  refresh(@Body() dto: RefreshDto, @Req() req: Request) {
+    return this.auth.refresh(dto.refreshToken, this.loginContext(req));
   }
 
   @Public()
@@ -64,15 +80,16 @@ export class AuthController {
   changePassword(
     @Body() dto: ChangePasswordDto,
     @CurrentUser() user: RequestUser,
+    @Req() req: Request,
   ) {
-    return this.auth.changePassword(dto, user);
+    return this.auth.changePassword(dto, user, this.loginContext(req));
   }
 
   @Get('me')
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'Current JWT subject' })
   me(@CurrentUser() user: RequestUser) {
-    return user;
+    return this.auth.getCurrentUser(user.sub);
   }
 
   @Get('admin/ping')

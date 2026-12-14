@@ -8,6 +8,7 @@ import { RefreshSession } from '../../database/entities/refresh-session.entity';
 import { User } from '../../database/entities/user.entity';
 import { SupplierProfile } from '../../database/entities/supplier-profile.entity';
 import { AiModule } from '../ai/ai.module';
+import { CommonServicesModule } from '../common-services/common-services.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -16,6 +17,7 @@ import { JwtStrategy } from './jwt.strategy';
 @Module({
   imports: [
     AiModule,
+    CommonServicesModule,
     TenantsModule,
     TypeOrmModule.forFeature([User, RefreshSession, SupplierProfile]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
