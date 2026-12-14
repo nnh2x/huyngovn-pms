@@ -97,6 +97,10 @@ const BuyerReportsPage = lazyNamed(
   () => import('./pages/buyer/BuyerReportsPage'),
   'BuyerReportsPage',
 );
+const BuyerBucketPage = lazyNamed(
+  () => import('./pages/buyer/BuyerBucketPage'),
+  'BuyerBucketPage',
+);
 const BuyerItemMasterPage = lazyNamed(
   () => import('./pages/buyer/BuyerItemMasterPage'),
   'BuyerItemMasterPage',
@@ -464,6 +468,7 @@ function AppRoutes() {
                 <Route path="information-survey/analytics" element={<InformationAnalyticsPage />} />
                 <Route path="budget" element={<BuyerBudgetPage />} />
                 <Route path="reports" element={<BuyerReportsPage />} />
+                <Route path="storage" element={<BuyerBucketPage />} />
               </Route>
             </Route>
             <Route path="supplier" element={<PortalGate portal="supplier" />}>

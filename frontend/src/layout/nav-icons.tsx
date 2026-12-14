@@ -61,6 +61,7 @@ const ICON_BY_PATH: Record<string, ReactNode> = {
   '/buyer/master/integration': <ApiOutlined />,
   '/buyer/budget': <FundOutlined />,
   '/buyer/reports': <BarChartOutlined />,
+  '/buyer/storage': <DatabaseOutlined />,
   '/supplier/dashboard': <DashboardOutlined />,
   '/supplier/invitations': <MailOutlined />,
   '/supplier/quotations': <SwapOutlined />,

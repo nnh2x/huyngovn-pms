@@ -57,6 +57,7 @@ import { CostCenterBudgetManager } from './database/entities/cost-center-budget-
 import { CostCenterOrgUnit } from './database/entities/cost-center-org-unit.entity';
 import { CostCenter } from './database/entities/cost-center.entity';
 import { HealthModule } from './health/health.module';
+import { StorageModule } from './modules/storage/storage.module';
 import { MetaModule } from './meta/meta.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CommonServicesModule } from './modules/common-services/common-services.module';
@@ -415,6 +416,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     InvoiceMatchingModule,
     ProcurementDashboardModule,
     HealthModule,
+    StorageModule,
     MetaModule,
     TenantSeedModule,
     MasterDataImportsModule,
