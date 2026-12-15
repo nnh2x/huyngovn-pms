@@ -6,7 +6,7 @@ import { useShellStatus } from '../../layout/ShellStatusContext';
 import type { ThemeMode } from '../../theme/palettes';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ThemeMode as ThemeModeEnum } from '../../types/enums';
-import { NotificationInboxPanel } from './NotificationInboxPanel';
+import { NotificationBell } from '../notifications/NotificationBell';
 import './workspace.css';
 
 export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
@@ -43,7 +43,7 @@ export function WorkspaceUtilityBar({ portalLabel }: { portalLabel: string }) {
         API {health}
         {meta ? ` · ${meta.name}` : ''}
       </span>
-      <NotificationInboxPanel />
+      <NotificationBell />
     </header>
   );
 }

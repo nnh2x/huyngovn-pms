@@ -40,6 +40,7 @@ import { BUILTIN_THEME_IDS, primaryFor, type BuiltinThemeId } from '../../theme/
 import { PortalRole } from '../../types/enums';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuth } from '../../context/AuthContext';
+import { tenantLoginPath } from '../../utils/login-path';
 
 /**
  * Preferences drawer — port of the template's
@@ -187,6 +188,7 @@ export function PreferencesDrawer() {
    * key (preferences, tabs, theme, locale, table prefs, migrations) and
    * the session, then reload to a clean login. DB data is untouched. */
   const handleClearAndLogout = () => {
+    const target = tenantLoginPath(session?.tenantId, session?.portal);
     dispatch(resetPreferences());
     dispatch(resetTabs());
     try {
@@ -198,7 +200,7 @@ export function PreferencesDrawer() {
       /* storage unavailable */
     }
     setSession(null);
-    window.location.href = '/login';
+    window.location.href = target;
   };
 
   const handleCopy = async () => {

@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n/LocaleProvider';
 import { ApprovalInbox } from '../../components/ApprovalInbox';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
+import { tenantLoginPath } from '../../utils/login-path';
 
 export function BuyerApprovalsPage() {
   const { session, setSession } = useAuth();
@@ -21,7 +22,11 @@ export function BuyerApprovalsPage() {
           tenantId: session.tenantId,
           email: session.email,
         }}
-        onSignOut={() => setSession(null)}
+        onSignOut={() => {
+          const target = tenantLoginPath(session.tenantId, 'buyer');
+          setSession(null);
+          window.location.href = target;
+        }}
         embedded
         variant="figma"
       />

@@ -21,6 +21,21 @@ export type RegisterBody = {
   tenantId: string;
 };
 
+export type LoginLockout = {
+  email: string;
+  tenantId: string | null;
+  role: string | null;
+  failures: number;
+  lastFailureAt: string;
+  lockedUntil: string;
+};
+
+export type UnlockLoginResult = {
+  email: string;
+  unlocked: boolean;
+  clearedFailures: number;
+};
+
 export const loginRequest = createAsyncThunk(
   "auth/login",
   async (body: LoginBody, { signal }) => {
@@ -62,6 +77,14 @@ export function useAuthApi() {
       }) =>
         http
           .post<AuthTokenResult>("/auth/change-password", body)
+          .then((response) => response.data),
+      getLoginLockouts: () =>
+        http
+          .get<LoginLockout[]>("/auth/admin/login-lockouts")
+          .then((response) => response.data),
+      unlockLogin: (email: string) =>
+        http
+          .post<UnlockLoginResult>("/auth/admin/unlock-login", { email })
           .then((response) => response.data),
     }),
     [dispatch],

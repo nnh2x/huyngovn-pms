@@ -23,7 +23,14 @@ function lazyNamed<T extends Record<string, ComponentType<any>>, K extends keyof
   });
 }
 
-const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+const BuyerLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'BuyerLoginPage');
+const SupplierLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'SupplierLoginPage');
+const BuyerRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'BuyerRegisterPage');
+const SupplierRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'SupplierRegisterPage');
+const BuyerNotificationsPage = lazyNamed(() => import('./pages/buyer/BuyerNotificationsPage'), 'BuyerNotificationsPage');
+const SupplierNotificationsPage = lazyNamed(() => import('./pages/supplier/SupplierNotificationsPage'), 'SupplierNotificationsPage');
+const BuyerForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'BuyerForgotPasswordPage');
+const SupplierForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'SupplierForgotPasswordPage');
 const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
 const BuyerDashboardPage = lazyNamed(
   () => import('./pages/buyer/BuyerDashboardPage'),
@@ -353,8 +360,18 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/:tenantId/login" element={<LoginPage />} />
+        <Route path="/login" element={<BuyerLoginPage />} />
+        <Route path="/supplier/login" element={<SupplierLoginPage />} />
+        <Route path="/register" element={<BuyerRegisterPage />} />
+        <Route path="/supplier/register" element={<SupplierRegisterPage />} />
+        <Route path="/:tenantId/login" element={<BuyerLoginPage />} />
+        <Route path="/:tenantId/supplier/login" element={<SupplierLoginPage />} />
+        <Route path="/:tenantId/register" element={<BuyerRegisterPage />} />
+        <Route path="/:tenantId/supplier/register" element={<SupplierRegisterPage />} />
+        <Route path="/forgot-password" element={<BuyerForgotPasswordPage />} />
+        <Route path="/supplier/forgot-password" element={<SupplierForgotPasswordPage />} />
+        <Route path="/:tenantId/forgot-password" element={<BuyerForgotPasswordPage />} />
+        <Route path="/:tenantId/supplier/forgot-password" element={<SupplierForgotPasswordPage />} />
         <Route element={<RequireAuth />}>
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route element={<AppShell health={health} meta={meta} />}>
@@ -375,6 +392,7 @@ function AppRoutes() {
                   element={<BuyerPurchaseRequisitionDetailPage />}
                 />
                 <Route path="approvals" element={<BuyerApprovalsPage />} />
+                <Route path="notifications" element={<BuyerNotificationsPage />} />
                 <Route path="rfq" element={<BuyerSourcingPage eventType="rfq" />} />
                 <Route path="rfq/new" element={<BuyerCreateRfqPage eventType="rfq" />} />
                 <Route path="rfq/:id" element={<BuyerSourcingEventDetailPage />} />
@@ -474,6 +492,7 @@ function AppRoutes() {
             <Route path="supplier" element={<PortalGate portal="supplier" />}>
               <Route element={<SupplierWorkspaceLayout />}>
                 <Route path="dashboard" element={<SupplierDashboardPage />} />
+                <Route path="notifications" element={<SupplierNotificationsPage />} />
                 <Route path="invitations" element={<SupplierInvitationsPage />} />
                 <Route path="quotations" element={<SupplierQuotationsPage />} />
                 <Route

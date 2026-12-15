@@ -39,6 +39,7 @@ import { SupplierDocumentLink } from './database/entities/supplier-document-link
 import { BuyerSupplierRelationship } from './database/entities/buyer-supplier-relationship.entity';
 import { ItemCategory } from './database/entities/item-category.entity';
 import { ItemMaster } from './database/entities/item-master.entity';
+import { ItemMasterCategory } from './database/entities/item-master-category.entity';
 import { UnitOfMeasure } from './database/entities/unit-of-measure.entity';
 import { UomConversion } from './database/entities/uom-conversion.entity';
 import { Currency } from './database/entities/currency.entity';
@@ -142,7 +143,9 @@ import { ApprovalInstanceTask } from './database/entities/approval-instance-task
 import { ApprovalInstancesModule } from './modules/approval-instances/approval-instances.module';
 import { SourcingEventsModule } from './modules/sourcing-events/sourcing-events.module';
 import { SupplierQuotationsModule } from './modules/supplier-quotations/supplier-quotations.module';
+import { PurchaseRequisitionLineDeliveryAllocation } from './database/entities/purchase-requisition-line-delivery-allocation.entity';
 import { SupplierQuotation } from './database/entities/supplier-quotation.entity';
+import { SupplierQuotationAttachment } from './database/entities/supplier-quotation-attachment.entity';
 import { SupplierQuotationLine } from './database/entities/supplier-quotation-line.entity';
 import { SupplierQuotationLineDeliveryFee } from './database/entities/supplier-quotation-line-delivery-fee.entity';
 import { SupplierQuotationNegotiation } from './database/entities/supplier-quotation-negotiation.entity';
@@ -247,6 +250,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               BuyerSupplierRelationship,
               ItemCategory,
               ItemMaster,
+              ItemMasterCategory,
               UnitOfMeasure,
               UomConversion,
               Currency,
@@ -271,6 +275,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               PurchaseRequisition,
               PurchaseRequisitionAttachment,
               PurchaseRequisitionLine,
+              PurchaseRequisitionLineDeliveryAllocation,
               PrBudgetReservation,
               PoBudgetCommitment,
               BudgetConsumption,
@@ -311,6 +316,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               InvoiceMatchRunLine,
               SupplierQuotationEvaluationScore,
               SupplierQuotation,
+              SupplierQuotationAttachment,
               SupplierQuotationLine,
               SupplierQuotationLineDeliveryFee,
               SupplierQuotationNegotiation,

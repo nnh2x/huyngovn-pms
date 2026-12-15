@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import {
   paginationSkipTake,
   toPaginatedResult,
@@ -36,6 +36,35 @@ export class AuditService {
       metadata: input.metadata ?? null,
     });
     return this.events.save(row);
+  }
+
+  /** Recent events of one action (oldest first). The metadata column is
+   * simple-json (text), so filtering happens in memory over the bounded
+   * time window — used by auth anti-spam checks. */
+  async recentEvents(
+    action: string,
+    since: Date,
+  ): Promise<
+    Array<{ metadata: Record<string, unknown> | null; createdAt: Date }>
+  > {
+    const rows = await this.events.find({
+      where: { action, createdAt: MoreThan(since) },
+      select: ['metadata', 'createdAt'],
+      order: { createdAt: 'ASC' },
+    });
+    return rows.map((row) => ({
+      metadata: row.metadata,
+      createdAt: new Date(row.createdAt),
+    }));
+  }
+
+  async countRecent(
+    action: string,
+    since: Date,
+    match: (metadata: Record<string, unknown> | null) => boolean,
+  ): Promise<number> {
+    const rows = await this.recentEvents(action, since);
+    return rows.filter((row) => match(row.metadata)).length;
   }
 
   async listForUser(

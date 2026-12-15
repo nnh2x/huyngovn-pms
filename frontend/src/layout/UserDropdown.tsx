@@ -1,6 +1,7 @@
 import { Button, Popover, Segmented, Space, Typography } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
+import { tenantLoginPath } from '../utils/login-path';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
@@ -45,7 +46,11 @@ export function UserDropdown() {
             danger
             block
             icon={<LogoutOutlined />}
-            onClick={() => setSession(null)}
+            onClick={() => {
+              const target = tenantLoginPath(session?.tenantId, session?.portal);
+              setSession(null);
+              window.location.href = target;
+            }}
           >
             {t('shell.signOut')}
           </Button>

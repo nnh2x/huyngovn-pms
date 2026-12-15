@@ -4,7 +4,7 @@ import type { PortalRole } from '../types/auth';
 
 export function PortalGate({ portal }: { portal: PortalRole }) {
   const { session } = useAuth();
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) return <Navigate to={portal === 'supplier' ? '/supplier/login' : '/login'} replace />;
   if (session.portal !== portal) {
     const home =
       session.portal === 'supplier'

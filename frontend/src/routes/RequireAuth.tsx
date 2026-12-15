@@ -5,7 +5,8 @@ import type { PortalRole } from '../types/auth';
 export function RequireAuth({ portal }: { portal?: PortalRole }) {
   const { session } = useAuth();
   const { pathname } = useLocation();
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session)
+    return <Navigate to={pathname.startsWith('/supplier') ? '/supplier/login' : '/login'} replace />;
   if (session.mustChangePassword && pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />;
   }

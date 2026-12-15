@@ -29,6 +29,18 @@ export class NotificationsController {
     return this.notifications.listInbox(user, query);
   }
 
+  @Get('inbox/unread-count')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  countUnread(@CurrentUser() user: RequestUser) {
+    return this.notifications.countUnread(user);
+  }
+
+  @Post('inbox/read-all')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  markAllRead(@CurrentUser() user: RequestUser) {
+    return this.notifications.markAllRead(user);
+  }
+
   @Patch('inbox/:id/read')
   @Roles('buyer', 'platform_admin', 'supplier')
   markRead(
