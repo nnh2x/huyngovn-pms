@@ -10,7 +10,7 @@
 #   export DATABASE_URL='postgresql://user:pass@host/db?sslmode=require'
 #   export JWT_ACCESS_SECRET="$(openssl rand -hex 32)"
 #   export JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
-#   export CORS_ORIGINS='https://huyngovn-pms.pages.dev'
+#   export CORS_ORIGINS='https://huyngovn-pms.pages.dev,http://localhost:5173'
 #   ./deploy/cloud-run/deploy.sh <PROJECT_ID> [REGION]
 #
 # Optional: AI_API_KEY, AI_PROVIDER, AI_MODEL, AI_BASE_URL are forwarded when set.
