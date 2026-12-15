@@ -1,7 +1,7 @@
 import { useAuthApi } from '../api/auth';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Form, Input } from 'antd';
+import { Alert, App as AntApp, Button, Form, Input } from 'antd';
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +19,7 @@ function RegisterPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
   const { register } = useAuthApi();
   const { session, setSession } = useAuth();
   const { t } = useI18n();
+  const { notification } = AntApp.useApp();
   const navigate = useNavigate();
   const { tenantId: pathTenantId } = useParams();
   const [searchParams] = useSearchParams();
@@ -31,11 +32,6 @@ function RegisterPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (error) errorRef.current?.focus();
-  }, [error]);
 
   if (session) {
     if (session.mustChangePassword) return <Navigate to="/change-password" replace />;
@@ -45,19 +41,29 @@ function RegisterPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
 
   const fieldsDisabled = busy || !hasTenantLink;
 
+  function showError(message: string) {
+    setError(message);
+    notification.error({
+      key: `auth-register-error-${message}`,
+      message: t('register.errorTitle'),
+      description: message,
+      duration: 6,
+    });
+  }
+
   async function submit(e: { preventDefault(): void }) {
     e.preventDefault();
     const cleanEmail = email.trim();
     const effectiveTenantId = tenantFromLink;
-    if (!cleanEmail) return setError(t('login.emailRequired'));
-    if (!EMAIL_RE.test(cleanEmail)) return setError(t('login.emailInvalid'));
-    if (!effectiveTenantId) return setError(t('login.tenantRequired'));
-    if (!UUID_RE.test(effectiveTenantId)) return setError(t('login.tenantInvalid'));
-    if (!password) return setError(t('login.passwordRequired'));
+    if (!cleanEmail) return showError(t('login.emailRequired'));
+    if (!EMAIL_RE.test(cleanEmail)) return showError(t('login.emailInvalid'));
+    if (!effectiveTenantId) return showError(t('login.tenantRequired'));
+    if (!UUID_RE.test(effectiveTenantId)) return showError(t('login.tenantInvalid'));
+    if (!password) return showError(t('login.passwordRequired'));
     if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-      return setError(t('login.passwordWeak'));
+      return showError(t('login.passwordWeak'));
     }
-    if (confirmPassword !== password) return setError(t('login.passwordMismatch'));
+    if (confirmPassword !== password) return showError(t('login.passwordMismatch'));
     setBusy(true);
     setError(null);
     try {
@@ -79,7 +85,7 @@ function RegisterPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
       setSession(next);
       navigate(res.mustChangePassword ? '/change-password' : portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard');
     } catch (err) {
-      setError(authErrorMessage(err, t('login.tooManyAttempts')));
+      showError(authErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -166,11 +172,6 @@ function RegisterPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
               />
             </Form.Item>
           </Form>
-          {error ? (
-            <div ref={errorRef} tabIndex={-1} className="auth-error" role="alert">
-              <Alert type="error" message={error} showIcon closable onClose={() => setError(null)} />
-            </div>
-          ) : null}
           <Button className="auth-submit" type="primary" size="large" htmlType="submit" loading={busy} disabled={fieldsDisabled}>
             {t('register.submit')}
           </Button>

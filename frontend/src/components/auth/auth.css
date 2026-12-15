@@ -328,12 +328,6 @@
   box-shadow: none;
 }
 
-.auth-error:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-md);
-}
-
 .auth-submit {
   width: 100%;
   height: 48px;

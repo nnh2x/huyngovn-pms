@@ -1,8 +1,8 @@
 
 import { useAuthApi } from '../api/auth';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Form, Input } from 'antd';
+import { App as AntApp, Button, Form, Input } from 'antd';
 import { ArrowRightOutlined, LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useI18n } from '../i18n/LocaleProvider';
 
@@ -18,6 +18,7 @@ export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }
   const { login, loginSupplier } = useAuthApi();
   const { session, setSession } = useAuth();
   const { t } = useI18n();
+  const { notification } = AntApp.useApp();
   const navigate = useNavigate();
   const { tenantId: pathTenantId } = useParams();
   const [searchParams] = useSearchParams();
@@ -26,17 +27,22 @@ export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (error) errorRef.current?.focus();
-  }, [error]);
 
   if (session) {
     if (session.mustChangePassword) return <Navigate to="/change-password" replace />;
     const home =
       session.portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard';
     return <Navigate to={home} replace />;
+  }
+
+  function showError(message: string) {
+    setError(message);
+    notification.error({
+      key: `auth-login-error-${message}`,
+      message: t('login.errorTitle'),
+      description: message,
+      duration: 6,
+    });
   }
 
   async function submit(e: { preventDefault(): void }) {
@@ -67,7 +73,7 @@ export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }
       setSession(next);
       navigate(res.mustChangePassword ? '/change-password' : portal === 'supplier' ? '/supplier/dashboard' : '/buyer/dashboard');
     } catch (err) {
-      setError(authErrorMessage(err, t('login.tooManyAttempts')));
+      showError(authErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -137,11 +143,6 @@ export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }
               {t('login.forgotPassword')}
             </Link>
           </div>
-          {error ? (
-            <div ref={errorRef} tabIndex={-1} className="auth-error" role="alert">
-              <Alert type="error" message={error} showIcon closable onClose={() => setError(null)} />
-            </div>
-          ) : null}
           <Button className="auth-submit" type="primary" size="large" htmlType="submit" loading={busy} disabled={busy}>
             <span className="auth-submit-content">
               <span>{t('login.submit')}</span>

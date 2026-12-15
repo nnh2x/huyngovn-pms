@@ -21,9 +21,22 @@ export function errorMessage(err: unknown): string {
   return typeof message === 'string' && message.trim() ? message : 'Auth failed';
 }
 
-/** Backend anti-spam rejections (lockout/throttler) arrive as English
- * messages; surface the localized "too many attempts" copy instead. */
-export function authErrorMessage(err: unknown, tooManyText: string): string {
+import type { MessageKey } from '../i18n/messages';
+
+/**
+ * Backend auth errors arrive as English messages regardless of the UI
+ * locale. Map the known ones to localized copy; anything else (already
+ * localized client-side errors, server detail) passes through unchanged.
+ */
+export function authErrorMessage(
+  err: unknown,
+  t: (key: MessageKey) => string,
+): string {
   const raw = errorMessage(err);
-  return /too many/i.test(raw) || /throttler/i.test(raw) ? tooManyText : raw;
+  if (/failed sign-in attempts/i.test(raw)) return t('login.accountLocked');
+  if (/too many/i.test(raw) || /throttler/i.test(raw)) return t('login.tooManyAttempts');
+  if (/invalid credentials/i.test(raw)) return t('login.invalidCredentials');
+  if (/account is inactive|account_inactive/i.test(raw)) return t('login.accountInactive');
+  if (/email already (registered|exists)/i.test(raw)) return t('register.emailExists');
+  return raw;
 }
