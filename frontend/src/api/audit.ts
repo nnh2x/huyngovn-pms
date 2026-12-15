@@ -5,10 +5,12 @@ import { useAppDispatch } from '../store/hooks';
 
 export type AuditEvent = {
   id: string;
+  tenantId?: string | null;
   action: string;
   resourceType: string;
   resourceId: string | null;
   actorUserId: string | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
 };
 

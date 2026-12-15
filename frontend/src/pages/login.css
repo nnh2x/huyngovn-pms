@@ -17,8 +17,9 @@
   gap: 0.7rem;
   color: inherit;
   text-decoration: none;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .login-brand-mark {
@@ -29,37 +30,89 @@
   border: 1px solid rgb(255 255 255 / 40%);
   border-radius: 8px;
   font-weight: 600;
+  background: rgb(255 255 255 / 6%);
+}
+
+.login-brand-mark--mobile {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-primary);
 }
 
 .login-hero-copy {
-  max-width: 34rem;
-  margin: 3rem 0;
-}
-
-.login-kicker,
-.login-card-eyebrow {
-  margin: 0 0 0.75rem;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.login-kicker {
-  color: var(--sidebar-accent);
+  max-width: 36rem;
 }
 
 .login-hero h1 {
   margin: 0;
   color: #fff;
-  font-size: clamp(2rem, 4vw, 3rem);
-  line-height: 1.15;
+  font-size: clamp(2.1rem, 3.6vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .login-lede {
-  max-width: 36ch;
-  margin-top: 1rem;
-  color: var(--sidebar-text-muted);
-  font-size: 1rem;
+  max-width: 42ch;
+  margin-top: 1.1rem;
+  color: var(--sidebar-text);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+/* The connected document lifecycle — real product content, not decoration. */
+.login-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 2.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-flow-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding-bottom: 1.3rem;
+}
+
+.login-flow-item:last-child {
+  padding-bottom: 0;
+}
+
+.login-flow-item::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 18px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--sidebar-control-border);
+}
+
+.login-flow-item:last-child::before {
+  display: none;
+}
+
+.login-flow-dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 4px;
+  border: 2px solid var(--sidebar-accent);
+  border-radius: 50%;
+  background: var(--sidebar-bg);
+}
+
+.login-flow-label {
+  color: var(--sidebar-text);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .login-hero-note {
@@ -75,62 +128,173 @@
   height: 0.5rem;
   border-radius: 50%;
   background: #8fcbb4;
+  flex: none;
+}
+
+/* --- Right column: top utility bar, centered form, quiet footnote --- */
+
+.login-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* Same centered measure as the card, so brand/language share its edges. */
+.login-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: min(100% - 2rem, 27.5rem);
+  margin-inline: auto;
+  padding: 1rem 0 0;
+}
+
+.login-mobile-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.login-lang {
+  margin-left: auto;
+  flex: none;
+}
+
+.login-lang .ant-segmented {
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.login-main-center {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: 1.5rem 0 2rem;
+}
+
+/* Card + audit note travel together: the note stays glued under the card. */
+.login-form-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.95rem;
+  width: 100%;
 }
 
 .login-card {
-  align-self: center;
-  width: min(100% - 2rem, 27rem);
-  margin: 2.5rem auto;
+  width: min(100% - 2rem, 27.5rem);
+  margin: 0 auto;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: var(--shadow-md);
 }
 
 .login-card .ant-card-body {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.35rem;
+  padding: 2rem;
 }
 
 .login-card-heading h2 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 1.45rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
 }
 
 .login-card-heading > p:last-child {
-  margin-top: 0.35rem;
+  margin-top: 0.4rem;
   color: var(--color-ink-subtle);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
-.login-card-eyebrow {
-  color: var(--color-primary);
-}
-
-.login-card .ant-segmented-item-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.login-portal-switch--supplier .ant-segmented-item-selected {
-  color: #ffffff;
+/* Supplier screen carries the sky accent the old segmented tab previewed. */
+.login-page--supplier .login-submit {
   background: #0369a1;
   box-shadow: none;
 }
 
+.login-page--supplier .login-submit:not(:disabled):hover {
+  background: #0284c7;
+}
+
+.login-page--supplier .login-brand-mark--mobile {
+  color: #0369a1;
+}
+
+.login-switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  font-size: 0.88rem;
+}
+
+.login-switch a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-switch a:hover {
+  text-decoration: underline;
+}
+
+/* Heading, fields and submit share the card body's one inline axis. */
 .login-form {
   display: grid;
   gap: 0.25rem;
+  width: 100%;
 }
 
 .login-form .ant-form-item {
-  margin-bottom: 1rem;
+  margin-bottom: 1.05rem;
+}
+
+.login-form .ant-form-item-row,
+.login-form .ant-form-item-control,
+.login-form .ant-form-item-control-input,
+.login-form .ant-input-affix-wrapper {
+  width: 100%;
+}
+
+.login-form .ant-form-item-required::before {
+  margin-inline-end: 4px;
+}
+
+/* 16px inputs: stops iOS Safari zooming on focus. */
+.login-form .ant-input,
+.login-form .ant-input-affix-wrapper input {
+  font-size: 16px;
+}
+
+.login-form .ant-input-affix-wrapper .ant-input-prefix {
+  color: var(--color-ink-muted);
+}
+
+/* The affix wrapper owns the focus ring; the inner input must not add a second. */
+.login-form .ant-input-affix-wrapper input:focus-visible {
+  box-shadow: none;
+}
+
+.login-error:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
 }
 
 .login-submit {
   width: 100%;
-  height: 40px;
-  margin-top: 0.25rem;
+  height: 46px;
+  margin-top: 0.4rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
@@ -143,24 +307,105 @@
   font-size: 0.88rem;
 }
 
-@media (min-width: 800px) {
+.login-register-link {
+  padding: 4px 6px;
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-register-link:hover {
+  text-decoration: underline;
+}
+
+.login-register .ant-btn-link {
+  height: auto;
+  padding: 4px 6px;
+  font-weight: 600;
+}
+
+.login-footnote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 27.5rem;
+  padding: 0 0.5rem;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-card,
+  .login-hero-copy {
+    animation: login-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .login-hero-copy {
+    animation-delay: 70ms;
+  }
+
+  @keyframes login-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@media (min-width: 900px) {
   .login-page {
-    grid-template-columns: minmax(0, 1.1fr) minmax(24rem, 0.9fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(26rem, 0.92fr);
+    overflow: hidden;
   }
 
   .login-hero {
     display: flex;
-    min-height: 100vh;
-    padding: 2rem clamp(1.5rem, 6vw, 4.5rem);
+    min-height: 100dvh;
+    padding: 2.25rem clamp(1.75rem, 5vw, 4.25rem);
     flex-direction: column;
     justify-content: space-between;
+    gap: 3rem;
     color: #fff;
     background:
-      radial-gradient(ellipse at 80% 10%, rgb(255 255 255 / 8%), transparent 42%),
+      radial-gradient(ellipse at 78% 8%, rgb(255 255 255 / 9%), transparent 46%),
+      radial-gradient(ellipse at 12% 92%, rgb(140 197 168 / 10%), transparent 44%),
       var(--sidebar-bg);
   }
 
-  .login-card {
-    margin: 2rem auto;
+  .login-main {
+    min-height: 100dvh;
+  }
+
+  .login-mobile-brand {
+    display: none;
+  }
+
+  .login-topbar {
+    padding: 1.5rem 0 0;
+  }
+
+  .login-main-center {
+    padding: 1rem 0 1.5rem;
+  }
+
+  .login-card .ant-card-body {
+    padding: 2.25rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-card .ant-card-body {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .login-main-center {
+    align-items: start;
   }
 }

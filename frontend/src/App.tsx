@@ -23,7 +23,10 @@ function lazyNamed<T extends Record<string, ComponentType<any>>, K extends keyof
   });
 }
 
-const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+const BuyerLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'BuyerLoginPage');
+const SupplierLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'SupplierLoginPage');
+const BuyerRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'BuyerRegisterPage');
+const SupplierRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'SupplierRegisterPage');
 const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
 const BuyerDashboardPage = lazyNamed(
   () => import('./pages/buyer/BuyerDashboardPage'),
@@ -353,8 +356,14 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/:tenantId/login" element={<LoginPage />} />
+        <Route path="/login" element={<BuyerLoginPage />} />
+        <Route path="/supplier/login" element={<SupplierLoginPage />} />
+        <Route path="/register" element={<BuyerRegisterPage />} />
+        <Route path="/supplier/register" element={<SupplierRegisterPage />} />
+        <Route path="/:tenantId/login" element={<BuyerLoginPage />} />
+        <Route path="/:tenantId/supplier/login" element={<SupplierLoginPage />} />
+        <Route path="/:tenantId/register" element={<BuyerRegisterPage />} />
+        <Route path="/:tenantId/supplier/register" element={<SupplierRegisterPage />} />
         <Route element={<RequireAuth />}>
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route element={<AppShell health={health} meta={meta} />}>

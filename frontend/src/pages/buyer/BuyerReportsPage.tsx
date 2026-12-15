@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
+  App,
   Button,
   Card,
   Col,
@@ -7,10 +9,13 @@ import {
   List,
   Pagination,
   Row,
+  Tag,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useAuditApi, type AuditEvent } from '../../api/audit';
+import { useAuthApi, type LoginLockout } from '../../api/auth';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
 import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
@@ -34,6 +39,8 @@ function auditToCsv(rows: AuditEvent[]): string {
     'resourceType',
     'resourceId',
     'actorUserId',
+    'email',
+    'ipAddress',
     'createdAt',
   ];
   const escape = (v: string | null) => {
@@ -52,6 +59,8 @@ function auditToCsv(rows: AuditEvent[]): string {
         row.resourceType,
         row.resourceId,
         row.actorUserId,
+        typeof row.metadata?.email === 'string' ? row.metadata.email : '',
+        typeof row.metadata?.ipAddress === 'string' ? row.metadata.ipAddress : '',
         row.createdAt,
       ]
         .map((c) => escape(c))
@@ -62,8 +71,10 @@ function auditToCsv(rows: AuditEvent[]): string {
 }
 
 export function BuyerReportsPage() {
+  const { message } = App.useApp();
   const { getProcurementDashboard } = useProcurementDashboardApi();
   const { listAuditEvents } = useAuditApi();
+  const { getLoginLockouts, unlockLogin } = useAuthApi();
   const { getSupplierLabel } = useSupplierLookup();
 
   const { session } = useAuth();
@@ -125,9 +136,98 @@ export function BuyerReportsPage() {
     }
   }, [session?.token, getProcurementDashboard]);
 
+  const [lockouts, setLockouts] = useState<LoginLockout[]>([]);
+  const [lockoutsLoading, setLockoutsLoading] = useState(true);
+  const [lockoutsError, setLockoutsError] = useState<string | null>(null);
+  const [unlockingEmail, setUnlockingEmail] = useState<string | null>(null);
+
+  const loadLockouts = useCallback(async () => {
+    if (!session?.token) return;
+    setLockoutsLoading(true);
+    setLockoutsError(null);
+    try {
+      setLockouts(await getLoginLockouts());
+    } catch (err) {
+      setLockoutsError(err instanceof Error ? err.message : 'Lockout load failed');
+    } finally {
+      setLockoutsLoading(false);
+    }
+  }, [session?.token, getLoginLockouts]);
+
+  function handleUnlock(email: string) {
+    confirmDialog({
+      title: t('reports.security.unlockConfirmTitle'),
+      content: `${email} ${t('reports.security.unlockConfirmContent')}`,
+      okText: t('reports.security.unlock'),
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        setUnlockingEmail(email);
+        try {
+          await unlockLogin(email);
+          message.success(t('reports.security.unlocked'));
+          await loadLockouts();
+          void loadAudit();
+        } finally {
+          setUnlockingEmail(null);
+        }
+      },
+    });
+  }
+
+  const lockoutColumns: TableColumnsType<LoginLockout> = useMemo(
+    () => [
+      {
+        title: t('reports.security.col.email'),
+        dataIndex: 'email',
+        key: 'email',
+        render: (email: string) => (
+          <Typography.Text copyable={{ text: email }}>{email}</Typography.Text>
+        ),
+      },
+      {
+        title: t('reports.security.col.failures'),
+        dataIndex: 'failures',
+        key: 'failures',
+        render: (failures: number) => <Tag color="error">{failures}</Tag>,
+      },
+      {
+        title: t('reports.security.col.lastFailure'),
+        dataIndex: 'lastFailureAt',
+        key: 'lastFailureAt',
+        render: (iso: string) => formatDate(iso, locale, true),
+      },
+      {
+        title: t('reports.security.col.lockedUntil'),
+        dataIndex: 'lockedUntil',
+        key: 'lockedUntil',
+        render: (iso: string) => formatDate(iso, locale, true),
+      },
+      {
+        title: t('common.actions'),
+        key: 'actions',
+        render: (_, row) => (
+          <Button
+            size="small"
+            loading={unlockingEmail === row.email}
+            onClick={() => handleUnlock(row.email)}
+          >
+            {t('reports.security.unlock')}
+          </Button>
+        ),
+      },
+    ],
+    // unlockingEmail + handlers are read at click time; re-subscribe columns on change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, locale, unlockingEmail],
+  );
+
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    void loadLockouts();
+  }, [loadLockouts]);
 
   useEffect(() => {
     void loadAudit();
@@ -167,6 +267,21 @@ export function BuyerReportsPage() {
             <Typography.Text type="secondary">—</Typography.Text>
           ),
       },
+      {
+        title: t('reports.audit.col.detail'),
+        key: 'detail',
+        render: (_, row) => {
+          const meta = row.metadata ?? {};
+          const parts = [meta.email, meta.ipAddress].filter(
+            (v): v is string => typeof v === 'string' && v.length > 0,
+          );
+          return parts.length > 0 ? (
+            <Typography.Text type="secondary">{parts.join(' · ')}</Typography.Text>
+          ) : (
+            <Typography.Text type="secondary">—</Typography.Text>
+          );
+        },
+      },
     ],
     [t, locale],
   );
@@ -196,6 +311,7 @@ export function BuyerReportsPage() {
           onRetry={() => {
             void loadDashboard();
             void loadAudit();
+            void loadLockouts();
           }}
           style={{ marginBottom: 16 }}
         />
@@ -255,6 +371,35 @@ export function BuyerReportsPage() {
           </Card>
         </>
       ) : null}
+
+      <Card title={t('reports.security.title')} variant="borderless" style={{ marginTop: 16 }}>
+        <Typography.Paragraph type="secondary" style={{ marginTop: -4 }}>
+          {t('reports.security.desc')}
+        </Typography.Paragraph>
+        {lockoutsError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={lockoutsError}
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
+        <TableToolbar
+          onRefresh={() => void loadLockouts()}
+          refreshLoading={lockoutsLoading}
+        />
+        {!lockoutsLoading && lockouts.length === 0 && !lockoutsError ? (
+          <Typography.Text type="secondary">{t('reports.security.empty')}</Typography.Text>
+        ) : (
+          <EnterpriseTable<LoginLockout>
+            rowKey="email"
+            loading={lockoutsLoading}
+            columns={lockoutColumns}
+            dataSource={lockouts}
+            pagination={false}
+          />
+        )}
+      </Card>
 
       <Card title={t('reports.audit')} variant="borderless" style={{ marginTop: 16 }}>
         <CollapsibleSearchPanel
