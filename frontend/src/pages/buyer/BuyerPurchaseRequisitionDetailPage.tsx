@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  Alert,
   App as AntApp,
   Button,
   Card,
@@ -12,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { StopOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useItemsApi } from '../../api/items';
 import { useOrganizationApi, type OrgUnit } from '../../api/organization';
@@ -28,14 +30,31 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { ItemMaster } from '../../types/item';
-import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
+import type {
+  PrCancellationHistory,
+  PurchaseRequisitionDetail,
+} from '../../types/purchase-requisition';
+import { CancelPurchaseRequisitionDialog } from '../../components/purchase-requisitions/CancelPurchaseRequisitionDialog';
+import { en, type MessageKey } from '../../i18n/messages';
 import { formatDate, formatMoney } from '../../utils/format';
 
 type LineRow = PurchaseRequisitionDetail['lines'][number];
 
+function prCancelReasonLabel(
+  code: string | null | undefined,
+  t: (key: MessageKey) => string,
+): string {
+  if (!code) return '—';
+  const key = `prCancel.reason.${code}`;
+  return key in en ? t(key as MessageKey) : code.replaceAll('_', ' ');
+}
+
 export function BuyerPurchaseRequisitionDetailPage() {
-  const { getPurchaseRequisition, submitPurchaseRequisition } =
-    usePurchaseRequisitionsApi();
+  const {
+    getPurchaseRequisition,
+    submitPurchaseRequisition,
+    getPrCancellationHistory,
+  } = usePurchaseRequisitionsApi();
   const { listItems } = useItemsApi();
   const { listOrgUnits } = useOrganizationApi();
   const { listEmployeeDirectoryUsers } = useEmployeesApi();
@@ -49,6 +68,9 @@ export function BuyerPurchaseRequisitionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitBusy, setSubmitBusy] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelHistory, setCancelHistory] =
+    useState<PrCancellationHistory | null>(null);
   const [catalog, setCatalog] = useState<ItemMaster[]>([]);
   const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]);
   const [users, setUsers] = useState<TenantDirectoryUser[]>([]);
@@ -88,6 +110,25 @@ export function BuyerPurchaseRequisitionDetailPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!pr?.id || (!pr.previousStatus && pr.status !== 'cancelled')) {
+      setCancelHistory(null);
+      return;
+    }
+    let cancelled = false;
+    getPrCancellationHistory(pr.id)
+      .then((data) => {
+        if (!cancelled) setCancelHistory(data);
+      })
+      .catch(() => {
+        if (!cancelled) setCancelHistory(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pr?.id, pr?.status, pr?.previousStatus]);
+
   const lineTotal = useMemo(() => {
     if (!pr) return 0;
     return pr.lines.reduce((sum, line) => sum + Number(line.amount ?? 0), 0);
@@ -112,10 +153,22 @@ export function BuyerPurchaseRequisitionDetailPage() {
       {
         title: t('pr.col.qty'),
         dataIndex: 'quantity',
-        render: (v) => {
+        render: (v, line) => {
           if (v == null) return '\u2014';
           const n = Number(v);
-          return Number.isFinite(n) ? String(Math.trunc(n)) : String(v);
+          const base = Number.isFinite(n) ? String(Math.trunc(n)) : String(v);
+          const cancelledQty = Number(line.cancelledQuantity ?? 0);
+          if (!Number.isFinite(cancelledQty) || cancelledQty <= 0) {
+            return base;
+          }
+          return (
+            <Space size={4}>
+              <span>{base}</span>
+              <Tag>
+                {t('prCancel.lineCancelled')} {line.cancelledQuantity}
+              </Tag>
+            </Space>
+          );
         },
       },
       {
@@ -282,7 +335,22 @@ export function BuyerPurchaseRequisitionDetailPage() {
       actions={
         <Space wrap>
           <StatusTag status={pr.status} />
-          {pr.status === 'approved' ? (
+          {pr.cancellationApprovalStatus === 'pending' ? (
+            <Tag color="warning">{t('prCancel.pendingTag')}</Tag>
+          ) : null}
+          {pr.status !== 'cancelled' &&
+          pr.status !== 'closed' &&
+          pr.cancellationApprovalStatus !== 'pending' ? (
+            <Button
+              danger
+              icon={<StopOutlined aria-hidden="true" />}
+              onClick={() => setCancelOpen(true)}
+            >
+              {t('prCancel.action')}
+            </Button>
+          ) : null}
+          {pr.status === 'approved' &&
+          pr.cancellationApprovalStatus !== 'pending' ? (
             <Link to={`/buyer/rfq/new?prId=${pr.id}`}>
               <Button type="primary">{t('rfq.create')}</Button>
             </Link>
@@ -391,7 +459,8 @@ export function BuyerPurchaseRequisitionDetailPage() {
         </>
       }
       aside={
-        pr.status === 'draft' ? (
+        pr.status === 'draft' &&
+        pr.cancellationApprovalStatus !== 'pending' ? (
           <Card title={t('pr.submitCard')} size="small" variant="borderless">
             <Typography.Paragraph type="secondary">
               {t('pr.submitBody')}
@@ -404,6 +473,115 @@ export function BuyerPurchaseRequisitionDetailPage() {
       }
     >
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+      {pr.cancellationApprovalStatus === 'pending' ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('prCancel.pendingTag')}
+          description={t('prCancel.pendingBody')}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+      {pr.status === 'cancelled' ? (
+        <Alert
+          type="info"
+          showIcon
+          message={t('prCancel.cancelledInfoTitle')}
+          style={{ marginBottom: 16 }}
+          description={
+            <Space direction="vertical" size={2}>
+              <span>
+                <strong>{t('prCancel.cancelledReason')}:</strong>{' '}
+                {prCancelReasonLabel(pr.cancellationReasonCode, t)}
+              </span>
+              {pr.cancellationScope ? (
+                <span>
+                  <strong>{t('prCancel.cancelledScope')}:</strong>{' '}
+                  {t(
+                    `prCancel.scope.${pr.cancellationScope}` as MessageKey,
+                  )}
+                </span>
+              ) : null}
+              <span>
+                <strong>{t('prCancel.cancelledAt')}:</strong>{' '}
+                {pr.cancelledAt ? formatDate(pr.cancelledAt, locale, true) : '—'}
+              </span>
+              <span>
+                <strong>{t('prCancel.cancelledBy')}:</strong>{' '}
+                {users.find((u) => u.id === pr.cancelledByUserId)?.email ?? '—'}
+              </span>
+              {pr.cancellationRemark ? (
+                <span>
+                  <strong>{t('prCancel.remark')}:</strong> {pr.cancellationRemark}
+                </span>
+              ) : null}
+            </Space>
+          }
+        />
+      ) : null}
+      {cancelHistory && cancelHistory.history.length > 0 ? (
+        <Card title={t('prCancel.historyTitle')} size="small" variant="borderless" style={{ marginBottom: 16 }}>
+          <Table
+            size="small"
+            pagination={false}
+            rowKey="id"
+            dataSource={cancelHistory.history}
+            columns={[
+              {
+                title: t('common.status'),
+                key: 'action',
+                render: (_, row) => row.action.replace('purchase_requisition.', ''),
+              },
+              {
+                title: t('prCancel.cancelledReason'),
+                key: 'reason',
+                render: (_, row) =>
+                  row.metadata?.reasonCode
+                    ? prCancelReasonLabel(String(row.metadata.reasonCode), t)
+                    : '—',
+              },
+              {
+                title: t('prCancel.cancelledBy'),
+                key: 'actor',
+                render: (_, row) =>
+                  row.actorUserId
+                    ? (users.find((u) => u.id === row.actorUserId)?.email ??
+                      row.actorUserId.slice(0, 8))
+                    : '—',
+              },
+              {
+                title: t('prCancel.cancelledAt'),
+                key: 'createdAt',
+                render: (_, row) => formatDate(row.createdAt, locale, true),
+              },
+            ]}
+          />
+        </Card>
+      ) : null}
+      <CancelPurchaseRequisitionDialog
+        open={cancelOpen}
+        pr={pr}
+        requesterLabel={
+          users.find(
+            (u) => u.id === (pr.requestedByUserId ?? pr.createdByUserId),
+          )?.email
+        }
+        departmentLabel={
+          orgUnits.find((unit) => unit.id === pr.orgUnitId)?.name
+        }
+        onClose={() => setCancelOpen(false)}
+        onSuccess={(result) => {
+          setCancelOpen(false);
+          message.success(
+            result.cancellationStatus === 'pending_approval'
+              ? t('prCancel.successPending')
+              : result.scope === 'partial'
+                ? t('prCancel.successPartial')
+                : t('prCancel.successCancelled'),
+          );
+          void load();
+        }}
+      />
       <ApprovalProgress documentType="purchase_requisition" documentId={pr.id} defaultCollapsed />
       <Card title={t('pr.lineItems')} variant="borderless">
         <EnterpriseTable<LineRow>

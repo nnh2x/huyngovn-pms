@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
+import { ApprovalInstanceEvent } from '../../database/entities/approval-instance-event.entity';
 import { BudgetAccount } from '../../database/entities/budget-account.entity';
 import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
 import { FiscalPeriod } from '../../database/entities/fiscal-period.entity';
@@ -17,6 +18,7 @@ import { Currency } from '../../database/entities/currency.entity';
 import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
 import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
+import { ApprovalWorkflowsModule } from '../approval-workflows/approval-workflows.module';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseRequisitionsController } from './purchase-requisitions.controller';
 import { PurchaseRequisitionsService } from './purchase-requisitions.service';
@@ -34,6 +36,7 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
       FiscalPeriod,
       BudgetLedgerEntry,
       ApprovalInstance,
+      ApprovalInstanceEvent,
       OrgUnit,
       ItemMaster,
       StoredDocument,
@@ -43,6 +46,7 @@ import { PurchaseRequisitionsService } from './purchase-requisitions.service';
     ]),
     CommonServicesModule,
     ApprovalInstancesModule,
+    ApprovalWorkflowsModule,
   ],
   controllers: [PurchaseRequisitionsController],
   providers: [PurchaseRequisitionsService],

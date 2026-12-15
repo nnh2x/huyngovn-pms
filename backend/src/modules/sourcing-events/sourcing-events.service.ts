@@ -14,6 +14,7 @@ import {
   compareMoney,
   isPositiveMoney,
   parseMoney,
+  subMoney,
 } from '../../common/money';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { ItemMaster } from '../../database/entities/item-master.entity';
@@ -213,6 +214,11 @@ export class SourcingEventsService {
         if (pr.expiresAt && pr.expiresAt < today) {
           throw new BadRequestException('Purchase requisition has expired');
         }
+        if (pr.cancellationApprovalStatus === 'pending') {
+          throw new BadRequestException(
+            'Purchase requisition cancellation is pending approval',
+          );
+        }
       }
 
       const sourcedRows: SourcedTotalRow[] = await manager
@@ -250,7 +256,14 @@ export class SourcingEventsService {
         if (!requested) continue;
         const already = sourcedByLine.get(line.id) ?? '0.00';
         try {
-          assertAllocationWithinRemaining(line.amount, already, requested);
+          assertAllocationWithinRemaining(
+            subMoney(
+              asMoney(line.amount),
+              asMoney(line.cancelledAmount ?? '0'),
+            ),
+            already,
+            requested,
+          );
         } catch {
           throw new BadRequestException(
             'Line allocation exceeds remaining PR line amount',
@@ -648,7 +661,13 @@ export class SourcingEventsService {
       const allocatedAmount = asMoney(sel.amount);
       const already = sourcedByLine.get(sel.purchaseRequisitionLineId);
       const remainingNow = prLine
-        ? remainingLineAmount(prLine.amount, already ?? allocatedAmount)
+        ? remainingLineAmount(
+            subMoney(
+              asMoney(prLine.amount),
+              asMoney(prLine.cancelledAmount ?? '0'),
+            ),
+            already ?? allocatedAmount,
+          )
         : '0.00';
       let availableAfter = addMoney(remainingNow, allocatedAmount);
       if (
@@ -1693,6 +1712,7 @@ export class SourcingEventsService {
       .addSelect('line.id', 'purchaseRequisitionLineId')
       .addSelect('line.line_number', 'lineNumber')
       .addSelect('line.amount', 'amount')
+      .addSelect('line.cancelled_amount', 'cancelledAmount')
       .addSelect('line.quantity', 'quantity')
       .addSelect('line.unit_price', 'unitPrice')
       .addSelect('line.description', 'description')
@@ -1713,6 +1733,7 @@ export class SourcingEventsService {
       .addSelect('item.name', 'itemName')
       .where('line.tenant_id = :tenantId', { tenantId })
       .andWhere('pr.status = :status', { status: 'approved' })
+      .andWhere("pr.cancellationApprovalStatus != 'pending'")
       // Expired PRs are no longer purchasable, even if still approved.
       .andWhere('(pr.expires_at IS NULL OR pr.expires_at >= :today)', { today })
       // Delivery-charge lines are not separate sourcing lines: delivery
@@ -1733,6 +1754,7 @@ export class SourcingEventsService {
         purchaseRequisitionLineId: string;
         lineNumber: number;
         amount: string;
+        cancelledAmount: string;
         quantity: string | null;
         unitPrice: string | null;
         description: string | null;
@@ -1809,7 +1831,10 @@ export class SourcingEventsService {
       .map((line) => {
         const already =
           sourcedByLine.get(line.purchaseRequisitionLineId) ?? '0.00';
-        const remaining = remainingLineAmount(line.amount, already);
+        const remaining = remainingLineAmount(
+          subMoney(asMoney(line.amount), asMoney(line.cancelledAmount ?? '0')),
+          already,
+        );
         return {
           purchaseRequisitionId: line.purchaseRequisitionId,
           purchaseRequisitionLineId: line.purchaseRequisitionLineId,

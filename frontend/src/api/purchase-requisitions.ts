@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import type {
+  CancelPurchaseRequisitionBody,
+  CancelPurchaseRequisitionResult,
   Paginated,
+  PrCancellationHistory,
+  PrCancellationImpact,
   PurchaseRequisitionDetail,
   PurchaseRequisitionListItem,
 } from '../types/purchase-requisition';
@@ -75,6 +79,34 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
         { type: 'ProcurementDashboard', id: 'CURRENT' },
       ],
     }),
+    getPrCancellationImpact: build.query<PrCancellationImpact, string>({
+      query: (id) => ({ url: `/purchase-requisitions/${id}/cancellation-impact` }),
+      providesTags: (_result, _error, id) => [
+        { type: 'PurchaseRequisition', id },
+      ],
+    }),
+    getPrCancellationHistory: build.query<PrCancellationHistory, string>({
+      query: (id) => ({ url: `/purchase-requisitions/${id}/cancellation-history` }),
+      providesTags: (_result, _error, id) => [
+        { type: 'PurchaseRequisition', id },
+      ],
+    }),
+    cancelPurchaseRequisition: build.mutation<
+      CancelPurchaseRequisitionResult,
+      { id: string; body: CancelPurchaseRequisitionBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/purchase-requisitions/${id}/cancel`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, arg) => [
+        { type: 'PurchaseRequisition', id: arg.id },
+        { type: 'PurchaseRequisition', id: 'LIST' },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+        { type: 'ApprovalInstance', id: 'INBOX' },
+      ],
+    }),
     submitPurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
       query: (id) => ({
         url: `/purchase-requisitions/${id}/submit`,
@@ -115,6 +147,30 @@ export function usePurchaseRequisitionsApi() {
             purchaseRequisitionsApi.endpoints.createPurchaseRequisition.initiate(
               body,
             ),
+          ),
+        ),
+      getPrCancellationImpact: (id: string) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.getPrCancellationImpact.initiate(id),
+          ),
+        ),
+      getPrCancellationHistory: (id: string) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.getPrCancellationHistory.initiate(id),
+          ),
+        ),
+      cancelPurchaseRequisition: (
+        id: string,
+        body: CancelPurchaseRequisitionBody,
+      ) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.cancelPurchaseRequisition.initiate({
+              id,
+              body,
+            }),
           ),
         ),
       submitPurchaseRequisition: (id: string) =>

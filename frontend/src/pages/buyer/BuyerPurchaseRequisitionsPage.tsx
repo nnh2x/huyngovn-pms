@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
+import { Button, Card, DatePicker, Input, Segmented, Select, Space, Tag } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
 import { useEmployeesApi } from '../../api/employees';
@@ -346,7 +346,14 @@ export function BuyerPurchaseRequisitionsPage() {
       title: t('pr.col.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (s: string) => <StatusTag status={s} />,
+      render: (s: string, row: PurchaseRequisitionListItem) => (
+        <Space size={4}>
+          <StatusTag status={s} />
+          {row.cancellationApprovalStatus === 'pending' ? (
+            <Tag color="warning">{t('prCancel.pendingTag')}</Tag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: t('pr.col.updated'),
