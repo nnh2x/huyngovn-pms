@@ -9,7 +9,6 @@ import {
   Drawer,
   Result,
   Select,
-  Tag,
   Space,
   Table,
   Tabs,
@@ -39,7 +38,11 @@ import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
 import { NegotiationHistoryPanel } from '../../components/sourcing/NegotiationHistoryPanel';
 import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingSupplierQuotesPanel';
-import { StatusTag } from '../../components/layout/StatusTag';
+import {
+  CategoryTag,
+  SemanticTag,
+  StatusTag,
+} from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { CancelSourcingEventDialog } from '../../components/sourcing/CancelSourcingEventDialog';
@@ -493,7 +496,7 @@ export function BuyerSourcingEventDetailPage() {
               ? prLineById.get(record.purchaseRequisitionLineId)
               : undefined;
             if (prLine?.lineType === 'delivery') {
-              return <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>;
+              return <CategoryTag>{t('pr.field.deliveryCharge')}</CategoryTag>;
             }
             const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
             return item ? `${item.itemCode} · ${item.name}` : '—';
@@ -562,13 +565,15 @@ export function BuyerSourcingEventDetailPage() {
               <Space direction="vertical" size={4} style={{ width: '100%' }}>
                 {reqs.map((r) => (
                   <div key={r.id}>
-                    <Tag
-                      color={r.requirementLevel === 'required' ? 'error' : 'blue'}
+                    <SemanticTag
+                      tone={r.requirementLevel === 'required' ? 'danger' : 'neutral'}
+                      variant={r.requirementLevel === 'required' ? 'soft' : 'outline'}
+                      size="compact"
                       style={{ cursor: 'pointer' }}
                       onClick={() => setPreviewReq(r)}
                     >
                       {reqTemplateNameById[r.templateId] ?? r.templateId.slice(0, 8)}
-                    </Tag>
+                    </SemanticTag>
                     {r.buyerInstructions ? (
                       <Typography.Text
                         type="secondary"
@@ -727,7 +732,7 @@ export function BuyerSourcingEventDetailPage() {
                 <Space direction="vertical" size={4} style={{ width: '100%' }}>
                   {paymentOptionsOf(event.paymentTermsSnapshot).map((o) => (
                     <div key={o.termId}>
-                      <Tag>{o.code}</Tag>
+                      <CategoryTag>{o.code}</CategoryTag>
                     </div>
                   ))}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -751,7 +756,7 @@ export function BuyerSourcingEventDetailPage() {
                 <Space direction="vertical" size={4} style={{ width: '100%' }}>
                   {deliveryOptionsOf(event.deliveryTermsSnapshot).map((o) => (
                     <div key={o.termId}>
-                      <Tag>{o.code}</Tag>
+                      <CategoryTag>{o.code}</CategoryTag>
                     </div>
                   ))}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -1086,7 +1091,9 @@ export function BuyerSourcingEventDetailPage() {
           <Space>
             <StatusTag status={event.status} />
             {event.cancellationApprovalStatus === 'pending' ? (
-              <Tag color="warning">{t('cancel.pendingTag')}</Tag>
+              <SemanticTag tone="warning" size="compact">
+              {t('cancel.pendingTag')}
+            </SemanticTag>
             ) : null}
           </Space>
         }
@@ -1224,13 +1231,19 @@ export function BuyerSourcingEventDetailPage() {
         {previewReq ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space wrap>
-              <Tag color={previewReq.requirementLevel === 'required' ? 'error' : 'blue'}>
+              <SemanticTag
+                tone={previewReq.requirementLevel === 'required' ? 'danger' : 'neutral'}
+                variant={previewReq.requirementLevel === 'required' ? 'soft' : 'outline'}
+                size="compact"
+              >
                 {previewReq.requirementLevel === 'required'
                   ? t('infoSurvey.rfq.requiredLevel')
                   : t('infoSurvey.rfq.optionalLevel')}
-              </Tag>
+              </SemanticTag>
               {previewReq.conflict ? (
-                <Tag color="warning">{t('infoSurvey.rfq.conflict')}</Tag>
+                <SemanticTag tone="warning" size="compact">
+                  {t('infoSurvey.rfq.conflict')}
+                </SemanticTag>
               ) : null}
             </Space>
             {previewReq.buyerInstructions ? (

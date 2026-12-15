@@ -1,7 +1,7 @@
 import { Descriptions, Drawer, Space, Timeline, Typography } from 'antd';
 import { useMemo } from 'react';
 import { useI18n } from '../../../i18n/LocaleProvider';
-import { StatusTag } from '../../layout/StatusTag';
+import { CategoryTag, StatusTag } from '../../layout/StatusTag';
 import type {
   PriceTrendSeries,
   SupplierQuotationDetail,
@@ -188,11 +188,13 @@ export function SupplierNegotiationDrawer({
                   key: rev.id,
                   children: (
                     <div>
-                      <Tag>{rev.termType}</Tag>{' '}
+                      <CategoryTag>{rev.termType}</CategoryTag>{' '}
                       <Typography.Text strong>{rev.fieldKey}</Typography.Text>{' '}
-                      <Tag color={rev.status === 'accepted' ? 'success' : rev.status === 'countered' ? 'processing' : rev.status === 'rejected' ? 'error' : 'default'}>
-                        {rev.status}
-                      </Tag>
+                      <StatusTag
+                        domain="negotiation"
+                        status={rev.status}
+                        size="compact"
+                      />
                       <div>
                         {t('terms.buyerProposed')}:{' '}
                         {rev.buyerProposedValue != null

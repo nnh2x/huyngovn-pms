@@ -20,7 +20,10 @@ import { useOrganizationApi, type OrgUnit } from '../../api/organization';
 import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
 import { useEmployeesApi, type TenantDirectoryUser } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
-import { StatusTag } from '../../components/layout/StatusTag';
+import {
+  CategoryTag,
+  StatusTag,
+} from '../../components/layout/StatusTag';
 import { ApprovalProgress } from '../../components/ApprovalProgress';
 import { DetailWorkspace } from '../../components/layout/workspaces';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
@@ -142,7 +145,7 @@ export function BuyerPurchaseRequisitionDetailPage() {
         key: 'item',
         render: (_, line) => {
           if (line.lineType === 'delivery') {
-            return <Tag color="processing">{t('pr.field.deliveryCharge')}</Tag>;
+            return <CategoryTag>{t('pr.field.deliveryCharge')}</CategoryTag>;
           }
           const item = catalog.find((i) => i.id === line.itemMasterId);
           if (item) return `${item.itemCode} \u2014 ${item.name}`;

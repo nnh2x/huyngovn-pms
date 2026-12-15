@@ -41,6 +41,7 @@ import {
   FilterField,
   SearchFilterForm,
 } from '../ui/CollapsibleSearchPanel';
+import { StatusTag, TrendIndicator } from '../layout/StatusTag';
 import type {
   QuotationNegotiationHistoryEntry,
   SupplierQuotationDetail,
@@ -351,43 +352,15 @@ export function NegotiationHistoryPanel({
     if (from == null || to == null || from === 0) return '—';
     const pct = ((to - from) / from) * 100;
     return (
-      <span>
-        <Typography.Text type={pct < 0 ? 'success' : pct > 0 ? 'danger' : undefined}>
-          {pct < 0 ? '↓' : pct > 0 ? '↑' : ''} {pctText(pct)}
-        </Typography.Text>
-        <span style={{ display: 'block' }}>
-          <Typography.Text type="secondary">
-            {signedMoney(to - from, cur)}
-          </Typography.Text>
-        </span>
-      </span>
+      <TrendIndicator
+        direction={pct < 0 ? 'decrease' : pct > 0 ? 'increase' : 'unchanged'}
+        impact={pct < 0 ? 'favorable' : pct > 0 ? 'unfavorable' : 'neutral'}
+        secondary={signedMoney(to - from, cur)}
+      >
+        {pctText(pct)}
+      </TrendIndicator>
     );
   };
-  const statusTag = (status: ResponseStatus) => {
-    const map: Record<
-      ResponseStatus,
-      { color?: string; label: string; icon?: ReactNode }
-    > = {
-      pending: { label: t('negHistory.status.pending') },
-      accepted_target: {
-        color: 'success',
-        label: t('negHistory.status.acceptedTarget'),
-      },
-      counter: { color: 'warning', label: t('negHistory.status.counter') },
-      final: {
-        color: 'success',
-        label: t('negHistory.status.final'),
-        icon: <CheckCircleOutlined />,
-      },
-    };
-    const cfg = map[status];
-    return (
-      <Tag color={cfg.color} icon={cfg.icon}>
-        {cfg.label}
-      </Tag>
-    );
-  };
-
   // ---- columns ------------------------------------------------------------
   const feeRowsOf = (row: HistRow) => {
     const byLocation = new Map<
@@ -590,7 +563,9 @@ export function NegotiationHistoryPanel({
             title: t('negHistory.col.responseStatus'),
             key: 'responseStatus',
             width: 124,
-            render: (_, row) => statusTag(row.status),
+            render: (_, row) => (
+              <StatusTag domain="negotiation" status={row.status} size="compact" />
+            ),
           },
           ...(visibleCols.responseTime
             ? [
@@ -1307,7 +1282,7 @@ export function NegotiationHistoryPanel({
               </Descriptions.Item>
               <Descriptions.Item label={t('negHistory.groupResponse')}>
                 {money(selected.responsePrice, selected.currency)}{' '}
-                {statusTag(selected.status)}
+                <StatusTag domain="negotiation" status={selected.status} size="compact" />
               </Descriptions.Item>
               <Descriptions.Item label={t('negHistory.finalPrice')}>
                 {selected.status === 'final'

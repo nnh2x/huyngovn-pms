@@ -48,7 +48,12 @@ import {
   paymentOptionsOf,
   paymentScheduleSummary,
 } from '../../types/procurement-terms';
-import { StatusTag } from '../../components/layout/StatusTag';
+import {
+  CategoryTag,
+  SemanticTag,
+  StatusTag,
+  TrendIndicator,
+} from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -469,9 +474,9 @@ export function SupplierQuotationEditorPage() {
         row.reqs.length ? (
           <Space size={4} wrap>
             {row.reqs.map((r) => (
-              <Tag key={r.rfqLineRequirementId}>
+              <CategoryTag key={r.rfqLineRequirementId}>
                 {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-              </Tag>
+              </CategoryTag>
             ))}
           </Space>
         ) : (
@@ -1581,25 +1586,26 @@ export function SupplierQuotationEditorPage() {
     if (!before || !after || cur === 0) return '—';
     const pct = ((aft - cur) / cur) * 100;
     if (pct === 0) {
-      return <Tag>{t('sourcingDetail.supplierQuotes.priceUnchanged')}</Tag>;
+      return (
+        <Typography.Text type="secondary">
+          {t('sourcingDetail.supplierQuotes.priceUnchanged')}
+        </Typography.Text>
+      );
     }
     const pctText = new Intl.NumberFormat(
       locale === 'vi' ? 'vi-VN' : 'en-US',
       { minimumFractionDigits: 1, maximumFractionDigits: 1 },
     ).format(Math.abs(pct));
     return (
-      <span>
-        <Tag color={pct < 0 ? 'success' : 'warning'}>
-          {pct < 0
-            ? `↓ ${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
-            : `↑ ${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
-        </Tag>
-        <span style={{ display: 'block' }}>
-          <Typography.Text type="secondary">
-            {formatMoney(Math.abs(aft - cur), currency, locale)}
-          </Typography.Text>
-        </span>
-      </span>
+      <TrendIndicator
+        direction={pct < 0 ? 'decrease' : 'increase'}
+        impact={pct < 0 ? 'favorable' : 'unfavorable'}
+        secondary={formatMoney(Math.abs(aft - cur), currency, locale)}
+      >
+        {pct < 0
+          ? `${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
+          : `${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
+      </TrendIndicator>
     );
   }
 
@@ -2110,14 +2116,24 @@ export function SupplierQuotationEditorPage() {
         render: (_, h) => {
           const resp = h.supplierResponse;
           if (!resp) {
-            return <Tag>{t('sourcingDetail.negotiationPending')}</Tag>;
+            return (
+              <StatusTag
+                domain="negotiation"
+                status="pending"
+                size="compact"
+                label={t('sourcingDetail.negotiationPending')}
+              />
+            );
           }
           return (
             <span>
               {resp.acceptedTarget ? (
-                <Tag color="success">
-                  {t('sourcingDetail.negotiationAcceptedTarget')}
-                </Tag>
+                <StatusTag
+                  domain="negotiation"
+                  status="accepted_target"
+                  size="compact"
+                  label={t('sourcingDetail.negotiationAcceptedTarget')}
+                />
               ) : (
                 <span>
                   {t('sourcingDetail.negotiationCountered')}
@@ -2543,9 +2559,9 @@ export function SupplierQuotationEditorPage() {
                           render: (_: unknown, row: (typeof reqRows)[number]) => (
                             <Space size={4} wrap>
                               {row.reqs.map((r) => (
-                                <Tag key={r.rfqLineRequirementId}>
+                                <CategoryTag key={r.rfqLineRequirementId}>
                                   {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-                                </Tag>
+                                </CategoryTag>
                               ))}
                             </Space>
                           ),
@@ -2737,7 +2753,7 @@ export function SupplierQuotationEditorPage() {
                               .filter((r) => r.status === 'pending')
                               .map((rev) => (
                                 <Space key={rev.id} wrap>
-                                  <Tag>{rev.termType}</Tag>
+                                  <CategoryTag>{rev.termType}</CategoryTag>
                                   <Typography.Text>
                                     {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
                                   </Typography.Text>
@@ -2812,11 +2828,15 @@ export function SupplierQuotationEditorPage() {
                           <Space wrap size={6}>
                             <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
                             {paymentReq?.isRequired ? (
-                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
                             ) : null}
-                            {paymentReq?.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
+                            {paymentReq?.isNegotiable ? (
+                              <SemanticTag tone="neutral" variant="outline" size="compact">
+                                {t('terms.isNegotiable')}
+                              </SemanticTag>
+                            ) : null}
                             {paymentReq && !paymentReq.allowDeviation ? (
-                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
                             ) : null}
                           </Space>
                           {paymentReq ? (
@@ -2936,13 +2956,15 @@ export function SupplierQuotationEditorPage() {
                           <Space wrap size={6}>
                             <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
                             {deliveryReq?.isRequired ? (
-                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
                             ) : null}
                             {deliveryReq?.isNegotiable ? (
-                              <Tag>{t('terms.isNegotiable')}</Tag>
+                              <SemanticTag tone="neutral" variant="outline" size="compact">
+                                {t('terms.isNegotiable')}
+                              </SemanticTag>
                             ) : null}
                             {deliveryReq && !deliveryReq.allowDeviation ? (
-                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
                             ) : null}
                           </Space>
                           {deliveryReq ? (

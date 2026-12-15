@@ -25,7 +25,7 @@ import { useProcurementTermsApi } from '../../api/procurement-terms';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import type { PaymentTerm } from '../../types/procurement-terms';
 import { paymentOptionsOf } from '../../types/procurement-terms';
-import { StatusTag } from '../layout/StatusTag';
+import { SemanticTag, StatusTag } from '../layout/StatusTag';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import type {
@@ -1027,19 +1027,23 @@ export function SourcingSupplierQuotesPanel({
         render: (_, quote) => {
           if (quote.buyerDecision === 'accepted') {
             return (
-              <Tag color="success">
+              <SemanticTag tone="success" size="compact">
                 {t('sourcingDetail.supplierQuotes.decisionAccepted')}
-              </Tag>
+              </SemanticTag>
             );
           }
           if (quote.buyerDecision === 'rejected') {
             return (
-              <Tag color="error">
+              <SemanticTag tone="danger" size="compact">
                 {t('sourcingDetail.supplierQuotes.decisionRejected')}
-              </Tag>
+              </SemanticTag>
             );
           }
-          return <Tag>{t('sourcingDetail.supplierQuotes.decisionPending')}</Tag>;
+          return (
+            <SemanticTag tone="neutral" size="compact">
+              {t('sourcingDetail.supplierQuotes.decisionPending')}
+            </SemanticTag>
+          );
         },
       },
       {

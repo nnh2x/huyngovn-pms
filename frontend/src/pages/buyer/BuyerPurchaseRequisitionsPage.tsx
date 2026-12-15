@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, DatePicker, Input, Segmented, Select, Space, Tag } from 'antd';
+import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
 import { useEmployeesApi } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
+import { SemanticTag, StatusTag } from '../../components/layout/StatusTag';
 import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
 import {
   EnterpriseTable,
@@ -350,7 +350,9 @@ export function BuyerPurchaseRequisitionsPage() {
         <Space size={4}>
           <StatusTag status={s} />
           {row.cancellationApprovalStatus === 'pending' ? (
-            <Tag color="warning">{t('prCancel.pendingTag')}</Tag>
+            <SemanticTag tone="warning" size="compact">
+              {t('prCancel.pendingTag')}
+            </SemanticTag>
           ) : null}
         </Space>
       ),

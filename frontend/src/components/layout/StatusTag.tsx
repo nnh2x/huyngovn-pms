@@ -438,7 +438,13 @@ export function ValidationIndicator({
     <SemanticTag
       tone={VALIDATION_TONES[status] ?? 'neutral'}
       size={size}
-      icon={STATUS_ICONS[status === 'valid' ? 'approved' : 'error']}
+      icon={
+        status === 'valid'
+          ? STATUS_ICONS.approved
+          : status === 'invalid'
+            ? STATUS_ICONS.error
+            : STATUS_ICONS.pending
+      }
     >
       {text}
     </SemanticTag>

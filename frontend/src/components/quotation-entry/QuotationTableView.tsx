@@ -6,12 +6,12 @@ import {
   Segmented,
   Space,
   Table,
-  Tag,
   Tooltip,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
+import { ValidationIndicator } from '../layout/StatusTag';
 import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
 import { formatQtyDisplay } from '../ui/DeliveryPointsDropdown';
 import dayjs from 'dayjs';
@@ -307,9 +307,17 @@ export function QuotationTableView({
         align: 'center',
         render: (_: unknown, row: QuotationEntryLine) =>
           isEntryLineCompleted(row) ? (
-            <Tag color="success">{t('sourcing.suppliers.completionCompleted')}</Tag>
+            <ValidationIndicator
+              status="valid"
+              size="compact"
+              label={t('sourcing.suppliers.completionCompleted')}
+            />
           ) : (
-            <Tag color="warning">{t('sourcing.suppliers.completionIncomplete')}</Tag>
+            <ValidationIndicator
+              status="incomplete"
+              size="compact"
+              label={t('sourcing.suppliers.completionIncomplete')}
+            />
           ),
       },
       ...(extraColumns ?? []),

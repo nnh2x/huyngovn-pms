@@ -23,7 +23,7 @@ import type {
   SourcingEventDetail,
 } from '../../types/sourcing';
 import { formatMoney } from '../../utils/format';
-import { Badge } from '../ui/Badge';
+import { StatusTag } from '../layout/StatusTag';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 
 /** Distinct zone colour per index (golden-angle hue walk, so
@@ -276,7 +276,7 @@ export function SourcingAwardPanel({
 
       {award?.status ? (
         <Typography.Paragraph>
-          <Badge status={award.status} />{' '}
+          <StatusTag status={award.status} />{' '}
           {award.totalAwardedAmount
             ? `Total awarded: ${formatMoney(award.totalAwardedAmount, 'VND', locale)}`
             : null}

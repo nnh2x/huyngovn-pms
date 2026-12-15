@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Space, Tag, Tooltip } from 'antd';
+import { Button, Card, Space, Tooltip } from 'antd';
 import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
+import { SemanticTag, StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -168,7 +168,9 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
         <Space size={4}>
           <StatusTag status={s} />
           {row.cancellationApprovalStatus === 'pending' ? (
-            <Tag color="warning">{t('cancel.pendingTag')}</Tag>
+            <SemanticTag tone="warning" size="compact">
+              {t('cancel.pendingTag')}
+            </SemanticTag>
           ) : null}
         </Space>
       ),

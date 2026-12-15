@@ -27,7 +27,7 @@ import type {
 import { formatDate, formatMoney } from '../utils/format';
 import { KeywordSearchPanel } from './ui/CollapsibleSearchPanel';
 import { TableToolbar } from './ui/TableToolbar';
-import { StatusTag } from './layout/StatusTag';
+import { SemanticTag, StatusTag } from './layout/StatusTag';
 import { confirmDialog } from './ui/ConfirmDialog';
 import { EnterpriseTable } from './ui/EnterpriseTable';
 import { ErrorState } from './ui/ErrorState';
@@ -481,9 +481,12 @@ export function ApprovalInbox({
                         : ''}
                     </Typography.Text>
                     <div style={{ marginTop: 8 }}>
-                      <Tag color={canAct ? 'processing' : 'default'}>
+                      <SemanticTag
+                        tone={canAct ? 'processing' : 'neutral'}
+                        size="compact"
+                      >
                         {canAct ? t('approvals.awaiting') : t('approvals.viewOnly')}
-                      </Tag>
+                      </SemanticTag>
                     </div>
                   </Card>
                 </Col>

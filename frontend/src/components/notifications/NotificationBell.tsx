@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Badge, Button, Popover } from 'antd';
+import { Button, Popover } from 'antd';
+import { CountBadge } from '../layout/StatusTag';
 import { BellOutlined } from '@ant-design/icons';
 import { useUnreadNotificationCount } from '../../api/notifications';
 import { useAuth } from '../../context/AuthContext';
@@ -36,7 +37,7 @@ export function NotificationBell() {
         </div>
       }
     >
-      <Badge count={unread} size="small" offset={[-2, 2]} showZero={false}>
+      <CountBadge count={unread} offset={[-2, 2]}>
         <Button
           type="text"
           icon={<BellOutlined />}
@@ -48,7 +49,7 @@ export function NotificationBell() {
               : t('notify.title')
           }
         />
-      </Badge>
+      </CountBadge>
     </Popover>
   );
 }
