@@ -947,6 +947,15 @@
   color: var(--color-ink-muted);
 }
 
+/* PR workspace: keep the tab bar pinned under the shell header while
+   only the tab panel content scrolls the page. */
+.pr-workspace__tabs {
+  position: sticky;
+  top: 12px;
+  z-index: 15;
+  background: var(--color-surface);
+}
+
 .ws-form__actions {
   position: sticky;
   bottom: 0;

@@ -120,6 +120,45 @@ export class PurchaseRequisitionsController {
     return this.prs.getCancellationHistory(id, user);
   }
 
+  @Get(':id/workspace')
+  @Roles('buyer', 'platform_admin')
+  workspace(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.getWorkspace(id, user);
+  }
+
+  @Get(':id/budget')
+  @Roles('buyer', 'platform_admin')
+  budget(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.prs.getBudget(id, user, Number(page) || 1, Number(limit) || 20);
+  }
+
+  @Get(':id/related-documents')
+  @Roles('buyer', 'platform_admin')
+  relatedDocuments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.getRelatedDocuments(id, user);
+  }
+
+  @Get(':id/lines/:lineId')
+  @Roles('buyer', 'platform_admin')
+  lineDetail(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('lineId', ParseUUIDPipe) lineId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.getLineDetail(id, lineId, user);
+  }
+
   @Get(':id/budget-reservations')
   @Roles('buyer', 'platform_admin')
   reservations(

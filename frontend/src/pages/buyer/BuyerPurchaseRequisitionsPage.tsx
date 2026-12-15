@@ -295,9 +295,6 @@ export function BuyerPurchaseRequisitionsPage() {
       title: t('pr.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
-      // Per-column API search: filters.q maps to the list API's `q` param.
-      searchKey: 'q',
-      searchPlaceholder: t('pr.search'),
       render: (num, row) => (
         <Link to={`/buyer/purchase-requisitions/${row.id}`}>
           <strong>{num}</strong>
@@ -488,11 +485,6 @@ export function BuyerPurchaseRequisitionsPage() {
 
         <EnterpriseTable<PurchaseRequisitionListItem>
           tableId="buyer-purchase-requisitions"
-          onColumnSearch={(filters) => {
-            setQ(filters.q ?? '');
-            setDraftQ(filters.q ?? '');
-            setPage(1);
-          }}
           rowKey="id"
           loading={loading}
           columns={columns}

@@ -15,6 +15,7 @@ import {
   isPositiveMoney,
   multiplyMoneyByRate,
   parseMoney,
+  parseSignedMoney,
   subMoney,
 } from '../../common/money';
 import {
@@ -84,6 +85,19 @@ import {
   releaseReserveAmount,
   snapshotFromBalances,
 } from './pr-budget-reserve';
+import {
+  activeAmountOf,
+  derivePrItemLifecycleStatus,
+  derivePrLifecycleStatus,
+  derivePrProcurementStatus,
+  derivePrWorkspaceActions,
+  moneyPercent,
+  sumMoneyStrings,
+} from './pr-workspace';
+import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
+import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
+import { PurchaseRequisitionLineRequirement } from '../../database/entities/purchase-requisition-line-requirement.entity';
+import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
 
 type PrCancellationExecuteOptions = {
   tenantId: string;
@@ -2271,6 +2285,777 @@ export class PurchaseRequisitionsService {
           metadata: row.metadata,
           createdAt: row.createdAt,
         })),
+    };
+  }
+
+  /**
+   * Per-line quantity/amount tracking for the PR Detail workspace.
+   * Allocated = live sourcing allocations (draft/sent events; awarded
+   * events stay 'sent', so ordered quantity is a subset and is never
+   * double-counted). Ordered = non-cancelled PO lines. Received =
+   * accepted quantity on posted goods receipts.
+   */
+  private async computePrLineTracking(
+    pr: PurchaseRequisition,
+    rawLines: Array<
+      PurchaseRequisitionLine & {
+        deliveryAllocations?: Array<Record<string, unknown>> | null;
+      }
+    >,
+  ) {
+    const manager = this.dataSource.manager;
+    const tenantId = pr.tenantId;
+    const lineIds = rawLines.map((l) => l.id);
+
+    const itemIds = [
+      ...new Set(
+        rawLines.map((l) => l.itemMasterId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const itemMasters = itemIds.length
+      ? await manager.find(ItemMaster, { where: { id: In(itemIds), tenantId } })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
+
+    const sourcedByLine = new Map<string, string>();
+    if (lineIds.length) {
+      const sourcedRows = await manager
+        .createQueryBuilder(SourcingEventLine, 'sel')
+        .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
+        .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
+        .addSelect('SUM(sel.amount)', 'total')
+        .where('sel.tenant_id = :tenantId', { tenantId })
+        .andWhere('se.status IN (:...statuses)', { statuses: ['draft', 'sent'] })
+        .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', { lineIds })
+        .groupBy('sel.purchase_requisition_line_id')
+        .getRawMany<{ purchaseRequisitionLineId: string; total: string | null }>();
+      for (const row of sourcedRows) {
+        sourcedByLine.set(
+          row.purchaseRequisitionLineId,
+          asMoney(parseMoney(row.total ?? '0')),
+        );
+      }
+    }
+
+    const poLines = lineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    const poById = new Map(purchaseOrders.map((p) => [p.id, p]));
+
+    const activePoLineIds = poLines
+      .filter((p) => poById.get(p.purchaseOrderId)?.status !== 'cancelled')
+      .map((p) => p.id);
+    const grnLines = activePoLineIds.length
+      ? await manager.find(GoodsReceiptLine, {
+          where: { tenantId, purchaseOrderLineId: In(activePoLineIds) },
+        })
+      : [];
+    const grnIds = [...new Set(grnLines.map((g) => g.goodsReceiptId))];
+    const goodsReceipts = grnIds.length
+      ? await manager.find(GoodsReceipt, { where: { id: In(grnIds), tenantId } })
+      : [];
+    const postedGrnIds = new Set(
+      goodsReceipts.filter((g) => g.status === 'posted').map((g) => g.id),
+    );
+    const poLineById = new Map(poLines.map((p) => [p.id, p]));
+    const receivedQtyByPrLine = new Map<string, number>();
+    for (const grnLine of grnLines) {
+      if (!postedGrnIds.has(grnLine.goodsReceiptId)) continue;
+      const poLine = poLineById.get(grnLine.purchaseOrderLineId);
+      if (!poLine) continue;
+      receivedQtyByPrLine.set(
+        poLine.purchaseRequisitionLineId,
+        (receivedQtyByPrLine.get(poLine.purchaseRequisitionLineId) ?? 0) +
+          Number(grnLine.quantityAccepted ?? 0),
+      );
+    }
+
+    const orderedQtyByLine = new Map<string, number>();
+    const orderedAmountByLine = new Map<string, string>();
+    for (const poLine of poLines) {
+      const po = poById.get(poLine.purchaseOrderId);
+      if (!po || po.status === 'cancelled') continue;
+      if (poLine.quantity != null) {
+        orderedQtyByLine.set(
+          poLine.purchaseRequisitionLineId,
+          (orderedQtyByLine.get(poLine.purchaseRequisitionLineId) ?? 0) +
+            Number(poLine.quantity),
+        );
+      }
+      orderedAmountByLine.set(
+        poLine.purchaseRequisitionLineId,
+        addMoney(
+          orderedAmountByLine.get(poLine.purchaseRequisitionLineId) ?? '0.00',
+          asMoney(poLine.lineTotal ?? '0'),
+        ),
+      );
+    }
+
+    return rawLines.map((line) => {
+      const item = line.itemMasterId ? itemById.get(line.itemMasterId) : undefined;
+      const reqQty = line.quantity != null ? Number(line.quantity) : null;
+      const cancelledQty = Number(line.cancelledQuantity ?? 0);
+      const qtyForAmount = (amount: string): string | null => {
+        if (reqQty == null || !Number(line.amount)) return null;
+        return this.formatPrQty((reqQty * Number(amount)) / Number(line.amount));
+      };
+      const originalAmount = asMoney(line.amount);
+      const cancelledAmount = asMoney(line.cancelledAmount ?? '0');
+      const activeAmount = activeAmountOf(originalAmount, cancelledAmount);
+      const allocatedAmount = sourcedByLine.get(line.id) ?? '0.00';
+      const orderedAmount = orderedAmountByLine.get(line.id) ?? '0.00';
+      const effectiveAllocatedAmount =
+        compareMoney(parseMoney(allocatedAmount), parseMoney(orderedAmount)) >= 0
+          ? allocatedAmount
+          : orderedAmount;
+      const availableAmount = (() => {
+        const remaining = subMoney(activeAmount, effectiveAllocatedAmount);
+        return compareMoney(parseMoney(remaining), '0.00') < 0 ? '0.00' : remaining;
+      })();
+      const orderedQty = orderedQtyByLine.get(line.id) ?? 0;
+      const receivedQty = receivedQtyByPrLine.get(line.id) ?? 0;
+      const receivedAmount =
+        reqQty != null && reqQty > 0
+          ? this.formatPrQty((Number(line.amount) * receivedQty) / reqQty)
+          : '0.00';
+      const lifecycleStatus = derivePrItemLifecycleStatus({
+        cancelledQuantity: line.cancelledQuantity ?? null,
+        cancelledAmount,
+        activeAmount,
+      });
+      const procurementStatus = derivePrProcurementStatus({
+        activeAmount,
+        allocatedAmount,
+        orderedAmount,
+        receivedAmount: Number.isFinite(Number(receivedAmount))
+          ? asMoney(receivedAmount)
+          : '0.00',
+      });
+      return {
+        ...line,
+        itemCode: item?.itemCode ?? null,
+        itemName: item?.name ?? null,
+        uomCode: item?.defaultUomCode ?? null,
+        originalQuantity: reqQty == null ? null : this.formatPrQty(reqQty),
+        cancelledQuantityValue: this.formatPrQty(cancelledQty),
+        activeQuantity:
+          reqQty == null
+            ? null
+            : this.formatPrQty(Math.max(0, reqQty - cancelledQty)),
+        allocatedQuantity: qtyForAmount(allocatedAmount),
+        orderedQuantity: this.formatPrQty(orderedQty),
+        receivedQuantity: this.formatPrQty(receivedQty),
+        availableQuantity: qtyForAmount(availableAmount),
+        originalAmount,
+        activeAmount,
+        allocatedAmount,
+        orderedAmount,
+        availableAmount,
+        lifecycleStatus,
+        procurementStatus,
+      };
+    });
+  }
+
+  private async loadPrForWorkspace(id: string, user: RequestUser) {
+    const tenantId =
+      user.role === 'platform_admin' && !user.tenantId
+        ? null
+        : this.requireTenant(user);
+    const loaded = tenantId
+      ? await this.prs.findOne({ where: { id, tenantId } })
+      : await this.prs.findOne({ where: { id } });
+    if (!loaded) throw new NotFoundException('Purchase requisition not found');
+    const pr = await this.syncCancellationIfNeeded(
+      await this.syncApprovalIfNeeded(loaded, user),
+      user,
+    );
+    return pr;
+  }
+
+  /** Released budget for this PR from the immutable ledger (never derived from cancelled demand). */
+  private async releasedBudgetForPr(prId: string, tenantId: string): Promise<string> {
+    const entries = await this.dataSource.manager.find(BudgetLedgerEntry, {
+      where: { tenantId, sourceType: 'purchase_requisition', sourceId: prId },
+      select: { eventType: true, reservedDelta: true },
+    });
+    let released = '0.00';
+    for (const entry of entries) {
+      if (entry.eventType !== 'release') continue;
+      const delta = parseSignedMoney(entry.reservedDelta);
+      if (compareMoney(delta, '0.00') < 0) {
+        released = addMoney(released, asMoney(subMoney('0.00', delta)));
+      }
+    }
+    return released;
+  }
+
+  /** GET /purchase-requisitions/:id/workspace — header, derived statuses, summary and item tracking. */
+  async getWorkspace(id: string, user: RequestUser) {
+    const detail = await this.get(id, user);
+    const pr = detail as unknown as PurchaseRequisition & {
+      lines: Array<
+        PurchaseRequisitionLine & {
+          deliveryAllocations?: Array<Record<string, unknown>> | null;
+        }
+      >;
+    };
+    const trackedLines = await this.computePrLineTracking(pr, pr.lines);
+
+    const originalAmount = sumMoneyStrings(trackedLines.map((l) => l.originalAmount));
+    const cancelledAmount = sumMoneyStrings(trackedLines.map((l) => asMoney(l.cancelledAmount ?? '0')));
+    const activeAmount = activeAmountOf(originalAmount, cancelledAmount);
+    const allocatedAmount = sumMoneyStrings(trackedLines.map((l) => l.allocatedAmount));
+    const orderedAmount = sumMoneyStrings(trackedLines.map((l) => l.orderedAmount));
+
+    const allReservations = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id },
+      order: { createdAt: 'ASC' },
+    });
+    const reservedBudget = sumMoneyStrings(
+      allReservations.filter((r) => r.status === 'active').map((r) => asMoney(r.amount)),
+    );
+    const committedBudget = sumMoneyStrings(
+      allReservations.map((r) => asMoney(r.committedAmount ?? '0')),
+    );
+    const releasedBudget = await this.releasedBudgetForPr(pr.id, pr.tenantId);
+
+    const fiscalPeriod = pr.fiscalPeriodId
+      ? await this.fiscalPeriods.findOne({
+          where: { id: pr.fiscalPeriodId },
+        })
+      : null;
+
+    const lifecycleStatus = derivePrLifecycleStatus({
+      status: pr.status,
+      cancellationApprovalStatus: pr.cancellationApprovalStatus,
+      cancelledAmount,
+      activeAmount,
+    });
+    const procurementStatus = derivePrProcurementStatus({
+      activeAmount,
+      allocatedAmount,
+      orderedAmount,
+      receivedAmount: sumMoneyStrings(
+        trackedLines.map((l) =>
+          asMoney(
+            l.originalQuantity && Number(l.originalQuantity) > 0
+              ? (Number(l.originalAmount) * Number(l.receivedQuantity ?? 0)) /
+                  Number(l.originalQuantity)
+              : '0',
+          ),
+        ),
+      ),
+    });
+
+    const availableActions = derivePrWorkspaceActions({
+      status: pr.status,
+      cancellationApprovalStatus: pr.cancellationApprovalStatus,
+      hasAvailableAmount: trackedLines.some(
+        (l) => compareMoney(parseMoney(l.availableAmount), '0.00') > 0,
+      ),
+      hasRelatedRfqs: trackedLines.some(
+        (l) => compareMoney(parseMoney(l.allocatedAmount), '0.00') > 0,
+      ),
+      hasCancellableRemaining: compareMoney(parseMoney(activeAmount), '0.00') > 0,
+    });
+
+    return {
+      ...pr,
+      lines: trackedLines,
+      lifecycleStatus,
+      procurementStatus,
+      approvalStatus: pr.approvalStatus,
+      fiscalPeriod: fiscalPeriod
+        ? {
+            id: fiscalPeriod.id,
+            code: fiscalPeriod.code,
+            startsOn: fiscalPeriod.startsOn,
+            endsOn: fiscalPeriod.endsOn,
+          }
+        : null,
+      summary: {
+        originalAmount,
+        cancelledAmount,
+        activeAmount,
+        reservedBudget,
+        committedBudget,
+        releasedBudget,
+        allocatedAmount,
+        orderedAmount,
+        procurementProgressPercent: moneyPercent(orderedAmount, activeAmount),
+        allocationProgressPercent: moneyPercent(allocatedAmount, activeAmount),
+        currency: pr.currency,
+      },
+      availableActions,
+    };
+  }
+
+  /** GET /purchase-requisitions/:id/budget — reservations + immutable ledger transactions. */
+  async getBudget(id: string, user: RequestUser, page = 1, limit = 20) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+
+    const reservationRows = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { createdAt: 'ASC' },
+    });
+    const accountIds = [
+      ...new Set(reservationRows.map((r) => r.budgetAccountId)),
+    ];
+    const accounts = accountIds.length
+      ? await manager.find(BudgetAccount, {
+          where: { id: In(accountIds), tenantId },
+        })
+      : [];
+    const accountById = new Map(accounts.map((a) => [a.id, a]));
+    const fiscalPeriodIds = [
+      ...new Set(
+        accounts.map((a) => a.fiscalPeriodId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const fiscalPeriods = fiscalPeriodIds.length
+      ? await manager.find(FiscalPeriod, {
+          where: { id: In(fiscalPeriodIds) },
+        })
+      : [];
+    const fiscalById = new Map(fiscalPeriods.map((f) => [f.id, f]));
+    const costCenterIds = [
+      ...new Set(
+        accounts.map((a) => a.costCenterId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const costCenters = costCenterIds.length
+      ? await manager.find(OrgUnit, {
+          where: { id: In(costCenterIds), tenantId },
+        })
+      : [];
+    const costCenterById = new Map(costCenters.map((c) => [c.id, c]));
+
+    const reservations = reservationRows.map((r) => {
+      const account = accountById.get(r.budgetAccountId);
+      const fiscal = account?.fiscalPeriodId
+        ? fiscalById.get(account.fiscalPeriodId)
+        : undefined;
+      const costCenter = account?.costCenterId
+        ? costCenterById.get(account.costCenterId)
+        : undefined;
+      return {
+        id: r.id,
+        purchaseRequisitionLineId: r.purchaseRequisitionLineId,
+        budgetAccountId: r.budgetAccountId,
+        budgetLineCode: account?.code ?? null,
+        budgetLineName: account?.name ?? null,
+        costCenterId: account?.costCenterId ?? null,
+        costCenterName: costCenter?.name ?? null,
+        fiscalPeriodId: account?.fiscalPeriodId ?? null,
+        fiscalPeriodCode: fiscal?.code ?? null,
+        amount: asMoney(r.amount),
+        committedAmount: asMoney(r.committedAmount ?? '0'),
+        status: r.status,
+        releaseReason: r.releaseReason,
+        releasedAt: r.releasedAt,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      };
+    });
+
+    const safePage = Math.max(1, Math.floor(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(limit) || 20));
+    const [transactions, total] = await manager.findAndCount(BudgetLedgerEntry, {
+      where: { tenantId, sourceType: 'purchase_requisition', sourceId: pr.id },
+      order: { createdAt: 'DESC' },
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
+    });
+
+    return {
+      purchaseRequisitionId: pr.id,
+      documentNumber: pr.documentNumber,
+      currency: pr.currency,
+      summary: {
+        reservedBudget: sumMoneyStrings(
+          reservationRows.filter((r) => r.status === 'active').map((r) => asMoney(r.amount)),
+        ),
+        committedBudget: sumMoneyStrings(
+          reservationRows.map((r) => asMoney(r.committedAmount ?? '0')),
+        ),
+        releasedBudget: await this.releasedBudgetForPr(pr.id, tenantId),
+      },
+      reservations,
+      transactions: {
+        data: transactions.map((t) => ({
+          id: t.id,
+          eventKey: t.eventKey,
+          eventType: t.eventType,
+          amount: parseSignedMoney(t.reservedDelta),
+          allocatedDelta: parseSignedMoney(t.allocatedDelta),
+          committedDelta: parseSignedMoney(t.committedDelta),
+          consumedDelta: parseSignedMoney(t.consumedDelta),
+          budgetAccountId: t.budgetAccountId,
+          budgetLineCode: accountById.get(t.budgetAccountId)?.code ?? null,
+          sourceType: t.sourceType,
+          sourceId: t.sourceId,
+          relatedDocumentNumber: pr.documentNumber,
+          createdByUserId: t.createdByUserId,
+          createdAt: t.createdAt,
+        })),
+        meta: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+        },
+      },
+    };
+  }
+
+  /** GET /purchase-requisitions/:id/related-documents — real relations from sourcing/PO/GRN data. */
+  async getRelatedDocuments(id: string, user: RequestUser) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+
+    const lines = await manager.find(PurchaseRequisitionLine, {
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    const lineIds = lines.map((l) => l.id);
+    const lineById = new Map(lines.map((l) => [l.id, l]));
+    const itemIds = [
+      ...new Set(lines.map((l) => l.itemMasterId).filter((v): v is string => Boolean(v))),
+    ];
+    const itemMasters = itemIds.length
+      ? await manager.find(ItemMaster, { where: { id: In(itemIds), tenantId } })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
+    const relatedItemLabel = (ids: string[]) =>
+      [
+        ...new Set(
+          ids
+            .map((lineId) => {
+              const line = lineById.get(lineId);
+              const item = line?.itemMasterId ? itemById.get(line.itemMasterId) : undefined;
+              return item ? `${item.itemCode} — ${item.name}` : null;
+            })
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ].join(', ') || null;
+    const qtyForAmount = (lineId: string, amount: string): number => {
+      const line = lineById.get(lineId);
+      if (!line?.quantity || !line.amount) return 0;
+      return (Number(line.quantity) * Number(amount)) / Number(line.amount);
+    };
+
+    const documents: Array<Record<string, unknown>> = [];
+
+    const sourcingLines = lineIds.length
+      ? await manager.find(SourcingEventLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const eventIds = [...new Set(sourcingLines.map((s) => s.sourcingEventId))];
+    const events = eventIds.length
+      ? await manager.find(SourcingEvent, { where: { id: In(eventIds), tenantId } })
+      : [];
+    for (const event of events) {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === event.id);
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      const allocatedAmount = sumMoneyStrings(own.map((s) => asMoney(s.amount)));
+      documents.push({
+        id: event.id,
+        documentNumber: event.documentNumber,
+        documentType: event.eventType === 'rfp' ? 'rfp' : 'rfq',
+        status: event.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, s) => acc + qtyForAmount(s.purchaseRequisitionLineId, asMoney(s.amount)), 0),
+        ),
+        documentAmount: allocatedAmount,
+        createdAt: event.createdAt,
+        updatedAt: event.updatedAt,
+        href: event.eventType === 'rfp' ? `/buyer/rfp/${event.id}` : `/buyer/rfq/${event.id}`,
+      });
+    }
+
+    const awards = eventIds.length
+      ? await manager.find(SourcingEventAward, {
+          where: { sourcingEventId: In(eventIds), tenantId },
+        })
+      : [];
+    for (const award of awards) {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === award.sourcingEventId);
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      documents.push({
+        id: award.id,
+        documentNumber: award.documentNumber,
+        documentType: 'award',
+        status: award.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, s) => acc + qtyForAmount(s.purchaseRequisitionLineId, asMoney(s.amount)), 0),
+        ),
+        documentAmount: asMoney(award.totalAwardedAmount),
+        createdAt: award.createdAt,
+        updatedAt: award.updatedAt,
+        href: `/buyer/rfq/${award.sourcingEventId}`,
+      });
+    }
+
+    const quotations = eventIds.length
+      ? await manager.find(SupplierQuotation, {
+          where: { sourcingEventId: In(eventIds) },
+        })
+      : [];
+    for (const quotation of quotations) {
+      const own = sourcingLines.filter(
+        (s) => s.sourcingEventId === quotation.sourcingEventId,
+      );
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      documents.push({
+        id: quotation.id,
+        documentNumber: quotation.documentNumber,
+        documentType: 'supplier_quotation',
+        status: quotation.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: null,
+        documentAmount: asMoney(quotation.totalAmount),
+        createdAt: quotation.createdAt,
+        updatedAt: quotation.updatedAt,
+        href: `/buyer/rfq/${quotation.sourcingEventId}`,
+      });
+    }
+
+    const poLines = lineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    for (const po of purchaseOrders) {
+      const own = poLines.filter((p) => p.purchaseOrderId === po.id);
+      const prLineIds = [...new Set(own.map((p) => p.purchaseRequisitionLineId))];
+      documents.push({
+        id: po.id,
+        documentNumber: po.documentNumber,
+        documentType: 'purchase_order',
+        status: po.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, p) => acc + Number(p.quantity ?? 0), 0),
+        ),
+        documentAmount: sumMoneyStrings(own.map((p) => asMoney(p.lineTotal ?? '0'))),
+        createdAt: po.createdAt,
+        updatedAt: po.updatedAt,
+        href: `/buyer/purchase-orders/${po.id}`,
+      });
+    }
+
+    const poLineIds = poLines.map((p) => p.id);
+    const grnLines = poLineIds.length
+      ? await manager.find(GoodsReceiptLine, {
+          where: { tenantId, purchaseOrderLineId: In(poLineIds) },
+        })
+      : [];
+    const grnIds = [...new Set(grnLines.map((g) => g.goodsReceiptId))];
+    const goodsReceipts = grnIds.length
+      ? await manager.find(GoodsReceipt, { where: { id: In(grnIds), tenantId } })
+      : [];
+    const poLineById = new Map(poLines.map((p) => [p.id, p]));
+    for (const grn of goodsReceipts) {
+      const own = grnLines.filter((g) => g.goodsReceiptId === grn.id);
+      const prLineIds = [
+        ...new Set(
+          own
+            .map((g) => poLineById.get(g.purchaseOrderLineId)?.purchaseRequisitionLineId)
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ];
+      documents.push({
+        id: grn.id,
+        documentNumber: grn.documentNumber,
+        documentType: 'goods_receipt',
+        status: grn.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, g) => acc + Number(g.quantityAccepted ?? 0), 0),
+        ),
+        documentAmount: null,
+        createdAt: grn.createdAt,
+        updatedAt: grn.updatedAt,
+        href: `/buyer/goods-receipts/${grn.id}`,
+      });
+    }
+
+    if (pr.cancellationRequestId) {
+      documents.push({
+        id: pr.cancellationRequestId,
+        documentNumber: pr.documentNumber,
+        documentType: 'cancellation_request',
+        status: pr.cancellationApprovalStatus,
+        relatedItem: null,
+        prLineIds: (pr.cancellationSelections ?? []).map((s) => s.lineId),
+        allocatedQuantity: null,
+        documentAmount: null,
+        createdAt: pr.cancellationRequestedAt,
+        updatedAt: pr.cancelledAt ?? pr.cancellationRequestedAt,
+        href: null,
+      });
+    }
+
+    const byDate = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+      new Date(String(b.createdAt ?? 0)).getTime() -
+      new Date(String(a.createdAt ?? 0)).getTime();
+    documents.sort(byDate);
+    return { purchaseRequisitionId: pr.id, documents };
+  }
+
+  /** GET /purchase-requisitions/:id/lines/:lineId — drawer detail, loaded on open only. */
+  async getLineDetail(id: string, lineId: string, user: RequestUser) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+    const line = await manager.findOne(PurchaseRequisitionLine, {
+      where: { id: lineId, purchaseRequisitionId: pr.id, tenantId },
+      relations: { deliveryAllocations: true },
+    });
+    if (!line) throw new NotFoundException('Purchase requisition line not found');
+
+    const detail = await this.get(id, user);
+    const tracked = await this.computePrLineTracking(
+      pr,
+      detail.lines as Array<
+        PurchaseRequisitionLine & {
+          deliveryAllocations?: Array<Record<string, unknown>> | null;
+        }
+      >,
+    );
+    const item = tracked.find((l) => l.id === lineId) ?? null;
+
+    const itemMaster = line.itemMasterId
+      ? await manager.findOne(ItemMaster, {
+          where: { id: line.itemMasterId, tenantId },
+        })
+      : null;
+    const requirements = await manager.find(PurchaseRequisitionLineRequirement, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+      order: { displayOrder: 'ASC', createdAt: 'ASC' },
+    });
+    const reservations = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id, tenantId, purchaseRequisitionLineId: lineId },
+      order: { createdAt: 'ASC' },
+    });
+
+    const sourcingLines = await manager.find(SourcingEventLine, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+    });
+    const eventIds = [...new Set(sourcingLines.map((s) => s.sourcingEventId))];
+    const events = eventIds.length
+      ? await manager.find(SourcingEvent, { where: { id: In(eventIds), tenantId } })
+      : [];
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const relatedRfqs = events.map((event) => {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === event.id);
+      const amount = sumMoneyStrings(own.map((s) => asMoney(s.amount)));
+      return {
+        id: event.id,
+        documentNumber: event.documentNumber,
+        status: event.status,
+        allocatedAmount: amount,
+        allocatedQuantity:
+          line.quantity && line.amount
+            ? this.formatPrQty((Number(line.quantity) * Number(amount)) / Number(line.amount))
+            : null,
+        href:
+          event.eventType === 'rfp' ? `/buyer/rfp/${event.id}` : `/buyer/rfq/${event.id}`,
+      };
+    });
+
+    const poLines = await manager.find(PurchaseOrderLine, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+    });
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    const poById = new Map(purchaseOrders.map((p) => [p.id, p]));
+    const relatedPos = poIds.map((poId) => {
+      const po = poById.get(poId);
+      const own = poLines.filter((p) => p.purchaseOrderId === poId);
+      return {
+        id: poId,
+        documentNumber: po?.documentNumber ?? null,
+        status: po?.status ?? null,
+        quantity: this.formatPrQty(own.reduce((acc, p) => acc + Number(p.quantity ?? 0), 0)),
+        amount: sumMoneyStrings(own.map((p) => asMoney(p.lineTotal ?? '0'))),
+        href: `/buyer/purchase-orders/${poId}`,
+      };
+    });
+
+    const history = await this.audit.documentHistory(user, 'purchase_requisition', pr.id);
+    const cancellationRecords = history
+      .filter((row) =>
+        row.action.startsWith('purchase_requisition.cancellation'),
+      )
+      .filter((row) => {
+        const meta = JSON.stringify(row.metadata ?? {});
+        return meta.includes(lineId);
+      })
+      .map((row) => ({
+        id: row.id,
+        action: row.action,
+        actorUserId: row.actorUserId,
+        metadata: row.metadata,
+        createdAt: row.createdAt,
+      }));
+
+    return {
+      purchaseRequisitionId: pr.id,
+      documentNumber: pr.documentNumber,
+      currency: pr.currency,
+      item,
+      itemMaster: itemMaster
+        ? {
+            id: itemMaster.id,
+            itemCode: itemMaster.itemCode,
+            name: itemMaster.name,
+            defaultUomCode: itemMaster.defaultUomCode,
+          }
+        : null,
+      requirements: requirements.map((r) => ({
+        id: r.id,
+        templateId: r.templateId,
+        requirementLevel: r.requirementLevel,
+        buyerInstructions: r.buyerInstructions,
+        fieldOverrides: r.fieldOverrides,
+      })),
+      reservations: reservations.map((r) => ({
+        id: r.id,
+        budgetAccountId: r.budgetAccountId,
+        amount: asMoney(r.amount),
+        committedAmount: asMoney(r.committedAmount ?? '0'),
+        status: r.status,
+        releaseReason: r.releaseReason,
+        releasedAt: r.releasedAt,
+      })),
+      relatedRfqs,
+      relatedPos,
+      cancellationRecords,
     };
   }
 

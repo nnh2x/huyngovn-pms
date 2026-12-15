@@ -41,6 +41,9 @@ type Props = {
   pr: PurchaseRequisitionDetail;
   requesterLabel?: string;
   departmentLabel?: string;
+  /** Open in partial scope with one line preselected (per-item cancel). */
+  initialScope?: 'full' | 'partial';
+  initialLineId?: string;
   onClose: () => void;
   onSuccess: (result: CancelPurchaseRequisitionResult) => void;
 };
@@ -58,6 +61,8 @@ export function CancelPurchaseRequisitionDialog({
   pr,
   requesterLabel,
   departmentLabel,
+  initialScope,
+  initialLineId,
   onClose,
   onSuccess,
 }: Props) {
@@ -83,7 +88,7 @@ export function CancelPurchaseRequisitionDialog({
     let cancelled = false;
     setImpact(null);
     setLoadError(null);
-    setScope('full');
+    setScope(initialScope ?? 'full');
     setSelections({});
     setReasonCode(undefined);
     setRemark('');
@@ -94,7 +99,22 @@ export function CancelPurchaseRequisitionDialog({
     setLoading(true);
     getPrCancellationImpact(pr.id)
       .then((data) => {
-        if (!cancelled) setImpact(data);
+        if (cancelled) return;
+        setImpact(data);
+        if (initialLineId) {
+          const target = data.items.find((i) => i.lineId === initialLineId);
+          if (target) {
+            setSelections({
+              [initialLineId]: {
+                checked: true,
+                quantity:
+                  target.unallocatedQuantity ||
+                  target.cancellableQuantity ||
+                  '',
+              },
+            });
+          }
+        }
       })
       .catch(() => {
         if (!cancelled) setLoadError(t('prCancel.loadError'));
@@ -106,7 +126,7 @@ export function CancelPurchaseRequisitionDialog({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pr.id]);
+  }, [open, pr.id, initialLineId, initialScope]);
 
   const codeText = (key: string): string =>
     key in en ? t(key as MessageKey) : key.replaceAll('_', ' ');

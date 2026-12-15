@@ -160,6 +160,7 @@ export function EnterpriseTable<RecordType extends object>({
   showColumnSettings,
   tableId,
   onColumnSearch,
+  toolbarExtra,
   appearance: appearanceOverride,
   ...props
 }: Omit<TableProps<RecordType>, 'columns'> & {
@@ -176,6 +177,9 @@ export function EnterpriseTable<RecordType extends object>({
    * boxes (columns opt in with `searchKey`). Map these to API params in
    * the page and refetch — the table itself never calls the API. */
   onColumnSearch?: (filters: Record<string, string>) => void;
+  /** Extra controls rendered in the toolbar row, right after the
+   * Columns settings button (also forces the toolbar to show). */
+  toolbarExtra?: ReactNode;
   emptyText?: string;
   totalLabel?: string;
   /** Per-table appearance override merged over the user's saved
@@ -381,7 +385,8 @@ export function EnterpriseTable<RecordType extends object>({
   const searchableColumns = leafColumns.filter((c) => c.meta.searchKey);
   const toolbarVisible =
     (settingsEnabled && leafColumns.length > 0) ||
-    (searchableColumns.length > 0 && onColumnSearch != null);
+    (searchableColumns.length > 0 && onColumnSearch != null) ||
+    toolbarExtra != null;
 
   // --- Row selection summary -------------------------------------------
   // Controlled when the caller owns selectedRowKeys; otherwise the table
@@ -1041,6 +1046,7 @@ export function EnterpriseTable<RecordType extends object>({
               </Button>
             </Popover>
           ) : null}
+          {toolbarExtra}
         </div>
       ) : null}
       <Table<RecordType>

@@ -41,6 +41,23 @@ export type PurchaseRequisitionLine = {
   description?: string | null;
   cancelledQuantity?: string;
   cancelledAmount?: string;
+  itemCode?: string | null;
+  itemName?: string | null;
+  uomCode?: string | null;
+  originalQuantity?: string | null;
+  cancelledQuantityValue?: string;
+  activeQuantity?: string | null;
+  allocatedQuantity?: string | null;
+  orderedQuantity?: string;
+  receivedQuantity?: string;
+  availableQuantity?: string | null;
+  originalAmount?: string;
+  activeAmount?: string;
+  allocatedAmount?: string;
+  orderedAmount?: string;
+  availableAmount?: string;
+  lifecycleStatus?: string;
+  procurementStatus?: string;
 };
 
 export type QuotationExchangeRate = {
@@ -70,6 +87,7 @@ export type PurchaseRequisitionDetail = {
   expiresAt: string | null;
   notes: string | null;
   approvalStatus: string;
+  totalAmount?: string;
   revisionNumber: number;
   createdAt: string;
   updatedAt: string;
@@ -82,6 +100,25 @@ export type PurchaseRequisitionDetail = {
   cancellationApprovalStatus?: string | null;
   cancelledByUserId?: string | null;
   cancelledAt?: string | null;
+  lifecycleStatus?: string;
+  procurementStatus?: string;
+  fiscalPeriod?: { id: string; code: string; startsOn: string; endsOn: string } | null;
+  summary?: {
+    originalAmount: string;
+    cancelledAmount: string;
+    activeAmount: string;
+    reservedBudget: string;
+    committedBudget: string;
+    releasedBudget: string;
+    allocatedAmount: string;
+    orderedAmount: string;
+    procurementProgressPercent: number;
+    allocationProgressPercent: number;
+    currency: string;
+  };
+  availableActions?: Array<{ action: string; enabled: boolean; reason?: string }>;
+  reservations?: Array<Record<string, unknown>>;
+  attachments?: Array<Record<string, unknown>>;
 };
 
 /** Read-only cancellation analysis returned by GET /purchase-requisitions/:id/cancellation-impact. */
@@ -189,6 +226,217 @@ export type CancelPurchaseRequisitionResult = {
   reasonCode: string | null;
   alreadyCancelled?: boolean;
   alreadyPending?: boolean;
+};
+
+export type PrLifecycleStatus =
+  | 'active'
+  | 'pending_cancellation'
+  | 'partially_cancelled'
+  | 'fully_cancelled'
+  | 'closed';
+
+export type PrProcurementStatus =
+  | 'not_allocated'
+  | 'partially_allocated'
+  | 'fully_allocated'
+  | 'partially_ordered'
+  | 'fully_ordered'
+  | 'completed';
+
+export type PrWorkspaceActionKey =
+  | 'submit'
+  | 'withdraw_approval'
+  | 'revise'
+  | 'create_rfq'
+  | 'view_related_rfqs'
+  | 'cancel_pr'
+  | 'cancel_remaining'
+  | 'export'
+  | 'view_activity_history';
+
+export type PrWorkspaceAction = {
+  action: PrWorkspaceActionKey;
+  enabled: boolean;
+  reason?: string;
+};
+
+/** PR line enriched with backend quantity/amount tracking (workspace endpoint). */
+export type PrWorkspaceLine = PurchaseRequisitionLine & {
+  itemCode?: string | null;
+  itemName?: string | null;
+  uomCode?: string | null;
+  originalQuantity?: string | null;
+  cancelledQuantityValue?: string;
+  activeQuantity?: string | null;
+  allocatedQuantity?: string | null;
+  orderedQuantity?: string;
+  receivedQuantity?: string;
+  availableQuantity?: string | null;
+  originalAmount?: string;
+  cancelledAmount?: string;
+  activeAmount?: string;
+  allocatedAmount?: string;
+  orderedAmount?: string;
+  availableAmount?: string;
+  lifecycleStatus?: PrLifecycleStatus;
+  procurementStatus?: PrProcurementStatus;
+};
+
+export type PrWorkspaceSummary = {
+  originalAmount: string;
+  cancelledAmount: string;
+  activeAmount: string;
+  reservedBudget: string;
+  committedBudget: string;
+  releasedBudget: string;
+  allocatedAmount: string;
+  orderedAmount: string;
+  procurementProgressPercent: number;
+  allocationProgressPercent: number;
+  currency: string;
+};
+
+/** GET /purchase-requisitions/:id/workspace — header + tracked lines + derived statuses. */
+export type PurchaseRequisitionWorkspace = Omit<
+  PurchaseRequisitionDetail,
+  'lines'
+> & {
+  lines: PrWorkspaceLine[];
+  lifecycleStatus: PrLifecycleStatus;
+  procurementStatus: PrProcurementStatus;
+  fiscalPeriod?: {
+    id: string;
+    code: string;
+    startsOn: string;
+    endsOn: string;
+  } | null;
+  summary: PrWorkspaceSummary;
+  availableActions: PrWorkspaceAction[];
+  cancellationApprovalInstanceId?: string | null;
+  cancellationSelections?: Array<{ lineId: string; quantity: string | null }> | null;
+};
+
+export type PrBudgetReservationRow = {
+  id: string;
+  purchaseRequisitionLineId: string;
+  budgetAccountId: string;
+  budgetLineCode: string | null;
+  budgetLineName: string | null;
+  costCenterId: string | null;
+  costCenterName: string | null;
+  fiscalPeriodId: string | null;
+  fiscalPeriodCode: string | null;
+  amount: string;
+  committedAmount: string;
+  status: string;
+  releaseReason: string | null;
+  releasedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PrBudgetTransaction = {
+  id: string;
+  eventKey: string;
+  eventType: string;
+  amount: string;
+  allocatedDelta: string;
+  committedDelta: string;
+  consumedDelta: string;
+  budgetAccountId: string;
+  budgetLineCode: string | null;
+  sourceType: string;
+  sourceId: string;
+  relatedDocumentNumber: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+};
+
+export type PrBudgetWorkspace = {
+  purchaseRequisitionId: string;
+  documentNumber: string;
+  currency: string;
+  summary: {
+    reservedBudget: string;
+    committedBudget: string;
+    releasedBudget: string;
+  };
+  reservations: PrBudgetReservationRow[];
+  transactions: {
+    data: PrBudgetTransaction[];
+    meta: { page: number; limit: number; total: number; totalPages: number };
+  };
+};
+
+export type PrRelatedDocument = {
+  id: string;
+  documentNumber: string;
+  documentType: string;
+  status: string | null;
+  relatedItem: string | null;
+  prLineIds: string[];
+  allocatedQuantity: string | null;
+  documentAmount: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  href: string | null;
+};
+
+export type PrRelatedDocuments = {
+  purchaseRequisitionId: string;
+  documents: PrRelatedDocument[];
+};
+
+export type PrLineDetail = {
+  purchaseRequisitionId: string;
+  documentNumber: string;
+  currency: string;
+  item: PrWorkspaceLine | null;
+  itemMaster: {
+    id: string;
+    itemCode: string;
+    name: string;
+    defaultUomCode: string | null;
+  } | null;
+  requirements: Array<{
+    id: string;
+    templateId: string;
+    requirementLevel: string;
+    buyerInstructions: string | null;
+    fieldOverrides: Record<string, unknown> | null;
+  }>;
+  reservations: Array<{
+    id: string;
+    budgetAccountId: string;
+    amount: string;
+    committedAmount: string;
+    status: string;
+    releaseReason: string | null;
+    releasedAt: string | null;
+  }>;
+  relatedRfqs: Array<{
+    id: string;
+    documentNumber: string;
+    status: string;
+    allocatedAmount: string;
+    allocatedQuantity: string | null;
+    href: string;
+  }>;
+  relatedPos: Array<{
+    id: string;
+    documentNumber: string | null;
+    status: string | null;
+    quantity: string;
+    amount: string;
+    href: string;
+  }>;
+  cancellationRecords: Array<{
+    id: string;
+    action: string;
+    actorUserId: string | null;
+    metadata: Record<string, unknown> | null;
+    createdAt: string;
+  }>;
 };
 
 export type PrCancellationHistory = {

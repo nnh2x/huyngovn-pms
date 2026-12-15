@@ -110,6 +110,18 @@ const DOMAIN_TONES: Partial<Record<StatusDomain, Record<string, StatusTone>>> = 
     cancelled: 'neutral',
     none: 'neutral',
     pending: 'processing',
+    // PR lifecycle dimension (derived backend-side; distinct from approval)
+    active: 'success',
+    pending_cancellation: 'warning',
+    partially_cancelled: 'warning',
+    fully_cancelled: 'danger',
+    // PR procurement dimension (derived backend-side)
+    not_allocated: 'neutral',
+    partially_allocated: 'processing',
+    fully_allocated: 'success',
+    partially_ordered: 'processing',
+    fully_ordered: 'success',
+    completed: 'success',
   },
   rfq: {
     draft: 'neutral',
