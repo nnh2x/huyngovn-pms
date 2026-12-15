@@ -2,10 +2,7 @@
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
-
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
+<p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
     <p align="center">
 <a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
 <a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
@@ -57,7 +54,7 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
-## Deployment
+## Deployment - 1
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 
@@ -97,14 +94,16 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 
-
 cd backend
 npm run migration:run   # đã chạy rồi thì bỏ qua
 
-LOG_LEVEL=error NODE_ENV=development npm run seed:tenant -- \
-  --execute \
-  --tenant-id=32f5e8bd-2150-4f8b-9b33-2177689c5f4b \
-  --scenario=full-procurement \
-  --seed-key=pms-full-e2e-v1 \
-  --allow-bootstrap \
+LOG_LEVEL=error NODE_ENV=development npm run seed:tenant -- 
+  --execute 
+  --tenant-id=32f5e8bd-2150-4f8b-9b33-2177689c5f4b 
+  --scenario=full-procurement 
+  --seed-key=pms-full-e2e-v1 
+  --allow-bootstrap 
   --force
+
+[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
+[circleci-url]: https://circleci.com/gh/nestjs/nest
