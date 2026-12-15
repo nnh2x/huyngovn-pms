@@ -1,0 +1,574 @@
+/* Shared authentication shell (login + register, buyer + supplier).
+   A centered card holding the branding panel and a cardless form column;
+   colours and radii come from the procura theme tokens. */
+
+.auth-page {
+  font-family: var(--font-ui);
+  min-height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  background: var(--color-surface);
+}
+
+.auth-shell {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr;
+  width: 100%;
+  background: var(--color-surface);
+}
+
+/* --- Branding panel --- */
+
+.auth-brand-panel {
+  display: none;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: min(100%, 34rem);
+  color: inherit;
+  text-decoration: none;
+}
+
+.auth-brand-mark {
+  display: grid;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: #2f6db3;
+  color: #fff;
+}
+
+.auth-brand-mark--mobile {
+  width: 2rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.auth-page--supplier .auth-brand-mark--mobile {
+  color: #0369a1;
+}
+
+.auth-brand-text {
+  display: grid;
+  line-height: 1.25;
+}
+
+.auth-brand-name {
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.auth-brand-subtitle {
+  color: var(--sidebar-text-muted);
+  font-size: 0.8rem;
+}
+
+.auth-hero-copy {
+  width: min(100%, 34rem);
+}
+
+.auth-portal-kicker {
+  margin: 0 0 0.7rem;
+  color: var(--sidebar-accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.auth-brand-panel h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.auth-lede {
+  max-width: 50ch;
+  margin-top: 0.9rem;
+  color: var(--sidebar-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* Workflow card inside the branding panel. */
+.auth-workflow-card {
+  margin-top: 1.9rem;
+  padding: 1.05rem 1.15rem 0.55rem;
+  border: 1px solid var(--sidebar-control-border);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.auth-workflow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+  color: var(--sidebar-text);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.auth-workflow-head .anticon {
+  color: var(--sidebar-accent);
+  font-size: 0.8rem;
+}
+
+.auth-workflow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-workflow-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.62rem 0;
+}
+
+.auth-workflow-icon {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--sidebar-accent);
+  font-size: 16px;
+}
+
+.auth-workflow-label {
+  color: #fff;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.auth-workflow-step {
+  margin-left: auto;
+  color: var(--sidebar-text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.auth-hero-note {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: min(100%, 34rem);
+  color: var(--sidebar-text-muted);
+  font-size: 0.85rem;
+}
+
+.auth-hero-note .anticon {
+  color: var(--sidebar-accent);
+}
+
+/* --- Right column --- */
+
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+}
+
+.auth-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: min(100% - 2.5rem, 440px);
+  margin-inline: auto;
+  padding-top: 1.25rem;
+}
+
+.auth-mobile-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.auth-lang-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  height: 40px;
+  padding: 0 0.5rem;
+  color: var(--color-ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.auth-lang-caret {
+  color: var(--color-ink-muted);
+  font-size: 10px;
+}
+
+.auth-center {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: 1.25rem 0 2rem;
+}
+
+.auth-form-container {
+  display: grid;
+  gap: 1.3rem;
+  width: min(100% - 2.5rem, 440px);
+  margin-inline: auto;
+}
+
+.auth-form-heading {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+}
+
+.auth-form-heading h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+}
+
+.auth-form-heading > p {
+  margin: -0.35rem 0 0;
+  color: var(--color-ink-subtle);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+/* Portal icon badge (form heading and portal card share the tint rules). */
+.auth-portal-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 17px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.auth-portal-icon--supplier {
+  background: color-mix(in srgb, #0369a1 12%, transparent);
+  color: #0369a1;
+}
+
+[data-theme='dark'] .auth-portal-icon--supplier,
+[data-theme='ink'] .auth-portal-icon--supplier {
+  color: #38bdf8;
+}
+
+.auth-form-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+/* Form fields: 48px controls on one shared left axis. 16px text inside
+   inputs prevents iOS Safari zoom-on-focus. */
+.auth-form {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.auth-form .ant-form-item {
+  margin-bottom: 1.1rem;
+}
+
+.auth-form .ant-form-item-row,
+.auth-form .ant-form-item-control,
+.auth-form .ant-form-item-control-input,
+.auth-form .ant-input-affix-wrapper {
+  width: 100%;
+}
+
+.auth-form .ant-input-affix-wrapper {
+  height: 48px;
+}
+
+.auth-form .ant-input,
+.auth-form .ant-input-affix-wrapper input {
+  font-size: 16px;
+}
+
+.auth-form .ant-input-affix-wrapper .ant-input-prefix {
+  color: var(--color-ink-muted);
+  font-size: 16px;
+}
+
+/* The affix wrapper owns the focus ring; the inner input must not add a second. */
+.auth-form .ant-input-affix-wrapper input:focus-visible {
+  box-shadow: none;
+}
+
+.auth-error:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+
+.auth-submit {
+  width: 100%;
+  height: 48px;
+  margin-top: 0.35rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.auth-submit-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-inline: 0.35rem;
+}
+
+/* Supplier screen carries the sky accent the buyer screen does not. */
+.auth-page--supplier .auth-submit {
+  background: #0369a1;
+  box-shadow: none;
+}
+
+.auth-page--supplier .auth-submit:not(:disabled):hover {
+  background: #0284c7;
+}
+
+.auth-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.4rem 0 0.9rem;
+}
+
+.auth-forgot-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.auth-page--supplier .auth-forgot-link {
+  color: #0369a1;
+}
+
+[data-theme='dark'] .auth-page--supplier .auth-forgot-link,
+[data-theme='ink'] .auth-page--supplier .auth-forgot-link {
+  color: #38bdf8;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.auth-forgot {
+  display: grid;
+  gap: 1.3rem;
+  width: min(100% - 2.5rem, 440px);
+  margin-inline: auto;
+}
+
+.auth-form-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  color: var(--color-ink-muted);
+  font-size: 0.92rem;
+}
+
+.auth-register-link {
+  padding: 4px 2px;
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-page--supplier .auth-register-link {
+  color: #0369a1;
+}
+
+[data-theme='dark'] .auth-page--supplier .auth-register-link,
+[data-theme='ink'] .auth-page--supplier .auth-register-link {
+  color: #38bdf8;
+}
+
+.auth-register-link:hover {
+  text-decoration: underline;
+}
+
+/* --- Portal link-card (below the form) --- */
+
+.auth-portal-wrap {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.auth-portal-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+a.auth-portal-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.auth-portal-card.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.auth-portal-text {
+  display: grid;
+  min-width: 0;
+}
+
+.auth-portal-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.auth-portal-hint {
+  margin-top: 1px;
+  color: var(--color-ink-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.auth-portal-arrow {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-ink-muted);
+  transform: rotate(-45deg);
+}
+
+/* --- Footer --- */
+
+.auth-footer {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  padding-top: 0.2rem;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.auth-footer-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.auth-footer-mail {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-page--supplier .auth-footer-mail {
+  color: #0369a1;
+}
+
+[data-theme='dark'] .auth-page--supplier .auth-footer-mail,
+[data-theme='ink'] .auth-page--supplier .auth-footer-mail {
+  color: #38bdf8;
+}
+
+.auth-footer-mail:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-portal-card {
+    transition: border-color 150ms ease;
+  }
+}
+
+@media (min-width: 900px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+    min-height: 100dvh;
+  }
+
+  .auth-brand-panel {
+    display: flex;
+    padding: 2rem clamp(1.5rem, 3vw, 2.5rem);
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2.25rem;
+    color: #fff;
+    background:
+      radial-gradient(ellipse at 78% 8%, rgb(255 255 255 / 9%), transparent 46%),
+      radial-gradient(ellipse at 12% 92%, rgb(140 197 168 / 10%), transparent 44%),
+      var(--sidebar-bg);
+  }
+
+  .auth-mobile-brand {
+    display: none;
+  }
+
+  /* Match the branding panel's 2rem top padding so the language button
+     (40px tall) shares the logo mark's center line. */
+  .auth-topbar {
+    padding-top: 2rem;
+  }
+}
+
+/* Ultrawide: cap the branding column so content and form share one
+   visual measure instead of drifting to opposite edges. */
+@media (min-width: 1600px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 42rem) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-center {
+    align-items: start;
+  }
+
+  .auth-form-badge {
+    width: 40px;
+    height: 40px;
+  }
+}

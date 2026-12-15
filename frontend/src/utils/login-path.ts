@@ -15,6 +15,16 @@ export function tenantLoginPath(
 
 /** Canonical registration URL for a tenant: `/{tenantId}/register` (buyer)
  * or `/{tenantId}/supplier/register` (supplier), with generic fallbacks. */
+/** Canonical forgot-password URL for a tenant: `/{tenantId}/forgot-password`
+ * (buyer) or `/{tenantId}/supplier/forgot-password` (supplier). */
+export function tenantForgotPath(
+  tenantId: string | null | undefined,
+  portal: string | null | undefined,
+): string {
+  const prefix = tenantPrefix(tenantId);
+  return portal === 'supplier' ? `${prefix}/supplier/forgot-password` : `${prefix}/forgot-password`;
+}
+
 export function tenantRegisterPath(
   tenantId: string | null | undefined,
   portal: string | null | undefined,

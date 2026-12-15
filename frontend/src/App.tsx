@@ -27,6 +27,8 @@ const BuyerLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'BuyerLoginP
 const SupplierLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'SupplierLoginPage');
 const BuyerRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'BuyerRegisterPage');
 const SupplierRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'SupplierRegisterPage');
+const BuyerForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'BuyerForgotPasswordPage');
+const SupplierForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'SupplierForgotPasswordPage');
 const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
 const BuyerDashboardPage = lazyNamed(
   () => import('./pages/buyer/BuyerDashboardPage'),
@@ -364,6 +366,10 @@ function AppRoutes() {
         <Route path="/:tenantId/supplier/login" element={<SupplierLoginPage />} />
         <Route path="/:tenantId/register" element={<BuyerRegisterPage />} />
         <Route path="/:tenantId/supplier/register" element={<SupplierRegisterPage />} />
+        <Route path="/forgot-password" element={<BuyerForgotPasswordPage />} />
+        <Route path="/supplier/forgot-password" element={<SupplierForgotPasswordPage />} />
+        <Route path="/:tenantId/forgot-password" element={<BuyerForgotPasswordPage />} />
+        <Route path="/:tenantId/supplier/forgot-password" element={<SupplierForgotPasswordPage />} />
         <Route element={<RequireAuth />}>
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route element={<AppShell health={health} meta={meta} />}>

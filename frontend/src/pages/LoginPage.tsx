@@ -2,20 +2,19 @@
 import { useAuthApi } from '../api/auth';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Form, Input } from 'antd';
-import { LockOutlined, MailOutlined } from '@ant-design/icons';
-import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { Alert, Button, Form, Input } from 'antd';
+import { ArrowRightOutlined, LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useI18n } from '../i18n/LocaleProvider';
 
 import { useAuth } from '../context/AuthContext';
-import { tenantLoginPath, tenantRegisterPath } from '../utils/login-path';
+import { tenantForgotPath, tenantLoginPath, tenantRegisterPath } from '../utils/login-path';
 import { authErrorMessage, payloadFromToken, tenantFromToken } from '../utils/auth-token';
+import { AuthFormContainer } from '../components/auth/AuthFormContainer';
+import { AuthLayout } from '../components/auth/AuthLayout';
 import type { AuthSession } from '../types/auth';
 import { PortalRole } from '../types/enums';
-import './login.css';
 
 export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }) {
-  const isSupplier = portal === PortalRole.Supplier;
   const { login, loginSupplier } = useAuthApi();
   const { session, setSession } = useAuth();
   const { t } = useI18n();
@@ -74,138 +73,84 @@ export function LoginPage({ portal = PortalRole.Buyer }: { portal?: PortalRole }
     }
   }
 
-  const flowSteps = isSupplier
-    ? [
-        t('login.supplierStepInvitations'),
-        t('login.supplierStepQuotations'),
-        t('login.supplierStepOrders'),
-        t('login.supplierStepDelivery'),
-      ]
-    : [
-        t('login.stepPr'),
-        t('login.stepApproval'),
-        t('login.stepSourcing'),
-        t('login.stepPo'),
-        t('login.stepMatch'),
-      ];
   const ownPath = tenantLoginPath(tenantId, portal);
-  const switchPath = tenantLoginPath(tenantId, isSupplier ? PortalRole.Buyer : PortalRole.Supplier);
   const registerPath = tenantRegisterPath(tenantId, portal);
+  const forgotPath = tenantForgotPath(tenantId, portal);
 
   return (
-    <div className={`login-page login-page--${portal}`}>
-      <section className="login-hero" aria-labelledby="login-title">
-        <a className="login-brand" href={ownPath} aria-label="PMS home">
-          <span className="login-brand-mark" aria-hidden="true">P</span>
-          <span>{t('login.brand')}</span>
-        </a>
-        <div className="login-hero-copy">
-          <h1 id="login-title">
-            {t(isSupplier ? 'login.supplierHeroTitle' : 'login.heroTitle').split('\n').map((line, i) => (
-              <span key={line}>
-                {i > 0 ? <br /> : null}
-                {line}
-              </span>
-            ))}
-          </h1>
-          <p className="login-lede">{t(isSupplier ? 'login.supplierLede' : 'login.lede')}</p>
-          <ol className="login-flow" aria-label={t('login.kicker')}>
-            {flowSteps.map((step) => (
-              <li key={step} className="login-flow-item">
-                <span className="login-flow-dot" aria-hidden="true" />
-                <span className="login-flow-label">{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="login-hero-note">
-          <span className="login-note-dot" aria-hidden="true" />
-          <span>{t('login.note')}</span>
-        </div>
-      </section>
-      <main className="login-main">
-        <div className="login-topbar">
-          <span className="login-mobile-brand" aria-hidden="true">
-            <span className="login-brand-mark login-brand-mark--mobile">P</span>
-            <span>{t('login.brand')}</span>
-          </span>
-          <span className="login-lang">
-            <LanguageSwitch />
-          </span>
-        </div>
-        <div className="login-main-center">
-          <div className="login-form-wrap">
-          <Card className="login-card" variant="borderless">
-            <div className="login-card-heading">
-              <h2>{t(isSupplier ? 'login.supplierHeading' : 'login.heading')}</h2>
-              <p>{t(isSupplier ? 'login.supplierSub' : 'login.sub')}</p>
-            </div>
-            <form className="login-form" onSubmit={(e) => void submit(e)}>
-              <Form layout="vertical" component={false}>
-                <Form.Item label={t('login.email')} htmlFor="email" required>
-                  <Input
-                    id="email"
-                    type="email"
-                    size="large"
-                    prefix={<MailOutlined aria-hidden="true" />}
-                    value={email}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    autoComplete="email"
-                    autoFocus
-                    inputMode="email"
-                    spellCheck={false}
-                    placeholder={t('login.emailPh')}
-                    required
-                  />
-                </Form.Item>
-                <Form.Item label={t('login.password')} htmlFor="password" required>
-                  <Input.Password
-                    id="password"
-                    size="large"
-                    prefix={<LockOutlined aria-hidden="true" />}
-                    value={password}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    autoComplete="current-password"
-                    placeholder={t('login.passwordPh')}
-                    required
-                  />
-                </Form.Item>
-              </Form>
-              {error ? (
-                <div ref={errorRef} tabIndex={-1} className="login-error" role="alert">
-                  <Alert type="error" message={error} showIcon closable onClose={() => setError(null)} />
-                </div>
-              ) : null}
-              <Button className="login-submit" type="primary" size="large" htmlType="submit" loading={busy} disabled={busy}>
-                {t('login.submit')}
-              </Button>
-            </form>
-            <div className="login-register">
-              <span>{t('login.noAccount')}</span>
-              <Link className="login-register-link" to={registerPath}>
-                {t('login.register')}
-              </Link>
-            </div>
-            <div className="login-switch">
-              <span>{t(isSupplier ? 'login.switchQuestionBuyer' : 'login.switchQuestionSupplier')}</span>
-              <Link to={switchPath}>{t(isSupplier ? 'login.switchToBuyer' : 'login.switchToSupplier')}</Link>
-            </div>
-          </Card>
-          <p className="login-footnote">
-            <LockOutlined aria-hidden="true" /> {t('login.secure')}
-          </p>
+    <AuthLayout portal={portal} brandPath={ownPath}>
+      <AuthFormContainer
+        portal={portal}
+        mode="login"
+        tenantId={tenantId || undefined}
+        disabled={busy}
+        footer={
+          <div className="auth-form-links">
+            <span>{t('login.noAccount')}</span>
+            <Link className="auth-register-link" to={registerPath}>
+              {t('login.register')}
+            </Link>
           </div>
-        </div>
-      </main>
-    </div>
+        }
+      >
+        <form className="auth-form" onSubmit={(e) => void submit(e)}>
+          <Form layout="vertical" component={false}>
+            <Form.Item label={t('login.email')} htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                size="large"
+                prefix={<MailOutlined aria-hidden="true" />}
+                value={email}
+                disabled={busy}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError(null);
+                }}
+                autoComplete="email"
+                autoFocus
+                inputMode="email"
+                spellCheck={false}
+                placeholder={t('login.emailPh')}
+                required
+              />
+            </Form.Item>
+            <Form.Item label={t('login.password')} htmlFor="password">
+              <Input.Password
+                id="password"
+                size="large"
+                prefix={<LockOutlined aria-hidden="true" />}
+                value={password}
+                disabled={busy}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError(null);
+                }}
+                autoComplete="current-password"
+                placeholder={t('login.passwordPh')}
+                required
+              />
+            </Form.Item>
+          </Form>
+          <div className="auth-forgot-row">
+            <Link className="auth-forgot-link" to={forgotPath}>
+              {t('login.forgotPassword')}
+            </Link>
+          </div>
+          {error ? (
+            <div ref={errorRef} tabIndex={-1} className="auth-error" role="alert">
+              <Alert type="error" message={error} showIcon closable onClose={() => setError(null)} />
+            </div>
+          ) : null}
+          <Button className="auth-submit" type="primary" size="large" htmlType="submit" loading={busy} disabled={busy}>
+            <span className="auth-submit-content">
+              <span>{t('login.submit')}</span>
+              <ArrowRightOutlined aria-hidden="true" />
+            </span>
+          </Button>
+        </form>
+      </AuthFormContainer>
+    </AuthLayout>
   );
 }
 
