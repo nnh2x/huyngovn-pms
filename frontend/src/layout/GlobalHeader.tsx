@@ -12,7 +12,7 @@ import {
   SunOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
-import { NotificationInboxPanel } from '../components/workspace/NotificationInboxPanel';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { ImportJobCenter } from '../components/workspace/ImportJobCenter';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useAppDispatch } from '../store/hooks';
@@ -162,7 +162,7 @@ export function GlobalHeader({
         <ThemeButton />
         <LanguageButton />
         <FullscreenButton />
-        <NotificationInboxPanel />
+        <NotificationBell />
         <ImportJobCenter />
         <Popover
           trigger="click"

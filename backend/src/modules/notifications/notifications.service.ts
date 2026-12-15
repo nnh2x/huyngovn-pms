@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import {
   paginationSkipTake,
   toPaginatedResult,
@@ -17,6 +17,15 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { OutboxService } from '../common-services/outbox.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
 import type { ListNotificationInboxQueryDto } from './dto/list-notification-inbox-query.dto';
+
+/** Domain key -> event_type prefixes (system = everything else). */
+const DOMAIN_EVENT_PREFIXES: Record<string, string[]> = {
+  approval: ['approval.'],
+  sourcing: ['sourcing_event.', 'supplier_quotation.'],
+  purchase_order: ['purchase_order.', 'goods_receipt.', 'goods_return.'],
+  finance: ['payment_request.', 'supplier_invoice.'],
+  information: ['information_survey.'],
+};
 
 @Injectable()
 export class NotificationsService {
@@ -118,16 +127,74 @@ export class NotificationsService {
     const search = query.search?.trim();
     if (search) {
       const pattern = `%${search}%`;
-      qb.andWhere('(LOWER(n.title) LIKE LOWER(:search) OR LOWER(n.body) LIKE LOWER(:search) OR LOWER(n.event_type) LIKE LOWER(:search))', { search: pattern });
+      qb.andWhere(
+        '(LOWER(n.title) LIKE LOWER(:search) OR LOWER(n.body) LIKE LOWER(:search) OR LOWER(n.event_type) LIKE LOWER(:search))',
+        { search: pattern },
+      );
+    }
+    if (query.status === 'unread') {
+      qb.andWhere('n.read_at IS NULL');
+    }
+    const domainPrefixes = query.type
+      ? DOMAIN_EVENT_PREFIXES[query.type]
+      : undefined;
+    if (query.type === 'system') {
+      const allPrefixes = Object.values(DOMAIN_EVENT_PREFIXES).flat();
+      const params: Record<string, string> = {};
+      const clauses = allPrefixes.map((prefix, i) => {
+        params[`sys${i}`] = `${prefix}%`;
+        return `n.event_type LIKE :sys${i}`;
+      });
+      qb.andWhere(`NOT (${clauses.join(' OR ')})`, params);
+    } else if (domainPrefixes?.length) {
+      const params: Record<string, string> = {};
+      const clauses = domainPrefixes.map((prefix, i) => {
+        params[`dom${i}`] = `${prefix}%`;
+        return `n.event_type LIKE :dom${i}`;
+      });
+      qb.andWhere(`(${clauses.join(' OR ')})`, params);
     }
     const [data, total] = await qb.skip(skip).take(take).getManyAndCount();
     return toPaginatedResult(data, total, page, limit);
   }
 
+  /** Unread total for the current user (same tenant/recipient scope as
+   * listInbox, independent of search/type filters). */
+  async countUnread(user: RequestUser): Promise<{ unreadCount: number }> {
+    const tenantId = this.requireTenant(user);
+    const unreadCount = await this.inbox.count({
+      where: [
+        { tenantId, recipientUserId: user.sub, readAt: IsNull() },
+        { tenantId, recipientUserId: IsNull(), readAt: IsNull() },
+      ],
+    });
+    return { unreadCount };
+  }
+
+  /** Marks every inbox notification visible to this user as read. */
+  async markAllRead(user: RequestUser): Promise<{ updated: number }> {
+    const tenantId = this.requireTenant(user);
+    const result = await this.inbox
+      .createQueryBuilder()
+      .update(InAppNotification)
+      .set({ readAt: () => 'NOW()' })
+      .where('tenant_id = :tenantId', { tenantId })
+      .andWhere('(recipient_user_id IS NULL OR recipient_user_id = :uid)', {
+        uid: user.sub,
+      })
+      .andWhere('read_at IS NULL')
+      .execute();
+    return { updated: result.affected ?? 0 };
+  }
+
   async markRead(user: RequestUser, id: string): Promise<InAppNotification> {
     const tenantId = this.requireTenant(user);
     const row = await this.inbox.findOne({ where: { id, tenantId } });
-    if (!row) throw new NotFoundException('Notification not found');
+    // User-targeted rows are private; broadcast rows (recipient null) are
+    // shared by the tenant, matching listInbox visibility.
+    if (!row || (row.recipientUserId && row.recipientUserId !== user.sub)) {
+      throw new NotFoundException('Notification not found');
+    }
     row.readAt = new Date();
     return this.inbox.save(row);
   }

@@ -27,6 +27,8 @@ const BuyerLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'BuyerLoginP
 const SupplierLoginPage = lazyNamed(() => import('./pages/LoginPage'), 'SupplierLoginPage');
 const BuyerRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'BuyerRegisterPage');
 const SupplierRegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'SupplierRegisterPage');
+const BuyerNotificationsPage = lazyNamed(() => import('./pages/buyer/BuyerNotificationsPage'), 'BuyerNotificationsPage');
+const SupplierNotificationsPage = lazyNamed(() => import('./pages/supplier/SupplierNotificationsPage'), 'SupplierNotificationsPage');
 const BuyerForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'BuyerForgotPasswordPage');
 const SupplierForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'SupplierForgotPasswordPage');
 const ChangePasswordPage = lazyNamed(() => import('./pages/ChangePasswordPage'), 'ChangePasswordPage');
@@ -390,6 +392,7 @@ function AppRoutes() {
                   element={<BuyerPurchaseRequisitionDetailPage />}
                 />
                 <Route path="approvals" element={<BuyerApprovalsPage />} />
+                <Route path="notifications" element={<BuyerNotificationsPage />} />
                 <Route path="rfq" element={<BuyerSourcingPage eventType="rfq" />} />
                 <Route path="rfq/new" element={<BuyerCreateRfqPage eventType="rfq" />} />
                 <Route path="rfq/:id" element={<BuyerSourcingEventDetailPage />} />
@@ -489,6 +492,7 @@ function AppRoutes() {
             <Route path="supplier" element={<PortalGate portal="supplier" />}>
               <Route element={<SupplierWorkspaceLayout />}>
                 <Route path="dashboard" element={<SupplierDashboardPage />} />
+                <Route path="notifications" element={<SupplierNotificationsPage />} />
                 <Route path="invitations" element={<SupplierInvitationsPage />} />
                 <Route path="quotations" element={<SupplierQuotationsPage />} />
                 <Route

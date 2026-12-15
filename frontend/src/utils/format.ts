@@ -1,4 +1,5 @@
 import type { BuyerSupplierLink } from '../api/buyer-suppliers';
+import type { MessageKey } from '../i18n/messages';
 
 export type LocaleCode = 'vi' | 'en';
 
@@ -43,6 +44,24 @@ export function formatDate(
   } catch {
     return iso;
   }
+}
+
+/** Compact relative timestamp for notification lists ("just now", "5m ago",
+ * "3h ago"); older stamps fall back to the medium date format. */
+export function formatRelativeTime(
+  iso: string,
+  locale: LocaleCode,
+  t: (key: MessageKey) => string,
+): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < 60_000) return t('notify.timeJustNow');
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 60) return `${minutes} ${t('notify.timeMinutes')}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ${t('notify.timeHours')}`;
+  return formatDate(iso, locale);
 }
 
 export function formatSupplierName(
