@@ -1,14 +1,21 @@
 # Cloud Build config — used by deploy/cloud-run/deploy.sh (gcloud builds submit).
-# Substitution _IMAGE is required, e.g.
+# Substitution _IMAGE is required and includes the tag, e.g.
 #   ${_REGION}-docker.pkg.dev/${PROJECT_ID}/pms/pms-api:<git-sha>
+# Builds + pushes with BuildKit registry cache (mode=max); see the repo-root
+# .cloudbuild.yaml and DOCKER-BUILD-PERFORMANCE.md for rationale.
 steps:
   - name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -f
-      - deploy/cloud-run/Dockerfile
-      - -t
-      - ${_IMAGE}
-      - .
-images:
-  - ${_IMAGE}
+    id: build-push
+    env:
+      - 'IMAGE=${_IMAGE}'
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      CACHE_IMAGE="$(echo "$IMAGE" | sed 's/:[^:/]*$//'):buildcache"
+      docker buildx create --name cloudbuilder --driver docker-container --use
+      docker buildx build \
+        --file deploy/cloud-run/Dockerfile \
+        --tag "${IMAGE}" \
+        --cache-from "type=registry,ref=${CACHE_IMAGE}" \
+        --cache-to "type=registry,ref=${CACHE_IMAGE},mode=max" \
+        --push .

@@ -1,11 +1,60 @@
+# Build context for the backend image (context = repo root; Dockerfiles at
+# ./Dockerfile, deploy/cloud-run/Dockerfile, backend/Dockerfile).
+# The build only consumes the root + backend package manifests/lockfile and
+# backend/src (+ tsconfig/nest-cli), so everything else is excluded: local
+# installs/state are never uploaded, and frontend/tools/docs changes cannot
+# invalidate backend layers. Keep in sync with
+# deploy/cloud-run/Dockerfile.dockerignore and (for `gcloud builds submit`)
+# .gcloudignore.
+
+# VCS, IDE and agent tooling
 .git
+.github
+.cursor
+.vscode
+.idea
+.claude
+.agents
+.impeccable
+.DS_Store
+**/.DS_Store
+
+# Dependencies and build outputs (rebuilt inside the image)
 **/node_modules
 **/dist
-coverage
+**/coverage
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Secrets / local env — injected by Cloud Run at runtime, never baked in
 .env
-.env.local
+.env.*
 **/.env
-backend/uploads
-uploads
-.DS_Store
+**/.env.*
+
+# Local runtime state and logs
+*.log
+**/*.log
 .playwright-browsers
+**/.playwright-browsers
+uploads
+backend/uploads
+backend/seed-artifacts
+
+# Not part of the backend image (frontend deploys via Cloudflare Pages)
+frontend
+tools
+docs
+scripts
+render.yaml
+docker-compose.yml
+
+# Backend paths the build does not read (tsconfig.build.json excludes
+# test/scripts; seeds run from a host checkout, never from this image)
+backend/test
+backend/scripts
+backend/skills
+backend/.agents
+backend/.claude
+backend/.vscode
+backend/README.md

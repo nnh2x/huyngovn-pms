@@ -1,25 +1,52 @@
+# Cloud Build pipeline — push to `qa` builds once, pushes once, then deploys
+# the same image to the API (pms-dev) and, when it exists, the worker
+# (pms-worker). See deploy/cloud-run/DOCKER-BUILD-PERFORMANCE.md.
+#
+# Cache: Cloud Build workers are ephemeral, so the legacy docker builder's
+# local cache never survives a build. Buildx with a registry cache
+# (mode=max exports every stage, not just the final image) in Artifact
+# Registry is what makes deps/prod-deps layers reusable across runs.
+# First build on a fresh registry has no cache to pull (warning only).
 steps:
-  # 1. Build Docker Image
-  - name: 'gcr.io/cloud-builders/docker'
-    id: 'Build Backend'
-    args:
-      - 'build'
-      - '-f'
-      - 'deploy/cloud-run/Dockerfile'
-      - '-t'
-      - '${_IMAGE}:$COMMIT_SHA'
-      - '.'
+  # 0. Ensure the Artifact Registry repository exists (idempotent).
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'Ensure Artifact Registry'
+    entrypoint: bash
+    script: |
+      #!/usr/bin/env bash
+      set -e
+      gcloud artifacts repositories describe ${_AR_REPO} --location=${_REGION} >/dev/null 2>&1 \
+        || gcloud artifacts repositories create ${_AR_REPO} \
+             --repository-format=docker --location=${_REGION} \
+             --description='PMS container images' --quiet
 
-  # 2. Push Docker Image
+  # 1. Build + push once (BuildKit registry cache, mode=max).
+  #    The default docker driver cannot do type=registry cache, hence the
+  #    docker-container driver. --push replaces the old separate push step.
   - name: 'gcr.io/cloud-builders/docker'
-    id: 'Push Backend'
-    args:
-      - 'push'
-      - '${_IMAGE}:$COMMIT_SHA'
+    id: 'Build and Push Backend'
+    waitFor:
+      - 'Ensure Artifact Registry'
+    env:
+      - 'IMAGE=${_IMAGE}'
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      CACHE_IMAGE="$(echo "$IMAGE" | sed 's/:[^:/]*$//'):buildcache"
+      docker buildx create --name cloudbuilder --driver docker-container --use
+      docker buildx build \
+        --file deploy/cloud-run/Dockerfile \
+        --tag "${IMAGE}:$COMMIT_SHA" \
+        --cache-from "type=registry,ref=${CACHE_IMAGE}" \
+        --cache-to "type=registry,ref=${CACHE_IMAGE},mode=max" \
+        --push .
 
-  # 3. Deploy Backend to Cloud Run
+  # 2. Deploy API — image-only update preserves the service's existing
+  #    cpu/memory/env/secrets/min-instances configuration.
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     id: 'Deploy Backend'
+    waitFor:
+      - 'Build and Push Backend'
     entrypoint: gcloud
     args:
       - 'run'
@@ -30,10 +57,38 @@ steps:
       - '--platform=managed'
       - '--quiet'
 
+  # 3. Deploy worker with the SAME image (its service config keeps
+  #    --command node backend/dist/worker-main.js). Runs in parallel with
+  #    step 2. If the service does not exist yet, warn instead of creating
+  #    a half-configured service that would boot the API entrypoint;
+  #    create it once per deploy/cloud-run/README.md.
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'Deploy Worker'
+    waitFor:
+      - 'Build and Push Backend'
+    entrypoint: bash
+    script: |
+      #!/usr/bin/env bash
+      if gcloud run services describe ${_WORKER_SERVICE_NAME} --region=${_REGION} >/dev/null 2>&1; then
+        gcloud run deploy ${_WORKER_SERVICE_NAME} \
+          --image=${_IMAGE}:$COMMIT_SHA \
+          --region=${_REGION} --platform=managed --quiet
+      else
+        echo "WARNING: Cloud Run service '${_WORKER_SERVICE_NAME}' not found — skipping worker deploy. Create it per deploy/cloud-run/README.md (same image, command: node backend/dist/worker-main.js)."
+      fi
+
+# No `images:` list: buildx --push already pushed the image (with the
+# docker-container driver it never enters the local docker daemon).
+# machineType intentionally unset (Cloud Build default): the bottleneck was
+# cache misses / double installs, not CPU — see the performance report
+# before considering a larger machine.
+
 substitutions:
   _SERVICE_NAME: pms-dev
+  _WORKER_SERVICE_NAME: pms-worker
   _REGION: asia-southeast1
-  _IMAGE: gcr.io/$PROJECT_ID/github.com/nnh2x/huyngovn-pms
+  _AR_REPO: pms
+  _IMAGE: ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/pms-api
 
 options:
   logging: CLOUD_LOGGING_ONLY

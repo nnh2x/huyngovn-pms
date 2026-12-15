@@ -29,6 +29,7 @@ Giới hạn cần biết:
 - `MIGRATIONS_RUN=true` → TypeORM tự chạy migrations từ `dist/database/migrations/*.js` lúc boot (DB trống được tạo schema). `--max-instances 1` tránh race khi nhiều instance cùng migrate.
 - `deploy/cloud-run/Dockerfile.dockerignore` loại `.env`, `node_modules`, `dist` khỏi build context.
 - `deploy/cloud-run/cloudbuild.yaml` + `deploy/cloud-run/deploy.sh` — build bằng Cloud Build, deploy Cloud Run.
+- Build performance (layer cache 2 đầu API/worker dùng chung 1 image, Buildx registry cache trên Artifact Registry): xem `DOCKER-BUILD-PERFORMANCE.md` cùng thư mục — gồm benchmark trước/sau, IAM cần thiết cho trigger `qa`, và cấu hình lọc file cho trigger.
 
 ## Bước 1 — Tạo Neon Postgres
 
@@ -141,6 +142,8 @@ Sau đó: đăng nhập (`POST /api/v1/auth/login`) → đổi mật khẩu lầ
 ## Cập nhật bản mới
 
 Chạy lại `./deploy/cloud-run/deploy.sh <PROJECT_ID> asia-southeast1` (tag tự đổi theo git sha). Migrations mới tự chạy lúc boot nếu `MIGRATIONS_RUN=true`.
+
+Push lên branch `qa` chạy `.cloudbuild.yaml` ở repo root: build 1 lần (Buildx + registry cache `:buildcache` trên Artifact Registry — lần đầu lạnh, các lần sau bỏ qua `npm ci` khi lockfile không đổi), push 1 lần, rồi deploy cùng image cho API (`pms-dev`) và worker (`pms-worker`, nếu service đã tồn tại) song song. Chi tiết và cách đo thời gian trước/sau: `DOCKER-BUILD-PERFORMANCE.md`.
 
 Rollback revision cũ:
 
