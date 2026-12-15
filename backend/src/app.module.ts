@@ -159,6 +159,7 @@ import { SourcingEvent } from './database/entities/sourcing-event.entity';
 import { SourcingEventLine } from './database/entities/sourcing-event-line.entity';
 import { SourcingEventAttachment } from './database/entities/sourcing-event-attachment.entity';
 import { SourcingEventSupplierInvitation } from './database/entities/sourcing-event-supplier-invitation.entity';
+import { UserSourcingEventPin } from './database/entities/user-sourcing-event-pin.entity';
 import { SourcingEvaluationCriterion } from './database/entities/sourcing-evaluation-criterion.entity';
 import { SupplierQuotationEvaluationScore } from './database/entities/supplier-quotation-evaluation-score.entity';
 import { SourcingEventAward } from './database/entities/sourcing-event-award.entity';
@@ -290,6 +291,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               SourcingEventLine,
               SourcingEventAttachment,
               SourcingEventSupplierInvitation,
+              UserSourcingEventPin,
               SourcingEvaluationCriterion,
               SourcingEventAward,
               SourcingEventAwardLine,

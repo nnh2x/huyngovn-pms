@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import {
   addMoney,
   asMoney,
@@ -23,6 +23,7 @@ import { SourcingEventLine } from '../../database/entities/sourcing-event-line.e
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { StoredDocument } from '../../database/entities/stored-document.entity';
 import { User } from '../../database/entities/user.entity';
+import { UserSourcingEventPin } from '../../database/entities/user-sourcing-event-pin.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
@@ -60,6 +61,8 @@ export class SourcingEventsService {
     private readonly users: Repository<User>,
     @InjectRepository(EmployeeProfile)
     private readonly employeeProfiles: Repository<EmployeeProfile>,
+    @InjectRepository(UserSourcingEventPin)
+    private readonly eventPins: Repository<UserSourcingEventPin>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly sequences: SequencesService,
@@ -362,7 +365,7 @@ export class SourcingEventsService {
     search?: string,
     eventType?: string,
   ): Promise<{
-    data: SourcingEvent[];
+    data: Array<SourcingEvent & { pinnedByMe: boolean }>;
     meta: { total: number; page: number; limit: number };
   }> {
     const tenantId = this.requireTenant(user);
@@ -370,26 +373,101 @@ export class SourcingEventsService {
       throw new ForbiddenException();
     }
     const q = search?.trim();
-    const base: FindOptionsWhere<SourcingEvent> = {
-      tenantId,
-      ...(eventType
-        ? { eventType: eventType as SourcingEvent['eventType'] }
-        : {}),
+    const filtered = () => {
+      const qb = this.events
+        .createQueryBuilder('e')
+        .where('e.tenantId = :tenantId', { tenantId });
+      if (eventType) {
+        qb.andWhere('e.eventType = :eventType', { eventType });
+      }
+      if (q) {
+        qb.andWhere('(e.documentNumber ILIKE :q OR e.title ILIKE :q)', {
+          q: `%${q}%`,
+        });
+      }
+      return qb;
     };
-    const where: FindOptionsWhere<SourcingEvent> | FindOptionsWhere<SourcingEvent>[] =
-      q
-        ? [
-            { ...base, documentNumber: ILike(`%${q}%`) },
-            { ...base, title: ILike(`%${q}%`) },
-          ]
-        : base;
-    const [data, total] = await this.events.findAndCount({
-      where,
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    // The current user's own priority pins float to the top (most recently
+    // pinned first), then the plain newest-first order fills the page.
+    // Everyone else sees the unchanged order — pins are per-user.
+    const pinnedEvents = await filtered()
+      .innerJoin(
+        UserSourcingEventPin,
+        'pin',
+        'pin.sourcing_event_id = e.id AND pin.user_id = :uid',
+        { uid: user.sub },
+      )
+      .orderBy('pin.createdAt', 'DESC')
+      .getMany();
+    const pinnedIds = new Set(pinnedEvents.map((event) => event.id));
+    const total = await filtered().getCount();
+    const offset = (page - 1) * limit;
+    const pagePinned =
+      offset < pinnedEvents.length
+        ? pinnedEvents.slice(offset, offset + limit)
+        : [];
+    let pageRest: SourcingEvent[] = [];
+    const remaining = limit - pagePinned.length;
+    if (remaining > 0) {
+      pageRest = await filtered()
+        .leftJoin(
+          UserSourcingEventPin,
+          'pin',
+          'pin.sourcing_event_id = e.id AND pin.user_id = :uid',
+          { uid: user.sub },
+        )
+        .andWhere('pin.id IS NULL')
+        .orderBy('e.createdAt', 'DESC')
+        .skip(Math.max(0, offset - pinnedEvents.length))
+        .take(remaining)
+        .getMany();
+    }
+    const data = [...pagePinned, ...pageRest].map((event) => ({
+      ...event,
+      pinnedByMe: pinnedIds.has(event.id),
+    }));
     return { data, meta: { total, page, limit } };
+  }
+
+  /** Toggles the current user's personal priority pin on one event. */
+  async togglePin(eventId: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    if (user.role !== 'buyer' && user.role !== 'platform_admin') {
+      throw new ForbiddenException();
+    }
+    const event = await this.events.findOne({
+      where: { id: eventId, tenantId },
+    });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+    const existing = await this.eventPins.findOne({
+      where: { userId: user.sub, sourcingEventId: eventId },
+    });
+    if (existing) {
+      await this.eventPins.remove(existing);
+      await this.audit.log({
+        tenantId,
+        actorUserId: user.sub,
+        action: 'sourcing_event.unpinned',
+        resourceType: 'sourcing_event',
+        resourceId: eventId,
+      });
+      return { sourcingEventId: eventId, pinned: false };
+    }
+    await this.eventPins.save(
+      this.eventPins.create({
+        tenantId,
+        userId: user.sub,
+        sourcingEventId: eventId,
+      }),
+    );
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'sourcing_event.pinned',
+      resourceType: 'sourcing_event',
+      resourceId: eventId,
+    });
+    return { sourcingEventId: eventId, pinned: true };
   }
 
   async openQuotations(eventId: string, user: RequestUser) {
@@ -588,7 +666,9 @@ export class SourcingEventsService {
             order: { createdAt: 'ASC' },
           })
       : [];
-    const allocLocIds = [...new Set(allocRows.map((a) => a.deliveryLocationId))];
+    const allocLocIds = [
+      ...new Set(allocRows.map((a) => a.deliveryLocationId)),
+    ];
     const allocLocs = allocLocIds.length
       ? await this.dataSource.getRepository(DeliveryLocation).find({
           where: { id: In(allocLocIds), tenantId },
@@ -624,7 +704,9 @@ export class SourcingEventsService {
           ).map((a) => {
             const loc = allocLocById.get(a.deliveryLocationId);
             const hasSnapshot =
-              a.deliveryLocationCode || a.deliveryLocationName || a.deliveryAddress;
+              a.deliveryLocationCode ||
+              a.deliveryLocationName ||
+              a.deliveryAddress;
             return {
               id: a.deliveryLocationId,
               code: hasSnapshot

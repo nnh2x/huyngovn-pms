@@ -73,6 +73,15 @@ export class SourcingEventsController {
     return this.service.listEligibleLines(user, purchaseRequisitionId);
   }
 
+  @Post(':id/pin')
+  @Roles('buyer', 'platform_admin')
+  togglePin(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.togglePin(id, user);
+  }
+
   @Get(':id')
   @Roles('buyer', 'platform_admin')
   get(

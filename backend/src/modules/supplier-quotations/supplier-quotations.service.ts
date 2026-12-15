@@ -511,6 +511,7 @@ export class SupplierQuotationsService
           ? (itemById.get(prLine.itemMasterId)?.name ?? null)
           : null,
         neededByDate: row.neededByDate ?? prLine?.neededByDate ?? null,
+        expectedDeliveryDate: row.expectedDeliveryDate ?? null,
         lineType: prLine?.lineType ?? null,
         deliveryLocation: prLine?.deliveryLocationId
           ? snapshotLocation(
@@ -1083,6 +1084,7 @@ export class SupplierQuotationsService
             taxAmount: parseMoney(input.taxAmount ?? '0.00', 'taxAmount'),
             lineTotal: lineTotals[i],
             neededByDate: input.neededByDate?.slice(0, 10) ?? null,
+            expectedDeliveryDate: input.expectedDeliveryDate?.slice(0, 10) ?? null,
           }),
         );
         await this.saveLineDeliveryFees(
@@ -1297,6 +1299,10 @@ export class SupplierQuotationsService
             lineTotal: lineTotals[i],
             neededByDate:
               input.neededByDate?.slice(0, 10) ?? prior?.neededByDate ?? null,
+            expectedDeliveryDate:
+              input.expectedDeliveryDate?.slice(0, 10) ??
+              prior?.expectedDeliveryDate ??
+              null,
           };
           let savedLineId: string;
           if (prior) {
@@ -1450,6 +1456,7 @@ export class SupplierQuotationsService
           taxAmount: line.taxAmount,
           lineTotal: line.lineTotal,
           neededByDate: line.neededByDate ?? null,
+          expectedDeliveryDate: line.expectedDeliveryDate ?? null,
         }),
       );
     }

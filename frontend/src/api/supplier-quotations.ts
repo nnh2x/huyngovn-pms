@@ -14,6 +14,7 @@ export type QuotationLineInput = {
   lineTotal?: string;
   taxAmount?: string;
   neededByDate?: string;
+  expectedDeliveryDate?: string;
 };
 
 type CreateQuotationBody = {

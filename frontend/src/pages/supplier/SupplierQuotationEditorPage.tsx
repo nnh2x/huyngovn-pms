@@ -56,7 +56,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
 import {
@@ -71,18 +71,6 @@ function formatIntQty(value?: string | null): string {
   if (value == null) return '\u2014';
   const n = Number(value);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
-}
-
-function moneyInputFormatter(
-  value: string | number | undefined,
-  locale: 'vi' | 'en',
-): string {
-  if (value == null || value === '') return '';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    maximumFractionDigits: 2,
-  }).format(n);
 }
 
 function renderVariance(
@@ -137,18 +125,6 @@ function columnsScrollX(
   }, 0);
 }
 
-function moneyInputParser(
-  value: string | undefined,
-  locale: 'vi' | 'en',
-): number {
-  const cleaned =
-    locale === 'vi'
-      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-      : String(value ?? '').replace(/,/g, '');
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
 type LineInput = {
   sourcingEventLineId: string;
   lineNumber: number;
@@ -157,6 +133,7 @@ type LineInput = {
   quantity?: string;
   description?: string | null;
   neededByDate?: string | null;
+  expectedDeliveryDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -554,6 +531,7 @@ export function SupplierQuotationEditorPage() {
             quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
+            expectedDeliveryDate: null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -625,6 +603,7 @@ export function SupplierQuotationEditorPage() {
             quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
+            expectedDeliveryDate: l.expectedDeliveryDate ?? null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -733,6 +712,7 @@ export function SupplierQuotationEditorPage() {
         lines: lines.map((l) => ({
           sourcingEventLineId: l.sourcingEventLineId,
           neededByDate: l.neededByDate ?? undefined,
+          expectedDeliveryDate: l.expectedDeliveryDate ?? undefined,
           unitPrice: l.unitPrice,
           quantity: l.quantity || '1.0000',
           lineTotal: (
@@ -1277,6 +1257,33 @@ export function SupplierQuotationEditorPage() {
             />
           ) : line.neededByDate ? (
             formatDate(line.neededByDate, locale)
+          ) : (
+            '—'
+          ),
+      },
+      {
+        title: t('sourcing.expectedDeliveryDate'),
+        key: 'expectedDeliveryDate',
+        width: 220,
+        render: (_: unknown, line: LineInput) =>
+          editable ? (
+            <DatePicker
+              format="YYYY-MM-DD"
+              style={{ width: '100%' }}
+              value={line.expectedDeliveryDate ? dayjs(line.expectedDeliveryDate) : null}
+              onChange={(d) =>
+                setLines((prev) =>
+                  prev.map((r) =>
+                    r.sourcingEventLineId === line.sourcingEventLineId
+                      ? { ...r, expectedDeliveryDate: d?.format('YYYY-MM-DD') ?? null }
+                      : r,
+                  ),
+                )
+              }
+              aria-label={`${t('sourcing.expectedDeliveryDate')} #${line.lineNumber}`}
+            />
+          ) : line.expectedDeliveryDate ? (
+            formatDate(line.expectedDeliveryDate, locale)
           ) : (
             '—'
           ),
@@ -2485,6 +2492,13 @@ export function SupplierQuotationEditorPage() {
                           width: 150,
                           render: (_: unknown, row: LineInput) =>
                             row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
+                        },
+                        {
+                          title: t('sourcing.expectedDeliveryDate'),
+                          key: 'expectedDeliveryDate',
+                          width: 170,
+                          render: (_: unknown, row: LineInput) =>
+                            row.expectedDeliveryDate ? formatDate(row.expectedDeliveryDate, locale) : '—',
                         },
                         {
                           title: t('rfq.col.lineAmount'),

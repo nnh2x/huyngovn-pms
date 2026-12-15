@@ -64,6 +64,33 @@ export function formatRelativeTime(
   return formatDate(iso, locale);
 }
 
+/** Antd InputNumber formatter for money entry: groups thousands per
+ * locale (VI `1.234.567,5`, EN `1,234,567.5`) while typing. */
+export function moneyInputFormatter(
+  value: string | number | undefined,
+  locale: LocaleCode,
+): string {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat(intlLocale(locale), {
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+/** Inverse of {@link moneyInputFormatter} for Antd InputNumber's parser. */
+export function moneyInputParser(
+  value: string | undefined,
+  locale: LocaleCode,
+): number {
+  const cleaned =
+    locale === 'vi'
+      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
+      : String(value ?? '').replace(/,/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function formatSupplierName(
   supplier: Partial<BuyerSupplierLink> | null | undefined,
   fallbackId?: string,

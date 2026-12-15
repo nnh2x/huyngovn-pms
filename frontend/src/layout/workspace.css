@@ -40,3 +40,16 @@
     padding: var(--space-4) var(--space-3) var(--space-3);
   }
 }
+
+/* Personal priority pin on sourcing list rows (current user only). */
+.sourcing-row--pinned > td {
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+
+.sourcing-pin-btn {
+  color: var(--color-ink-muted);
+}
+
+.sourcing-pin-btn.is-pinned {
+  color: var(--color-primary);
+}

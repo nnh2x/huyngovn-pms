@@ -32,7 +32,7 @@ import type {
   SupplierQuotationDetail,
   SupplierQuotationLineDetail,
 } from '../../types/sourcing';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
 
 function formatIntQty(value?: string | null): string {
   if (value == null) return '—';
@@ -74,30 +74,6 @@ function columnsScrollX(
     }
     return sum + (typeof col.width === 'number' ? col.width : 160);
   }, 0);
-}
-
-function moneyInputFormatter(
-  value: string | number | undefined,
-  locale: 'vi' | 'en',
-): string {
-  if (value == null || value === '') return '';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    maximumFractionDigits: 2,
-  }).format(n);
-}
-
-function moneyInputParser(
-  value: string | undefined,
-  locale: 'vi' | 'en',
-): number {
-  const cleaned =
-    locale === 'vi'
-      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-      : String(value ?? '').replace(/,/g, '');
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 type DecisionTarget = {

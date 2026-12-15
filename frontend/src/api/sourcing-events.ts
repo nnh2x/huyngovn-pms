@@ -174,6 +174,17 @@ const sourcingEventsApi = baseApi.injectEndpoints({
         { type: 'PurchaseOrder', id: 'LIST' },
       ],
     }),
+    toggleSourcingEventPin: build.mutation<
+      { sourcingEventId: string; pinned: boolean },
+      string
+    >({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/pin`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: [{ type: 'SourcingEvent', id: 'LIST' }],
+    }),
     listPurchaseOrdersForSourcingEvent: build.query<PurchaseOrderListItem[], string>({
       query: (eventId) => ({
         url: `/sourcing-events/${eventId}/purchase-orders`,
@@ -267,6 +278,10 @@ export function useSourcingEventsApi() {
               body,
             }),
           ),
+        ),
+      toggleSourcingEventPin: (eventId: string) =>
+        settle(
+          dispatch(sourcingEventsApi.endpoints.toggleSourcingEventPin.initiate(eventId)),
         ),
       listPurchaseOrdersForSourcingEvent: (eventId: string) =>
         settle(

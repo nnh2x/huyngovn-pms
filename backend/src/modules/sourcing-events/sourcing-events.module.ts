@@ -22,6 +22,7 @@ import { SupplierQuotationLineDeliveryFee } from '../../database/entities/suppli
 import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
 import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { User } from '../../database/entities/user.entity';
+import { UserSourcingEventPin } from '../../database/entities/user-sourcing-event-pin.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { PurchaseOrdersModule } from '../purchase-orders/purchase-orders.module';
@@ -61,6 +62,7 @@ import { SourcingEventsService } from './sourcing-events.service';
       SupplierQuotationNegotiationResponseDeliveryFee,
       User,
       EmployeeProfile,
+      UserSourcingEventPin,
     ]),
     CommonServicesModule,
     PurchaseOrdersModule,

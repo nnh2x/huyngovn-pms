@@ -14,6 +14,8 @@ export type SourcingEventListItem = {
   paymentTermsSnapshot?: PaymentTermsSnapshotInput | null;
   deliveryTermsSnapshot?: DeliveryTermsSnapshotInput | null;
   quotationsOpenedAt: string | null;
+  /** Personal priority pin of the current user (list responses only). */
+  pinnedByMe?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -202,6 +204,7 @@ export type SupplierQuotationLineDetail = {
   itemCode?: string | null;
   itemName?: string | null;
   neededByDate?: string | null;
+  expectedDeliveryDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
