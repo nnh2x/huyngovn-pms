@@ -10,6 +10,9 @@ import App from './App.tsx';
 import { LocaleProvider } from './i18n/LocaleProvider';
 import { store } from './store/store';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { startPerfMonitoring } from './utils/perf';
+
+startPerfMonitoring();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

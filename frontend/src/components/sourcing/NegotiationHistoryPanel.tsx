@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  markInteractionEnd,
+  markInteractionStart,
+} from '../../utils/perf';
 import {
   Button,
   Card,
@@ -691,7 +701,10 @@ export function NegotiationHistoryPanel({
         rowExpandable: (row) => hasExpandable(row),
       }}
       onRow={(row) => ({
-        onClick: () => setSelected(row),
+        onClick: () => {
+          markInteractionStart('negotiation-drawer-open');
+          setSelected(row);
+        },
         style: { cursor: 'pointer' },
       })}
     />
@@ -829,7 +842,22 @@ export function NegotiationHistoryPanel({
       });
   };
 
-  const sections = buildSections();
+  const sections = useMemo(
+    () => buildSections(),
+    // buildSections closes over render helpers defined in the body;
+    // the deps below cover everything it actually reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      filteredRows,
+      viewMode,
+      density,
+      visibleCols,
+      t,
+      locale,
+      getSupplierLabel,
+      summary.currency,
+    ],
+  );
   const pageCount = Math.max(1, Math.ceil(sections.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const pagedSections = sections.slice(
@@ -902,6 +930,13 @@ export function NegotiationHistoryPanel({
     setDraft(EMPTY_FILTERS);
     setApplied(EMPTY_FILTERS);
   };
+
+  useEffect(() => {
+    if (!selected) return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => markInteractionEnd('negotiation-drawer-open')),
+    );
+  }, [selected]);
 
   if (!quotationsOpenedAt) {
     return (
@@ -1104,7 +1139,9 @@ export function NegotiationHistoryPanel({
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Segmented
           value={viewMode}
-          onChange={(v) => setViewMode(v as ViewMode)}
+          onChange={(v) =>
+            startTransition(() => setViewMode(v as ViewMode))
+          }
           options={[
             { value: 'round', label: t('negHistory.viewRound') },
             { value: 'item', label: t('negHistory.viewItem') },

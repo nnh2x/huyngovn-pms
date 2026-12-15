@@ -49,7 +49,10 @@ function centsFromParts(qty: string, unitPrice: string): string {
   return `${whole}.${frac}`;
 }
 
-export function quantityTimesPrice(quantity: string, unitPrice: string): string {
+export function quantityTimesPrice(
+  quantity: string,
+  unitPrice: string,
+): string {
   assertQuantity(quantity);
   parseMoney(unitPrice, 'unitPrice');
   return centsFromParts(quantity, unitPrice);

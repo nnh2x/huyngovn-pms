@@ -240,6 +240,7 @@ export function PreferencesDrawer() {
         width={isMobile ? '100vw' : 620}
         open={open}
         onClose={() => setOpen(false)}
+        destroyOnHidden
         extra={
           <Button
             type="text"

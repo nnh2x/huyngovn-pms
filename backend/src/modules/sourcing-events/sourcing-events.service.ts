@@ -1152,7 +1152,9 @@ export class SourcingEventsService {
     return this.dataSource.transaction(async (manager) => {
       const event = await manager.findOne(SourcingEvent, {
         where: { id: eventId, tenantId: opts.tenantId },
-        lock: { mode: 'pessimistic_write' },
+        ...(this.dataSource.options.type === 'postgres'
+          ? { lock: { mode: 'pessimistic_write' as const } }
+          : {}),
       });
       if (!event) throw new NotFoundException('Sourcing event not found');
       if (event.status === 'cancelled') {
@@ -1520,7 +1522,9 @@ export class SourcingEventsService {
     await this.dataSource.transaction(async (manager) => {
       const locked = await manager.findOne(SourcingEvent, {
         where: { id: event.id, tenantId: event.tenantId },
-        lock: { mode: 'pessimistic_write' },
+        ...(this.dataSource.options.type === 'postgres'
+          ? { lock: { mode: 'pessimistic_write' as const } }
+          : {}),
       });
       if (!locked || locked.cancellationApprovalStatus !== 'pending') {
         return;
@@ -1716,7 +1720,9 @@ export class SourcingEventsService {
       .addSelect('line.quantity', 'quantity')
       .addSelect('line.unit_price', 'unitPrice')
       .addSelect('line.description', 'description')
-      .addSelect("TO_CHAR(line.needed_by_date, 'YYYY-MM-DD')", 'neededByDate')
+      // Raw date column (driver-agnostic): formatted to YYYY-MM-DD
+      // in JS below instead of Postgres-only TO_CHAR.
+      .addSelect('line.needed_by_date', 'neededByDate')
       .addSelect('line.line_type', 'lineType')
       .addSelect('line.delivery_location_id', 'deliveryLocationId')
       .addSelect('loc.code', 'deliveryLocationCode')
@@ -1842,7 +1848,13 @@ export class SourcingEventsService {
           itemCode: line.itemCode,
           itemName: line.itemName,
           description: line.description,
-          neededByDate: line.neededByDate ?? null,
+          neededByDate: (() => {
+            if (!line.neededByDate) return null;
+            const d = new Date(line.neededByDate);
+            return Number.isNaN(d.getTime())
+              ? null
+              : d.toISOString().slice(0, 10);
+          })(),
           lineType: line.lineType,
           deliveryLocations: (
             allocsByLine.get(line.purchaseRequisitionLineId) ?? []

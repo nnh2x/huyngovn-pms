@@ -30,7 +30,6 @@ export class InformationResponse {
     type: 'uuid',
   })
   tenantId!: string;
-  @Index()
   @Column({
     comment:
       'Assignment mà phản hồi trả lời (null đối với phản hồi báo giá theo yêu cầu RFQ).',

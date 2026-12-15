@@ -76,7 +76,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => (themeMode === 'auto' ? (systemDark ? 'dark' : 'light') : resolveTheme(themeMode)),
     [themeMode, systemDark],
   );
-  const palette = paletteFor(builtinTheme, themeId);
+  // paletteFor() returns a fresh object per call; memoize it so the
+  // antd theme identity (and the whole ConfigProvider tree) only
+  // changes when the preset/mode actually changes.
+  const palette = useMemo(
+    () => paletteFor(builtinTheme, themeId),
+    [builtinTheme, themeId],
+  );
   const resolvedTableTheme = useMemo(
     () =>
       resolveTableAppearance(tableAppearance, {

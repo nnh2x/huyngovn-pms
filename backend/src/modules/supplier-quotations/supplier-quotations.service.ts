@@ -156,7 +156,9 @@ export class SupplierQuotationsService
     const event = manager
       ? await manager.findOne(SourcingEvent, {
           where: { id: eventId },
-          lock: { mode: 'pessimistic_write' },
+          ...(this.dataSource.options.type === 'postgres'
+            ? { lock: { mode: 'pessimistic_write' as const } }
+            : {}),
         })
       : await this.events.findOne({ where: { id: eventId } });
     if (event) assertRfqMutable(event);

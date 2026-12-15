@@ -15,7 +15,7 @@ import { timestampColumnType } from '../column-types';
  * from the client payload.
  */
 @Entity({ name: 'user_preferences' })
-@Index(['userId', 'key'], { unique: true })
+@Index('IDX_user_preferences_user_key', ['userId', 'key'], { unique: true })
 export class UserPreference {
   @PrimaryGeneratedColumn('uuid', {
     comment: 'Định danh duy nhất của bản ghi tùy chọn người dùng.',

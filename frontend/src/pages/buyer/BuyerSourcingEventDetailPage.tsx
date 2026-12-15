@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -18,7 +27,6 @@ import {
 import type { TableColumnsType, TabsProps } from 'antd';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
-import { QuotationComparisonWorkspace } from '../../components/sourcing/comparison/QuotationComparisonWorkspace';
 import { SupplierNegotiationDrawer } from '../../components/sourcing/comparison/SupplierNegotiationDrawer';
 import { AiAssistantDrawer } from '../../components/ai/AiAssistantDrawer';
 import {
@@ -34,10 +42,7 @@ import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { RobotOutlined, SendOutlined, StopOutlined, UnlockOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
-import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
-import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
 import { NegotiationHistoryPanel } from '../../components/sourcing/NegotiationHistoryPanel';
-import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingSupplierQuotesPanel';
 import {
   CategoryTag,
   SemanticTag,
@@ -60,13 +65,13 @@ import type {
   SourcingEventDetail,
 } from '../../types/sourcing';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
-import { RfqBuyerRequirementsPanel } from '../../components/information-survey/RfqBuyerRequirementsPanel';
 import { DynamicFormRenderer } from '../../components/information-survey/DynamicFormRenderer';
 import { flattenFields } from '../../utils/dynamic-form';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import type { RfqLineRequirementEntry } from '../../types/information-survey';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { formatDate, formatMoney } from '../../utils/format';
+import { markInteractionStart, measureAfterPaint } from '../../utils/perf';
 import {
   deliveryOptionsOf,
   paymentOptionsOf,
@@ -109,6 +114,38 @@ function CollapsibleCell({
       {open ? <div style={{ marginTop: 6 }}>{children}</div> : null}
     </div>
   );
+}
+
+// Heavy tab panels load on first activation instead of inflating
+// the RFQ detail chunk parsed at route entry.
+const SourcingSuppliersPanel = lazy(() =>
+  import('../../components/sourcing/SourcingSuppliersPanel').then((m) => ({
+    default: m.SourcingSuppliersPanel,
+  })),
+);
+const SourcingSupplierQuotesPanel = lazy(() =>
+  import('../../components/sourcing/SourcingSupplierQuotesPanel').then((m) => ({
+    default: m.SourcingSupplierQuotesPanel,
+  })),
+);
+const QuotationComparisonWorkspace = lazy(() =>
+  import('../../components/sourcing/comparison/QuotationComparisonWorkspace').then(
+    (m) => ({ default: m.QuotationComparisonWorkspace }),
+  ),
+);
+const SourcingAwardPanel = lazy(() =>
+  import('../../components/sourcing/SourcingAwardPanel').then((m) => ({
+    default: m.SourcingAwardPanel,
+  })),
+);
+const RfqBuyerRequirementsPanel = lazy(() =>
+  import('../../components/information-survey/RfqBuyerRequirementsPanel').then(
+    (m) => ({ default: m.RfqBuyerRequirementsPanel }),
+  ),
+);
+
+function TabPanelFallback() {
+  return <LoadingSkeleton variant="table" tableRows={6} tableColumns={5} />;
 }
 
 function cancelReasonLabel(
@@ -200,30 +237,56 @@ export function BuyerSourcingEventDetailPage() {
   const [itemById, setItemById] = useState<Record<string, ItemMaster>>({});
   const [deliveryLocationById, setDeliveryLocationById] = useState<Record<string, DeliveryLocationListItem>>({});
 
-  const load = useCallback(async () => {
-    if (!session?.token || !id) return;
-    setLoading(true);
-    setError(null);
+  const tabExtrasLoadedRef = useRef<Set<string>>(new Set());
+
+  // Comparison/evaluation/award payloads are only needed by the
+  // Quotes, Evaluation and Award tabs — fetch them on first
+  // activation instead of blocking the initial detail render.
+  const loadTabExtras = useCallback(async () => {
+    if (!session?.token || !id || tabExtrasLoadedRef.current.has(id)) return;
+    tabExtrasLoadedRef.current.add(id);
     try {
-      const ev = await getSourcingEvent(id);
-      setEvent(ev);
       const [cmp, rank, aw] = await Promise.all([
         getQuotationComparison(id).catch(() => null),
         getEvaluationResults(id).catch(() => []),
         getSourcingAward(id),
       ]);
       setComparison(cmp);
-      const trend = await getPriceTrend(id).catch(() => null);
+      setResults(rank);
+      setAward(aw);
+    } catch {
+      tabExtrasLoadedRef.current.delete(id);
+    }
+  }, [session?.token, id, getQuotationComparison, getEvaluationResults, getSourcingAward]);
+
+  const load = useCallback(async (withExtras = true) => {
+    if (!session?.token || !id) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const ev = await getSourcingEvent(id);
+      setEvent(ev);
+      if (withExtras) {
+        const [cmp, rank, aw] = await Promise.all([
+          getQuotationComparison(id).catch(() => null),
+          getEvaluationResults(id).catch(() => []),
+          getSourcingAward(id),
+        ]);
+        setComparison(cmp);
+        setResults(rank);
+        setAward(aw);
+        tabExtrasLoadedRef.current.add(id);
+      }
+      const [trend, pos, sq] = await Promise.all([
+        getPriceTrend(id).catch(() => null),
+        listPurchaseOrdersForSourcingEvent(id).catch(() => []),
+        listSupplierQuotationsByEvent(id).catch(() => null),
+      ]);
       setTrendData(trend);
       if (trend?.sourcingEventLineId) {
         setTrendLineId(trend.sourcingEventLineId);
       }
-      setResults(rank);
-      setAward(aw);
-      const pos = await listPurchaseOrdersForSourcingEvent(id,
-      ).catch(() => []);
       setEventPos(pos);
-      const sq = await listSupplierQuotationsByEvent(id).catch(() => null);
       setSupplierQuotes(sq?.quotations ?? []);
       setSupplierQuotesOpenedAt(sq?.quotationsOpenedAt ?? null);
 
@@ -280,8 +343,23 @@ export function BuyerSourcingEventDetailPage() {
   }, [session?.token, id]);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  useEffect(() => {
+    measureAfterPaint('rfq-tab-switch');
+  }, [tab]);
+
+  useEffect(() => {
+    if (!event?.id) return;
+    if (
+      tab === SourcingEventTab.Quotes ||
+      tab === SourcingEventTab.Evaluation ||
+      tab === SourcingEventTab.Award
+    ) {
+      void loadTabExtras();
+    }
+  }, [tab, event?.id, loadTabExtras]);
 
   useEffect(() => {
     if (!session?.token || !id || !trendLineId) return;
@@ -968,6 +1046,7 @@ export function BuyerSourcingEventDetailPage() {
           {t('sourcingDetail.quotesNotOpened')}
         </Typography.Text>
       ) : (
+        <Suspense fallback={<TabPanelFallback />}>
         <QuotationComparisonWorkspace
           trend={trendData}
           qty={trendQty}
@@ -978,6 +1057,7 @@ export function BuyerSourcingEventDetailPage() {
           onContextChange={setAiWsContext}
           itemSelect={trendItemSelect}
         />
+        </Suspense>
       )}
       <SupplierNegotiationDrawer
         open={drawerQuoteId != null}
@@ -1027,6 +1107,7 @@ export function BuyerSourcingEventDetailPage() {
       label: t('sourcingDetail.tab.suppliers'),
       children:
         session?.token != null ? (
+          <Suspense fallback={<TabPanelFallback />}>
           <SourcingSuppliersPanel
             token={session.token}
             eventId={event.id}
@@ -1034,12 +1115,14 @@ export function BuyerSourcingEventDetailPage() {
           
             onViewQuotation={() => setSearchParams({ tab: SourcingEventTab.SupplierQuotes })}
           />
+          </Suspense>
         ) : null,
     },
     {
       key: SourcingEventTab.SupplierQuotes,
       label: t('sourcingDetail.tab.supplierQuotes'),
       children: (
+        <Suspense fallback={<TabPanelFallback />}>
         <SourcingSupplierQuotesPanel
           eventId={event.id}
           eventDocumentNumber={event.documentNumber}
@@ -1047,13 +1130,16 @@ export function BuyerSourcingEventDetailPage() {
           onError={setError}
           onChanged={() => void load()}
         />
+        </Suspense>
       ),
     },
     {
       key: SourcingEventTab.BuyerRequirements,
       label: t('infoSurvey.rfq.buyerTab'),
       children: (
-        <RfqBuyerRequirementsPanel eventId={event.id} lineLabels={rfqLineLabels} />
+        <Suspense fallback={<TabPanelFallback />}>
+          <RfqBuyerRequirementsPanel eventId={event.id} lineLabels={rfqLineLabels} />
+        </Suspense>
       ),
     },
     {
@@ -1068,6 +1154,7 @@ export function BuyerSourcingEventDetailPage() {
       label: t('sourcingDetail.tab.award'),
       children:
         session?.token != null ? (
+          <Suspense fallback={<TabPanelFallback />}>
           <SourcingAwardPanel
             token={session.token}
             event={event}
@@ -1077,6 +1164,7 @@ export function BuyerSourcingEventDetailPage() {
             onError={setError}
             onPurchaseOrdersCreated={() => void load()}
           />
+          </Suspense>
         ) : null,
     },
   ];
@@ -1270,7 +1358,10 @@ export function BuyerSourcingEventDetailPage() {
       <Tabs
         className="rfq-detail-tabs"
         activeKey={tab}
-        onChange={(next) => setSearchParams({ tab: next })}
+        onChange={(next) => {
+          markInteractionStart('rfq-tab-switch');
+          startTransition(() => setSearchParams({ tab: next }));
+        }}
         items={tabItems}
       />
     </div>

@@ -138,9 +138,18 @@ export class CreateSourcingEventDto {
   @IsUUID('all', { each: true })
   paymentTermIds?: string[];
 
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermRequired?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermNegotiable?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() paymentTermAllowDeviation?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  paymentTermRequired?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  paymentTermNegotiable?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  paymentTermAllowDeviation?: boolean;
 
   @ApiPropertyOptional({
     description:
@@ -160,9 +169,18 @@ export class CreateSourcingEventDto {
   @IsUUID('all', { each: true })
   deliveryTermIds?: string[];
 
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermRequired?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermNegotiable?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() deliveryTermAllowDeviation?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  deliveryTermRequired?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  deliveryTermNegotiable?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  deliveryTermAllowDeviation?: boolean;
 
   @ApiProperty({ type: [CreateSourcingEventLineDto] })
   @IsArray()
