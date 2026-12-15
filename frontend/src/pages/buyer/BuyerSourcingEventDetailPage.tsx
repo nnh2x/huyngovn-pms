@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -37,6 +37,7 @@ import { RobotOutlined, SendOutlined, StopOutlined, UnlockOutlined, UnorderedLis
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
+import { NegotiationHistoryPanel } from '../../components/sourcing/NegotiationHistoryPanel';
 import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingSupplierQuotesPanel';
 import { StatusTag } from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -50,7 +51,6 @@ import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition
 import type {
   PriceTrend,
   QuotationComparison,
-  QuotationNegotiationHistoryEntry,
   SourcingAward,
   SupplierQuotationDetail,
   SourcingEvaluationResult,
@@ -158,6 +158,30 @@ export function BuyerSourcingEventDetailPage() {
   const [drawerQuoteId, setDrawerQuoteId] = useState<string | null>(null);
   const [drawerFocusRound, setDrawerFocusRound] = useState<number | null>(null);
   const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
+  const pageRootRef = useRef<HTMLDivElement>(null);
+
+  // Keep the tab bar pinned under the sticky PageHeader while the
+  // workspace scrolls: feed the measured header height into the
+  // --rfq-tabs-top CSS variable (set on the scroll container and
+  // inherited by .rfq-detail-tabs).
+  useEffect(() => {
+    const root = pageRootRef.current;
+    const header = root?.querySelector('.page-header');
+    if (!root || !header) return;
+    const apply = () => {
+      root.style.setProperty(
+        '--rfq-tabs-top',
+        `${header.getBoundingClientRect().height}px`,
+      );
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(header);
+    return () => observer.disconnect();
+    // Re-run once the detail finishes loading (refs are null during
+    // the skeleton state).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, loading]);
   const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
   const [previewReq, setPreviewReq] = useState<RfqLineRequirementEntry | null>(null);
   const [reqByRfqLine, setReqByRfqLine] = useState<
@@ -982,256 +1006,15 @@ export function BuyerSourcingEventDetailPage() {
     </Card>
   );
 
-  const renderHistoryPriceChange = (
-    before: string | null | undefined,
-    after: string | null | undefined,
-    cur: string,
-  ) => {
-    if (!before || !after || Number(before) === 0) return '—';
-    const b = Number(before);
-    const a = Number(after);
-    const pct = ((a - b) / b) * 100;
-    if (pct === 0) {
-      return <Tag>{t('sourcingDetail.supplierQuotes.priceUnchanged')}</Tag>;
-    }
-    const pctText = new Intl.NumberFormat(
-      locale === 'vi' ? 'vi-VN' : 'en-US',
-      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
-    ).format(Math.abs(pct));
-    return (
-      <span>
-        <Tag color={pct < 0 ? 'success' : 'warning'}>
-          {pct < 0
-            ? `↓ ${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
-            : `↑ ${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
-        </Tag>
-        <span style={{ display: 'block' }}>
-          <Typography.Text type="secondary">
-            {formatMoney(Math.abs(a - b), cur, locale)}
-          </Typography.Text>
-        </span>
-      </span>
-    );
-  };
-
-  type NegotiationHistoryRow = {
-    key: string;
-    quote: SupplierQuotationDetail;
-    h: QuotationNegotiationHistoryEntry;
-    /** Backend-assigned round (null when the API provides none). */
-    round: number | null;
-  };
-
-  const historyBeforeOf = (row: NegotiationHistoryRow) =>
-    row.h.currentUnitPrice ??
-    row.quote.lines.find(
-      (l) => l.sourcingEventLineId === row.h.sourcingEventLineId,
-    )?.unitPrice ??
-    null;
-
-  const historyAgreedOf = (row: NegotiationHistoryRow) => {
-    const resp = row.h.supplierResponse;
-    if (!resp) return null;
-    return resp.acceptedTarget
-      ? row.h.targetUnitPrice
-      : (resp.counterUnitPrice ?? historyBeforeOf(row));
-  };
-
-  const negotiationHistoryColumns: TableColumnsType<NegotiationHistoryRow> = [
-    {
-      title: t('sourcingDetail.trend.roundAxis'),
-      key: 'round',
-      width: 80,
-      align: 'center',
-      render: (_, row) => row.round ?? '—',
-    },
-    {
-      title: t('sourcingDetail.negotiationHistory.col.time'),
-      key: 'time',
-      width: 170,
-      render: (_, row) => formatDate(row.h.createdAt, locale, true),
-    },
-    {
-      title: t('sourcingDetail.col.quote'),
-      key: 'quote',
-      width: 130,
-      render: (_, row) => (
-        <Typography.Text strong>{row.quote.documentNumber}</Typography.Text>
-      ),
-    },
-    {
-      title: t('sourcingDetail.col.supplier'),
-      key: 'supplier',
-      width: 220,
-      render: (_, row) => getSupplierLabel(row.quote.supplierTenantId),
-    },
-    {
-      title: t('sourcingDetail.supplierQuotes.negotiateItem'),
-      key: 'item',
-      width: 220,
-      render: (_, row) =>
-        (row.quote.lines ?? []).find(
-          (l) => l.sourcingEventLineId === row.h.sourcingEventLineId,
-        )?.description ??
-        row.h.sourcingEventLineId.slice(0, 8),
-    },
-    {
-      title: t('supplier.quote.priceBefore'),
-      key: 'priceBefore',
-      width: 150,
-      align: 'right',
-      render: (_, row) => {
-        const before = historyBeforeOf(row);
-        return before != null
-          ? formatMoney(before, row.quote.currency, locale)
-          : '—';
-      },
-    },
-    {
-      title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
-      key: 'targetUnitPrice',
-      width: 150,
-      align: 'right',
-      render: (_, row) =>
-        row.h.targetUnitPrice != null
-          ? formatMoney(row.h.targetUnitPrice, row.quote.currency, locale)
-          : '—',
-    },
-    {
-      title: t('sourcingDetail.negotiationHistory.col.targetChange'),
-      key: 'targetChange',
-      width: 150,
-      align: 'right',
-      render: (_, row) =>
-        renderHistoryPriceChange(
-          historyBeforeOf(row),
-          row.h.targetUnitPrice,
-          row.quote.currency,
-        ),
-    },
-    {
-      title: t('sourcingDetail.negotiationResponded'),
-      key: 'response',
-      width: 220,
-      render: (_, row) => {
-        const resp = row.h.supplierResponse;
-        if (!resp) {
-          return <Tag>{t('sourcingDetail.negotiationPending')}</Tag>;
-        }
-        return (
-          <span>
-            {resp.acceptedTarget ? (
-              <Tag color="success">
-                {t('sourcingDetail.negotiationAcceptedTarget')}
-              </Tag>
-            ) : (
-              <span>
-                {t('sourcingDetail.negotiationCountered')}
-                {resp.counterUnitPrice != null
-                  ? `: ${formatMoney(resp.counterUnitPrice, row.quote.currency, locale)}`
-                  : ''}
-              </span>
-            )}
-            <span style={{ display: 'block' }}>
-              <Typography.Text type="secondary">
-                {formatDate(resp.createdAt, locale, true)}
-              </Typography.Text>
-            </span>
-          </span>
-        );
-      },
-    },
-    {
-      title: t('supplier.quote.priceAfter'),
-      key: 'priceAfter',
-      width: 150,
-      align: 'right',
-      render: (_, row) => {
-        const agreed = historyAgreedOf(row);
-        return agreed != null
-          ? formatMoney(agreed, row.quote.currency, locale)
-          : '—';
-      },
-    },
-    {
-      title: t('sourcingDetail.negotiationHistory.col.afterChange'),
-      key: 'afterChange',
-      width: 160,
-      align: 'right',
-      render: (_, row) =>
-        row.h.supplierResponse
-          ? renderHistoryPriceChange(
-              historyBeforeOf(row),
-              historyAgreedOf(row),
-              row.quote.currency,
-            )
-          : '—',
-    },
-    {
-      title: t('sourcingDetail.supplierQuotes.noteLabel'),
-      key: 'note',
-      width: 220,
-      render: (_, row) => (
-        <span>
-          {row.h.note ? <span style={{ display: 'block' }}>{row.h.note}</span> : null}
-          {row.h.supplierResponse?.note ? (
-            <span style={{ display: 'block' }}>
-              <Typography.Text type="secondary">
-                {row.h.supplierResponse.note}
-              </Typography.Text>
-            </span>
-          ) : null}
-          {!row.h.note && !row.h.supplierResponse?.note ? '—' : null}
-        </span>
-      ),
-    },
-  ];
-
-  const negotiationHistoryRows: NegotiationHistoryRow[] = supplierQuotes
-    .flatMap((q) => {
-      const byLine = new Map<string, QuotationNegotiationHistoryEntry[]>();
-      for (const h of q.negotiationHistory ?? []) {
-        const list = byLine.get(h.sourcingEventLineId) ?? [];
-        list.push(h);
-        byLine.set(h.sourcingEventLineId, list);
-      }
-      return [...byLine.values()].flatMap((list) =>
-        [...list]
-          .sort(
-            (a, b) =>
-              new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-          )
-          .map((h) => ({ key: h.id, quote: q, h, round: h.roundNumber ?? null })),
-      );
-    })
-    .sort(
-      (a, b) =>
-        new Date(a.h.createdAt).getTime() - new Date(b.h.createdAt).getTime(),
-    );
-
   const negotiationHistoryPanel = (
-    <Card variant="borderless">
-      {!supplierQuotesOpenedAt ? (
-        <Typography.Text type="secondary">
-          {t('sourcingDetail.quotesNotOpened')}
-        </Typography.Text>
-      ) : negotiationHistoryRows.length === 0 ? (
-        <Typography.Text type="secondary">
-          {t('sourcingDetail.negotiationHistoryEmpty')}
-        </Typography.Text>
-      ) : (
-        <Table<NegotiationHistoryRow>
-          rowKey="key"
-          size="small"
-          pagination={false}
-          columns={negotiationHistoryColumns}
-          dataSource={negotiationHistoryRows}
-          scroll={{ x: 'max-content' }}
-        />
-      )}
-    </Card>
+    <NegotiationHistoryPanel
+      eventId={event.id}
+      quotationsOpenedAt={supplierQuotesOpenedAt}
+      quotations={supplierQuotes}
+      getSupplierLabel={getSupplierLabel}
+      onReload={() => void load()}
+    />
   );
-
   const tabItems: TabsProps['items'] = [
     { key: SourcingEventTab.Overview, label: t('dash.tab.overview'), children: overviewPanel },
     {
@@ -1294,7 +1077,7 @@ export function BuyerSourcingEventDetailPage() {
   ];
 
   return (
-    <div className="ws-list">
+    <div className="ws-list" ref={pageRootRef}>
       <PageHeader
         kicker={event.eventType === 'rfp' ? t('kicker.rfp') : t('kicker.rfq')}
         title={event.documentNumber}
@@ -1472,6 +1255,7 @@ export function BuyerSourcingEventDetailPage() {
       </Drawer>
 
       <Tabs
+        className="rfq-detail-tabs"
         activeKey={tab}
         onChange={(next) => setSearchParams({ tab: next })}
         items={tabItems}

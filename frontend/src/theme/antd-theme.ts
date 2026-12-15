@@ -63,10 +63,13 @@ export function antdTheme(palette: Palette, motionEnabled = true, borderRadius =
         itemBorderRadius: 8,
       },
       Table: {
-        headerBg: dark ? '#0F172A' : '#F8FAFC',
-        headerColor: palette.colorTextSecondary,
+        // Match --table-header-bg in tokens.css: a tinted header that
+        // stays visibly distinct from white body rows, the layout
+        // background and the row hover color.
+        headerBg: dark ? '#1E2B25' : '#E9EFEA',
+        headerColor: palette.colorText,
         headerSplitColor: palette.colorBorder,
-        rowHoverBg: dark ? '#1E293B' : '#F8FAFC',
+        rowHoverBg: dark ? '#27392F' : '#F3F7F3',
         cellPaddingBlock: 10,
         cellPaddingInline: 12,
         borderColor: palette.colorBorder,

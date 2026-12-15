@@ -8,6 +8,22 @@
   z-index: 2;
 }
 
+/* Negotiation history tables run wide: tighten cell padding so the
+   default column set fits the content width without horizontal
+   scrolling on desktop. */
+.neg-history-table .ant-table-cell {
+  padding-inline: 8px;
+}
+
+/* Grouped column headers (nested columns): paint the group row a
+   deeper tint than the column row below it so the two header rows
+   never read as one merged band against the body rows. */
+.ant-table-thead > tr > th[colspan] {
+  background: var(--table-header-group-bg);
+  font-weight: 700;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
 .ant-table-cell {
   font-variant-numeric: tabular-nums;
 }
@@ -136,6 +152,16 @@
   z-index: var(--z-sticky);
   flex: none;
   padding: 2px 0 0;
+  background: var(--color-workspace-bg);
+}
+
+/* Detail tab bars stick below the sticky PageHeader while the
+   workspace scrolls. The page measures its PageHeader height into
+   --rfq-tabs-top (the header wraps at narrow widths). */
+.rfq-detail-tabs > .ant-tabs-nav {
+  position: sticky;
+  top: var(--rfq-tabs-top, 52px);
+  z-index: calc(var(--z-sticky) - 1);
   background: var(--color-workspace-bg);
 }
 
@@ -270,12 +296,25 @@
   align-items: center;
   gap: 6px;
   margin-inline-end: 0;
-  border: none;
-  border-radius: 999px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
-  padding-inline: 8px;
+  line-height: 1;
+  height: 24px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.status-pill--size-compact {
+  height: 22px;
+  padding-inline: 7px;
+}
+
+.status-pill--size-large {
+  height: 30px;
+  padding-inline: 12px;
+  font-size: 13px;
 }
 
 /* Flowbite-style status dot (decorative; the text label carries meaning). */
@@ -287,29 +326,85 @@
   flex: none;
 }
 
-.status-pill--neutral {
-  background: var(--color-neutral-bg);
-  color: var(--color-neutral-text);
+.status-pill--variant-dot .status-pill__dot {
+  width: 8px;
+  height: 8px;
 }
 
+/* Soft variant tones (default): tinted bg + strong fg + tinted border. */
+.status-pill--neutral {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  border-color: var(--status-neutral-border);
+}
+
+.status-pill--processing,
 .status-pill--info {
-  background: var(--color-info-bg);
-  color: var(--color-primary);
+  background: var(--status-processing-bg);
+  color: var(--status-processing-fg);
+  border-color: var(--status-processing-border);
 }
 
 .status-pill--success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border-color: var(--status-success-border);
 }
 
 .status-pill--warning {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  border-color: var(--status-warning-border);
 }
 
 .status-pill--danger {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  border-color: var(--status-danger-border);
+}
+
+.status-pill--negotiation {
+  background: var(--status-negotiation-bg);
+  color: var(--status-negotiation-fg);
+  border-color: var(--status-negotiation-border);
+}
+
+/* Outline variant: neutral surface, semantic border + text. */
+.status-pill--variant-outline {
+  background: var(--color-surface);
+}
+.status-pill--neutral.status-pill--variant-outline { border-color: var(--status-neutral-fg); }
+.status-pill--processing.status-pill--variant-outline,
+.status-pill--info.status-pill--variant-outline { border-color: var(--status-processing-fg); }
+.status-pill--success.status-pill--variant-outline { border-color: var(--status-success-fg); }
+.status-pill--warning.status-pill--variant-outline { border-color: var(--status-warning-fg); }
+.status-pill--danger.status-pill--variant-outline { border-color: var(--status-danger-fg); }
+.status-pill--negotiation.status-pill--variant-outline { border-color: var(--status-negotiation-fg); }
+
+/* Solid variant: semantic fill (sparingly, for emphasis only). */
+.status-pill--neutral.status-pill--variant-solid { background: var(--status-neutral-fg); }
+.status-pill--processing.status-pill--variant-solid,
+.status-pill--info.status-pill--variant-solid { background: var(--status-processing-fg); }
+.status-pill--success.status-pill--variant-solid { background: var(--status-success-fg); }
+.status-pill--warning.status-pill--variant-solid { background: var(--status-warning-fg); }
+.status-pill--danger.status-pill--variant-solid { background: var(--status-danger-fg); }
+.status-pill--negotiation.status-pill--variant-solid { background: var(--status-negotiation-fg); }
+.status-pill--variant-solid {
+  color: var(--color-surface);
+  border-color: transparent;
+}
+
+/* Text / dot variants: no fill, semantic text (+ dot) only. */
+.status-pill--variant-text,
+.status-pill--variant-dot {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 2px;
+}
+
+.status-pill--disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .ws-list,
