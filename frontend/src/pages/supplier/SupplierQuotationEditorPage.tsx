@@ -57,6 +57,19 @@ import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
 import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
+import { payloadFromToken } from '../../utils/auth-token';
+import { QuotationDetailView } from '../../components/quotation-entry/QuotationDetailView';
+import { QuotationFinancialSummary } from '../../components/quotation-entry/QuotationFinancialSummary';
+import {
+  QuotationViewSwitcher,
+  useQuotationViewMode,
+} from '../../components/quotation-entry/QuotationViewSwitcher';
+import { summarizeQuotation } from '../../components/quotation-entry/calculations';
+import type {
+  LinesUpdater,
+  QuotationEntryLine,
+} from '../../components/quotation-entry/types';
+import { PortalRole } from '../../types/enums';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
 import {
@@ -164,6 +177,60 @@ export function SupplierQuotationEditorPage() {
   const [validityDate, setValidityDate] = useState('2030-12-31');
   const [leadTimeDays, setLeadTimeDays] = useState(14);
   const [lines, setLines] = useState<LineInput[]>([]);
+
+  // Shared quotation-entry adapter: the supplier editor keeps LineInput
+  // as its source of truth; the shared detail view reads/writes through
+  // this mapping so both views always edit the same data.
+  const toEntryLines = (src: LineInput[]): QuotationEntryLine[] =>
+    src.map((l) => ({
+      eventLineId: l.sourcingEventLineId,
+      description: l.description ?? `#${l.lineNumber}`,
+      quantity: l.quantity ?? null,
+      unitPrice: l.unitPrice,
+      neededByDate: l.neededByDate ?? '',
+      expectedDeliveryDate: l.expectedDeliveryDate ?? '',
+      fees: (l.deliveryLocations ?? []).map((loc, i) => ({
+        deliveryLocationId: loc.id,
+        code: loc.code,
+        name: loc.name,
+        address: loc.address ?? '',
+        quantity: loc.quantity ?? null,
+        feeAmount: l.deliveryFeeAmounts?.[i] ?? '',
+      })),
+    }));
+
+  const entryLines = useMemo(() => toEntryLines(lines), [lines]);
+  const entrySummary = useMemo(() => summarizeQuotation(entryLines), [entryLines]);
+
+  const handleEntryLinesChange: LinesUpdater = (updater) => {
+    setLines((prev) => {
+      const nextEntry = updater(toEntryLines(prev));
+      const byId = new Map(nextEntry.map((e) => [e.eventLineId, e]));
+      return prev.map((l) => {
+        const e = byId.get(l.sourcingEventLineId);
+        if (!e) return l;
+        return {
+          ...l,
+          unitPrice: e.unitPrice,
+          neededByDate: e.neededByDate || null,
+          expectedDeliveryDate: e.expectedDeliveryDate || null,
+          deliveryFeeAmounts: (l.deliveryLocations ?? []).map(
+            (loc) =>
+              e.fees.find((f) => f.deliveryLocationId === loc.id)?.feeAmount ?? '',
+          ),
+        };
+      });
+    });
+  };
+
+  const entryUserId =
+    (payloadFromToken(session?.token ?? '') as { sub?: string } | null)?.sub ??
+    session?.email ??
+    'anon';
+  const [quotationView, setQuotationView] = useQuotationViewMode(
+    PortalRole.Supplier,
+    entryUserId,
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
@@ -3012,17 +3079,83 @@ export function SupplierQuotationEditorPage() {
                         />
                       </Flex>
 
-                      <Table
-                        bordered
-                        className="cmp-matrix-table"
-                        size="small"
-                        rowKey="sourcingEventLineId"
-                        pagination={false}
-                        columns={lineColumns}
-                        dataSource={lines}
-                        scroll={{ x: columnsScrollX(lineColumns) }}
-                        style={{ marginTop: 8 }}
-                      />
+                      <div style={{ marginTop: 16 }}>
+                        <QuotationFinancialSummary
+                          summary={entrySummary}
+                          currency={currency}
+                        />
+                      </div>
+                      <Flex justify="flex-end" style={{ marginTop: 12 }}>
+                        <QuotationViewSwitcher
+                          value={quotationView}
+                          onChange={setQuotationView}
+                        />
+                      </Flex>
+                      {quotationView === 'detail' ? (
+                        <div style={{ marginTop: 12 }}>
+                          <QuotationDetailView
+                            lines={entryLines}
+                            onLinesChange={handleEntryLinesChange}
+                            currency={currency}
+                            disabled={!editable}
+                            detailExtra={(line) => {
+                              if (!showPriceComparison) return null;
+                              const orig = lines.find(
+                                (l) => l.sourcingEventLineId === line.eventLineId,
+                              );
+                              const neg = orig?.latestNegotiation;
+                              if (!orig || !neg) return null;
+                              return (
+                                <div className="qentry-info-grid">
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('supplier.quote.priceBefore')}
+                                    </Typography.Text>
+                                    <span>
+                                      {neg.currentUnitPrice
+                                        ? formatMoney(neg.currentUnitPrice, currency, locale)
+                                        : '—'}
+                                    </span>
+                                  </div>
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('sourcingDetail.supplierQuotes.negotiationPrice')}
+                                    </Typography.Text>
+                                    <span>
+                                      {neg.targetUnitPrice
+                                        ? formatMoney(neg.targetUnitPrice, currency, locale)
+                                        : '—'}
+                                    </span>
+                                  </div>
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('sourcingDetail.supplierQuotes.variance')}
+                                    </Typography.Text>
+                                    {renderVariance(
+                                      neg.currentUnitPrice,
+                                      neg.targetUnitPrice,
+                                      currency,
+                                      locale,
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <Table
+                          bordered
+                          className="cmp-matrix-table"
+                          size="small"
+                          rowKey="sourcingEventLineId"
+                          pagination={false}
+                          columns={lineColumns}
+                          dataSource={lines}
+                          scroll={{ x: columnsScrollX(lineColumns) }}
+                          style={{ marginTop: 8 }}
+                        />
+                      )}
 
                       {editable ? (
                         <div className="ws-form__actions">

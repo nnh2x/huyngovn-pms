@@ -12,7 +12,6 @@ import {
   InputNumber,
   Modal,
   Progress,
-  Segmented,
   Select,
   Space,
   Table,
@@ -61,10 +60,13 @@ import {
   deliveryOptionsOf,
   paymentOptionsOf,
 } from '../../types/procurement-terms';
-import { formatDate, formatMoney, formatSupplierName, moneyInputFormatter, moneyInputParser } from '../../utils/format';
+import { formatDate, formatMoney, formatSupplierName } from '../../utils/format';
 import { formatQtyDisplay } from '../ui/DeliveryPointsDropdown';
 import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
+import { QuotationEntryWorkspace } from '../quotation-entry/QuotationEntryWorkspace';
+import { summarizeQuotation } from '../quotation-entry/calculations';
+import { PortalRole } from '../../types/enums';
 import { confirmDialog } from '../ui/ConfirmDialog';
 
 type Props = {
@@ -194,10 +196,6 @@ export function SourcingSuppliersPanel({
       }>;
     }>
   >([]);
-  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
-  const [bulkUnitPrice, setBulkUnitPrice] = useState<number | undefined>(undefined);
-  const [completionFilter, setCompletionFilter] = useState<'all' | 'completed' | 'incomplete'>('all');
   const initialSnapshotRef = useRef<string | null>(null);
 
   // Debounce main-table search input (~300ms).
@@ -469,10 +467,6 @@ export function SourcingSuppliersPanel({
           };
         });
       setPriceLines(mappedLines);
-      setExpandedKeys([]);
-      setSelectedRowKeys([]);
-      setBulkUnitPrice(undefined);
-      setCompletionFilter('all');
       initialSnapshotRef.current = JSON.stringify({
         lines: mappedLines,
         currency: detail?.currency ?? ctx.currency ?? 'VND',
@@ -872,313 +866,7 @@ export function SourcingSuppliersPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [priceQuotationId]);
 
-  const isLineCompleted = (l: (typeof priceLines)[number]) =>
-    Number(l.unitPrice) > 0 && !!l.neededByDate;
-
-  const priceColumns = useMemo<TableColumnsType<(typeof priceLines)[number]>>(
-    () => [
-      {
-        title: '#',
-        key: 'index',
-        width: 48,
-        fixed: 'left',
-        align: 'center',
-        render: (_: unknown, row: (typeof priceLines)[number]) =>
-          priceLines.findIndex((l) => l.eventLineId === row.eventLineId) + 1,
-      },
-      {
-        title: t('rfq.col.item'),
-        key: 'item',
-        width: 300,
-        fixed: 'left',
-        render: (_: unknown, row: (typeof priceLines)[number]) => (
-          <span>
-            <strong>{row.description}</strong>
-            {row.requirements?.map((r) => (
-              <div key={r.rfqLineRequirementId} style={{ marginTop: 4 }}>
-                <Tag color={r.requirementLevel === 'required' ? 'error' : 'blue'}>
-                  {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-                </Tag>
-                {r.buyerInstructions ? (
-                  <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                    {r.buyerInstructions}
-                  </Typography.Text>
-                ) : null}
-              </div>
-            ))}
-          </span>
-        ),
-      },
-      {
-        title: t('rfq.col.qty'),
-        key: 'quantity',
-        width: 100,
-        align: 'right',
-        render: (_: unknown, row: (typeof priceLines)[number]) =>
-          formatQtyDisplay(row.quantity),
-      },
-      {
-        title: t('sourcingDetail.col.unitPrice'),
-        key: 'unitPrice',
-        width: 150,
-        render: (_: unknown, row: (typeof priceLines)[number]) => (
-          <InputNumber
-            id={`price-unit-${row.eventLineId}`}
-            min={0}
-            precision={0}
-            step={1}
-            status={Number(row.unitPrice) > 0 ? undefined : 'warning'}
-            formatter={(v) => moneyInputFormatter(v, locale)}
-            parser={(v) => moneyInputParser(v, locale)}
-            style={{ width: '100%', height: 32 }}
-            value={row.unitPrice === '' ? undefined : Number(row.unitPrice)}
-            onChange={(v) =>
-              setPriceLines((prev) =>
-                prev.map((l) =>
-                  l.eventLineId === row.eventLineId
-                    ? { ...l, unitPrice: v?.toString() ?? '' }
-                    : l,
-                ),
-              )
-            }
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              e.preventDefault();
-              const idx = priceLines.findIndex((l) => l.eventLineId === row.eventLineId);
-              const next = priceLines[idx + 1];
-              if (next) document.getElementById(`price-unit-${next.eventLineId}`)?.focus();
-            }}
-            onPaste={(e) => {
-              const text = e.clipboardData.getData('text');
-              const values = text
-                .split(/[\t\r\n]+/)
-                .map((s) => s.trim())
-                .filter((s) => /\d/.test(s))
-                .map((s) => moneyInputParser(s, locale));
-              if (values.length <= 1) return;
-              e.preventDefault();
-              const startIdx = priceLines.findIndex((l) => l.eventLineId === row.eventLineId);
-              if (startIdx < 0) return;
-              setPriceLines((prev) =>
-                prev.map((l, i) => {
-                  const pos = i - startIdx;
-                  return pos >= 0 && pos < values.length
-                    ? { ...l, unitPrice: String(values[pos]) }
-                    : l;
-                }),
-              );
-            }}
-          />
-        ),
-      },
-      {
-        title: t('sourcingDetail.col.neededBy'),
-        key: 'neededByDate',
-        width: 160,
-        render: (_: unknown, row: (typeof priceLines)[number]) =>
-          row.neededByLocked ? (
-            row.neededByDate ? (
-              formatDate(row.neededByDate, locale)
-            ) : (
-              '—'
-            )
-          ) : (
-            <DatePicker
-              format="YYYY-MM-DD"
-              style={{ width: '100%', height: 32 }}
-              status={row.neededByDate ? undefined : 'warning'}
-              value={row.neededByDate ? dayjs(row.neededByDate) : null}
-              onChange={(d) =>
-                setPriceLines((prev) =>
-                  prev.map((l) =>
-                    l.eventLineId === row.eventLineId
-                      ? { ...l, neededByDate: d?.format('YYYY-MM-DD') ?? '' }
-                      : l,
-                  ),
-                )
-              }
-            />
-          ),
-      },
-      {
-        title: t('sourcing.expectedDeliveryDate'),
-        key: 'expectedDeliveryDate',
-        width: 160,
-        render: (_: unknown, row: (typeof priceLines)[number]) => (
-          <DatePicker
-            format="YYYY-MM-DD"
-            style={{ width: '100%', height: 32 }}
-            value={row.expectedDeliveryDate ? dayjs(row.expectedDeliveryDate) : null}
-            onChange={(d) =>
-              setPriceLines((prev) =>
-                prev.map((l) =>
-                  l.eventLineId === row.eventLineId
-                    ? { ...l, expectedDeliveryDate: d?.format('YYYY-MM-DD') ?? '' }
-                    : l,
-                ),
-              )
-            }
-          />
-        ),
-      },
-      {
-        title: t('rfq.col.lineAmount'),
-        key: 'lineAmount',
-        width: 150,
-        align: 'right',
-        render: (_: unknown, row: (typeof priceLines)[number]) =>
-          row.unitPrice
-            ? formatMoney(
-                (((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)).toFixed(2)),
-                priceCurrency,
-                locale,
-              )
-            : '—',
-      },
-      {
-        title: t('sourcing.suppliers.priceTotalFees'),
-        key: 'totalShippingFee',
-        width: 150,
-        align: 'right',
-        render: (_: unknown, row: (typeof priceLines)[number]) => {
-          const entered = row.fees.filter((f) => f.feeAmount !== '');
-          if (entered.length === 0) return '—';
-          const cents = entered.reduce(
-            (sum, f) => sum + Math.round((Number(f.feeAmount) || 0) * 100),
-            0,
-          );
-          return formatMoney((cents / 100).toFixed(2), priceCurrency, locale);
-        },
-      },
-      {
-        title: t('common.status'),
-        key: 'completion',
-        width: 130,
-        align: 'center',
-        render: (_: unknown, row: (typeof priceLines)[number]) =>
-          isLineCompleted(row) ? (
-            <Tag color="success">{t('sourcing.suppliers.completionCompleted')}</Tag>
-          ) : (
-            <Tag color="warning">{t('sourcing.suppliers.completionIncomplete')}</Tag>
-          ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, locale, priceLines, priceCurrency],
-  );
-
-  const feeColumnsFor = (
-    row: (typeof priceLines)[number],
-  ): TableColumnsType<(typeof priceLines)[number]['fees'][number]> => [
-    {
-      title: t('master.field.code'),
-      key: 'code',
-      width: 170,
-      render: (_, fee) => fee.code ?? '—',
-    },
-    {
-      title: t('sourcing.suppliers.colDeliveryName'),
-      key: 'name',
-      width: 220,
-      render: (_, fee) => fee.name ?? '—',
-    },
-    {
-      title: t('sourcing.suppliers.colDeliveryAddress'),
-      key: 'address',
-      width: 280,
-      render: (_, fee) =>
-        fee.address ? (
-          <Typography.Text
-            ellipsis={{ tooltip: fee.address }}
-            style={{ display: 'block', maxWidth: 260 }}
-          >
-            {fee.address}
-          </Typography.Text>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      title: t('sourcing.suppliers.colAllocatedQty'),
-      key: 'quantity',
-      width: 140,
-      align: 'right',
-      render: (_, fee) => (fee.quantity ? formatQtyDisplay(fee.quantity) : '—'),
-    },
-    {
-      title: t('pr.field.deliveryCharge'),
-      key: 'feeAmount',
-      width: 180,
-      align: 'right',
-      render: (_, fee) => (
-        <InputNumber
-          min={0}
-          precision={2}
-          step={0.01}
-          formatter={(v) => moneyInputFormatter(v, locale)}
-          parser={(v) => moneyInputParser(v, locale)}
-          style={{ width: '100%', height: 32 }}
-          value={fee.feeAmount === '' ? undefined : Number(fee.feeAmount)}
-          placeholder="0"
-          onChange={(v) =>
-            setPriceLines((prev) =>
-              prev.map((l) =>
-                l.eventLineId === row.eventLineId
-                  ? {
-                      ...l,
-                      fees: l.fees.map((x) =>
-                        x.deliveryLocationId === fee.deliveryLocationId
-                          ? { ...x, feeAmount: v?.toString() ?? '' }
-                          : x,
-                      ),
-                    }
-                  : l,
-              ),
-            )
-          }
-        />
-      ),
-    },
-  ];
-
-  const priceSummary = useMemo(() => {
-    let priced = 0;
-    let completed = 0;
-    let itemAmountCents = 0;
-    let grandCents = 0;
-    const byLoc = new Map<string, number>();
-    for (const l of priceLines) {
-      if (l.unitPrice !== '' && Number(l.unitPrice) > 0) priced += 1;
-      if (isLineCompleted(l)) completed += 1;
-      itemAmountCents += Math.round(
-        ((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0)) * 100,
-      );
-      for (const f of l.fees) {
-        if (f.feeAmount === '') continue;
-        const cents = Math.round((Number(f.feeAmount) || 0) * 100);
-        grandCents += cents;
-        byLoc.set(
-          f.deliveryLocationId,
-          (byLoc.get(f.deliveryLocationId) ?? 0) + cents,
-        );
-      }
-    }
-    return {
-      priced,
-      completed,
-      itemAmountCents,
-      totalCents: itemAmountCents + grandCents,
-      grandCents,
-      byLoc,
-    };
-  }, [priceLines]);
-
-  const filteredPriceLines = useMemo(() => {
-    if (completionFilter === 'all') return priceLines;
-    return priceLines.filter((l) =>
-      completionFilter === 'completed' ? isLineCompleted(l) : !isLineCompleted(l),
-    );
-  }, [priceLines, completionFilter]);
+  const priceSummary = useMemo(() => summarizeQuotation(priceLines), [priceLines]);
 
   const hasReqs =
     priceLines.some((l) => l.requirements?.length) ||
@@ -1242,7 +930,7 @@ export function SourcingSuppliersPanel({
       (acc, l) => acc + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0),
       0,
     ) +
-    priceSummary.grandCents / 100;
+    priceSummary.shippingCents / 100;
   const priceSnapshot = () =>
     JSON.stringify({
       lines: priceLines,
@@ -1695,7 +1383,7 @@ export function SourcingSuppliersPanel({
                 <Progress
                   percent={
                     priceLines.length
-                      ? Math.round((priceSummary.completed / priceLines.length) * 100)
+                      ? Math.round((priceSummary.completedItems / priceLines.length) * 100)
                       : 0
                   }
                   size="small"
@@ -1703,7 +1391,7 @@ export function SourcingSuppliersPanel({
                   style={{ width: 160 }}
                 />
                 <Typography.Text type="secondary">
-                  {priceSummary.completed}/{priceLines.length}{' '}
+                  {priceSummary.completedItems}/{priceLines.length}{' '}
                   {t('sourcing.suppliers.summaryCompleted')}
                 </Typography.Text>
                 <Typography.Text>
@@ -1956,133 +1644,31 @@ export function SourcingSuppliersPanel({
               </div>
             </section>
 
-            <section className="price-summary-strip" aria-label={t('sourcing.suppliers.summaryTitle')}>
-              {[
-                { label: t('sourcing.suppliers.priceSummaryItems'), value: String(priceLines.length) },
-                { label: t('sourcing.suppliers.summaryCompleted'), value: String(priceSummary.completed) },
-                { label: t('sourcing.suppliers.summaryRemaining'), value: String(priceLines.length - priceSummary.completed) },
-                {
-                  label: t('sourcing.suppliers.priceLocations'),
-                  value: String(new Set(priceLines.flatMap((l) => l.fees.map((f) => f.deliveryLocationId))).size),
-                },
-                {
-                  label: t('sourcing.suppliers.summaryItemAmount'),
-                  value: formatMoney((priceSummary.itemAmountCents / 100).toFixed(2), priceCurrency, locale),
-                },
-                {
-                  label: t('sourcing.suppliers.priceTotalFees'),
-                  value: formatMoney((priceSummary.grandCents / 100).toFixed(2), priceCurrency, locale),
-                },
-                {
-                  label: t('sourcing.suppliers.reviewGrandTotal'),
-                  value: formatMoney((priceSummary.totalCents / 100).toFixed(2), priceCurrency, locale),
-                  strong: true,
-                },
-              ].map((stat) => (
-                <div key={stat.label} className="price-summary-stat">
-                  <Typography.Text type="secondary">{stat.label}</Typography.Text>
-                  {stat.strong ? <strong>{stat.value}</strong> : <span>{stat.value}</span>}
-                </div>
-              ))}
-            </section>
-
-            <div className="price-table-toolbar">
-              <Segmented
-                size="small"
-                value={completionFilter}
-                onChange={(v) =>
-                  setCompletionFilter(v as 'all' | 'completed' | 'incomplete')
-                }
-                options={[
-                  { label: t('common.all'), value: 'all' },
-                  { label: t('sourcing.suppliers.completionCompleted'), value: 'completed' },
-                  { label: t('sourcing.suppliers.completionIncomplete'), value: 'incomplete' },
-                ]}
-              />
-              <Button
-                type="link"
-                size="small"
-                onClick={() =>
-                  setExpandedKeys(
-                    filteredPriceLines
-                      .filter((l) => l.fees.length > 0)
-                      .map((l) => l.eventLineId),
-                  )
-                }
-              >
-                {t('sourcing.suppliers.expandAll')}
-              </Button>
-              <Button type="link" size="small" onClick={() => setExpandedKeys([])}>
-                {t('sourcing.suppliers.collapseAll')}
-              </Button>
-              {selectedRowKeys.length > 0 ? (
-                <Space size="small" style={{ marginLeft: 'auto' }}>
-                  <Typography.Text type="secondary">
-                    {selectedRowKeys.length} {t('common.selected')}
-                  </Typography.Text>
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    placeholder={t('sourcing.suppliers.bulkUnitPricePh')}
-                    formatter={(v) => moneyInputFormatter(v, locale)}
-                    parser={(v) => moneyInputParser(v, locale)}
-                    value={bulkUnitPrice}
-                    onChange={(v) => setBulkUnitPrice(v ?? undefined)}
-                    style={{ width: 170 }}
-                  />
-                  <Button
-                    size="small"
-                    disabled={bulkUnitPrice == null}
-                    onClick={() => {
-                      const bulkValue = String(bulkUnitPrice);
-                      setPriceLines((prev) =>
-                        prev.map((l) =>
-                          selectedRowKeys.includes(l.eventLineId)
-                            ? { ...l, unitPrice: bulkValue }
-                            : l,
-                        ),
-                      );
-                    }}
-                  >
-                    {t('sourcing.suppliers.bulkApply')}
-                  </Button>
-                </Space>
-              ) : null}
-            </div>
-
-            <Table
-              className="price-matrix-table"
-              size="middle"
-              sticky
-              pagination={false}
-              rowKey="eventLineId"
-              dataSource={filteredPriceLines}
-              columns={priceColumns}
-              scroll={{ x: 'max-content', y: 420 }}
-              rowSelection={{
-                selectedRowKeys,
-                onChange: (keys) => setSelectedRowKeys(keys.map(String)),
-              }}
-              rowClassName={(row: (typeof priceLines)[number]) =>
-                expandedKeys.includes(row.eventLineId) ? 'price-row--expanded' : ''
+            <QuotationEntryWorkspace
+              portal={PortalRole.Buyer}
+              lines={priceLines}
+              onLinesChange={(updater) =>
+                setPriceLines((prev) => updater(prev) as typeof prev)
               }
-              expandable={{
-                expandedRowKeys: expandedKeys,
-                onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
-                rowExpandable: (row) => row.fees.length > 0,
-                expandedRowRender: (row) => (
-                  <div className="price-detail-panel">
-                    <Table
-                      size="small"
-                      pagination={false}
-                      rowKey="deliveryLocationId"
-                      dataSource={row.fees}
-                      columns={feeColumnsFor(row)}
-                      scroll={{ x: 'max-content' }}
-                    />
+              currency={priceCurrency}
+              disabled={priceSaving || priceLoading}
+              isRequiredDateLocked={(line) =>
+                Boolean((line as (typeof priceLines)[number]).neededByLocked)
+              }
+              renderItemExtra={(line) =>
+                (line as (typeof priceLines)[number]).requirements?.map((r) => (
+                  <div key={r.rfqLineRequirementId} style={{ marginTop: 4 }}>
+                    <Tag color={r.requirementLevel === 'required' ? 'error' : 'blue'}>
+                      {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
+                    </Tag>
+                    {r.buyerInstructions ? (
+                      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                        {r.buyerInstructions}
+                      </Typography.Text>
+                    ) : null}
                   </div>
-                ),
-              }}
+                ))
+              }
             />
           </Space>
 
