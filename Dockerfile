@@ -16,8 +16,10 @@
 # source -> build. Cloud Build uses BuildKit registry cache (mode=max, see
 # .cloudbuild.yaml), so deps/prod-deps layers survive between builds until
 # package-lock.json changes; source-only changes skip `npm ci` entirely.
-# The npm cache mount also shares tarballs between the deps and prod-deps
-# installs within a single BuildKit build (local builds included).
+# Intentionally no `--mount=type=cache`: that is BuildKit-only and breaks
+# classic-builder / Cloud Run source-deploy builds ("the --mount option
+# requires BuildKit"). Cross-build reuse comes from the registry layer
+# cache above; keep this file free of BuildKit-only syntax.
 
 FROM node:22-slim AS base
 WORKDIR /app
@@ -34,8 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 FROM native-tools AS deps
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace=backend --include-workspace-root --no-audit --no-fund
+RUN npm ci --workspace=backend --include-workspace-root --no-audit --no-fund
 
 FROM deps AS builder
 # Only what `nest build` reads (tsconfig.build.json excludes test/scripts).
@@ -49,8 +50,7 @@ RUN npm run build -w backend
 FROM native-tools AS prod-deps
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace=backend --include-workspace-root --omit=dev --no-audit --no-fund
+RUN npm ci --workspace=backend --include-workspace-root --omit=dev --no-audit --no-fund
 
 FROM base AS runtime
 ENV NODE_ENV=production \

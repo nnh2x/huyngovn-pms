@@ -12,8 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 FROM native-tools AS deps
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace=backend --include-workspace-root --no-audit --no-fund
+RUN npm ci --workspace=backend --include-workspace-root --no-audit --no-fund
 
 FROM deps AS builder
 COPY backend/tsconfig.json backend/tsconfig.build.json backend/nest-cli.json backend/
@@ -23,8 +22,7 @@ RUN npm run build -w backend
 FROM native-tools AS prod-deps
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci --workspace=backend --include-workspace-root --omit=dev --no-audit --no-fund
+RUN npm ci --workspace=backend --include-workspace-root --omit=dev --no-audit --no-fund
 
 FROM base AS runtime
 ENV NODE_ENV=production

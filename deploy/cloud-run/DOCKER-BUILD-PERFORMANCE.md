@@ -45,7 +45,7 @@ glibc; Alpine would need musl builds), non-root `USER node`, deterministic
 
 | File | Change | Why |
 |---|---|---|
-| `Dockerfile`, `deploy/cloud-run/Dockerfile` | 5 stages: `base → native-tools → deps → builder`, `native-tools → prod-deps`, `base → runtime`. Runtime copies production `node_modules` + `dist` only — no apt/purge in the final image. `npm ci` gets `--mount=type=cache,target=/root/.npm` and `--no-audit --no-fund`. Builder copies only `tsconfig*.json`, `nest-cli.json`, `src/`. | One shared native-tools layer; prod deps cache independently of dev deps; cache mount shares tarballs between the two installs within a build; ~86 MB smaller image (below). |
+| `Dockerfile`, `deploy/cloud-run/Dockerfile` | 5 stages: `base → native-tools → deps → builder`, `native-tools → prod-deps`, `base → runtime`. Runtime copies production `node_modules` + `dist` only — no apt/purge in the final image. `npm ci` gets `--no-audit --no-fund` (deliberately **no** `--mount=type=cache`: BuildKit-only syntax that breaks classic-builder / Cloud Run source-deploy builds — hit in practice, see below; cross-build reuse comes from the registry layer cache). Builder copies only `tsconfig*.json`, `nest-cli.json`, `src/`. | One shared native-tools layer; prod deps cache independently of dev deps; ~86 MB smaller image (below). |
 | `backend/Dockerfile` | Same stages (Render copy; keeps its no-`PORT`/`EXPOSE` delta). | Prevents the three copies drifting apart again. |
 | `.dockerignore`, `deploy/cloud-run/Dockerfile.dockerignore` | Exclude frontend/tools/docs/scripts, backend test/scripts/skills, logs, IDE/agent dirs, all `.env*`, seed artifacts, uploads. Verified `npm ci --workspace=backend` works with only root+backend manifests present. | Context 1.51 MB → 58 KB locally; unrelated changes can't invalidate backend layers; secrets can't enter the image. |
 | `.gcloudignore` (new) | Mirrors `.dockerignore` for `gcloud builds submit`. | `deploy.sh` uploads stay lean. (GitHub triggers ignore this file — see trigger note below.) |
@@ -66,10 +66,11 @@ next two `qa` pushes (first = cold/cache-fill, second = cache hit) via
 | Metric | Before | After | Improvement |
 |---|---|---|---|
 | Docker build context (transferred) | 1.51 MB | 58 KB | −96% |
-| Cold build, local (`--no-cache`) | 83.9 s | 68.7 s | −18% |
+| Cold build, local (`--no-cache`, BuildKit) | 83.9 s | 68.7 s | −18% |
+| Cold build, local (classic builder, serial stages) | — | 115.5 s | classic builder has no stage parallelism; works, just slower — use Buildx path in `.cloudbuild.yaml` |
 | Source-only rebuild (cache hit) | n/a — Cloud Build had no cross-run cache; locally ~all layers except build script | 16.8 s (deps + prod-deps `CACHED`; only `nest build` ~15 s reruns) | npm installs skipped entirely |
 | Cross-builder cache import (`mode=max`, fresh BuildKit container + exported cache) | not possible with old builder | deps + prod-deps `CACHED` (38.2 s incl. fresh builder startup on this machine) | mechanism verified = what Cloud Build now does via Artifact Registry |
-| `npm ci` full / `--omit=dev` (cold, in-build tarball cache shared) | 54.2 s / 29.9 s | 23.6 s / 18.6 s (parallel stages) | shared npm cache mount + `--no-audit` |
+| `npm ci` full / `--omit=dev` (cold) | 54.2 s / 29.9 s | ~21–24 s / ~16–19 s across runs (parallel stages under BuildKit) | `--no-audit --no-fund`; network-dependent |
 | Production image size | 520 MB | 434 MB | −86 MB (−17%): no apt/purge residue in runtime |
 | Image push time | TBD on Cloud Build | TBD | smaller image + single push (buildx `--push`) |
 | Cloud Run startup time | TBD | TBD | smaller image pulls faster; no startup logic changed |
@@ -115,10 +116,29 @@ final image; API prefix/routes/boot logic untouched.
    could be stripped in the builder stage; maps were kept because they make
    production stack traces readable. Base image digest pinning for
    `node:22-slim` is also a possible hardening step.
-6. **Not adopted:** Kaniko (upstream unmaintained/archived; also can't use
-   cache mounts), GCS-backed BuildKit cache mount for `/root/.npm` (the
-   registry layer cache already covers cross-run reuse; a GCS mount would
-   add a bucket + IAM for marginal gain), splitting the Docker context to a
-   backend-only directory (would break the root-workspace lockfile flow for
-   little gain now that the context is 58 KB).
+6. **Not adopted:** Kaniko (upstream unmaintained/archived), `--mount`
+   cache mounts / GCS-backed npm cache (BuildKit-only syntax breaks the
+   classic builder and Cloud Run source-deploy paths — a real build failed
+   with `the --mount option requires BuildKit` on 2026-12-15 when the
+   legacy docker builder was used; the Dockerfile now avoids BuildKit-only
+   syntax entirely and was re-verified with `DOCKER_BUILDKIT=0`), splitting
+   the Docker context to a backend-only directory (would break the
+   root-workspace lockfile flow for little gain now that the context is
+   58 KB).
+
+## Builder compatibility note
+
+Two ways this image gets built, both must work:
+
+- **Buildx + registry cache** (`.cloudbuild.yaml`, trigger/manual submit):
+  full cross-build layer reuse. The log shows `[deps] RUN npm ci` /
+  `CACHED` lines from BuildKit.
+- **Classic builder** (legacy `docker build`, Cloud Run `--source` deploy,
+  some Render paths): prints `Step N/26`. No `--mount`, no heredocs, no
+  other BuildKit-only syntax allowed in the Dockerfile. It builds
+  correctly but serially (~115 s locally) and without cross-run cache
+  unless the caller passes `--cache-from` itself. If a build log shows
+  `Step ...` + `build step 0 "gcr.io/cloud-builders/docker"`, it is **not**
+  running the new `.cloudbuild.yaml` Buildx step — check which config /
+  trigger actually submitted the build.
 
