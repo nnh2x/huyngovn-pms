@@ -20,7 +20,6 @@ export class AiAgentRun {
   })
   id!: string;
 
-  @Index()
   @Column({
     comment: 'Mã tương quan truy vết duy nhất của lượt chạy.',
     name: 'correlation_id',

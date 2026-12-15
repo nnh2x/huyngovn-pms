@@ -7,7 +7,7 @@ import { useEmployeesApi } from '../../api/employees';
 import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
 import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
+import { SemanticTag, StatusTag } from '../../components/layout/StatusTag';
 import { ListWorkspace, SummaryChip } from '../../components/layout/workspaces';
 import {
   EnterpriseTable,
@@ -295,9 +295,6 @@ export function BuyerPurchaseRequisitionsPage() {
       title: t('pr.col.number'),
       dataIndex: 'documentNumber',
       key: 'documentNumber',
-      // Per-column API search: filters.q maps to the list API's `q` param.
-      searchKey: 'q',
-      searchPlaceholder: t('pr.search'),
       render: (num, row) => (
         <Link to={`/buyer/purchase-requisitions/${row.id}`}>
           <strong>{num}</strong>
@@ -346,7 +343,16 @@ export function BuyerPurchaseRequisitionsPage() {
       title: t('pr.col.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (s: string) => <StatusTag status={s} />,
+      render: (s: string, row: PurchaseRequisitionListItem) => (
+        <Space size={4}>
+          <StatusTag status={s} />
+          {row.cancellationApprovalStatus === 'pending' ? (
+            <SemanticTag tone="warning" size="compact">
+              {t('prCancel.pendingTag')}
+            </SemanticTag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: t('pr.col.updated'),
@@ -479,11 +485,6 @@ export function BuyerPurchaseRequisitionsPage() {
 
         <EnterpriseTable<PurchaseRequisitionListItem>
           tableId="buyer-purchase-requisitions"
-          onColumnSearch={(filters) => {
-            setQ(filters.q ?? '');
-            setDraftQ(filters.q ?? '');
-            setPage(1);
-          }}
           rowKey="id"
           loading={loading}
           columns={columns}

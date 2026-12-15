@@ -38,10 +38,15 @@ export class SequencesService {
               ? { tenantId: IsNull(), sequenceKey }
               : { tenantId, sequenceKey };
 
-          let row = await repo.findOne({
-            where,
-            lock: { mode: 'pessimistic_write' },
-          });
+          // Pessimistic locks are unsupported on the sqlite test
+          // driver; unique-constraint retries below still guard the
+          // create race there (same pattern as writeLockOption
+          // helpers in the domain services).
+          const lockOption =
+            this.dataSource.options.type === 'postgres'
+              ? { lock: { mode: 'pessimistic_write' as const } }
+              : {};
+          let row = await repo.findOne({ where, ...lockOption });
           if (!row) {
             row = repo.create({ tenantId, sequenceKey, lastValue: 0 });
           }

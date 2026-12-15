@@ -1,6 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type Key, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type Key, type ReactNode } from 'react';
 import { Button, Checkbox, Empty, Input, Popover, Space, Table } from 'antd';
-import { SearchOutlined, SettingOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
+  HolderOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
+import { useAppSelector } from '../../store/hooks';
+import { useAuth } from '../../context/AuthContext';
+import { useUserPreferencesApi } from '../../api/user-preferences';
+import {
+  mergeAppearance,
+  resolveTableAppearance,
+  TABLE_PAGE_SIZE_OPTIONS,
+  type TableAppearance,
+} from '../../theme/tableAppearance';
 import type { TableProps } from 'antd';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -20,6 +36,16 @@ export type EnterpriseColumnMeta = {
   defaultVisible?: boolean;
   /** Per-column opt-out for drag-resize (defaults to the table-level flag). */
   resizable?: boolean;
+  /** Stable column id for saved preferences (defaults to key/dataIndex). */
+  id?: string;
+  /** Business-required column: cannot be hidden by the user. */
+  required?: boolean;
+  /** Allow hiding (defaults to true unless `required`). */
+  hideable?: boolean;
+  /** Allow pinning to left/right (defaults to true). */
+  pinnable?: boolean;
+  /** Allow drag reordering (defaults to true). */
+  reorderable?: boolean;
 };
 
 export type EnterpriseColumn<RecordType extends object> = AntdColumn<RecordType> &
@@ -42,6 +68,7 @@ function columnKey<RecordType extends object>(
   col: EnterpriseColumn<RecordType>,
   fallback: number,
 ): string {
+  if (col.id != null) return String(col.id);
   if (col.key != null) return String(col.key);
   const dataIndex = (col as { dataIndex?: unknown }).dataIndex;
   if (Array.isArray(dataIndex)) return dataIndex.join('.');
@@ -51,26 +78,69 @@ function columnKey<RecordType extends object>(
 function flattenLeafColumns<RecordType extends object>(
   columns: EnterpriseColumnsType<RecordType>,
   prefix = '',
-): { key: string; title: ReactNode; meta: EnterpriseColumnMeta }[] {
-  const out: { key: string; title: ReactNode; meta: EnterpriseColumnMeta }[] = [];
+): { key: string; title: ReactNode; meta: EnterpriseColumnMeta; parent: string }[] {
+  const out: { key: string; title: ReactNode; meta: EnterpriseColumnMeta; parent: string }[] = [];
   columns.forEach((col, index) => {
     const key = columnKey(col, index);
     const children = (col as { children?: EnterpriseColumnsType<RecordType> }).children;
     if (Array.isArray(children) && children.length > 0) {
       out.push(...flattenLeafColumns(children, `${prefix}${key}/`));
     } else {
-      out.push({ key, title: col.title as ReactNode, meta: col });
+      out.push({ key, title: col.title as ReactNode, meta: col, parent: prefix });
     }
   });
   return out;
 }
 
-type StoredTablePrefs = { widths?: Record<string, number>; hidden?: string[] };
+type StoredTablePrefs = {
+  widths?: Record<string, number>;
+  hidden?: string[];
+  order?: string[];
+  orderTree?: Record<string, string[]>;
+  pinnedLeft?: string[];
+  pinnedRight?: string[];
+};
+
+function storageScope(): string {
+  try {
+    const raw = sessionStorage.getItem('pms.session');
+    if (raw) {
+      const s = JSON.parse(raw) as {
+        tenantId?: string;
+        email?: string;
+        portal?: string;
+      };
+      return `${s.tenantId ?? 'no-tenant'}:${s.email ?? 'anon'}:${s.portal ?? 'buyer'}`;
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return 'anonymous';
+}
+
+function storageKey(tableId: string): string {
+  return `procura:enterprise-table:v1:${storageScope()}:${tableId}`;
+}
+
+const UUID_SEGMENT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Auto tableId from the route for list pages that do not pass one.
+ * Detail routes (with a UUID segment) opt out: column prefs there
+ * would otherwise multiply per record. */
+function deriveRouteTableId(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (!segments.length || segments.some((s) => UUID_SEGMENT.test(s))) {
+    return undefined;
+  }
+  return `route:${segments.join('-')}`;
+}
 
 function readPrefs(tableId: string | undefined): StoredTablePrefs {
   if (!tableId) return {};
   try {
-    const raw = localStorage.getItem(`procura:enterprise-table:${tableId}`);
+    const raw = localStorage.getItem(storageKey(tableId));
     return raw ? (JSON.parse(raw) as StoredTablePrefs) : {};
   } catch {
     return {};
@@ -90,6 +160,8 @@ export function EnterpriseTable<RecordType extends object>({
   showColumnSettings,
   tableId,
   onColumnSearch,
+  toolbarExtra,
+  appearance: appearanceOverride,
   ...props
 }: Omit<TableProps<RecordType>, 'columns'> & {
   columns?: EnterpriseColumnsType<RecordType>;
@@ -105,55 +177,206 @@ export function EnterpriseTable<RecordType extends object>({
    * boxes (columns opt in with `searchKey`). Map these to API params in
    * the page and refetch — the table itself never calls the API. */
   onColumnSearch?: (filters: Record<string, string>) => void;
+  /** Extra controls rendered in the toolbar row, right after the
+   * Columns settings button (also forces the toolbar to show). */
+  toolbarExtra?: ReactNode;
   emptyText?: string;
   totalLabel?: string;
+  /** Per-table appearance override merged over the user's saved
+   * table appearance (see theme/tableAppearance). */
+  appearance?: Partial<TableAppearance>;
 }) {
   const { t } = useI18n();
+  const reactInstanceId = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const routeTableId = deriveRouteTableId();
+  const resolvedTableId =
+    tableId ?? (routeTableId ? `${routeTableId}:${reactInstanceId}` : undefined);
+  const tablePaginationPrefs = useAppSelector(
+    (state) => state.preferences.tablePagination,
+  );
+  const savedAppearance = useAppSelector(
+    (state) => state.preferences.tableAppearance,
+  );
+  const themeMode = useAppSelector((state) => state.preferences.themeMode);
+  const resolvedAppearance = useMemo(() => {
+    const dark =
+      themeMode === 'dark' ||
+      (themeMode === 'auto' &&
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    return resolveTableAppearance(
+      mergeAppearance(savedAppearance, appearanceOverride),
+      { dark },
+    );
+  }, [savedAppearance, appearanceOverride, themeMode]);
+  const appearance = resolvedAppearance.appearance;
   const pagination =
     props.pagination === false
       ? false
       : {
-          pageSize: 20,
-          showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
-          showTotal: (total: number) =>
-            `${total} ${totalLabel ?? t('common.records')}`,
+          pageSize: tablePaginationPrefs.pageSize,
+          showSizeChanger: tablePaginationPrefs.showSizeChanger,
+          showQuickJumper: tablePaginationPrefs.showQuickJumper,
+          pageSizeOptions: TABLE_PAGE_SIZE_OPTIONS,
+          size: tablePaginationPrefs.compact
+            ? ('small' as const)
+            : undefined,
+          align: tablePaginationPrefs.align,
+          showTotal: tablePaginationPrefs.showTotal
+            ? (total: number, range: [number, number]) =>
+                `${range[0]}–${range[1]} / ${total} ${
+                  totalLabel ?? t('common.records')
+                }`
+            : undefined,
           ...(typeof props.pagination === 'object' ? props.pagination : {}),
         };
 
-  const initialPrefs = useMemo(() => readPrefs(tableId), [tableId]);
+  const initialPrefs = useMemo(() => readPrefs(resolvedTableId), [resolvedTableId]);
   const [widths, setWidths] = useState<Record<string, number>>(initialPrefs.widths ?? {});
   const [hiddenKeys, setHiddenKeys] = useState<string[]>(
     initialPrefs.hidden ?? [],
   );
   const [searchValues, setSearchValues] = useState<Record<string, string>>({});
+  const [orderKeys, setOrderKeys] = useState<string[]>(
+    initialPrefs.order ?? [],
+  );
+  const [pinnedLeft, setPinnedLeft] = useState<string[]>(
+    initialPrefs.pinnedLeft ?? [],
+  );
+  const [pinnedRight, setPinnedRight] = useState<string[]>(
+    initialPrefs.pinnedRight ?? [],
+  );
+  const dragKeyRef = useRef<string | null>(null);
+  const [orderTree, setOrderTree] = useState<Record<string, string[]> | null>(
+    initialPrefs.orderTree ?? null,
+  );
+  const moveColumnRef = useRef<(dragKey: string, targetKey: string) => void>(
+    () => {},
+  );
   const [settingsEnabled, setSettingsEnabled] = useState<boolean>(
     showColumnSettings ?? false,
   );
 
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  // Persist prefs when a tableId is given.
+  // Persist prefs when a tableId is given (debounced: width drags and
+  // reorders would otherwise write on every state tick).
   useEffect(() => {
-    if (!tableId) return;
-    try {
-      localStorage.setItem(
-        `procura:enterprise-table:${tableId}`,
-        JSON.stringify({ widths, hidden: hiddenKeys } satisfies StoredTablePrefs),
-      );
-    } catch {
-      /* private mode */
-    }
-  }, [tableId, widths, hiddenKeys]);
+    if (!resolvedTableId) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          storageKey(resolvedTableId),
+          JSON.stringify({
+            widths,
+            hidden: hiddenKeys,
+            order: orderKeys,
+            orderTree: orderTree ?? undefined,
+            pinnedLeft,
+            pinnedRight,
+          } satisfies StoredTablePrefs),
+        );
+      } catch {
+        /* private mode */
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [resolvedTableId, widths, hiddenKeys, orderKeys, orderTree, pinnedLeft, pinnedRight]);
 
-  // Column-settings menu defaults to on for fill-mode list pages.
+  // --- Backend sync for column prefs (cross-device) -------------------
+  // Identity comes from the auth session; localStorage above remains
+  // the instant cache. Backend values win on login when present.
+  const { session } = useAuth();
+  const { getUserPreference, putUserPreference } = useUserPreferencesApi();
+  const identityKey = session
+    ? `${session.tenantId}:${session.email}:${session.portal}`
+    : null;
+  const loadedIdentityRef = useRef<string | null>(null);
+  const lastSyncedJsonRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!resolvedTableId || !identityKey) return;
+    const loadKey = `${identityKey}|${resolvedTableId}`;
+    if (loadedIdentityRef.current === loadKey) return;
+    loadedIdentityRef.current = loadKey;
+    // Local cache for this identity first (instant), backend after.
+    const local = readPrefs(resolvedTableId);
+    setWidths(local.widths ?? {});
+    setHiddenKeys(local.hidden ?? []);
+    setOrderKeys(local.order ?? []);
+    setOrderTree(local.orderTree ?? null);
+    setPinnedLeft(local.pinnedLeft ?? []);
+    setPinnedRight(local.pinnedRight ?? []);
+    getUserPreference(`tableColumns:${resolvedTableId}`)
+      .then((data) => {
+        if (!data?.value) return;
+        const remote = data.value as unknown as StoredTablePrefs;
+        setWidths(remote.widths ?? {});
+        setHiddenKeys(remote.hidden ?? []);
+        setOrderKeys(remote.order ?? []);
+        setOrderTree(remote.orderTree ?? null);
+        setPinnedLeft(remote.pinnedLeft ?? []);
+        setPinnedRight(remote.pinnedRight ?? []);
+        try {
+          localStorage.setItem(storageKey(resolvedTableId), JSON.stringify(remote));
+        } catch {
+          /* ignore */
+        }
+        lastSyncedJsonRef.current = JSON.stringify(remote);
+      })
+      .catch(() => {
+        /* offline: local cache already applied */
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identityKey, resolvedTableId]);
+
+  useEffect(() => {
+    if (!resolvedTableId || !identityKey) return;
+    if (loadedIdentityRef.current !== `${identityKey}|${resolvedTableId}`) return;
+    const payload: StoredTablePrefs = {
+      widths,
+      hidden: hiddenKeys,
+      order: orderKeys,
+      orderTree: orderTree ?? undefined,
+      pinnedLeft,
+      pinnedRight,
+    };
+    const json = JSON.stringify(payload);
+    if (json === lastSyncedJsonRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastSyncedJsonRef.current = json;
+      void putUserPreference(`tableColumns:${resolvedTableId}`, payload as unknown as Record<string, unknown>).catch(
+        () => {
+          lastSyncedJsonRef.current = '';
+        },
+      );
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [
+    resolvedTableId,
+    identityKey,
+    widths,
+    hiddenKeys,
+    orderKeys,
+    orderTree,
+    pinnedLeft,
+    pinnedRight,
+    putUserPreference,
+  ]);
+
+  // Column-settings menu defaults to on for fill-mode list pages and
+  // for any table with a resolvable tableId (explicit or route-derived),
+  // so column personalization is available wherever prefs persist.
   useEffect(() => {
     if (showColumnSettings != null) {
       setSettingsEnabled(showColumnSettings);
       return;
     }
-    setSettingsEnabled(Boolean(wrapRef.current?.closest('.ws-list--fill')));
-  }, [showColumnSettings]);
+    setSettingsEnabled(
+      Boolean(resolvedTableId) ||
+        Boolean(wrapRef.current?.closest('.ws-list--fill')),
+    );
+  }, [showColumnSettings, resolvedTableId]);
 
   const leafColumns = useMemo(
     () => (columns ? flattenLeafColumns(columns) : []),
@@ -162,7 +385,8 @@ export function EnterpriseTable<RecordType extends object>({
   const searchableColumns = leafColumns.filter((c) => c.meta.searchKey);
   const toolbarVisible =
     (settingsEnabled && leafColumns.length > 0) ||
-    (searchableColumns.length > 0 && onColumnSearch != null);
+    (searchableColumns.length > 0 && onColumnSearch != null) ||
+    toolbarExtra != null;
 
   // --- Row selection summary -------------------------------------------
   // Controlled when the caller owns selectedRowKeys; otherwise the table
@@ -396,11 +620,22 @@ export function EnterpriseTable<RecordType extends object>({
     [resizable],
   );
 
+  const requiredKeys = useMemo(
+    () => new Set(leafColumns.filter((c) => c.meta.required).map((c) => c.key)),
+    [leafColumns],
+  );
+
   const effectiveColumns = useMemo(() => {
     if (!columns) return columns;
-    const hidden = new Set(hiddenKeys);
+    const hidden = new Set(
+      hiddenKeys.filter((k) => !requiredKeys.has(k)),
+    );
+    const orderIndex = new Map(orderKeys.map((k, i) => [k, i]));
+    const pinLeft = new Set(pinnedLeft);
+    const pinRight = new Set(pinnedRight);
     const apply = (
       cols: EnterpriseColumnsType<RecordType>,
+      parentKey = '',
     ): EnterpriseColumnsType<RecordType> => {
       const out: EnterpriseColumn<RecordType>[] = [];
       cols.forEach((col, index) => {
@@ -408,22 +643,46 @@ export function EnterpriseTable<RecordType extends object>({
         const children = (col as { children?: EnterpriseColumnsType<RecordType> })
           .children;
         if (Array.isArray(children) && children.length > 0) {
-          const applied = apply(children);
+          const applied = apply(children, `${parentKey}${key}/`);
           if (applied.length > 0) out.push({ ...col, children: applied });
           return;
         }
         if (hidden.has(key)) return;
         const next: EnterpriseColumn<RecordType> = { ...col };
+        if (col.pinnable !== false) {
+          if (pinLeft.has(key)) next.fixed = 'left';
+          else if (pinRight.has(key)) next.fixed = 'right';
+        }
         if (resizable && col.resizable !== false && widths[key] != null) {
           next.width = widths[key];
         }
         if (resizable && col.resizable !== false) {
           const original = col.onHeaderCell;
+          const reorderable = col.reorderable !== false;
           next.onHeaderCell = (column, recordIndex) => ({
             ...(typeof original === 'function'
               ? original(column, recordIndex)
               : undefined),
             'data-enterprise-col-key': key,
+            ...(reorderable
+              ? {
+                  draggable: true,
+                  onDragStart: (e: React.DragEvent) => {
+                    dragKeyRef.current = key;
+                    e.dataTransfer.effectAllowed = 'move';
+                  },
+                  onDragOver: (e: React.DragEvent) => e.preventDefault(),
+                  onDrop: (e: React.DragEvent) => {
+                    e.preventDefault();
+                    const dk = dragKeyRef.current;
+                    dragKeyRef.current = null;
+                    if (dk && dk !== key) moveColumnRef.current(dk, key);
+                  },
+                  onDragEnd: () => {
+                    dragKeyRef.current = null;
+                  },
+                }
+              : {}),
           });
         }
         // Uniform empty-cell representation across all tables.
@@ -438,12 +697,42 @@ export function EnterpriseTable<RecordType extends object>({
         }) as typeof col.render;
         out.push(next);
       });
+      const treeOrder = orderTree?.[parentKey];
+      if (treeOrder?.length) {
+        const treeIndex = new Map(treeOrder.map((k, i) => [k, i]));
+        return out
+          .map((col, idx) => ({ col, idx }))
+          .sort((a, b) => {
+            const ia =
+              treeIndex.get(columnKey(a.col, a.idx)) ??
+              Number.MAX_SAFE_INTEGER;
+            const ib =
+              treeIndex.get(columnKey(b.col, b.idx)) ??
+              Number.MAX_SAFE_INTEGER;
+            return ia === ib ? a.idx - b.idx : ia - ib;
+          })
+          .map(({ col }) => col);
+      }
+      if (orderKeys.length > 0) {
+        return out
+          .map((col, idx) => ({ col, idx }))
+          .sort((a, b) => {
+            const ia =
+              orderIndex.get(columnKey(a.col, a.idx)) ??
+              Number.MAX_SAFE_INTEGER;
+            const ib =
+              orderIndex.get(columnKey(b.col, b.idx)) ??
+              Number.MAX_SAFE_INTEGER;
+            return ia === ib ? a.idx - b.idx : ia - ib;
+          })
+          .map(({ col }) => col);
+      }
       return out;
     };
     return apply(columns);
-    // hiddenKeys/widths intentionally drive recomputation.
+    // hiddenKeys/widths/order/pins intentionally drive recomputation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, hiddenKeys, widths, resizable]);
+  }, [columns, hiddenKeys, widths, resizable, orderKeys, orderTree, pinnedLeft, pinnedRight, requiredKeys]);
 
   // Columns marked defaultVisible:false start hidden (once columns known
   // and no persisted choice exists yet).
@@ -480,13 +769,67 @@ export function EnterpriseTable<RecordType extends object>({
   const resetColumns = () => {
     setHiddenKeys([]);
     setWidths({});
-    if (tableId) {
+    setOrderKeys([]);
+    setOrderTree(null);
+    setPinnedLeft([]);
+    setPinnedRight([]);
+    if (resolvedTableId) {
       try {
-        localStorage.removeItem(`procura:enterprise-table:${tableId}`);
+        localStorage.removeItem(storageKey(resolvedTableId));
       } catch {
         /* ignore */
       }
     }
+  };
+
+  const resetWidths = () => setWidths({});
+  const resetOrder = () => {
+    setOrderKeys([]);
+    setOrderTree(null);
+  };
+
+  const moveColumn = (dragKey: string, targetKey: string) => {
+    if (dragKey === targetKey) return;
+    const byKey = new Map(leafColumns.map((c) => [c.key, c]));
+    const dragCol = byKey.get(dragKey);
+    const targetCol = byKey.get(targetKey);
+    if (!dragCol || !targetCol) return;
+    const sortedSiblings = (parent: string): string[] => {
+      const base = leafColumns
+        .filter((c) => c.parent === parent)
+        .map((c) => c.key);
+      const treeList = orderTree?.[parent];
+      const flatIndex = new Map(orderKeys.map((k, i) => [k, i]));
+      return [...base].sort((a, b) => {
+        const ia = treeList?.indexOf(a) ?? flatIndex.get(a) ?? Number.MAX_SAFE_INTEGER;
+        const ib = treeList?.indexOf(b) ?? flatIndex.get(b) ?? Number.MAX_SAFE_INTEGER;
+        return ia === ib ? base.indexOf(a) - base.indexOf(b) : ia - ib;
+      });
+    };
+    const dragList = sortedSiblings(dragCol.parent).filter((k) => k !== dragKey);
+    const targetList =
+      dragCol.parent === targetCol.parent
+        ? dragList
+        : [...sortedSiblings(targetCol.parent)];
+    const insertAt = targetList.indexOf(targetKey);
+    targetList.splice(insertAt < 0 ? targetList.length : insertAt, 0, dragKey);
+    setOrderTree((prev) => ({
+      ...(prev ?? {}),
+      [dragCol.parent]: dragList,
+      [targetCol.parent]: targetList,
+    }));
+  };
+  moveColumnRef.current = moveColumn;
+
+  const togglePin = (key: string, side: 'left' | 'right' | null) => {
+    setPinnedLeft((prev) => {
+      const without = prev.filter((k) => k !== key);
+      return side === 'left' ? [...without, key] : without;
+    });
+    setPinnedRight((prev) => {
+      const without = prev.filter((k) => k !== key);
+      return side === 'right' ? [...without, key] : without;
+    });
   };
 
   // Initial load (no rows yet): render a table-shaped skeleton scaled to
@@ -509,8 +852,27 @@ export function EnterpriseTable<RecordType extends object>({
     );
   }
 
+  const displayClasses = [
+    appearance.zebra ? 'enterprise-table--zebra' : '',
+    appearance.horizontalDividers ? '' : 'enterprise-table--no-h-div',
+    appearance.verticalDividers ? '' : 'enterprise-table--no-v-div',
+    appearance.cellEllipsis && !appearance.cellWrap
+      ? 'enterprise-table--ellipsis'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div ref={wrapRef} className={className ? `enterprise-table ${className}` : 'enterprise-table'}>
+    <div
+      ref={wrapRef}
+      style={resolvedAppearance.cssVars as React.CSSProperties}
+      className={
+        className
+          ? `enterprise-table ${className} ${displayClasses}`
+          : `enterprise-table ${displayClasses}`
+      }
+    >
       {selectedCount > 0 ? (
         <div className="enterprise-table__selection-bar">
           <span>
@@ -563,25 +925,114 @@ export function EnterpriseTable<RecordType extends object>({
               title={t('common.columns')}
               content={
                 <div className="enterprise-table__column-menu">
-                  {leafColumns.map((col) => (
-                    <Checkbox
-                      key={col.key}
-                      checked={!hiddenKeys.includes(col.key)}
-                      onChange={(e) => toggleColumn(col.key, e.target.checked)}
+                  {leafColumns.map((col) => {
+                    const required = Boolean(col.meta.required);
+                    const canHide = !required && col.meta.hideable !== false;
+                    const pinnedLeftActive = pinnedLeft.includes(col.key);
+                    const pinnedRightActive = pinnedRight.includes(col.key);
+                    return (
+                      <div
+                        key={col.key}
+                        className="enterprise-table__column-row"
+                        draggable={col.meta.reorderable !== false}
+                        onDragStart={(e) => {
+                          dragKeyRef.current = col.key;
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const dk = dragKeyRef.current;
+                          dragKeyRef.current = null;
+                          if (dk) moveColumn(dk, col.key);
+                        }}
+                        onDragEnd={() => {
+                          dragKeyRef.current = null;
+                        }}
+                      >
+                        <HolderOutlined
+                          className="enterprise-table__drag-handle"
+                          aria-hidden="true"
+                        />
+                        <Checkbox
+                          checked={!hiddenKeys.includes(col.key)}
+                          disabled={!canHide}
+                          onChange={(e) =>
+                            toggleColumn(col.key, e.target.checked)
+                          }
+                        >
+                          {typeof col.title === 'string' ||
+                          typeof col.title === 'number'
+                            ? col.title
+                            : col.key}
+                        </Checkbox>
+                        {col.meta.pinnable !== false ? (
+                          <>
+                            <Button
+                              size="small"
+                              type={pinnedLeftActive ? 'primary' : 'text'}
+                              icon={<ArrowLeftOutlined />}
+                              aria-label={t('table.pinLeft')}
+                              title={t('table.pinLeft')}
+                              onClick={() =>
+                                togglePin(col.key, pinnedLeftActive ? null : 'left')
+                              }
+                            />
+                            <Button
+                              size="small"
+                              type={pinnedRightActive ? 'primary' : 'text'}
+                              icon={<ArrowRightOutlined />}
+                              aria-label={t('table.pinRight')}
+                              title={t('table.pinRight')}
+                              onClick={() =>
+                                togglePin(col.key, pinnedRightActive ? null : 'right')
+                              }
+                            />
+                          </>
+                        ) : null}
+                        {widths[col.key] != null ? (
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<UndoOutlined />}
+                            aria-label={t('table.resetWidth')}
+                            title={t('table.resetWidth')}
+                            onClick={() =>
+                              setWidths((prev) => {
+                                const next = { ...prev };
+                                delete next[col.key];
+                                return next;
+                              })
+                            }
+                          />
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  <Space wrap size={4} style={{ marginTop: 8 }}>
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={resetWidths}
                     >
-                      {typeof col.title === 'string' || typeof col.title === 'number'
-                        ? col.title
-                        : col.key}
-                    </Checkbox>
-                  ))}
-                  <Button
-                    type="link"
-                    size="small"
-                    className="enterprise-table__column-reset"
-                    onClick={resetColumns}
-                  >
-                    {t('common.reset')}
-                  </Button>
+                      {t('table.resetWidths')}
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={resetOrder}
+                    >
+                      {t('table.resetOrder')}
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      className="enterprise-table__column-reset"
+                      onClick={resetColumns}
+                    >
+                      {t('table.restoreDefaults')}
+                    </Button>
+                  </Space>
                 </div>
               }
             >
@@ -595,11 +1046,16 @@ export function EnterpriseTable<RecordType extends object>({
               </Button>
             </Popover>
           ) : null}
+          {toolbarExtra}
         </div>
       ) : null}
       <Table<RecordType>
-        size={size ?? 'middle'}
+        size={size ?? resolvedAppearance.densitySize}
         {...props}
+        sticky={appearance.stickyHeader ? (props.sticky ?? true) : props.sticky}
+        bordered={
+          appearance.outerBorder ? (props.bordered ?? true) : props.bordered
+        }
         onChange={handleTableChange}
         loading={loading}
         dataSource={dataSource}
@@ -612,7 +1068,11 @@ export function EnterpriseTable<RecordType extends object>({
           emptyText: <Empty description={emptyText ?? t('common.empty')} />,
           ...props.locale,
         }}
-        scroll={{ x: 'max-content', y: bodyY, ...props.scroll }}
+        scroll={{
+          x: 'max-content',
+          y: props.virtual ? (bodyY ?? 480) : bodyY,
+          ...props.scroll,
+        }}
         pagination={pagination}
       />
     </div>

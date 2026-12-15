@@ -6,14 +6,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { timestampColumnType } from '../column-types';
+import { jsonColumnType, timestampColumnType } from '../column-types';
 
 export type NegotiationTermType = 'payment' | 'delivery';
 export type NegotiationTermRevisionStatus =
-  | 'pending'
-  | 'accepted'
-  | 'rejected'
-  | 'countered';
+  'pending' | 'accepted' | 'rejected' | 'countered';
 
 /**
  * One negotiated commercial-term field between buyer and supplier.
@@ -73,15 +70,16 @@ export class NegotiationTermRevision {
   @Column({
     comment: 'Giá trị điều khoản ban đầu của Supplier khi nộp báo giá.',
     name: 'initial_value',
-    type: 'jsonb',
+    type: jsonColumnType,
     nullable: true,
   })
   initialValue!: unknown;
 
   @Column({
-    comment: 'Giá trị Supplier đề xuất (Deviation) hoặc phản đề xuất ở các vòng sau.',
+    comment:
+      'Giá trị Supplier đề xuất (Deviation) hoặc phản đề xuất ở các vòng sau.',
     name: 'supplier_proposed_value',
-    type: 'jsonb',
+    type: jsonColumnType,
     nullable: true,
   })
   supplierProposedValue!: unknown;
@@ -89,22 +87,22 @@ export class NegotiationTermRevision {
   @Column({
     comment: 'Giá trị Buyer đề xuất trong vòng đàm phán.',
     name: 'buyer_proposed_value',
-    type: 'jsonb',
+    type: jsonColumnType,
     nullable: true,
   })
   buyerProposedValue!: unknown;
 
   @Column({
-    comment: 'Giá trị đã thống nhất cuối cùng giữa hai bên (null khi chưa thống nhất).',
+    comment:
+      'Giá trị đã thống nhất cuối cùng giữa hai bên (null khi chưa thống nhất).',
     name: 'agreed_value',
-    type: 'jsonb',
+    type: jsonColumnType,
     nullable: true,
   })
   agreedValue!: unknown;
 
   @Column({
-    comment:
-      'Trạng thái xử lý: pending, accepted, rejected hoặc countered.',
+    comment: 'Trạng thái xử lý: pending, accepted, rejected hoặc countered.',
     type: 'varchar',
     length: 16,
     default: 'pending',

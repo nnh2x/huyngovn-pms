@@ -22,8 +22,14 @@ import { SupplierQuotationLineDeliveryFee } from '../../database/entities/suppli
 import { SupplierQuotationNegotiationDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-delivery-fee.entity';
 import { SupplierQuotationNegotiationResponseDeliveryFee } from '../../database/entities/supplier-quotation-negotiation-response-delivery-fee.entity';
 import { User } from '../../database/entities/user.entity';
+import { UserSourcingEventPin } from '../../database/entities/user-sourcing-event-pin.entity';
 import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
+import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
+import { ApprovalInstanceEvent } from '../../database/entities/approval-instance-event.entity';
+import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
+import { ApprovalInstancesModule } from '../approval-instances/approval-instances.module';
+import { ApprovalWorkflowsModule } from '../approval-workflows/approval-workflows.module';
 import { PurchaseOrdersModule } from '../purchase-orders/purchase-orders.module';
 import { InformationSurveyModule } from '../information-survey/information-survey.module';
 import { ProcurementTermsModule } from '../procurement-terms/procurement-terms.module';
@@ -61,8 +67,14 @@ import { SourcingEventsService } from './sourcing-events.service';
       SupplierQuotationNegotiationResponseDeliveryFee,
       User,
       EmployeeProfile,
+      UserSourcingEventPin,
+      ApprovalInstance,
+      ApprovalInstanceEvent,
+      PrBudgetReservation,
     ]),
     CommonServicesModule,
+    ApprovalInstancesModule,
+    ApprovalWorkflowsModule,
     PurchaseOrdersModule,
     InformationSurveyModule,
     ProcurementTermsModule,

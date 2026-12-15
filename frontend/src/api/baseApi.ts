@@ -77,14 +77,7 @@ export function withQuery(
   return qs ? `${path}?${qs}` : path;
 }
 
-export const baseApi = createApi({
-  reducerPath: 'api',
-  baseQuery: axiosBaseQuery,
-  // Pages remount on every route/tab change (AppShell keys the Outlet by
-  // pathname); always refetch on mount so tab switches and the tabbar
-  // Refresh button hit the API instead of serving the 60s cache.
-  refetchOnMountOrArgChange: true,
-  tagTypes: [
+export const API_TAG_TYPES = [
     'DeliveryLocation',
     'CostCenter',
     'OrgUnit',
@@ -125,7 +118,19 @@ export const baseApi = createApi({
     'InformationAssignment',
     'InformationExportJob',
     'RfqRequirement',
-  ],
+  ] as const;
+
+export const baseApi = createApi({
+  reducerPath: 'api',
+  baseQuery: axiosBaseQuery,
+  // Cache policy: keep data 5 minutes after last unsubscribe and
+  // refetch on mount only when the cached copy is older than 60s.
+  // The tabbar Refresh button invalidates every tag in AppShell
+  // before remounting, so explicit refreshes stay authoritative
+  // without paying a refetch on every navigation.
+  keepUnusedDataFor: 300,
+  refetchOnMountOrArgChange: 60,
+  tagTypes: [...API_TAG_TYPES],
   serializeQueryArgs: ({ queryArgs, endpointDefinition, endpointName }) => {
     const tenantId = readTenantId() ?? '';
     const key = defaultSerializeQueryArgs({

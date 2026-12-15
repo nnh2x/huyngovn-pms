@@ -76,6 +76,15 @@ export class SupplierQuotationVersionLine {
   })
   neededByDate!: string | null;
 
+  @Column({
+    comment:
+      'Ngày giao hàng dự kiến của dòng tại thời điểm chốt phiên bản báo giá; tùy chọn.',
+    name: 'expected_delivery_date',
+    type: 'date',
+    nullable: true,
+  })
+  expectedDeliveryDate!: string | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo dòng của phiên bản báo giá.',
     name: 'created_at',

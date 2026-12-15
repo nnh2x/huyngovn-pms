@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card } from 'antd';
+import { Button, Card, Space, Tooltip } from 'antd';
+import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
+import { SemanticTag, StatusTag } from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -17,7 +18,7 @@ import { formatDate } from '../../utils/format';
 type SourcingKind = 'rfq' | 'rfp';
 
 export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
-  const { listSourcingEvents } = useSourcingEventsApi();
+  const { listSourcingEvents, toggleSourcingEventPin } = useSourcingEventsApi();
 
   const { session } = useAuth();
   const { t, locale } = useI18n();
@@ -29,6 +30,7 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   const [error, setError] = useState<string | null>(null);
   const [keywordDraft, setKeywordDraft] = useState('');
   const [keyword, setKeyword] = useState('');
+  const [pinningId, setPinningId] = useState<string | null>(null);
   const listPath = `/buyer/${eventType}`;
   const copy =
     eventType === 'rfq'
@@ -72,7 +74,61 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
     setPage(1);
   }
 
+  async function handleTogglePin(row: SourcingEventListItem): Promise<void> {
+    const next = !row.pinnedByMe;
+    const previousRows = rows;
+    setRows((prev) => {
+      const updated = prev.map((r) =>
+        r.id === row.id ? { ...r, pinnedByMe: next } : r,
+      );
+      if (!next) return updated;
+      const target = updated.find((r) => r.id === row.id);
+      return target ? [target, ...updated.filter((r) => r.id !== row.id)] : updated;
+    });
+    setPinningId(row.id);
+    try {
+      const res = await toggleSourcingEventPin(row.id);
+      if (res.pinned !== next) {
+        setRows((prev) =>
+          prev.map((r) => (r.id === row.id ? { ...r, pinnedByMe: res.pinned } : r)),
+        );
+      }
+    } catch (err) {
+      setRows(previousRows);
+      setError(err instanceof Error ? err.message : 'Pin failed');
+    } finally {
+      setPinningId(null);
+    }
+  }
+
   const columns: TableColumnsType<SourcingEventListItem> = [
+    {
+      title: '',
+      key: 'pin',
+      width: 48,
+      align: 'center',
+      render: (_, row) => (
+        <Tooltip title={row.pinnedByMe ? t('sourcing.pinRemove') : t('sourcing.pinAdd')}>
+          <Button
+            type="text"
+            size="small"
+            className={row.pinnedByMe ? 'sourcing-pin-btn is-pinned' : 'sourcing-pin-btn'}
+            icon={
+              row.pinnedByMe ? (
+                <PushpinFilled aria-hidden="true" />
+              ) : (
+                <PushpinOutlined aria-hidden="true" />
+              )
+            }
+            aria-pressed={Boolean(row.pinnedByMe)}
+            aria-label={row.pinnedByMe ? t('sourcing.pinRemove') : t('sourcing.pinAdd')}
+            loading={pinningId === row.id}
+            disabled={pinningId === row.id}
+            onClick={() => void handleTogglePin(row)}
+          />
+        </Tooltip>
+      ),
+    },
     {
       title: t('master.field.code'),
       dataIndex: 'documentNumber',
@@ -108,7 +164,16 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (s: string) => <StatusTag status={s} />,
+      render: (s: string, row: SourcingEventListItem) => (
+        <Space size={4}>
+          <StatusTag status={s} />
+          {row.cancellationApprovalStatus === 'pending' ? (
+            <SemanticTag tone="warning" size="compact">
+              {t('cancel.pendingTag')}
+            </SemanticTag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: '',
@@ -161,6 +226,9 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
 
         <EnterpriseTable<SourcingEventListItem>
           rowKey="id"
+          rowClassName={(row) =>
+            (row as SourcingEventListItem).pinnedByMe ? 'sourcing-row--pinned' : ''
+          }
           loading={loading}
           columns={columns}
           dataSource={rows}

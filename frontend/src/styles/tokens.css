@@ -85,6 +85,26 @@
   --sidebar-control-border: rgb(255 255 255 / 22%);
   --sidebar-divider: rgb(255 255 255 / 12%);
   --table-header-bg: #e9efea;
+  --table-header-group-bg: #d8e3d9;
+  /* Semantic status tokens (soft variant): fg on tinted bg, ≥4.5:1. */
+  --status-success-fg: #166534;
+  --status-success-bg: #dcfce7;
+  --status-success-border: #bbf7d0;
+  --status-processing-fg: #1d4ed8;
+  --status-processing-bg: #dbeafe;
+  --status-processing-border: #bfdbfe;
+  --status-warning-fg: #92400e;
+  --status-warning-bg: #fef3c7;
+  --status-warning-border: #fde68a;
+  --status-danger-fg: #b91c1c;
+  --status-danger-bg: #fee2e2;
+  --status-danger-border: #fecaca;
+  --status-neutral-fg: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #cbd5e1;
+  --status-negotiation-fg: #6d28d9;
+  --status-negotiation-bg: #f3e8ff;
+  --status-negotiation-border: #ddd6fe;
 }
 
 /* Dark overrides must come AFTER the light base above: equal-specificity
@@ -109,6 +129,25 @@
   --color-border-strong: #3d5046;
   --color-workspace-bg: #0d1411;
   --table-header-bg: #1e2b25;
+  --table-header-group-bg: #2a3f34;
+  --status-success-fg: #6ee7b7;
+  --status-success-bg: rgb(16 185 129 / 16%);
+  --status-success-border: rgb(16 185 129 / 35%);
+  --status-processing-fg: #93c5fd;
+  --status-processing-bg: rgb(59 130 246 / 16%);
+  --status-processing-border: rgb(59 130 246 / 35%);
+  --status-warning-fg: #fcd34d;
+  --status-warning-bg: rgb(245 158 11 / 16%);
+  --status-warning-border: rgb(245 158 11 / 35%);
+  --status-danger-fg: #fca5a5;
+  --status-danger-bg: rgb(239 68 68 / 16%);
+  --status-danger-border: rgb(239 68 68 / 35%);
+  --status-neutral-fg: #cbd5e1;
+  --status-neutral-bg: rgb(148 163 184 / 14%);
+  --status-neutral-border: rgb(148 163 184 / 32%);
+  --status-negotiation-fg: #c4b5fd;
+  --status-negotiation-bg: rgb(139 92 246 / 18%);
+  --status-negotiation-border: rgb(139 92 246 / 38%);
   --color-success: #34d399;
   --color-success-bg: rgb(16 185 129 / 16%);
   --color-warning: #fbbf24;

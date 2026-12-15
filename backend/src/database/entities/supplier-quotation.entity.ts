@@ -11,7 +11,7 @@ import { timestampColumnType } from '../column-types';
 export type NegotiationDisplayStatus = 'none' | 'negotiating' | 'negotiated';
 
 export type SupplierQuotationStatus =
-  'draft' | 'submitted' | 'withdrawn' | 'closed';
+  'draft' | 'submitted' | 'withdrawn' | 'closed' | 'cancelled';
 
 export type BuyerQuotationDecision = 'accepted' | 'rejected';
 

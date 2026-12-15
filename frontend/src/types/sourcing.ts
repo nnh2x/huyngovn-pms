@@ -14,6 +14,20 @@ export type SourcingEventListItem = {
   paymentTermsSnapshot?: PaymentTermsSnapshotInput | null;
   deliveryTermsSnapshot?: DeliveryTermsSnapshotInput | null;
   quotationsOpenedAt: string | null;
+  /** Personal priority pin of the current user (list responses only). */
+  pinnedByMe?: boolean;
+  /** RFQ cancellation trail (present after a cancellation request). */
+  previousStatus?: string | null;
+  cancellationReasonCode?: string | null;
+  cancellationInternalRemark?: string | null;
+  cancellationSupplierMessage?: string | null;
+  cancellationApprovalStatus?: string | null;
+  cancellationRequestedByUserId?: string | null;
+  cancellationRequestedAt?: string | null;
+  cancellationApprovedByUserId?: string | null;
+  cancellationApprovedAt?: string | null;
+  cancelledByUserId?: string | null;
+  cancelledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -96,7 +110,7 @@ export type SupplierQuotationListItem = {
   deliveryTermsResponseStatus?: string | null;
   supplierTenantId?: string;
   sourcingEventSupplierInvitationId?: string;
-  status: 'draft' | 'submitted' | 'withdrawn' | 'closed';
+  status: 'draft' | 'submitted' | 'withdrawn' | 'closed' | 'cancelled';
   totalAmount: string;
   revisionNumber: number;
   submittedAt?: string | null;
@@ -202,6 +216,7 @@ export type SupplierQuotationLineDetail = {
   itemCode?: string | null;
   itemName?: string | null;
   neededByDate?: string | null;
+  expectedDeliveryDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -219,6 +234,10 @@ export type SupplierQuotationLineDetail = {
 export type SupplierQuotationDetail = SupplierQuotationListItem & {
   responseStartAt?: string | null;
   responseDeadline?: string | null;
+  sourcingEventStatus?: string | null;
+  cancelledAt?: string | null;
+  cancellationSupplierMessage?: string | null;
+  cancellationPendingApproval?: boolean;
   paymentTerms?: PaymentTermsSnapshotInput | null;
   deliveryTerms?: DeliveryTermsSnapshotInput | null;
   paymentTermsResponse?: import('./procurement-terms').PaymentTermResponse | null;
@@ -236,6 +255,11 @@ export type QuoteFormContext = {
   sourcingEventId: string;
   documentNumber: string;
   title: string;
+  /** Parent RFQ lifecycle: draft/sent normally, cancelled after buyer cancellation. */
+  eventStatus?: string;
+  cancelledAt?: string | null;
+  cancellationSupplierMessage?: string | null;
+  cancellationPendingApproval?: boolean;
   responseDeadline: string;
   responseStartAt?: string | null;
   currency?: string;
@@ -312,6 +336,166 @@ export type SourcingEventDetail = SourcingEventListItem & {
   } | null;
   sourcingCriteria?: string | null;
   evaluationCriteria?: string | null;
+  cancelledBy?: SourcingUserSummary | null;
+  cancellationRequestedBy?: SourcingUserSummary | null;
+  cancellationApprovedBy?: SourcingUserSummary | null;
+};
+
+export type SourcingUserSummary = {
+  id: string;
+  email: string;
+  role: string;
+  name: string | null;
+  jobTitle: string | null;
+};
+
+/** Read-only cancellation analysis returned by GET /sourcing-events/:id/cancellation-impact. */
+export type CancellationImpact = {
+  sourcingEventId: string;
+  documentNumber: string;
+  title: string;
+  status: string;
+  eligible: boolean;
+  blockingReasons: string[];
+  warnings: string[];
+  relatedPrs: Array<{
+    id: string;
+    documentNumber: string;
+    status: string;
+    currency: string;
+    orgUnitId: string | null;
+    requestedByUserId: string | null;
+    createdByUserId: string;
+  }>;
+  relatedPrItems: Array<{
+    purchaseRequisitionId: string;
+    purchaseRequisitionCode: string | null;
+    purchaseRequisitionLineId: string;
+    lineNumber: number | null;
+    itemCode: string | null;
+    itemName: string | null;
+    allocatedAmount: string;
+    restoredAmount: string;
+    availableAmountAfter: string;
+    allocatedQuantity: string | null;
+    restoredQuantity: string | null;
+    availableQuantityAfter: string | null;
+    currency: string;
+  }>;
+  quantityToRestoreAmount: string;
+  affectedSuppliers: Array<{
+    supplierTenantId: string;
+    supplierName: string | null;
+    invitationId: string | null;
+    invitationStatus: string | null;
+    quotationDocumentNumbers: string[];
+  }>;
+  affectedQuotations: Array<{
+    id: string;
+    documentNumber: string;
+    supplierTenantId: string;
+    status: string;
+    buyerDecision: string | null;
+    negotiationStatus: string;
+    revisionNumber: number;
+  }>;
+  affectedNegotiations: { count: number; quotationIds: string[] };
+  relatedAwards: Array<{
+    id: string;
+    documentNumber: string;
+    status: string;
+    totalAwardedAmount: string;
+  }>;
+  relatedPOs: Array<{
+    id: string;
+    documentNumber: string;
+    status: string;
+    totalAmount: string;
+  }>;
+  budget: {
+    currency: string;
+    heldAt: string;
+    currentReservedAmount: string;
+    reversalAmount: string;
+    restorationAmount: string;
+    releaseAmount: string;
+    remainingReservationAmount: string;
+    restoredAllocationAmount: string;
+  };
+  currency: string;
+  approvalRequirement: {
+    required: boolean;
+    workflowId: string | null;
+    workflowName: string | null;
+  };
+  counts: {
+    relatedPrs: number;
+    relatedPrItems: number;
+    affectedSuppliers: number;
+    submittedQuotations: number;
+    acceptedQuotations?: number;
+    draftQuotations: number;
+    negotiatingQuotations: number;
+    affectedQuotations: number;
+    relatedAwards: number;
+    relatedPOs: number;
+    activePOs: number;
+  };
+  cancellationApprovalStatus?: string | null;
+  cancellationPending?: boolean;
+  alreadyCancelled?: boolean;
+};
+
+export type CancelSourcingEventBody = {
+  reasonCode: string;
+  internalRemark?: string;
+  supplierMessage?: string;
+  idempotencyKey?: string;
+};
+
+export type CancelSourcingEventResult = {
+  sourcingEventId: string;
+  status: string;
+  cancellationStatus: 'cancelled' | 'pending_approval';
+  previousStatus: string | null;
+  cancellationRequestId: string | null;
+  approvalInstanceId?: string | null;
+  cancelledAt: string | null;
+  reasonCode: string | null;
+  cancelledQuotations: number;
+  revokedInvitations: number;
+  cancelledAward: boolean;
+  notifiedSuppliers: number;
+  notifiedInternalUsers: number;
+  alreadyCancelled?: boolean;
+  alreadyPending?: boolean;
+};
+
+export type CancellationHistory = {
+  sourcingEventId: string;
+  cancellation: {
+    status: string;
+    previousStatus: string | null;
+    reasonCode: string | null;
+    internalRemark: string | null;
+    supplierMessage: string | null;
+    requestedByUserId: string | null;
+    requestedAt: string | null;
+    approvedByUserId: string | null;
+    approvedAt: string | null;
+    cancelledByUserId: string | null;
+    cancelledAt: string | null;
+    approvalStatus: string | null;
+    approvalInstanceId: string | null;
+    requestId: string | null;
+  };
+  history: Array<{
+    id: string;
+    action: string;
+    actorUserId: string | null;
+    metadata: Record<string, unknown> | null;
+    createdAt: string;
+  }>;
 };
 
 export type ComparisonLineCell = {

@@ -65,9 +65,20 @@ export function asMoney(value: string | number | null | undefined): string {
   return parseMoney(value);
 }
 
-export function multiplyMoneyByRate(amount: string, rate: string): string {
-  if (!/^\d+(\.\d{1,10})?$/.test(rate)) throw new Error('Invalid exchange rate');
-  const [whole, fraction = ''] = rate.split('.');
-  const scaledRate = BigInt(whole!) * 10_000_000_000n + BigInt((fraction + '0000000000').slice(0, 10));
-  return centsToMoney((moneyToCents(amount) * scaledRate + 5_000_000_000n) / 10_000_000_000n);
+export function multiplyMoneyByRate(
+  amount: string,
+  rate: string | number,
+): string {
+  // Some drivers (sqlite in e2e tests) return decimal columns as
+  // numbers instead of strings — normalize before parsing.
+  const rateText = String(rate);
+  if (!/^\d+(\.\d{1,10})?$/.test(rateText))
+    throw new Error('Invalid exchange rate');
+  const [whole, fraction = ''] = rateText.split('.');
+  const scaledRate =
+    BigInt(whole) * 10_000_000_000n +
+    BigInt((fraction + '0000000000').slice(0, 10));
+  return centsToMoney(
+    (moneyToCents(amount) * scaledRate + 5_000_000_000n) / 10_000_000_000n,
+  );
 }

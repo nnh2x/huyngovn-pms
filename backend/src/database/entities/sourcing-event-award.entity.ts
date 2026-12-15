@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
 
-export type SourcingEventAwardStatus = 'draft' | 'approved';
+export type SourcingEventAwardStatus = 'draft' | 'approved' | 'cancelled';
 
 @Entity({ name: 'sourcing_event_awards' })
 @Index(['tenantId', 'documentNumber'], { unique: true })

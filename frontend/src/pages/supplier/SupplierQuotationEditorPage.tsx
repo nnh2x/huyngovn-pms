@@ -48,7 +48,12 @@ import {
   paymentOptionsOf,
   paymentScheduleSummary,
 } from '../../types/procurement-terms';
-import { StatusTag } from '../../components/layout/StatusTag';
+import {
+  CategoryTag,
+  SemanticTag,
+  StatusTag,
+  TrendIndicator,
+} from '../../components/layout/StatusTag';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -56,7 +61,20 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
+import { payloadFromToken } from '../../utils/auth-token';
+import { QuotationDetailView } from '../../components/quotation-entry/QuotationDetailView';
+import { QuotationFinancialSummary } from '../../components/quotation-entry/QuotationFinancialSummary';
+import {
+  QuotationViewSwitcher,
+  useQuotationViewMode,
+} from '../../components/quotation-entry/QuotationViewSwitcher';
+import { summarizeQuotation } from '../../components/quotation-entry/calculations';
+import type {
+  LinesUpdater,
+  QuotationEntryLine,
+} from '../../components/quotation-entry/types';
+import { PortalRole } from '../../types/enums';
 import { useInformationSurveyApi } from '../../api/information-survey';
 import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
 import {
@@ -71,18 +89,6 @@ function formatIntQty(value?: string | null): string {
   if (value == null) return '\u2014';
   const n = Number(value);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
-}
-
-function moneyInputFormatter(
-  value: string | number | undefined,
-  locale: 'vi' | 'en',
-): string {
-  if (value == null || value === '') return '';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    maximumFractionDigits: 2,
-  }).format(n);
 }
 
 function renderVariance(
@@ -137,18 +143,6 @@ function columnsScrollX(
   }, 0);
 }
 
-function moneyInputParser(
-  value: string | undefined,
-  locale: 'vi' | 'en',
-): number {
-  const cleaned =
-    locale === 'vi'
-      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-      : String(value ?? '').replace(/,/g, '');
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
 type LineInput = {
   sourcingEventLineId: string;
   lineNumber: number;
@@ -157,6 +151,7 @@ type LineInput = {
   quantity?: string;
   description?: string | null;
   neededByDate?: string | null;
+  expectedDeliveryDate?: string | null;
   lineType?: string | null;
   deliveryLocation?: DeliveryLocationRef | null;
   deliveryLocations?: AllocationLocationRef[];
@@ -187,6 +182,60 @@ export function SupplierQuotationEditorPage() {
   const [validityDate, setValidityDate] = useState('2030-12-31');
   const [leadTimeDays, setLeadTimeDays] = useState(14);
   const [lines, setLines] = useState<LineInput[]>([]);
+
+  // Shared quotation-entry adapter: the supplier editor keeps LineInput
+  // as its source of truth; the shared detail view reads/writes through
+  // this mapping so both views always edit the same data.
+  const toEntryLines = (src: LineInput[]): QuotationEntryLine[] =>
+    src.map((l) => ({
+      eventLineId: l.sourcingEventLineId,
+      description: l.description ?? `#${l.lineNumber}`,
+      quantity: l.quantity ?? null,
+      unitPrice: l.unitPrice,
+      neededByDate: l.neededByDate ?? '',
+      expectedDeliveryDate: l.expectedDeliveryDate ?? '',
+      fees: (l.deliveryLocations ?? []).map((loc, i) => ({
+        deliveryLocationId: loc.id,
+        code: loc.code,
+        name: loc.name,
+        address: loc.address ?? '',
+        quantity: loc.quantity ?? null,
+        feeAmount: l.deliveryFeeAmounts?.[i] ?? '',
+      })),
+    }));
+
+  const entryLines = useMemo(() => toEntryLines(lines), [lines]);
+  const entrySummary = useMemo(() => summarizeQuotation(entryLines), [entryLines]);
+
+  const handleEntryLinesChange: LinesUpdater = (updater) => {
+    setLines((prev) => {
+      const nextEntry = updater(toEntryLines(prev));
+      const byId = new Map(nextEntry.map((e) => [e.eventLineId, e]));
+      return prev.map((l) => {
+        const e = byId.get(l.sourcingEventLineId);
+        if (!e) return l;
+        return {
+          ...l,
+          unitPrice: e.unitPrice,
+          neededByDate: e.neededByDate || null,
+          expectedDeliveryDate: e.expectedDeliveryDate || null,
+          deliveryFeeAmounts: (l.deliveryLocations ?? []).map(
+            (loc) =>
+              e.fees.find((f) => f.deliveryLocationId === loc.id)?.feeAmount ?? '',
+          ),
+        };
+      });
+    });
+  };
+
+  const entryUserId =
+    (payloadFromToken(session?.token ?? '') as { sub?: string } | null)?.sub ??
+    session?.email ??
+    'anon';
+  const [quotationView, setQuotationView] = useQuotationViewMode(
+    PortalRole.Supplier,
+    entryUserId,
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
@@ -246,8 +295,25 @@ export function SupplierQuotationEditorPage() {
   const nowMs = Date.now();
   const beforeWindow = windowStart ? nowMs < new Date(windowStart).getTime() : false;
   const afterWindow = windowEnd ? nowMs > new Date(windowEnd).getTime() : false;
+  const rfqCancelled =
+    formCtx?.eventStatus === 'cancelled' ||
+    quote?.status === 'cancelled' ||
+    quote?.sourcingEventStatus === 'cancelled';
+  const rfqCancellationPending = Boolean(
+    formCtx?.cancellationPendingApproval ??
+      quote?.cancellationPendingApproval ??
+      false,
+  );
+  const rfqSupplierMessage =
+    formCtx?.cancellationSupplierMessage ??
+    quote?.cancellationSupplierMessage ??
+    null;
   const editable =
-    (quote?.status === 'draft' || isCreate) && !beforeWindow && !afterWindow;
+    (quote?.status === 'draft' || isCreate) &&
+    !beforeWindow &&
+    !afterWindow &&
+    !rfqCancelled &&
+    !rfqCancellationPending;
   const paymentReq = quote?.paymentTerms ?? formCtx?.paymentTerms ?? null;
   const deliveryReq = quote?.deliveryTerms ?? formCtx?.deliveryTerms ?? null;
   const paymentOptions = paymentOptionsOf(paymentReq);
@@ -408,9 +474,9 @@ export function SupplierQuotationEditorPage() {
         row.reqs.length ? (
           <Space size={4} wrap>
             {row.reqs.map((r) => (
-              <Tag key={r.rfqLineRequirementId}>
+              <CategoryTag key={r.rfqLineRequirementId}>
                 {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-              </Tag>
+              </CategoryTag>
             ))}
           </Space>
         ) : (
@@ -554,6 +620,7 @@ export function SupplierQuotationEditorPage() {
             quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
+            expectedDeliveryDate: null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -625,6 +692,7 @@ export function SupplierQuotationEditorPage() {
             quantity: l.quantity ?? '1.0000',
             description: l.description,
             neededByDate: l.neededByDate ?? null,
+            expectedDeliveryDate: l.expectedDeliveryDate ?? null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
@@ -733,6 +801,7 @@ export function SupplierQuotationEditorPage() {
         lines: lines.map((l) => ({
           sourcingEventLineId: l.sourcingEventLineId,
           neededByDate: l.neededByDate ?? undefined,
+          expectedDeliveryDate: l.expectedDeliveryDate ?? undefined,
           unitPrice: l.unitPrice,
           quantity: l.quantity || '1.0000',
           lineTotal: (
@@ -1282,6 +1351,33 @@ export function SupplierQuotationEditorPage() {
           ),
       },
       {
+        title: t('sourcing.expectedDeliveryDate'),
+        key: 'expectedDeliveryDate',
+        width: 220,
+        render: (_: unknown, line: LineInput) =>
+          editable ? (
+            <DatePicker
+              format="YYYY-MM-DD"
+              style={{ width: '100%' }}
+              value={line.expectedDeliveryDate ? dayjs(line.expectedDeliveryDate) : null}
+              onChange={(d) =>
+                setLines((prev) =>
+                  prev.map((r) =>
+                    r.sourcingEventLineId === line.sourcingEventLineId
+                      ? { ...r, expectedDeliveryDate: d?.format('YYYY-MM-DD') ?? null }
+                      : r,
+                  ),
+                )
+              }
+              aria-label={`${t('sourcing.expectedDeliveryDate')} #${line.lineNumber}`}
+            />
+          ) : line.expectedDeliveryDate ? (
+            formatDate(line.expectedDeliveryDate, locale)
+          ) : (
+            '—'
+          ),
+      },
+      {
         title: t('sourcingDetail.col.unitPrice'),
         key: 'unitPrice',
         width: 220,
@@ -1490,25 +1586,26 @@ export function SupplierQuotationEditorPage() {
     if (!before || !after || cur === 0) return '—';
     const pct = ((aft - cur) / cur) * 100;
     if (pct === 0) {
-      return <Tag>{t('sourcingDetail.supplierQuotes.priceUnchanged')}</Tag>;
+      return (
+        <Typography.Text type="secondary">
+          {t('sourcingDetail.supplierQuotes.priceUnchanged')}
+        </Typography.Text>
+      );
     }
     const pctText = new Intl.NumberFormat(
       locale === 'vi' ? 'vi-VN' : 'en-US',
       { minimumFractionDigits: 1, maximumFractionDigits: 1 },
     ).format(Math.abs(pct));
     return (
-      <span>
-        <Tag color={pct < 0 ? 'success' : 'warning'}>
-          {pct < 0
-            ? `↓ ${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
-            : `↑ ${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
-        </Tag>
-        <span style={{ display: 'block' }}>
-          <Typography.Text type="secondary">
-            {formatMoney(Math.abs(aft - cur), currency, locale)}
-          </Typography.Text>
-        </span>
-      </span>
+      <TrendIndicator
+        direction={pct < 0 ? 'decrease' : 'increase'}
+        impact={pct < 0 ? 'favorable' : 'unfavorable'}
+        secondary={formatMoney(Math.abs(aft - cur), currency, locale)}
+      >
+        {pct < 0
+          ? `${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
+          : `${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
+      </TrendIndicator>
     );
   }
 
@@ -2019,14 +2116,24 @@ export function SupplierQuotationEditorPage() {
         render: (_, h) => {
           const resp = h.supplierResponse;
           if (!resp) {
-            return <Tag>{t('sourcingDetail.negotiationPending')}</Tag>;
+            return (
+              <StatusTag
+                domain="negotiation"
+                status="pending"
+                size="compact"
+                label={t('sourcingDetail.negotiationPending')}
+              />
+            );
           }
           return (
             <span>
               {resp.acceptedTarget ? (
-                <Tag color="success">
-                  {t('sourcingDetail.negotiationAcceptedTarget')}
-                </Tag>
+                <StatusTag
+                  domain="negotiation"
+                  status="accepted_target"
+                  size="compact"
+                  label={t('sourcingDetail.negotiationAcceptedTarget')}
+                />
               ) : (
                 <span>
                   {t('sourcingDetail.negotiationCountered')}
@@ -2218,6 +2325,28 @@ export function SupplierQuotationEditorPage() {
             {t('common.total')}: {formatMoney(quote.totalAmount, quote.currency, locale)}
           </Typography.Text>
         </Space>
+      ) : null}
+
+      {rfqCancelled ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.rfqCancelledTitle')}
+          description={
+            rfqSupplierMessage ?? t('supplier.quote.rfqCancelledBody')
+          }
+        />
+      ) : null}
+
+      {!rfqCancelled && rfqCancellationPending ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.rfqPendingTitle')}
+          description={t('supplier.quote.rfqPendingBody')}
+        />
       ) : null}
 
       {quote?.status === 'closed' ? (
@@ -2430,9 +2559,9 @@ export function SupplierQuotationEditorPage() {
                           render: (_: unknown, row: (typeof reqRows)[number]) => (
                             <Space size={4} wrap>
                               {row.reqs.map((r) => (
-                                <Tag key={r.rfqLineRequirementId}>
+                                <CategoryTag key={r.rfqLineRequirementId}>
                                   {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
-                                </Tag>
+                                </CategoryTag>
                               ))}
                             </Space>
                           ),
@@ -2485,6 +2614,13 @@ export function SupplierQuotationEditorPage() {
                           width: 150,
                           render: (_: unknown, row: LineInput) =>
                             row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
+                        },
+                        {
+                          title: t('sourcing.expectedDeliveryDate'),
+                          key: 'expectedDeliveryDate',
+                          width: 170,
+                          render: (_: unknown, row: LineInput) =>
+                            row.expectedDeliveryDate ? formatDate(row.expectedDeliveryDate, locale) : '—',
                         },
                         {
                           title: t('rfq.col.lineAmount'),
@@ -2617,7 +2753,7 @@ export function SupplierQuotationEditorPage() {
                               .filter((r) => r.status === 'pending')
                               .map((rev) => (
                                 <Space key={rev.id} wrap>
-                                  <Tag>{rev.termType}</Tag>
+                                  <CategoryTag>{rev.termType}</CategoryTag>
                                   <Typography.Text>
                                     {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
                                   </Typography.Text>
@@ -2692,11 +2828,15 @@ export function SupplierQuotationEditorPage() {
                           <Space wrap size={6}>
                             <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
                             {paymentReq?.isRequired ? (
-                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
                             ) : null}
-                            {paymentReq?.isNegotiable ? <Tag>{t('terms.isNegotiable')}</Tag> : null}
+                            {paymentReq?.isNegotiable ? (
+                              <SemanticTag tone="neutral" variant="outline" size="compact">
+                                {t('terms.isNegotiable')}
+                              </SemanticTag>
+                            ) : null}
                             {paymentReq && !paymentReq.allowDeviation ? (
-                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
                             ) : null}
                           </Space>
                           {paymentReq ? (
@@ -2816,13 +2956,15 @@ export function SupplierQuotationEditorPage() {
                           <Space wrap size={6}>
                             <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
                             {deliveryReq?.isRequired ? (
-                              <Tag color="error">{t('terms.isRequired')}</Tag>
+                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
                             ) : null}
                             {deliveryReq?.isNegotiable ? (
-                              <Tag>{t('terms.isNegotiable')}</Tag>
+                              <SemanticTag tone="neutral" variant="outline" size="compact">
+                                {t('terms.isNegotiable')}
+                              </SemanticTag>
                             ) : null}
                             {deliveryReq && !deliveryReq.allowDeviation ? (
-                              <Tag color="warning">{t('terms.allowDeviation')}</Tag>
+                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
                             ) : null}
                           </Space>
                           {deliveryReq ? (
@@ -2998,17 +3140,83 @@ export function SupplierQuotationEditorPage() {
                         />
                       </Flex>
 
-                      <Table
-                        bordered
-                        className="cmp-matrix-table"
-                        size="small"
-                        rowKey="sourcingEventLineId"
-                        pagination={false}
-                        columns={lineColumns}
-                        dataSource={lines}
-                        scroll={{ x: columnsScrollX(lineColumns) }}
-                        style={{ marginTop: 8 }}
-                      />
+                      <div style={{ marginTop: 16 }}>
+                        <QuotationFinancialSummary
+                          summary={entrySummary}
+                          currency={currency}
+                        />
+                      </div>
+                      <Flex justify="flex-end" style={{ marginTop: 12 }}>
+                        <QuotationViewSwitcher
+                          value={quotationView}
+                          onChange={setQuotationView}
+                        />
+                      </Flex>
+                      {quotationView === 'detail' ? (
+                        <div style={{ marginTop: 12 }}>
+                          <QuotationDetailView
+                            lines={entryLines}
+                            onLinesChange={handleEntryLinesChange}
+                            currency={currency}
+                            disabled={!editable}
+                            detailExtra={(line) => {
+                              if (!showPriceComparison) return null;
+                              const orig = lines.find(
+                                (l) => l.sourcingEventLineId === line.eventLineId,
+                              );
+                              const neg = orig?.latestNegotiation;
+                              if (!orig || !neg) return null;
+                              return (
+                                <div className="qentry-info-grid">
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('supplier.quote.priceBefore')}
+                                    </Typography.Text>
+                                    <span>
+                                      {neg.currentUnitPrice
+                                        ? formatMoney(neg.currentUnitPrice, currency, locale)
+                                        : '—'}
+                                    </span>
+                                  </div>
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('sourcingDetail.supplierQuotes.negotiationPrice')}
+                                    </Typography.Text>
+                                    <span>
+                                      {neg.targetUnitPrice
+                                        ? formatMoney(neg.targetUnitPrice, currency, locale)
+                                        : '—'}
+                                    </span>
+                                  </div>
+                                  <div className="qentry-info-field">
+                                    <Typography.Text type="secondary">
+                                      {t('sourcingDetail.supplierQuotes.variance')}
+                                    </Typography.Text>
+                                    {renderVariance(
+                                      neg.currentUnitPrice,
+                                      neg.targetUnitPrice,
+                                      currency,
+                                      locale,
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <Table
+                          bordered
+                          className="cmp-matrix-table"
+                          size="small"
+                          rowKey="sourcingEventLineId"
+                          pagination={false}
+                          columns={lineColumns}
+                          dataSource={lines}
+                          scroll={{ x: columnsScrollX(lineColumns) }}
+                          style={{ marginTop: 8 }}
+                        />
+                      )}
 
                       {editable ? (
                         <div className="ws-form__actions">

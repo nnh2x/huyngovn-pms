@@ -25,14 +25,14 @@ import { useProcurementTermsApi } from '../../api/procurement-terms';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import type { PaymentTerm } from '../../types/procurement-terms';
 import { paymentOptionsOf } from '../../types/procurement-terms';
-import { StatusTag } from '../layout/StatusTag';
+import { SemanticTag, StatusTag } from '../layout/StatusTag';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { useSupplierLookup } from '../../hooks/useSupplierLookup';
 import type {
   SupplierQuotationDetail,
   SupplierQuotationLineDetail,
 } from '../../types/sourcing';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
 
 function formatIntQty(value?: string | null): string {
   if (value == null) return '—';
@@ -74,30 +74,6 @@ function columnsScrollX(
     }
     return sum + (typeof col.width === 'number' ? col.width : 160);
   }, 0);
-}
-
-function moneyInputFormatter(
-  value: string | number | undefined,
-  locale: 'vi' | 'en',
-): string {
-  if (value == null || value === '') return '';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    maximumFractionDigits: 2,
-  }).format(n);
-}
-
-function moneyInputParser(
-  value: string | undefined,
-  locale: 'vi' | 'en',
-): number {
-  const cleaned =
-    locale === 'vi'
-      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-      : String(value ?? '').replace(/,/g, '');
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 type DecisionTarget = {
@@ -1051,19 +1027,23 @@ export function SourcingSupplierQuotesPanel({
         render: (_, quote) => {
           if (quote.buyerDecision === 'accepted') {
             return (
-              <Tag color="success">
+              <SemanticTag tone="success" size="compact">
                 {t('sourcingDetail.supplierQuotes.decisionAccepted')}
-              </Tag>
+              </SemanticTag>
             );
           }
           if (quote.buyerDecision === 'rejected') {
             return (
-              <Tag color="error">
+              <SemanticTag tone="danger" size="compact">
                 {t('sourcingDetail.supplierQuotes.decisionRejected')}
-              </Tag>
+              </SemanticTag>
             );
           }
-          return <Tag>{t('sourcingDetail.supplierQuotes.decisionPending')}</Tag>;
+          return (
+            <SemanticTag tone="neutral" size="compact">
+              {t('sourcingDetail.supplierQuotes.decisionPending')}
+            </SemanticTag>
+          );
         },
       },
       {

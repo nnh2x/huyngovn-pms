@@ -22,6 +22,18 @@ export type PurchaseRequisitionStatus =
 export type PurchaseRequisitionApprovalStatus =
   'none' | 'pending' | 'approved' | 'rejected' | 'returned';
 
+export type PrCancellationScope = 'full' | 'partial';
+
+/** Lifecycle of a PR cancellation approval request (independent of the PR's own approval). */
+export type PrCancellationApprovalStatus =
+  'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+/** Per-line selection stored while a partial cancellation awaits approval. */
+export type PrCancellationSelection = {
+  lineId: string;
+  quantity: string | null;
+};
+
 @Entity({ name: 'purchase_requisitions' })
 @Index(['tenantId', 'documentNumber'], { unique: true })
 export class PurchaseRequisition {
@@ -234,6 +246,140 @@ export class PurchaseRequisition {
     nullable: true,
   })
   requestedByUserId!: string | null;
+
+  @Column({
+    comment: 'Trạng thái PR ngay trước khi bị hủy, phục vụ truy vết hủy PR.',
+    name: 'previous_status',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  previousStatus!: PurchaseRequisitionStatus | null;
+
+  @Column({
+    comment:
+      'Phạm vi hủy PR (full = toàn bộ nhu cầu đủ điều kiện, partial = theo từng dòng/số lượng chọn).',
+    name: 'cancellation_scope',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  cancellationScope!: PrCancellationScope | null;
+
+  @Column({
+    comment:
+      'Mã lý do hủy PR do Buyer khai báo (VD: demand_cancelled, duplicate_request, incorrect_information).',
+    name: 'cancellation_reason_code',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  cancellationReasonCode!: string | null;
+
+  @Column({
+    comment:
+      'Ghi chú hủy PR chỉ dùng nội bộ phía Buyer; không gửi cho nhà cung cấp.',
+    name: 'cancellation_remark',
+    type: 'text',
+    nullable: true,
+  })
+  cancellationRemark!: string | null;
+
+  @Column({
+    comment:
+      'Thông điệp hủy PR gửi cho nhà cung cấp khi RFQ liên quan bị ảnh hưởng.',
+    name: 'cancellation_supplier_message',
+    type: 'text',
+    nullable: true,
+  })
+  cancellationSupplierMessage!: string | null;
+
+  @Column({
+    comment:
+      'Định danh yêu cầu hủy (approval instance khi qua phê duyệt, UUID sinh tại thời điểm hủy trực tiếp).',
+    name: 'cancellation_request_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationRequestId!: string | null;
+
+  @Column({
+    comment:
+      'Phiên phê duyệt hủy PR (document type cancellation) khi cấu hình phê duyệt yêu cầu duyệt trước.',
+    name: 'cancellation_approval_instance_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationApprovalInstanceId!: string | null;
+
+  @Column({
+    comment:
+      'Trạng thái phê duyệt yêu cầu hủy PR (none/pending/approved/rejected/withdrawn). Khi pending, PR bị khóa tạo RFQ/PO và sửa đổi.',
+    name: 'cancellation_approval_status',
+    type: 'varchar',
+    length: 24,
+    default: 'none',
+  })
+  cancellationApprovalStatus!: PrCancellationApprovalStatus;
+
+  @Column({
+    comment:
+      'Các dòng PR được chọn hủy một phần kèm số lượng, lưu trong lúc chờ phê duyệt hủy.',
+    name: 'cancellation_selections',
+    type: 'simple-json',
+    nullable: true,
+  })
+  cancellationSelections!: PrCancellationSelection[] | null;
+
+  @Column({
+    comment: 'Người gửi yêu cầu hủy PR.',
+    name: 'cancellation_requested_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationRequestedByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm gửi yêu cầu hủy PR.',
+    name: 'cancellation_requested_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancellationRequestedAt!: Date | null;
+
+  @Column({
+    comment:
+      'Người phê duyệt cuối cùng yêu cầu hủy PR (khi qua Approval Workflow).',
+    name: 'cancellation_approved_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationApprovedByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm yêu cầu hủy PR được phê duyệt hoàn tất.',
+    name: 'cancellation_approved_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancellationApprovedAt!: Date | null;
+
+  @Column({
+    comment:
+      'Người thực hiện hủy PR (người yêu cầu khi hủy trực tiếp; người phê duyệt cuối khi qua workflow).',
+    name: 'cancelled_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancelledByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm PR bị hủy chính thức.',
+    name: 'cancelled_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancelledAt!: Date | null;
 
   @CreateDateColumn({
     comment: 'Thời điểm tạo yêu cầu mua hàng.',

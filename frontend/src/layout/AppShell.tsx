@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { MessageKey } from '../i18n/messages';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { API_TAG_TYPES, baseApi } from '../api/baseApi';
 import { setPreference } from '../store/preferencesSlice';
 import { useTheme } from '../theme/ThemeProvider';
 import { GlobalHeader } from './GlobalHeader';
@@ -141,6 +142,18 @@ export function AppShell({
   }, [session?.token, location.pathname]);
   const prefs = useAppSelector((state) => state.preferences);
   const { refreshNonce, isMaximize } = useAppSelector((state) => state.tabs);
+  // Tabbar Refresh: invalidate every API tag so the remounting page
+  // actually refetches (the cache otherwise serves data <60s old).
+  const prevRefreshNonceRef = useRef(refreshNonce);
+  useEffect(() => {
+    if (prevRefreshNonceRef.current === refreshNonce) return;
+    prevRefreshNonceRef.current = refreshNonce;
+    dispatch(
+      baseApi.util.invalidateTags(
+        API_TAG_TYPES.map((type) => ({ type }) as never),
+      ),
+    );
+  }, [refreshNonce, dispatch]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const shellRootClass = `app-shell-root app-shell-root--${portal}`;

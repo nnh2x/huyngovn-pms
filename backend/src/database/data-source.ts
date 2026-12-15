@@ -32,6 +32,7 @@ import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
 import { InAppNotification } from './entities/in-app-notification.entity';
+import { UserPreference } from './entities/user-preference.entity';
 import { AiConversation } from './entities/ai-conversation.entity';
 import { AiMessage } from './entities/ai-message.entity';
 import { AiAgentRun } from './entities/ai-agent-run.entity';
@@ -89,6 +90,7 @@ import { ApprovalInstanceTask } from './entities/approval-instance-task.entity';
 import { SourcingEvent } from './entities/sourcing-event.entity';
 import { SourcingEventAttachment } from './entities/sourcing-event-attachment.entity';
 import { SourcingEventSupplierInvitation } from './entities/sourcing-event-supplier-invitation.entity';
+import { UserSourcingEventPin } from './entities/user-sourcing-event-pin.entity';
 import { SourcingEvaluationCriterion } from './entities/sourcing-evaluation-criterion.entity';
 import { SupplierQuotationEvaluationScore } from './entities/supplier-quotation-evaluation-score.entity';
 import { SourcingEventAward } from './entities/sourcing-event-award.entity';
@@ -156,6 +158,7 @@ export const AppDataSource = new DataSource({
     NumberSequence,
     OutboxMessage,
     InAppNotification,
+    UserPreference,
     AiConversation,
     AiMessage,
     AiAgentRun,
@@ -215,6 +218,7 @@ export const AppDataSource = new DataSource({
     SourcingEventLine,
     SourcingEventAttachment,
     SourcingEventSupplierInvitation,
+    UserSourcingEventPin,
     SourcingEvaluationCriterion,
     SupplierQuotationEvaluationScore,
     SourcingEventAward,

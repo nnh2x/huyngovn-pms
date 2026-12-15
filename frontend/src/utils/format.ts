@@ -46,6 +46,28 @@ export function formatDate(
   }
 }
 
+/**
+ * Quantity formatting: locale-grouped, trailing zeros trimmed so a
+ * stored `10.0000` reads as `10` while real precision (up to the
+ * 4-decimal storage scale) is preserved for display.
+ */
+export function formatQuantity(
+  value: string | number | null | undefined,
+  locale: LocaleCode = 'vi',
+): string {
+  if (value == null || value === '') return '—';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  try {
+    return new Intl.NumberFormat(intlLocale(locale), {
+      maximumFractionDigits: 4,
+      minimumFractionDigits: 0,
+    }).format(num);
+  } catch {
+    return String(num);
+  }
+}
+
 /** Compact relative timestamp for notification lists ("just now", "5m ago",
  * "3h ago"); older stamps fall back to the medium date format. */
 export function formatRelativeTime(
@@ -62,6 +84,33 @@ export function formatRelativeTime(
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} ${t('notify.timeHours')}`;
   return formatDate(iso, locale);
+}
+
+/** Antd InputNumber formatter for money entry: groups thousands per
+ * locale (VI `1.234.567,5`, EN `1,234,567.5`) while typing. */
+export function moneyInputFormatter(
+  value: string | number | undefined,
+  locale: LocaleCode,
+): string {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat(intlLocale(locale), {
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+/** Inverse of {@link moneyInputFormatter} for Antd InputNumber's parser. */
+export function moneyInputParser(
+  value: string | undefined,
+  locale: LocaleCode,
+): number {
+  const cleaned =
+    locale === 'vi'
+      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
+      : String(value ?? '').replace(/,/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export function formatSupplierName(

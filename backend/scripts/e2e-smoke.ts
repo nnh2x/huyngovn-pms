@@ -533,12 +533,13 @@ async function main(): Promise<void> {
         endsOn: '2025-12-31',
       })
       .expect(201);
-    if (!Array.isArray(fy.body.periods) || fy.body.periods.length !== 12) {
-      throw new Error('expected 12 fiscal periods');
+    // Fiscal years generate quarterly periods (Q1..Q4).
+    if (!Array.isArray(fy.body.periods) || fy.body.periods.length !== 4) {
+      throw new Error('expected 4 quarterly fiscal periods');
     }
-    const jan = fy.body.periods[0];
+    const q1 = fy.body.periods[0];
     await request(server)
-      .post(`/api/v1/fiscal/periods/${jan.id}/close`)
+      .post(`/api/v1/fiscal/periods/${q1.id}/close`)
       .set('Authorization', `Bearer ${token}`)
       .expect(201);
     await request(server)
@@ -548,7 +549,7 @@ async function main(): Promise<void> {
       .expect(400);
     await request(server)
       .get('/api/v1/fiscal/validate-date')
-      .query({ date: '2025-02-15' })
+      .query({ date: '2025-04-15' })
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
@@ -728,11 +729,15 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .send({
         fiscalPeriodId: openPeriod.id,
+        requisitionType: 'goods',
+        orgUnitId: dept.body.id,
+        currency: 'USD',
         title: 'E2E laptop request',
         lines: [
           {
             lineNumber: 1,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '1200.00',
             quantity: '1.0000',
             unitPrice: '1200.00',
@@ -740,7 +745,8 @@ async function main(): Promise<void> {
           },
           {
             lineNumber: 2,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '300.00',
           },
         ],
@@ -758,12 +764,14 @@ async function main(): Promise<void> {
         lines: [
           {
             lineNumber: 1,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '900.00',
           },
           {
             lineNumber: 2,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '400.00',
           },
         ],
@@ -901,6 +909,27 @@ async function main(): Promise<void> {
       throw new Error('RFQ sourcing event create failed');
     }
 
+    // Criteria must be set while the event is still a draft
+    // (before suppliers are invited and the event is sent).
+    await request(server)
+      .put(`/api/v1/sourcing-events/${sourcing.body.id}/evaluation-criteria`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        criteria: [
+          {
+            criterionKey: 'price',
+            label: 'Price competitiveness',
+            weightPercent: '60.00',
+          },
+          {
+            criterionKey: 'lead_time',
+            label: 'Lead time',
+            weightPercent: '40.00',
+          },
+        ],
+      })
+      .expect(200);
+
     const sourcingList = await request(server)
       .get('/api/v1/sourcing-events')
       .set('Authorization', `Bearer ${token}`)
@@ -957,10 +986,14 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .send({
         fiscalPeriodId: openPeriod.id,
+        requisitionType: 'goods',
+        orgUnitId: dept.body.id,
+        currency: 'USD',
         lines: [
           {
             lineNumber: 1,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '200.00',
           },
         ],
@@ -980,8 +1013,11 @@ async function main(): Promise<void> {
         t.instanceId === rejectSubmitted.body.approvalInstanceId,
     );
     if (!rejectTask?.id) throw new Error('reject PR approval task missing');
+    // Approval "reject" only records a comment (the task stays
+    // actionable); the terminal negative decision is "return",
+    // which syncs the PR to `returned` and releases its budget.
     await request(server)
-      .post(`/api/v1/approval-instances/tasks/${rejectTask.id}/reject`)
+      .post(`/api/v1/approval-instances/tasks/${rejectTask.id}/return`)
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: `e2e-pr-reject-${Date.now()}` })
       .expect(201);
@@ -989,8 +1025,8 @@ async function main(): Promise<void> {
       .get(`/api/v1/purchase-requisitions/${rejectPr.body.id}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (rejectedPr.body.status !== 'rejected') {
-      throw new Error('PR rejection via approval failed');
+    if (rejectedPr.body.status !== 'returned') {
+      throw new Error('PR return via approval failed');
     }
 
     const availAfterRelease = await request(server)
@@ -1006,15 +1042,20 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${token}`)
       .send({
         fiscalPeriodId: openPeriod.id,
+        requisitionType: 'goods',
+        orgUnitId: dept.body.id,
+        currency: 'USD',
         lines: [
           {
             lineNumber: 1,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '1000.00',
           },
           {
             lineNumber: 2,
-            budgetAccountId: budgetDefault.body.id,
+                        neededByDate: '2025-06-15',
+budgetAccountId: budgetDefault.body.id,
             amount: '300.00',
           },
         ],
@@ -1459,14 +1500,14 @@ async function main(): Promise<void> {
       .expect(201);
     await request(server)
       .post(
-        `/api/v1/approval-instances/tasks/${rejectInst.body.tasks[0].id}/reject`,
+        `/api/v1/approval-instances/tasks/${rejectInst.body.tasks[0].id}/return`,
       )
       .set('Authorization', `Bearer ${token}`)
       .send({ idempotencyKey: `e2e-reject-${Date.now()}`, comment: 'No' })
       .expect(201)
       .expect((res) => {
-        if (res.body.status !== 'rejected') {
-          throw new Error('reject should close instance');
+        if (res.body.status !== 'returned') {
+          throw new Error('return should close instance');
         }
       });
 
@@ -1510,7 +1551,7 @@ async function main(): Promise<void> {
 
     const recallDocId = fixedTenantSeed
       ? randomUUID()
-      : 'a1111111-4111-8111-111111111105';
+      : 'a1111111-1111-4111-8111-111111111105';
     const recallInst = await request(server)
       .post('/api/v1/approval-instances')
       .set('Authorization', `Bearer ${token}`)
@@ -1640,12 +1681,17 @@ async function main(): Promise<void> {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(201);
 
+    const generalCat = await request(server)
+      .post('/api/v1/item-categories')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: `GEN-${Date.now()}`, name: 'General' })
+      .expect(201);
     const invite = await request(server)
       .post('/api/v1/buyer-suppliers/invite')
       .set('Authorization', `Bearer ${token}`)
       .send({
         supplierTaxId: crossProfile.body.taxId as string,
-        categories: ['general'],
+        categories: [generalCat.body.id as string],
       })
       .expect(201);
 
@@ -1787,24 +1833,7 @@ async function main(): Promise<void> {
       throw new Error('quotation version 1 expected after first submit');
     }
 
-    await request(server)
-      .put(`/api/v1/sourcing-events/${sourcing.body.id}/evaluation-criteria`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        criteria: [
-          {
-            criterionKey: 'price',
-            label: 'Price competitiveness',
-            weightPercent: '60.00',
-          },
-          {
-            criterionKey: 'lead_time',
-            label: 'Lead time',
-            weightPercent: '40.00',
-          },
-        ],
-      })
-      .expect(200);
+
 
     const scored = await request(server)
       .put(
@@ -1965,6 +1994,28 @@ async function main(): Promise<void> {
         ],
       })
       .expect(400);
+
+    // PO creation requires active tenant currencies + an exchange
+    // rate when the quote currency differs from the base currency.
+    const usdCur = await request(server)
+      .post('/api/v1/currencies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: 'USD', name: 'US Dollar', symbol: '$' })
+      .expect(201);
+    const vndCur = await request(server)
+      .post('/api/v1/currencies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: 'VND', name: 'Vietnamese Dong', symbol: '₫' })
+      .expect(201);
+    await request(server)
+      .post('/api/v1/currencies/exchange-rates')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fromCurrencyId: vndCur.body.id,
+        toCurrencyId: usdCur.body.id,
+        rate: 1,
+      })
+      .expect(201);
 
     const poGenKey = `po-from-award-${Date.now()}`;
     const poBatch = await request(server)
@@ -2792,7 +2843,7 @@ async function main(): Promise<void> {
     if (!Array.isArray(buyerList.body) || buyerList.body.length !== 1) {
       throw new Error('buyer list should contain one relationship');
     }
-    if (buyerList.body[0].categories[0] !== 'general') {
+    if (buyerList.body[0].categories[0] !== generalCat.body.id) {
       throw new Error('buyer categories not isolated');
     }
 
@@ -2810,12 +2861,17 @@ async function main(): Promise<void> {
       .expect(201);
     const buyer2Token = buyer2Reg.body.accessToken as string;
 
+    const otherCat = await request(server)
+      .post('/api/v1/item-categories')
+      .set('Authorization', `Bearer ${buyer2Token}`)
+      .send({ code: `OTH-${Date.now()}`, name: 'Other' })
+      .expect(201);
     const invite2 = await request(server)
       .post('/api/v1/buyer-suppliers/invite')
       .set('Authorization', `Bearer ${buyer2Token}`)
       .send({
         supplierTenantId: supplierOnlyTenantId,
-        categories: ['other-buyer-cat'],
+        categories: [otherCat.body.id as string],
       })
       .expect(201);
 
@@ -2830,7 +2886,7 @@ async function main(): Promise<void> {
       .expect(200);
     if (
       buyer2List.body.length !== 1 ||
-      buyer2List.body[0].categories[0] !== 'other-buyer-cat'
+      buyer2List.body[0].categories[0] !== otherCat.body.id
     ) {
       throw new Error('buyer2 isolated list failed');
     }
@@ -2839,7 +2895,7 @@ async function main(): Promise<void> {
       .get('/api/v1/buyer-suppliers/me/buyer')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    if (buyer1Again.body[0].categories[0] !== 'general') {
+    if (buyer1Again.body[0].categories[0] !== generalCat.body.id) {
       throw new Error('buyer1 categories overwritten by buyer2');
     }
 

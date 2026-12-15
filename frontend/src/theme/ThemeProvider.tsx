@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { setPreference } from '../store/preferencesSlice';
 import { antdTheme } from './antd-theme';
+import { resolveTableAppearance } from './tableAppearance';
 import {
   paletteFor,
   resolveTheme,
@@ -44,7 +45,7 @@ function readPrefersReducedMotion(): boolean {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
-  const { themeMode, builtinTheme, themeRadius, colorBlindMode, colorGrayMode } =
+  const { themeMode, builtinTheme, themeRadius, colorBlindMode, colorGrayMode, tableAppearance } =
     useAppSelector((state) => state.preferences);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(
     readPrefersReducedMotion,
@@ -75,10 +76,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => (themeMode === 'auto' ? (systemDark ? 'dark' : 'light') : resolveTheme(themeMode)),
     [themeMode, systemDark],
   );
-  const palette = paletteFor(builtinTheme, themeId);
+  // paletteFor() returns a fresh object per call; memoize it so the
+  // antd theme identity (and the whole ConfigProvider tree) only
+  // changes when the preset/mode actually changes.
+  const palette = useMemo(
+    () => paletteFor(builtinTheme, themeId),
+    [builtinTheme, themeId],
+  );
+  const resolvedTableTheme = useMemo(
+    () =>
+      resolveTableAppearance(tableAppearance, {
+        dark: themeId === 'dark',
+        enforceContrast: true,
+      }),
+    [tableAppearance, themeId],
+  );
   const theme = useMemo(
-    () => antdTheme(palette, !prefersReducedMotion, themeRadius),
-    [palette, prefersReducedMotion, themeRadius],
+    () =>
+      antdTheme(palette, !prefersReducedMotion, themeRadius, resolvedTableTheme),
+    [palette, prefersReducedMotion, themeRadius, resolvedTableTheme],
   );
 
   useEffect(() => {
@@ -107,7 +123,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // Foreground on primary: dark text on bright primaries (dark-mode
     // procura/harbor teal/sky), white on saturated ones.
     root.setProperty('--color-on-primary', isReadableOn(palette.colorPrimary) ? '#FFFFFF' : '#0B1F1A');
-  }, [themeId, colorBlindMode, colorGrayMode, palette]);
+    // Table appearance layer for custom-CSS surfaces (grouped headers).
+    root.setProperty('--table-header-bg', resolvedTableTheme.appearance.headerBg);
+    root.setProperty(
+      '--table-header-group-bg',
+      resolvedTableTheme.appearance.groupHeaderBg,
+    );
+  }, [themeId, colorBlindMode, colorGrayMode, palette, resolvedTableTheme]);
 
   const setThemeMode = useCallback(
     (mode: ThemeMode) => dispatch(setPreference({ key: 'themeMode', value: mode })),

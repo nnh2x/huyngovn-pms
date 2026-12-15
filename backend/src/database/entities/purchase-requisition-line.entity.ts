@@ -167,6 +167,27 @@ export class PurchaseRequisitionLine {
   committedAmount!: string;
 
   @Column({
+    comment:
+      'Số lượng đã bị hủy theo nghiệp vụ hủy PR (không quay lại danh sách có thể tạo RFQ).',
+    name: 'cancelled_quantity',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+    default: '0',
+  })
+  cancelledQuantity!: string;
+
+  @Column({
+    comment: 'Giá trị tiền tương ứng số lượng đã hủy trên dòng PR.',
+    name: 'cancelled_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: '0',
+  })
+  cancelledAmount!: string;
+
+  @Column({
     comment: 'Mô tả hàng hóa hoặc nhu cầu mua sắm của dòng yêu cầu.',
     type: 'varchar',
     length: 255,

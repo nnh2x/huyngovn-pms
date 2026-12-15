@@ -40,6 +40,7 @@ import { BUILTIN_THEME_IDS, primaryFor, type BuiltinThemeId } from '../../theme/
 import { PortalRole } from '../../types/enums';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuth } from '../../context/AuthContext';
+import { TableAppearanceSection } from './TableAppearanceSection';
 import { tenantLoginPath } from '../../utils/login-path';
 
 /**
@@ -239,6 +240,7 @@ export function PreferencesDrawer() {
         width={isMobile ? '100vw' : 620}
         open={open}
         onClose={() => setOpen(false)}
+        destroyOnHidden
         extra={
           <Button
             type="text"
@@ -446,6 +448,13 @@ export function PreferencesDrawer() {
         <Row label={t('prefs.footer.fixed')} disabled={!prefs.enableFooter}>
           <Switch checked={prefs.fixedFooter} disabled={!prefs.enableFooter} onChange={(v) => set('fixedFooter', v)} />
         </Row>
+
+        <Divider orientation="start">{t('prefs.table.title')}</Divider>
+        <TableAppearanceSection
+          open={open}
+          dark={isDarkResolved}
+          onClose={() => setOpen(false)}
+        />
 
         {isSupplier ? (
           <Typography.Text type="secondary" className="prefs-note">

@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Modal, Select, Typography, message } from "antd";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Modal, Select, Spin, Typography, message } from "antd";
 import { DownloadOutlined, SaveOutlined } from "@ant-design/icons";
-import { Workbook, type WorkbookInstance } from "@fortune-sheet/react";
+import type { WorkbookInstance } from "@fortune-sheet/react";
+
+// FortuneSheet is ~900KB gzipped — load it only when a preview is
+// actually opened instead of bundling it into the import pages.
+const Workbook = lazy(() =>
+  import("@fortune-sheet/react").then((m) => ({ default: m.Workbook })),
+);
 import { http } from "../../api/client";
 import "@fortune-sheet/react/dist/index.css";
 import {
@@ -177,15 +183,23 @@ export function ImportFilePreviewModal({
             </Button>
           </div>
           <div style={{ flex: 1, minHeight: 0 }}>
-            <Workbook
-              key={`${file?.id}-${sheet}`}
-              ref={workbookRef}
-              data={sheets}
-              showToolbar
-              showFormulaBar
-              lang="en"
-              defaultColWidth={160}
-            />
+            <Suspense
+              fallback={
+                <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
+                  <Spin />
+                </div>
+              }
+            >
+              <Workbook
+                key={`${file?.id}-${sheet}`}
+                ref={workbookRef}
+                data={sheets}
+                showToolbar
+                showFormulaBar
+                lang="en"
+                defaultColWidth={160}
+              />
+            </Suspense>
           </div>
         </>
       ) : null}

@@ -90,6 +90,35 @@ export class SupplierQuotationsController {
     return this.service.updateOnBehalf(id, dto, user);
   }
 
+  @Post(':id/on-behalf/submit')
+  @Roles('buyer', 'platform_admin')
+  submitOnBehalf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitSupplierQuotationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.submitOnBehalf(id, dto, user);
+  }
+
+  @Post(':id/on-behalf/negotiation-response')
+  @Roles('buyer', 'platform_admin')
+  respondNegotiationOnBehalf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RespondNegotiationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.respondNegotiationOnBehalf(id, dto, user);
+  }
+
+  @Post(':id/on-behalf/revise')
+  @Roles('buyer', 'platform_admin')
+  reviseOnBehalf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.reviseOnBehalf(id, user);
+  }
+
   @Post()
   @Roles('supplier')
   create(

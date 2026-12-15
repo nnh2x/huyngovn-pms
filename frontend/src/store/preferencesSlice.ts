@@ -6,6 +6,13 @@ import {
   type BuiltinThemeId,
   type ThemeMode,
 } from '../theme/palettes';
+import {
+  DEFAULT_TABLE_APPEARANCE,
+  DEFAULT_TABLE_PAGINATION,
+  normalizeTableAppearance,
+  type TableAppearance,
+  type TablePaginationPrefs,
+} from '../theme/tableAppearance';
 
 /**
  * App preferences — port of react-antd-admin's preferences store
@@ -51,6 +58,10 @@ export interface PreferencesState {
   /* Footer */
   enableFooter: boolean;
   fixedFooter: boolean;
+  /* Table appearance (global customization, see theme/tableAppearance) */
+  tableAppearance: TableAppearance;
+  tablePagination: TablePaginationPrefs;
+  recentColors: string[];
 }
 
 function readStoredThemeMode(): ThemeMode {
@@ -90,6 +101,9 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   transitionName: 'fade-slide',
   enableFooter: false,
   fixedFooter: true,
+  tableAppearance: DEFAULT_TABLE_APPEARANCE,
+  tablePagination: DEFAULT_TABLE_PAGINATION,
+  recentColors: [],
 };
 
 export const PREFERENCES_STORAGE_KEY = 'procura-preferences';
@@ -133,6 +147,17 @@ function loadPreferences(): PreferencesState {
     if (merged.navigationStyle !== 'top' && merged.navigationStyle !== 'two-column' && merged.navigationStyle !== 'mixed') {
       merged.navigationStyle = 'side';
     }
+    // Table appearance: merge over defaults and validate ranges so
+    // older stored shapes (or hand-edited values) cannot break tables.
+    merged.tableAppearance = normalizeTableAppearance(merged.tableAppearance);
+    const tp = { ...DEFAULT_TABLE_PAGINATION, ...(merged.tablePagination ?? {}) };
+    if (![10, 20, 50, 100].includes(tp.pageSize)) tp.pageSize = 20;
+    if (!['start', 'center', 'end'].includes(tp.align)) tp.align = 'end';
+    merged.tablePagination = tp;
+    const rc = Array.isArray(merged.recentColors) ? merged.recentColors : [];
+    merged.recentColors = rc
+      .filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))
+      .slice(0, 12);
     return merged;
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -162,6 +187,14 @@ const preferencesSlice = createSlice({
       Object.assign(state, action.payload);
       persist(state);
     },
+    pushRecentColor(state, action: PayloadAction<string>) {
+      const color = action.payload.toLowerCase();
+      state.recentColors = [
+        color,
+        ...state.recentColors.filter((c) => c.toLowerCase() !== color),
+      ].slice(0, 12);
+      persist(state);
+    },
     resetPreferences() {
       persist(DEFAULT_PREFERENCES);
       return { ...DEFAULT_PREFERENCES };
@@ -169,5 +202,6 @@ const preferencesSlice = createSlice({
   },
 });
 
-export const { setPreference, setPreferences, resetPreferences } = preferencesSlice.actions;
+export const { setPreference, setPreferences, resetPreferences, pushRecentColor } =
+  preferencesSlice.actions;
 export const preferencesReducer = preferencesSlice.reducer;

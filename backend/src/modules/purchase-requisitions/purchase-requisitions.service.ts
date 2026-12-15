@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -14,6 +15,7 @@ import {
   isPositiveMoney,
   multiplyMoneyByRate,
   parseMoney,
+  parseSignedMoney,
   subMoney,
 } from '../../common/money';
 import {
@@ -28,8 +30,23 @@ import { PrBudgetReservation } from '../../database/entities/pr-budget-reservati
 import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import {
   PurchaseRequisition,
+  type PrCancellationScope,
+  type PrCancellationSelection,
   type PurchaseRequisitionStatus,
 } from '../../database/entities/purchase-requisition.entity';
+import { ApprovalInstanceEvent } from '../../database/entities/approval-instance-event.entity';
+import { ApprovalInstanceTask } from '../../database/entities/approval-instance-task.entity';
+import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
+import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
+import { SourcingEventAward } from '../../database/entities/sourcing-event-award.entity';
+import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
+import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { Tenant } from '../../database/entities/tenant.entity';
+import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
+import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
+import { InAppNotification } from '../../database/entities/in-app-notification.entity';
+import { AuditEvent } from '../../database/entities/audit-event.entity';
+import { OutboxMessage } from '../../database/entities/outbox-message.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { SequencesService } from '../common-services/sequences.service';
@@ -48,6 +65,8 @@ import { Currency } from '../../database/entities/currency.entity';
 import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
 import { ProcurementConfig } from '../../database/entities/procurement-config.entity';
 import { ApprovalInstancesService } from '../approval-instances/approval-instances.service';
+import { ApprovalWorkflowsService } from '../approval-workflows/approval-workflows.service';
+import type { CancelPurchaseRequisitionDto } from './dto/cancel-purchase-requisition.dto';
 import type { CreateApprovalInstanceDto } from '../approval-instances/dto/create-approval-instance.dto';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import type { LinkPrAttachmentDto } from './dto/link-pr-attachment.dto';
@@ -66,6 +85,36 @@ import {
   releaseReserveAmount,
   snapshotFromBalances,
 } from './pr-budget-reserve';
+import {
+  activeAmountOf,
+  derivePrItemLifecycleStatus,
+  derivePrLifecycleStatus,
+  derivePrProcurementStatus,
+  derivePrWorkspaceActions,
+  moneyPercent,
+  sumMoneyStrings,
+} from './pr-workspace';
+import { GoodsReceipt } from '../../database/entities/goods-receipt.entity';
+import { GoodsReceiptLine } from '../../database/entities/goods-receipt-line.entity';
+import { PurchaseRequisitionLineRequirement } from '../../database/entities/purchase-requisition-line-requirement.entity';
+import { BudgetLedgerEntry } from '../../database/entities/budget-ledger-entry.entity';
+
+type PrCancellationExecuteOptions = {
+  tenantId: string;
+  auditActorUserId: string;
+  cancelledByUserId: string;
+  approvedByUserId?: string | null;
+  approvedAt?: Date | null;
+  approvalInstanceId?: string | null;
+  reasonCode: string;
+  remark?: string | null;
+  supplierMessage?: string | null;
+  scope: PrCancellationScope;
+  selections: PrCancellationSelection[];
+  cancellationRequestId: string;
+  requestedByUserId?: string | null;
+  requestedAt?: Date | null;
+};
 
 const TERMINAL: PurchaseRequisitionStatus[] = [
   'cancelled',
@@ -94,6 +143,7 @@ export type PurchaseRequisitionListItem = {
   updatedAt: Date;
   totalAmount: string;
   budgetStatus: PrListBudgetStatus;
+  cancellationApprovalStatus: string;
   /** Distinct catalog items on the PR lines, in line order (code + name). */
   items: { itemCode: string; name: string }[];
 };
@@ -132,7 +182,26 @@ export class PurchaseRequisitionsService {
     private readonly currencyRates: Repository<CurrencyExchangeRate>,
     @InjectRepository(ProcurementConfig)
     private readonly procurementConfigs: Repository<ProcurementConfig>,
+    @InjectRepository(ApprovalInstanceEvent)
+    private readonly approvalInstanceEvents: Repository<ApprovalInstanceEvent>,
+    private readonly approvalWorkflows: ApprovalWorkflowsService,
   ) {}
+
+  /**
+   * PR freeze rule: a cancelled PR accepts no mutation, and while a
+   * cancellation approval is pending the PR is locked (no line
+   * edits, submit or close) until the request is decided.
+   */
+  private assertPrMutable(pr: PurchaseRequisition): void {
+    if (pr.status === 'cancelled') {
+      throw new BadRequestException('Purchase requisition has been cancelled');
+    }
+    if (pr.cancellationApprovalStatus === 'pending') {
+      throw new BadRequestException(
+        'PR cancellation is pending approval — operations are locked until the request is decided',
+      );
+    }
+  }
 
   private writeLockOption():
     { lock: { mode: 'pessimistic_write' } } | Record<string, never> {
@@ -458,6 +527,11 @@ export class PurchaseRequisitionsService {
       ]),
     );
 
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i].cancellationApprovalStatus === 'pending') {
+        rows[i] = await this.syncCancellationIfNeeded(rows[i], user);
+      }
+    }
     const data: PurchaseRequisitionListItem[] = rows.map((pr) => {
       const stats = resByPr.get(pr.id) ?? { active: 0, total: 0 };
       return {
@@ -476,6 +550,7 @@ export class PurchaseRequisitionsService {
           stats.active,
           stats.total,
         ),
+        cancellationApprovalStatus: pr.cancellationApprovalStatus ?? 'none',
         items: itemsByPr.get(pr.id) ?? [],
       };
     });
@@ -489,6 +564,7 @@ export class PurchaseRequisitionsService {
     const pr = await this.prs.findOne({ where: { id: prId, tenantId } });
     if (!pr) throw new NotFoundException('Purchase requisition not found');
     await this.syncApprovalIfNeeded(pr, user);
+    await this.syncCancellationIfNeeded(pr, user);
   }
 
   async get(id: string, user: RequestUser) {
@@ -503,6 +579,7 @@ export class PurchaseRequisitionsService {
       : await this.prs.findOne({ where: { id } });
     if (!pr) throw new NotFoundException('Purchase requisition not found');
     pr = await this.syncApprovalIfNeeded(pr, user);
+    pr = await this.syncCancellationIfNeeded(pr, user);
     const lineRows = await this.lines.find({
       where: { purchaseRequisitionId: pr.id },
       relations: { deliveryAllocations: true },
@@ -542,6 +619,7 @@ export class PurchaseRequisitionsService {
     if (pr.status !== 'draft') {
       throw new BadRequestException('Only draft PRs can update header');
     }
+    this.assertPrMutable(pr);
     if (dto.orgUnitId) {
       await this.assertOrgUnit(dto.orgUnitId, tenantId);
     }
@@ -602,6 +680,7 @@ export class PurchaseRequisitionsService {
         'Only returned PRs can be revised to draft',
       );
     }
+    this.assertPrMutable(pr);
     pr.status = 'draft';
     pr.approvalStatus = 'none';
     pr.approvalInstanceId = null;
@@ -630,6 +709,7 @@ export class PurchaseRequisitionsService {
       if (pr.status !== 'approved') {
         throw new BadRequestException('Only approved PRs can be closed');
       }
+      this.assertPrMutable(pr);
       const active = await manager.getRepository(PrBudgetReservation).count({
         where: { purchaseRequisitionId: pr.id, status: 'active' },
       });
@@ -684,6 +764,21 @@ export class PurchaseRequisitionsService {
       }
       if (pr.status !== 'draft') {
         throw new BadRequestException('Only draft PR lines can be edited');
+      }
+      this.assertPrMutable(pr);
+      const existingLines = await manager
+        .getRepository(PurchaseRequisitionLine)
+        .find({ where: { purchaseRequisitionId: pr.id } });
+      if (
+        existingLines.some(
+          (l) =>
+            Number(l.cancelledQuantity ?? 0) > 0 ||
+            Number(l.cancelledAmount ?? 0) > 0,
+        )
+      ) {
+        throw new BadRequestException(
+          'PR has cancelled items — lines can no longer be replaced',
+        );
       }
       if (Number(pr.lineVersion) !== Number(dto.lineVersion)) {
         throw new ConflictException('Stale line version');
@@ -775,6 +870,7 @@ export class PurchaseRequisitionsService {
       ) {
         throw new BadRequestException('Purchase requisition has expired');
       }
+      this.assertPrMutable(pr);
 
       const lineRows = await manager
         .getRepository(PurchaseRequisitionLine)
@@ -855,6 +951,2114 @@ export class PurchaseRequisitionsService {
     return this.get(id, user);
   }
 
+  private formatPrQty(value: number): string {
+    return parseFloat(value.toFixed(6)).toString();
+  }
+
+  /**
+   * Centralized PR cancellation analysis (single source of truth for
+   * the preview endpoint, the cancel endpoint and the approval sync).
+   * Read-only. Quantities are derived from the amount-based model:
+   * allocated from live RFQ lines, ordered from active PO lines, and
+   * previously cancelled from the line counters.
+   */
+  private async buildPrCancellationImpact(
+    pr: PurchaseRequisition,
+    manager: EntityManager,
+    options?: {
+      user?: RequestUser;
+      scope?: PrCancellationScope;
+      items?: Array<{ lineId: string; quantity?: string | null }>;
+    },
+  ) {
+    const tenantId = pr.tenantId;
+    const scope: PrCancellationScope = options?.scope ?? 'full';
+    const lines = await manager.find(PurchaseRequisitionLine, {
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    const lineById = new Map(lines.map((l) => [l.id, l]));
+    const lineIds = lines.map((l) => l.id);
+    for (const item of options?.items ?? []) {
+      if (!lineById.has(item.lineId)) {
+        throw new BadRequestException(
+          'Cancellation item does not belong to this purchase requisition',
+        );
+      }
+    }
+    const selectionByLine = new Map(
+      (options?.items ?? []).map((i) => [i.lineId, i.quantity ?? null]),
+    );
+
+    const itemIds = [
+      ...new Set(
+        lines.map((l) => l.itemMasterId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const itemMasters = itemIds.length
+      ? await manager.find(ItemMaster, {
+          where: { id: In(itemIds), tenantId },
+        })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
+
+    const reservations = lineIds.length
+      ? await manager.find(PrBudgetReservation, {
+          where: {
+            purchaseRequisitionId: pr.id,
+            tenantId,
+            status: 'active',
+          },
+        })
+      : [];
+    const reservationByLine = new Map(
+      reservations.map((r) => [r.purchaseRequisitionLineId, r]),
+    );
+
+    const sourcedByLine = new Map<string, string>();
+    if (lineIds.length) {
+      const sourcedRows = await manager
+        .createQueryBuilder(SourcingEventLine, 'sel')
+        .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
+        .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
+        .addSelect('SUM(sel.amount)', 'total')
+        .where('sel.tenant_id = :tenantId', { tenantId })
+        .andWhere('se.status IN (:...statuses)', {
+          statuses: ['draft', 'sent'],
+        })
+        .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', {
+          lineIds,
+        })
+        .groupBy('sel.purchase_requisition_line_id')
+        .getRawMany<{
+          purchaseRequisitionLineId: string;
+          total: string | null;
+        }>();
+      for (const row of sourcedRows) {
+        sourcedByLine.set(
+          row.purchaseRequisitionLineId,
+          asMoney(parseMoney(row.total ?? '0')),
+        );
+      }
+    }
+
+    const sourcingLines = lineIds.length
+      ? await manager.find(SourcingEventLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const eventIds = [...new Set(sourcingLines.map((s) => s.sourcingEventId))];
+    const events = eventIds.length
+      ? await manager.find(SourcingEvent, {
+          where: { id: In(eventIds), tenantId },
+        })
+      : [];
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const quotations = eventIds.length
+      ? await manager.find(SupplierQuotation, {
+          where: { sourcingEventId: In(eventIds) },
+        })
+      : [];
+    const quotationCountByEvent = new Map<string, number>();
+    for (const q of quotations) {
+      quotationCountByEvent.set(
+        q.sourcingEventId,
+        (quotationCountByEvent.get(q.sourcingEventId) ?? 0) + 1,
+      );
+    }
+    const awards = eventIds.length
+      ? await manager.find(SourcingEventAward, {
+          where: { sourcingEventId: In(eventIds), tenantId },
+        })
+      : [];
+    const awardByEvent = new Map(awards.map((a) => [a.sourcingEventId, a]));
+    const invitations = eventIds.length
+      ? await manager.find(SourcingEventSupplierInvitation, {
+          where: { sourcingEventId: In(eventIds), tenantId },
+        })
+      : [];
+
+    const poLines = lineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, {
+          where: { id: In(poIds), tenantId },
+        })
+      : [];
+    const poById = new Map(purchaseOrders.map((p) => [p.id, p]));
+    const orderedQtyByLine = new Map<string, number>();
+    const activePoLineIds = new Set<string>();
+    for (const poLine of poLines) {
+      const po = poById.get(poLine.purchaseOrderId);
+      if (!po || po.status === 'cancelled') continue;
+      activePoLineIds.add(poLine.purchaseRequisitionLineId);
+      if (poLine.quantity != null) {
+        orderedQtyByLine.set(
+          poLine.purchaseRequisitionLineId,
+          (orderedQtyByLine.get(poLine.purchaseRequisitionLineId) ?? 0) +
+            Number(poLine.quantity),
+        );
+      }
+    }
+
+    const EPS = 1e-9;
+    const blockingReasons: string[] = [];
+    const addBlocking = (code: string) => {
+      if (!blockingReasons.includes(code)) blockingReasons.push(code);
+    };
+
+    const computedItems = lines.map((line) => {
+      const item = line.itemMasterId
+        ? itemById.get(line.itemMasterId)
+        : undefined;
+      const reqQty = line.quantity != null ? Number(line.quantity) : null;
+      const qtyForAmount = (amount: string): number | null => {
+        if (reqQty == null || !Number(line.amount)) return null;
+        return (reqQty * Number(amount)) / Number(line.amount);
+      };
+      const sourcedAmount = sourcedByLine.get(line.id) ?? '0.00';
+      const allocatedQty = qtyForAmount(sourcedAmount);
+      const orderedQty = orderedQtyByLine.get(line.id) ?? 0;
+      const alreadyCancelledQty = Number(line.cancelledQuantity ?? 0);
+      const alreadyCancelledAmount = asMoney(line.cancelledAmount ?? '0');
+      const cancellableQty =
+        reqQty == null
+          ? null
+          : Math.max(0, reqQty - alreadyCancelledQty - orderedQty);
+      const unallocatedQty =
+        cancellableQty == null
+          ? null
+          : Math.max(0, cancellableQty - (allocatedQty ?? 0));
+
+      const isSelected = scope === 'full' || selectionByLine.has(line.id);
+      const requestedQtyInput = selectionByLine.get(line.id);
+      const wholeLine = requestedQtyInput == null;
+      let quantityToCancel: number | null = null;
+      let cancelAmount = '0.00';
+      let invalidQuantity = false;
+      if (isSelected) {
+        if (reqQty == null) {
+          cancelAmount = subMoney(asMoney(line.amount), alreadyCancelledAmount);
+          if (compareMoney(parseMoney(cancelAmount), '0.00') < 0) {
+            cancelAmount = '0.00';
+          }
+        } else if (wholeLine) {
+          quantityToCancel = cancellableQty ?? 0;
+        } else {
+          const parsed = Number(requestedQtyInput);
+          if (!Number.isFinite(parsed) || parsed <= 0) {
+            invalidQuantity = true;
+            quantityToCancel = 0;
+          } else {
+            quantityToCancel = parsed;
+            if (quantityToCancel > (cancellableQty ?? 0) + EPS) {
+              addBlocking('QUANTITY_EXCEEDS_REMAINING');
+            }
+            if (quantityToCancel > (unallocatedQty ?? 0) + EPS) {
+              addBlocking('QUANTITY_EXCEEDS_UNALLOCATED');
+            }
+          }
+        }
+        if (reqQty != null && quantityToCancel != null) {
+          const clamped = Math.max(
+            0,
+            Math.min(quantityToCancel, cancellableQty ?? 0),
+          );
+          const fraction = reqQty > 0 ? (clamped / reqQty).toFixed(10) : '0';
+          cancelAmount = multiplyMoneyByRate(line.amount, fraction);
+          quantityToCancel = clamped;
+        }
+      }
+      if (invalidQuantity) addBlocking('INVALID_QUANTITY');
+
+      const reservation = reservationByLine.get(line.id);
+      const releasable = reservation
+        ? subMoney(
+            asMoney(reservation.amount),
+            asMoney(reservation.committedAmount),
+          )
+        : '0.00';
+      let releaseAmount = '0.00';
+      if (isSelected && reservation) {
+        const denomQty = reqQty == null ? null : reqQty - alreadyCancelledQty;
+        const fullRemaining =
+          reqQty == null
+            ? compareMoney(parseMoney(cancelAmount), '0.00') > 0
+            : quantityToCancel != null &&
+              quantityToCancel >= (cancellableQty ?? 0) - EPS &&
+              (cancellableQty ?? 0) > 0;
+        if (fullRemaining) {
+          releaseAmount = releasable;
+        } else if (
+          denomQty != null &&
+          denomQty > 0 &&
+          quantityToCancel != null &&
+          quantityToCancel > 0
+        ) {
+          releaseAmount = multiplyMoneyByRate(
+            releasable,
+            (quantityToCancel / denomQty).toFixed(10),
+          );
+          if (
+            compareMoney(parseMoney(releaseAmount), parseMoney(releasable)) > 0
+          ) {
+            releaseAmount = releasable;
+          }
+        }
+      }
+
+      return {
+        lineId: line.id,
+        lineNumber: line.lineNumber,
+        itemCode: item?.itemCode ?? null,
+        itemName: item?.name ?? null,
+        requestedQuantity: reqQty == null ? null : this.formatPrQty(reqQty),
+        allocatedQuantity:
+          allocatedQty == null ? null : this.formatPrQty(allocatedQty),
+        orderedQuantity: this.formatPrQty(orderedQty),
+        alreadyCancelledQuantity: this.formatPrQty(alreadyCancelledQty),
+        alreadyCancelledAmount,
+        cancellableQuantity:
+          cancellableQty == null ? null : this.formatPrQty(cancellableQty),
+        unallocatedQuantity:
+          unallocatedQty == null ? null : this.formatPrQty(unallocatedQty),
+        selected: isSelected,
+        wholeLine,
+        quantityToCancel:
+          quantityToCancel == null ? null : this.formatPrQty(quantityToCancel),
+        remainingQuantityAfter:
+          reqQty == null
+            ? null
+            : this.formatPrQty(
+                Math.max(
+                  0,
+                  reqQty - alreadyCancelledQty - (quantityToCancel ?? 0),
+                ),
+              ),
+        amount: asMoney(line.amount),
+        cancelAmount,
+        reservedAmount: reservation ? asMoney(reservation.amount) : '0.00',
+        releaseAmount,
+        reservationId: reservation?.id ?? null,
+        _cancellableQty: cancellableQty,
+        _unallocatedQty: unallocatedQty,
+        _reqQty: reqQty,
+        _orderedQty: orderedQty,
+        _alreadyCancelledQty: alreadyCancelledQty,
+        _alreadyCancelledAmount: alreadyCancelledAmount,
+      };
+    });
+
+    const selectedItems = computedItems.filter((i) => i.selected);
+    const selectedLineIds = new Set(selectedItems.map((i) => i.lineId));
+    // Related RFQ handling per selected line allocation.
+    const rfqHandling = new Map<
+      string,
+      { handling: string; prLineIds: string[] }
+    >();
+    for (const sLine of sourcingLines) {
+      if (!selectedLineIds.has(sLine.purchaseRequisitionLineId)) continue;
+      const sourceEvent = eventById.get(sLine.sourcingEventId);
+      if (!sourceEvent || sourceEvent.status === 'cancelled') continue;
+      const item = computedItems.find(
+        (i) => i.lineId === sLine.purchaseRequisitionLineId,
+      );
+      if (!item) continue;
+      const qtyPartial =
+        !item.wholeLine &&
+        item._unallocatedQty != null &&
+        item.quantityToCancel != null &&
+        Number(item.quantityToCancel) <= item._unallocatedQty + EPS;
+      if (qtyPartial) continue;
+      const entry = rfqHandling.get(sLine.sourcingEventId) ?? {
+        handling: 'reduce_scope',
+        prLineIds: [],
+      };
+      if (!entry.prLineIds.includes(sLine.purchaseRequisitionLineId)) {
+        entry.prLineIds.push(sLine.purchaseRequisitionLineId);
+      }
+      rfqHandling.set(sLine.sourcingEventId, entry);
+    }
+    const totalLinesByEvent = new Map<string, number>();
+    for (const sLine of sourcingLines) {
+      totalLinesByEvent.set(
+        sLine.sourcingEventId,
+        (totalLinesByEvent.get(sLine.sourcingEventId) ?? 0) + 1,
+      );
+    }
+    for (const [eventId, entry] of rfqHandling) {
+      const remaining =
+        (totalLinesByEvent.get(eventId) ?? 0) - entry.prLineIds.length;
+      entry.handling = remaining <= 0 ? 'cancel_rfq' : 'reduce_scope';
+    }
+
+    const requiredActions: Array<Record<string, unknown>> = [];
+    for (const [eventId, entry] of rfqHandling) {
+      const event = eventById.get(eventId);
+      if (!event) continue;
+      const award = awardByEvent.get(eventId);
+      if (event.status === 'sent') {
+        entry.handling = 'blocked';
+        addBlocking('REQUIRE_CANCEL_RFQ_FIRST');
+        requiredActions.push({
+          type: 'cancel_rfq',
+          sourcingEventId: event.id,
+          documentNumber: event.documentNumber,
+        });
+      } else if ((quotationCountByEvent.get(eventId) ?? 0) > 0) {
+        entry.handling = 'blocked';
+        addBlocking('REQUIRE_CANCEL_RFQ_FIRST');
+        requiredActions.push({
+          type: 'cancel_rfq',
+          sourcingEventId: event.id,
+          documentNumber: event.documentNumber,
+        });
+      }
+      if (award?.status === 'approved' && entry.handling !== 'none') {
+        addBlocking('AWARD_APPROVED');
+        requiredActions.push({
+          type: 'handle_award',
+          sourcingEventId: event.id,
+          documentNumber: event.documentNumber,
+          awardId: award.id,
+          awardDocumentNumber: award.documentNumber,
+        });
+      }
+    }
+
+    const relatedPOs = purchaseOrders.map((po) => ({
+      id: po.id,
+      documentNumber: po.documentNumber,
+      status: po.status,
+      totalAmount: asMoney(po.totalAmount),
+    }));
+    const activePOs = purchaseOrders.filter((po) => po.status !== 'cancelled');
+    if (scope === 'full' && activePOs.length > 0) {
+      addBlocking('PURCHASE_ORDERS_EXIST');
+      for (const po of activePOs) {
+        requiredActions.push({
+          type: 'handle_po',
+          purchaseOrderId: po.id,
+          documentNumber: po.documentNumber,
+        });
+      }
+    }
+    if (pr.status === 'cancelled') addBlocking('ALREADY_CANCELLED');
+    if (pr.status === 'closed') addBlocking('PR_CLOSED');
+
+    const warnings: string[] = [];
+    if (pr.status === 'pending_approval' || pr.status === 'submitted') {
+      warnings.push('PR_PENDING_APPROVAL');
+    }
+    if (rfqHandling.size > 0) warnings.push('HAS_RELATED_RFQS');
+    if (
+      [...rfqHandling.values()].some(
+        (e) => e.handling === 'cancel_rfq' || e.handling === 'reduce_scope',
+      )
+    ) {
+      warnings.push('DRAFT_RFQS_WILL_BE_UPDATED');
+    }
+    if (activePOs.length > 0 && scope === 'partial') {
+      warnings.push('ACTIVE_POS_REMAIN');
+    }
+
+    const supplierTenantIds = [
+      ...new Set(invitations.map((i) => i.supplierTenantId)),
+    ];
+    const supplierTenants = supplierTenantIds.length
+      ? await manager.find(Tenant, { where: { id: In(supplierTenantIds) } })
+      : [];
+    const supplierNameByTenant = new Map(
+      supplierTenants.map((t) => [t.id, t.name]),
+    );
+    const affectedSuppliers = supplierTenantIds.map((tenantId) => ({
+      supplierTenantId: tenantId,
+      supplierName: supplierNameByTenant.get(tenantId) ?? null,
+      invitationCount: invitations.filter(
+        (i) => i.supplierTenantId === tenantId,
+      ).length,
+    }));
+
+    const quantityToCancelAmount = selectedItems.reduce(
+      (acc, i) => addMoney(acc, i.cancelAmount),
+      '0.00',
+    );
+    const budgetToReleaseAmount = selectedItems.reduce(
+      (acc, i) => addMoney(acc, i.releaseAmount),
+      '0.00',
+    );
+    const currentReservedAmount = reservations.reduce(
+      (acc, r) => addMoney(acc, asMoney(r.amount)),
+      '0.00',
+    );
+    const releasableAmount = reservations.reduce(
+      (acc, r) =>
+        addMoney(acc, subMoney(asMoney(r.amount), asMoney(r.committedAmount))),
+      '0.00',
+    );
+
+    let approvalRequirement: {
+      required: boolean;
+      workflowId: string | null;
+      workflowName: string | null;
+    } = { required: false, workflowId: null, workflowName: null };
+    if (options?.user) {
+      try {
+        const workflow = await this.approvalWorkflows.match(
+          {
+            documentType: 'cancellation',
+            amount: quantityToCancelAmount,
+            orgUnitId: pr.orgUnitId ?? undefined,
+          },
+          options.user,
+        );
+        if (workflow) {
+          approvalRequirement = {
+            required: true,
+            workflowId: workflow.id,
+            workflowName: workflow.name,
+          };
+        }
+      } catch {
+        approvalRequirement = {
+          required: false,
+          workflowId: null,
+          workflowName: null,
+        };
+      }
+    }
+
+    /* eslint-disable @typescript-eslint/no-unused-vars */
+    const publicItems = computedItems.map(
+      ({
+        _cancellableQty,
+        _unallocatedQty,
+        _reqQty,
+        _orderedQty,
+        _alreadyCancelledQty,
+        _alreadyCancelledAmount,
+        ...rest
+      }) => rest,
+    );
+    /* eslint-enable @typescript-eslint/no-unused-vars */
+
+    return {
+      purchaseRequisitionId: pr.id,
+      documentNumber: pr.documentNumber,
+      title: pr.title,
+      status: pr.status,
+      eligible: blockingReasons.length === 0,
+      blockingReasons,
+      warnings,
+      requiredActions,
+      scope,
+      items: publicItems,
+      quantityToCancelAmount,
+      relatedRfqs: events.map((event) => {
+        const handling = rfqHandling.get(event.id);
+        return {
+          id: event.id,
+          documentNumber: event.documentNumber,
+          status: event.status,
+          handling: handling?.handling ?? 'none',
+          prLineIds: handling?.prLineIds ?? [],
+        };
+      }),
+      relatedAwards: awards.map((a) => ({
+        id: a.id,
+        documentNumber: a.documentNumber,
+        status: a.status,
+        sourcingEventId: a.sourcingEventId,
+        totalAwardedAmount: asMoney(a.totalAwardedAmount),
+      })),
+      relatedPOs,
+      affectedSuppliers,
+      budget: {
+        currency: pr.baseCurrency ?? pr.currency,
+        currentReservedAmount,
+        releasableAmount,
+        budgetToReleaseAmount,
+        remainingReservedAmount: subMoney(
+          releasableAmount,
+          budgetToReleaseAmount,
+        ),
+      },
+      currency: pr.currency,
+      approvalRequirement,
+      counts: {
+        items: lines.length,
+        selectedItems: selectedItems.length,
+        relatedRfqs: events.length,
+        relatedPOs: relatedPOs.length,
+        activePOs: activePOs.length,
+        affectedSuppliers: affectedSuppliers.length,
+      },
+      _selectedItems: selectedItems,
+    };
+  }
+
+  /** GET /purchase-requisitions/:id/cancellation-impact — read-only preview. */
+  async getCancellationImpact(id: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    const loaded = await this.prs.findOne({ where: { id, tenantId } });
+    if (!loaded) throw new NotFoundException('Purchase requisition not found');
+    let pr = await this.syncApprovalIfNeeded(loaded, user);
+    pr = await this.syncCancellationIfNeeded(pr, user);
+    const impact = await this.buildPrCancellationImpact(
+      pr,
+      this.dataSource.manager,
+      {
+        user,
+      },
+    );
+    const publicImpact: Record<string, unknown> = { ...impact };
+    delete publicImpact['_selectedItems'];
+    return {
+      ...publicImpact,
+      cancellationApprovalStatus: pr.cancellationApprovalStatus,
+      cancellationPending: pr.cancellationApprovalStatus === 'pending',
+      alreadyCancelled: pr.status === 'cancelled',
+    };
+  }
+
+  /**
+   * POST /purchase-requisitions/:id/cancel — enterprise PR
+   * cancellation with full/partial scope. Goes through the
+   * `cancellation` approval workflow when one matches; otherwise
+   * executes immediately. Idempotent on retry.
+   */
+  async cancel(
+    id: string,
+    dto: CancelPurchaseRequisitionDto,
+    user: RequestUser,
+  ) {
+    const tenantId = this.requireTenant(user);
+    const reasonCode = dto.reasonCode?.trim();
+    if (!reasonCode) {
+      throw new BadRequestException('Cancellation reason code is required');
+    }
+    const scope: PrCancellationScope = dto.scope ?? 'full';
+    if (scope === 'partial' && !dto.items?.length) {
+      throw new BadRequestException(
+        'Partial cancellation requires at least one selected item',
+      );
+    }
+    const remark = dto.remark?.trim() || null;
+    const supplierMessage = dto.supplierMessage?.trim() || null;
+
+    const loaded = await this.prs.findOne({ where: { id, tenantId } });
+    if (!loaded) throw new NotFoundException('Purchase requisition not found');
+    let pr = await this.syncApprovalIfNeeded(loaded, user);
+    pr = await this.syncCancellationIfNeeded(pr, user);
+
+    if (pr.status === 'cancelled') {
+      return {
+        purchaseRequisitionId: id,
+        status: pr.status,
+        cancellationStatus: 'cancelled' as const,
+        scope: pr.cancellationScope,
+        cancellationRequestId: pr.cancellationRequestId,
+        cancelledAt: pr.cancelledAt,
+        reasonCode: pr.cancellationReasonCode,
+        alreadyCancelled: true,
+        alreadyPending: false,
+      };
+    }
+    if (pr.cancellationApprovalStatus === 'pending') {
+      return {
+        purchaseRequisitionId: id,
+        status: pr.status,
+        cancellationStatus: 'pending_approval' as const,
+        scope: pr.cancellationScope,
+        cancellationRequestId: pr.cancellationRequestId,
+        approvalInstanceId: pr.cancellationApprovalInstanceId,
+        cancelledAt: null,
+        reasonCode: pr.cancellationReasonCode,
+        alreadyCancelled: false,
+        alreadyPending: true,
+      };
+    }
+
+    const impact = await this.buildPrCancellationImpact(
+      pr,
+      this.dataSource.manager,
+      {
+        user,
+        scope,
+        items: dto.items,
+      },
+    );
+    if (!impact.eligible) {
+      throw new BadRequestException(
+        `Cannot cancel PR: ${impact.blockingReasons.join(', ')}`,
+      );
+    }
+
+    if (impact.approvalRequirement.required) {
+      const selections: PrCancellationSelection[] = impact._selectedItems.map(
+        (i) => ({
+          lineId: i.lineId,
+          quantity: i.quantityToCancel,
+        }),
+      );
+      const idempotencyKey = dto.idempotencyKey
+        ? `pr-cancel:${id}:${dto.idempotencyKey}`
+        : `pr-cancel:${id}:${user.sub}:${Date.now()}`;
+      let instance;
+      try {
+        instance = await this.approvalInstances.create(
+          {
+            documentType: 'cancellation',
+            documentId: id,
+            amount: impact.quantityToCancelAmount,
+            idempotencyKey,
+            ...(pr.orgUnitId ? { orgUnitId: pr.orgUnitId } : {}),
+          },
+          user,
+        );
+      } catch (err) {
+        if (err instanceof ConflictException) {
+          const fresh = await this.prs.findOne({ where: { id, tenantId } });
+          if (fresh?.cancellationApprovalStatus === 'pending') {
+            return {
+              purchaseRequisitionId: id,
+              status: fresh.status,
+              cancellationStatus: 'pending_approval' as const,
+              scope: fresh.cancellationScope,
+              cancellationRequestId: fresh.cancellationRequestId,
+              approvalInstanceId: fresh.cancellationApprovalInstanceId,
+              cancelledAt: null,
+              reasonCode: fresh.cancellationReasonCode,
+              alreadyCancelled: false,
+              alreadyPending: true,
+            };
+          }
+        }
+        throw err;
+      }
+      const requestedAt = new Date();
+      pr.cancellationApprovalStatus = 'pending';
+      pr.cancellationApprovalInstanceId = instance.id;
+      pr.cancellationRequestId = instance.id;
+      pr.cancellationRequestedByUserId = user.sub;
+      pr.cancellationRequestedAt = requestedAt;
+      pr.cancellationReasonCode = reasonCode;
+      pr.cancellationRemark = remark;
+      pr.cancellationSupplierMessage = supplierMessage;
+      pr.cancellationScope = scope;
+      pr.cancellationSelections = selections;
+      await this.prs.save(pr);
+      await this.audit.log({
+        tenantId,
+        actorUserId: user.sub,
+        action: 'purchase_requisition.cancellation_requested',
+        resourceType: 'purchase_requisition',
+        resourceId: id,
+        metadata: {
+          reasonCode,
+          remark,
+          hasSupplierMessage: supplierMessage != null,
+          approvalInstanceId: instance.id,
+          workflowName: impact.approvalRequirement.workflowName,
+          scope,
+          selections,
+          budgetToReleaseAmount: impact.budget.budgetToReleaseAmount,
+        },
+      });
+      return {
+        purchaseRequisitionId: id,
+        status: pr.status,
+        cancellationStatus: 'pending_approval' as const,
+        scope,
+        cancellationRequestId: instance.id,
+        approvalInstanceId: instance.id,
+        cancelledAt: null,
+        reasonCode,
+        alreadyCancelled: false,
+        alreadyPending: false,
+      };
+    }
+
+    return this.executePrCancellation(id, {
+      tenantId,
+      auditActorUserId: user.sub,
+      cancelledByUserId: user.sub,
+      reasonCode,
+      remark,
+      supplierMessage,
+      scope,
+      selections: (dto.items ?? []).map((i) => ({
+        lineId: i.lineId,
+        quantity: i.quantity ?? null,
+      })),
+      cancellationRequestId: randomUUID(),
+      requestedByUserId: user.sub,
+      requestedAt: new Date(),
+    });
+  }
+
+  /**
+   * Executes a PR cancellation in one transaction: line counters,
+   * proportional budget release through the immutable ledger, draft
+   * RFQ scope updates (cancelling RFQs left without lines), approval
+   * instance termination, internal notifications, one outbox event
+   * and the audit trail commit or roll back together.
+   */
+  private async executePrCancellation(
+    prId: string,
+    opts: PrCancellationExecuteOptions,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const prRepo = manager.getRepository(PurchaseRequisition);
+      const pr = await prRepo.findOne({
+        where: { id: prId, tenantId: opts.tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!pr) throw new NotFoundException('Purchase requisition not found');
+      if (pr.status === 'cancelled') {
+        return {
+          purchaseRequisitionId: prId,
+          status: pr.status,
+          cancellationStatus: 'cancelled' as const,
+          scope: pr.cancellationScope,
+          cancellationRequestId: pr.cancellationRequestId,
+          cancelledAt: pr.cancelledAt,
+          reasonCode: pr.cancellationReasonCode,
+          alreadyCancelled: true,
+          alreadyPending: false,
+        };
+      }
+
+      const impact = await this.buildPrCancellationImpact(pr, manager, {
+        scope: opts.scope,
+        items: opts.selections,
+      });
+      if (!impact.eligible) {
+        throw new BadRequestException(
+          `Cannot cancel PR: ${impact.blockingReasons.join(', ')}`,
+        );
+      }
+
+      // Terminate a still-running PR approval instance.
+      let terminatedApprovalInstanceId: string | null = null;
+      if (pr.approvalStatus === 'pending' && pr.approvalInstanceId) {
+        const instanceRepo = manager.getRepository(ApprovalInstance);
+        const instance = await instanceRepo.findOne({
+          where: { id: pr.approvalInstanceId, tenantId: opts.tenantId },
+        });
+        if (instance && instance.status === 'in_progress') {
+          const taskRepo = manager.getRepository(ApprovalInstanceTask);
+          const tasks = await taskRepo.find({
+            where: { instanceId: instance.id },
+          });
+          for (const task of tasks) {
+            if (task.status === 'pending' || task.status === 'waiting') {
+              task.status = 'skipped';
+            }
+          }
+          await taskRepo.save(tasks);
+          instance.status = 'cancelled';
+          instance.completedAt = new Date();
+          await instanceRepo.save(instance);
+          const eventRepo = manager.getRepository(ApprovalInstanceEvent);
+          const existingEvent = await eventRepo.findOne({
+            where: {
+              tenantId: opts.tenantId,
+              idempotencyKey: `pr-cancel-terminate:${instance.id}`,
+            },
+          });
+          if (!existingEvent) {
+            await eventRepo.save(
+              eventRepo.create({
+                tenantId: opts.tenantId,
+                instanceId: instance.id,
+                taskId: null,
+                actionType: 'recall',
+                actorUserId: opts.auditActorUserId,
+                comment: 'Purchase requisition cancelled',
+                idempotencyKey: `pr-cancel-terminate:${instance.id}`,
+                metadata: { purchaseRequisitionId: pr.id },
+              }),
+            );
+          }
+          terminatedApprovalInstanceId = instance.id;
+          pr.approvalStatus = 'rejected';
+        }
+      }
+
+      const previousStatus = pr.status;
+      const cancelledAt = new Date();
+
+      // Per-line counters + proportional budget release.
+      const lineRepo = manager.getRepository(PurchaseRequisitionLine);
+      const resRepo = manager.getRepository(PrBudgetReservation);
+      const deltas: Array<{ budgetAccountId: string; delta: string }> = [];
+      let budgetReleasedAmount = '0.00';
+      for (const item of impact._selectedItems) {
+        const line = await lineRepo.findOne({
+          where: { id: item.lineId, tenantId: opts.tenantId },
+        });
+        if (!line) continue;
+        if (item.quantityToCancel != null) {
+          line.cancelledQuantity = this.formatPrQty(
+            Number(line.cancelledQuantity ?? 0) + Number(item.quantityToCancel),
+          );
+        }
+        line.cancelledAmount = addMoney(
+          asMoney(line.cancelledAmount ?? '0'),
+          item.cancelAmount,
+        );
+        await lineRepo.save(line);
+
+        if (
+          item.reservationId &&
+          compareMoney(parseMoney(item.releaseAmount), '0.00') > 0
+        ) {
+          const reservation = await resRepo.findOne({
+            where: { id: item.reservationId },
+          });
+          if (reservation && reservation.status === 'active') {
+            deltas.push({
+              budgetAccountId: reservation.budgetAccountId,
+              delta: subMoney('0.00', item.releaseAmount),
+            });
+            budgetReleasedAmount = addMoney(
+              budgetReleasedAmount,
+              item.releaseAmount,
+            );
+            const remaining = subMoney(
+              asMoney(reservation.amount),
+              item.releaseAmount,
+            );
+            if (
+              compareMoney(
+                parseMoney(remaining),
+                parseMoney(reservation.committedAmount),
+              ) <= 0
+            ) {
+              reservation.status = 'released';
+              reservation.releaseReason = 'cancel';
+              reservation.releasedAt = cancelledAt;
+            } else {
+              reservation.amount = remaining;
+            }
+            await resRepo.save(reservation);
+          }
+        }
+      }
+      if (deltas.length > 0) {
+        await this.applyReserveDeltas(
+          manager,
+          opts.tenantId,
+          deltas,
+          { sub: opts.auditActorUserId } as RequestUser,
+          `pr:${pr.id}:cancel:${opts.cancellationRequestId}`,
+          pr.id,
+        );
+      }
+
+      // Draft RFQ scope updates: drop fully-cancelled lines; cancel
+      // RFQs that are left without any line.
+      const cancelledRfqIds: string[] = [];
+      const eventLineRepo = manager.getRepository(SourcingEventLine);
+      for (const rfq of impact.relatedRfqs) {
+        if (rfq.handling !== 'cancel_rfq' && rfq.handling !== 'reduce_scope') {
+          continue;
+        }
+        await eventLineRepo.delete({
+          sourcingEventId: rfq.id,
+          purchaseRequisitionLineId: In(rfq.prLineIds),
+        });
+        if (rfq.handling === 'cancel_rfq') {
+          const eventRepo = manager.getRepository(SourcingEvent);
+          const rfqEvent = await eventRepo.findOne({
+            where: { id: rfq.id, tenantId: opts.tenantId },
+          });
+          if (rfqEvent && rfqEvent.status !== 'cancelled') {
+            const rfqPreviousStatus = rfqEvent.status;
+            rfqEvent.status = 'cancelled';
+            rfqEvent.previousStatus = rfqPreviousStatus;
+            rfqEvent.cancelledByUserId = opts.cancelledByUserId;
+            rfqEvent.cancelledAt = cancelledAt;
+            rfqEvent.cancellationReasonCode = 'pr_cancelled';
+            rfqEvent.cancellationRequestId = opts.cancellationRequestId;
+            await eventRepo.save(rfqEvent);
+            cancelledRfqIds.push(rfq.id);
+            const auditRepo = manager.getRepository(AuditEvent);
+            await auditRepo.save(
+              auditRepo.create({
+                tenantId: opts.tenantId,
+                actorUserId: opts.auditActorUserId,
+                action: 'sourcing_event.cancelled',
+                resourceType: 'sourcing_event',
+                resourceId: rfq.id,
+                metadata: {
+                  via: 'pr_cancellation',
+                  purchaseRequisitionId: pr.id,
+                  purchaseRequisitionDocumentNumber: pr.documentNumber,
+                  previousStatus: rfqPreviousStatus,
+                },
+              }),
+            );
+          }
+        }
+      }
+
+      // Header status: cancelled only when no live demand remains.
+      const allLinesCancelled = impact.items.every((item) => {
+        const req = item.requestedQuantity
+          ? Number(item.requestedQuantity)
+          : null;
+        if (req == null) {
+          const cancelledTotal = addMoney(
+            item.alreadyCancelledAmount ?? '0.00',
+            item.cancelAmount,
+          );
+          return (
+            compareMoney(parseMoney(cancelledTotal), parseMoney(item.amount)) >=
+            0
+          );
+        }
+        const remaining =
+          req -
+          Number(item.alreadyCancelledQuantity ?? 0) -
+          Number(item.quantityToCancel ?? 0) -
+          Number(item.orderedQuantity ?? 0);
+        return remaining <= 1e-9;
+      });
+      pr.status =
+        opts.scope === 'full' || allLinesCancelled
+          ? 'cancelled'
+          : previousStatus;
+      pr.previousStatus = previousStatus;
+      pr.cancelledByUserId = opts.cancelledByUserId;
+      pr.cancelledAt = cancelledAt;
+      pr.cancellationReasonCode = opts.reasonCode;
+      pr.cancellationRemark = opts.remark?.trim() || null;
+      pr.cancellationSupplierMessage = opts.supplierMessage?.trim() || null;
+      pr.cancellationScope = opts.scope;
+      pr.cancellationRequestId = opts.cancellationRequestId;
+      pr.cancellationSelections = opts.selections;
+      if (opts.requestedByUserId) {
+        pr.cancellationRequestedByUserId = opts.requestedByUserId;
+      }
+      if (opts.requestedAt) {
+        pr.cancellationRequestedAt = opts.requestedAt;
+      }
+      if (opts.approvalInstanceId) {
+        pr.cancellationApprovalInstanceId = opts.approvalInstanceId;
+        pr.cancellationApprovalStatus = 'approved';
+        pr.cancellationApprovedByUserId = opts.approvedByUserId ?? null;
+        pr.cancellationApprovedAt = opts.approvedAt ?? cancelledAt;
+      }
+      await prRepo.save(pr);
+
+      // Internal notifications.
+      const recipients = new Set<string>();
+      const addRecipient = (id: string | null | undefined) => {
+        if (id) recipients.add(id);
+      };
+      addRecipient(pr.requestedByUserId);
+      addRecipient(pr.createdByUserId);
+      addRecipient(opts.requestedByUserId ?? pr.cancellationRequestedByUserId);
+      addRecipient(opts.approvedByUserId);
+      addRecipient(opts.cancelledByUserId);
+      const effectiveItems = impact._selectedItems.filter(
+        (i) =>
+          i.selected &&
+          (Number(i.quantityToCancel ?? 0) > 0 ||
+            compareMoney(parseMoney(i.cancelAmount), '0.00') > 0),
+      );
+      const cancelledSummary = effectiveItems
+        .map(
+          (i) =>
+            `${pr.documentNumber} line ${i.lineNumber ?? '?'}: ${
+              i.quantityToCancel ?? 'full'
+            } cancelled (${i.cancelAmount} ${pr.currency})`,
+        )
+        .join('; ');
+      const notificationRepo = manager.getRepository(InAppNotification);
+      for (const uid of recipients) {
+        await notificationRepo.save(
+          notificationRepo.create({
+            tenantId: opts.tenantId,
+            recipientUserId: uid,
+            eventType: 'purchase_requisition.cancelled',
+            title: `${pr.documentNumber} ${opts.scope === 'full' ? 'cancelled' : 'partially cancelled'}`,
+            body:
+              `${pr.documentNumber} (${pr.title ?? ''}) was ` +
+              `${opts.scope === 'full' ? 'cancelled' : 'partially cancelled'}. Reason: ${opts.reasonCode}. ` +
+              (cancelledSummary ? `Cancelled: ${cancelledSummary}. ` : '') +
+              `Budget released: ${budgetReleasedAmount} ${impact.budget.currency}.` +
+              (cancelledRfqIds.length
+                ? ` Related RFQs cancelled: ${cancelledRfqIds.length}.`
+                : '') +
+              (opts.remark?.trim() ? ` Remark: ${opts.remark.trim()}` : ''),
+            payload: {
+              purchaseRequisitionId: pr.id,
+              documentNumber: pr.documentNumber,
+              scope: opts.scope,
+              cancellationRequestId: opts.cancellationRequestId,
+              budgetReleasedAmount,
+              relatedRfqIds: cancelledRfqIds,
+            },
+            sourceOutboxId: null,
+            readAt: null,
+          }),
+        );
+      }
+
+      const outboxRepo = manager.getRepository(OutboxMessage);
+      const outboxKey = `pr-cancelled:${pr.id}:${opts.cancellationRequestId}`;
+      const existingOutbox = await outboxRepo.findOne({
+        where: { idempotencyKey: outboxKey },
+      });
+      if (!existingOutbox) {
+        await outboxRepo.save(
+          outboxRepo.create({
+            idempotencyKey: outboxKey,
+            eventType: 'purchase_requisition.cancelled',
+            payload: {
+              purchaseRequisitionId: pr.id,
+              documentNumber: pr.documentNumber,
+              tenantId: opts.tenantId,
+              scope: opts.scope,
+              cancelledByUserId: opts.cancelledByUserId,
+              cancelledAt: cancelledAt.toISOString(),
+              budgetReleasedAmount,
+              relatedRfqIds: cancelledRfqIds,
+            },
+            status: 'pending',
+            attempts: 0,
+          }),
+        );
+      }
+
+      const auditRepo = manager.getRepository(AuditEvent);
+      await auditRepo.save(
+        auditRepo.create({
+          tenantId: opts.tenantId,
+          actorUserId: opts.auditActorUserId,
+          action: 'purchase_requisition.cancelled',
+          resourceType: 'purchase_requisition',
+          resourceId: pr.id,
+          metadata: {
+            previousStatus,
+            newStatus: pr.status,
+            scope: opts.scope,
+            reasonCode: opts.reasonCode,
+            remark: opts.remark?.trim() || null,
+            supplierMessage: opts.supplierMessage?.trim() || null,
+            cancelledByUserId: opts.cancelledByUserId,
+            approvedByUserId: opts.approvedByUserId ?? null,
+            cancellationRequestId: opts.cancellationRequestId,
+            terminatedApprovalInstanceId,
+            cancelledItems: effectiveItems.map((i) => ({
+              lineId: i.lineId,
+              lineNumber: i.lineNumber,
+              itemCode: i.itemCode,
+              quantity: i.quantityToCancel,
+              amount: i.cancelAmount,
+              releaseAmount: i.releaseAmount,
+            })),
+            budgetReleasedAmount,
+            budgetReversalReferences: [
+              `pr:${pr.id}:cancel:${opts.cancellationRequestId}`,
+            ],
+            relatedRfqs: impact.relatedRfqs.map((r) => ({
+              id: r.id,
+              documentNumber: r.documentNumber,
+              handling: r.handling,
+            })),
+            relatedPos: impact.relatedPOs.map((p) => ({
+              id: p.id,
+              documentNumber: p.documentNumber,
+              status: p.status,
+            })),
+          },
+        }),
+      );
+
+      return {
+        purchaseRequisitionId: pr.id,
+        status: pr.status,
+        cancellationStatus: 'cancelled' as const,
+        scope: opts.scope,
+        cancellationRequestId: opts.cancellationRequestId,
+        cancelledAt,
+        reasonCode: opts.reasonCode,
+        cancelledItems: effectiveItems.map((i) => ({
+          lineId: i.lineId,
+          quantity: i.quantityToCancel,
+          amount: i.cancelAmount,
+        })),
+        budgetReleasedAmount,
+        cancelledRfqIds,
+        notifiedInternalUsers: recipients.size,
+        alreadyCancelled: false,
+        alreadyPending: false,
+      };
+    });
+  }
+
+  /**
+   * Lazy cancellation-approval sync (mirrors syncApprovalIfNeeded):
+   * approved → execute; rejected/returned/recalled → release the
+   * lock and restore operability.
+   */
+  private async syncCancellationIfNeeded(
+    pr: PurchaseRequisition,
+    user: RequestUser,
+  ): Promise<PurchaseRequisition> {
+    if (
+      pr.cancellationApprovalStatus !== 'pending' ||
+      !pr.cancellationApprovalInstanceId
+    ) {
+      return pr;
+    }
+    const instance = await this.approvalInstanceRows.findOne({
+      where: {
+        id: pr.cancellationApprovalInstanceId,
+        tenantId: pr.tenantId,
+      },
+    });
+    if (!instance || instance.status === 'in_progress') return pr;
+
+    if (instance.status === 'approved') {
+      const lastApprove = await this.approvalInstanceEvents.findOne({
+        where: {
+          tenantId: pr.tenantId,
+          instanceId: instance.id,
+          actionType: 'approve',
+        },
+        order: { createdAt: 'DESC' },
+      });
+      try {
+        await this.executePrCancellation(pr.id, {
+          tenantId: pr.tenantId,
+          auditActorUserId: user.sub,
+          cancelledByUserId:
+            lastApprove?.actorUserId ??
+            pr.cancellationRequestedByUserId ??
+            user.sub,
+          approvedByUserId: lastApprove?.actorUserId ?? null,
+          approvedAt: instance.completedAt ?? new Date(),
+          approvalInstanceId: instance.id,
+          reasonCode: pr.cancellationReasonCode ?? 'other',
+          remark: pr.cancellationRemark,
+          supplierMessage: pr.cancellationSupplierMessage,
+          scope: pr.cancellationScope ?? 'full',
+          selections: pr.cancellationSelections ?? [],
+          cancellationRequestId: pr.cancellationRequestId ?? instance.id,
+        });
+      } catch (err) {
+        await this.audit.log({
+          tenantId: pr.tenantId,
+          actorUserId: user.sub,
+          action: 'purchase_requisition.cancellation_execution_failed',
+          resourceType: 'purchase_requisition',
+          resourceId: pr.id,
+          metadata: {
+            approvalInstanceId: instance.id,
+            error: err instanceof Error ? err.message : 'Execution failed',
+          },
+        });
+        return pr;
+      }
+      const fresh = await this.prs.findOne({
+        where: { id: pr.id, tenantId: pr.tenantId },
+      });
+      return fresh ?? pr;
+    }
+
+    const terminalStatus =
+      instance.status === 'rejected' ? 'rejected' : 'withdrawn';
+    await this.dataSource.transaction(async (manager) => {
+      const prRepo = manager.getRepository(PurchaseRequisition);
+      const locked = await prRepo.findOne({
+        where: { id: pr.id, tenantId: pr.tenantId },
+        ...this.writeLockOption(),
+      });
+      if (!locked || locked.cancellationApprovalStatus !== 'pending') {
+        return;
+      }
+      locked.cancellationApprovalStatus = terminalStatus;
+      await prRepo.save(locked);
+      const auditRepo = manager.getRepository(AuditEvent);
+      await auditRepo.save(
+        auditRepo.create({
+          tenantId: pr.tenantId,
+          actorUserId: user.sub,
+          action:
+            terminalStatus === 'rejected'
+              ? 'purchase_requisition.cancellation_rejected'
+              : 'purchase_requisition.cancellation_withdrawn',
+          resourceType: 'purchase_requisition',
+          resourceId: pr.id,
+          metadata: {
+            approvalInstanceId: instance.id,
+            instanceStatus: instance.status,
+            requestedByUserId: pr.cancellationRequestedByUserId,
+          },
+        }),
+      );
+      if (terminalStatus === 'rejected' && pr.cancellationRequestedByUserId) {
+        const notificationRepo = manager.getRepository(InAppNotification);
+        await notificationRepo.save(
+          notificationRepo.create({
+            tenantId: pr.tenantId,
+            recipientUserId: pr.cancellationRequestedByUserId,
+            eventType: 'purchase_requisition.cancellation_rejected',
+            title: `${pr.documentNumber} cancellation rejected`,
+            body: `The cancellation request for ${pr.documentNumber} was rejected. The purchase requisition remains active and fully operable.`,
+            payload: {
+              purchaseRequisitionId: pr.id,
+              documentNumber: pr.documentNumber,
+              approvalInstanceId: instance.id,
+            },
+            sourceOutboxId: null,
+            readAt: null,
+          }),
+        );
+      }
+    });
+    const fresh = await this.prs.findOne({
+      where: { id: pr.id, tenantId: pr.tenantId },
+    });
+    return fresh ?? pr;
+  }
+
+  /** GET /purchase-requisitions/:id/cancellation-history — stored cancellation trail. */
+  async getCancellationHistory(id: string, user: RequestUser) {
+    const tenantId =
+      user.role === 'platform_admin' && !user.tenantId
+        ? null
+        : this.requireTenant(user);
+    const loaded = tenantId
+      ? await this.prs.findOne({ where: { id, tenantId } })
+      : await this.prs.findOne({ where: { id } });
+    if (!loaded) throw new NotFoundException('Purchase requisition not found');
+    let pr = await this.syncApprovalIfNeeded(loaded, user);
+    pr = await this.syncCancellationIfNeeded(pr, user);
+    const actions = [
+      'purchase_requisition.cancelled',
+      'purchase_requisition.cancellation_requested',
+      'purchase_requisition.cancellation_rejected',
+      'purchase_requisition.cancellation_withdrawn',
+      'purchase_requisition.cancellation_execution_failed',
+    ];
+    const history = await this.audit.documentHistory(
+      user,
+      'purchase_requisition',
+      id,
+    );
+    return {
+      purchaseRequisitionId: id,
+      cancellation: {
+        status: pr.status,
+        previousStatus: pr.previousStatus,
+        scope: pr.cancellationScope,
+        reasonCode: pr.cancellationReasonCode,
+        remark: pr.cancellationRemark,
+        supplierMessage: pr.cancellationSupplierMessage,
+        requestedByUserId: pr.cancellationRequestedByUserId,
+        requestedAt: pr.cancellationRequestedAt,
+        approvedByUserId: pr.cancellationApprovedByUserId,
+        approvedAt: pr.cancellationApprovedAt,
+        cancelledByUserId: pr.cancelledByUserId,
+        cancelledAt: pr.cancelledAt,
+        approvalStatus: pr.cancellationApprovalStatus,
+        approvalInstanceId: pr.cancellationApprovalInstanceId,
+        requestId: pr.cancellationRequestId,
+        selections: pr.cancellationSelections,
+      },
+      history: history
+        .filter((row) => actions.includes(row.action))
+        .map((row) => ({
+          id: row.id,
+          action: row.action,
+          actorUserId: row.actorUserId,
+          metadata: row.metadata,
+          createdAt: row.createdAt,
+        })),
+    };
+  }
+
+  /**
+   * Per-line quantity/amount tracking for the PR Detail workspace.
+   * Allocated = live sourcing allocations (draft/sent events; awarded
+   * events stay 'sent', so ordered quantity is a subset and is never
+   * double-counted). Ordered = non-cancelled PO lines. Received =
+   * accepted quantity on posted goods receipts.
+   */
+  private async computePrLineTracking(
+    pr: PurchaseRequisition,
+    rawLines: Array<
+      PurchaseRequisitionLine & {
+        deliveryAllocations?: Array<Record<string, unknown>> | null;
+      }
+    >,
+  ) {
+    const manager = this.dataSource.manager;
+    const tenantId = pr.tenantId;
+    const lineIds = rawLines.map((l) => l.id);
+
+    const itemIds = [
+      ...new Set(
+        rawLines.map((l) => l.itemMasterId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const itemMasters = itemIds.length
+      ? await manager.find(ItemMaster, { where: { id: In(itemIds), tenantId } })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
+
+    const sourcedByLine = new Map<string, string>();
+    if (lineIds.length) {
+      const sourcedRows = await manager
+        .createQueryBuilder(SourcingEventLine, 'sel')
+        .innerJoin(SourcingEvent, 'se', 'se.id = sel.sourcing_event_id')
+        .select('sel.purchase_requisition_line_id', 'purchaseRequisitionLineId')
+        .addSelect('SUM(sel.amount)', 'total')
+        .where('sel.tenant_id = :tenantId', { tenantId })
+        .andWhere('se.status IN (:...statuses)', { statuses: ['draft', 'sent'] })
+        .andWhere('sel.purchase_requisition_line_id IN (:...lineIds)', { lineIds })
+        .groupBy('sel.purchase_requisition_line_id')
+        .getRawMany<{ purchaseRequisitionLineId: string; total: string | null }>();
+      for (const row of sourcedRows) {
+        sourcedByLine.set(
+          row.purchaseRequisitionLineId,
+          asMoney(parseMoney(row.total ?? '0')),
+        );
+      }
+    }
+
+    const poLines = lineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    const poById = new Map(purchaseOrders.map((p) => [p.id, p]));
+
+    const activePoLineIds = poLines
+      .filter((p) => poById.get(p.purchaseOrderId)?.status !== 'cancelled')
+      .map((p) => p.id);
+    const grnLines = activePoLineIds.length
+      ? await manager.find(GoodsReceiptLine, {
+          where: { tenantId, purchaseOrderLineId: In(activePoLineIds) },
+        })
+      : [];
+    const grnIds = [...new Set(grnLines.map((g) => g.goodsReceiptId))];
+    const goodsReceipts = grnIds.length
+      ? await manager.find(GoodsReceipt, { where: { id: In(grnIds), tenantId } })
+      : [];
+    const postedGrnIds = new Set(
+      goodsReceipts.filter((g) => g.status === 'posted').map((g) => g.id),
+    );
+    const poLineById = new Map(poLines.map((p) => [p.id, p]));
+    const receivedQtyByPrLine = new Map<string, number>();
+    for (const grnLine of grnLines) {
+      if (!postedGrnIds.has(grnLine.goodsReceiptId)) continue;
+      const poLine = poLineById.get(grnLine.purchaseOrderLineId);
+      if (!poLine) continue;
+      receivedQtyByPrLine.set(
+        poLine.purchaseRequisitionLineId,
+        (receivedQtyByPrLine.get(poLine.purchaseRequisitionLineId) ?? 0) +
+          Number(grnLine.quantityAccepted ?? 0),
+      );
+    }
+
+    const orderedQtyByLine = new Map<string, number>();
+    const orderedAmountByLine = new Map<string, string>();
+    for (const poLine of poLines) {
+      const po = poById.get(poLine.purchaseOrderId);
+      if (!po || po.status === 'cancelled') continue;
+      if (poLine.quantity != null) {
+        orderedQtyByLine.set(
+          poLine.purchaseRequisitionLineId,
+          (orderedQtyByLine.get(poLine.purchaseRequisitionLineId) ?? 0) +
+            Number(poLine.quantity),
+        );
+      }
+      orderedAmountByLine.set(
+        poLine.purchaseRequisitionLineId,
+        addMoney(
+          orderedAmountByLine.get(poLine.purchaseRequisitionLineId) ?? '0.00',
+          asMoney(poLine.lineTotal ?? '0'),
+        ),
+      );
+    }
+
+    return rawLines.map((line) => {
+      const item = line.itemMasterId ? itemById.get(line.itemMasterId) : undefined;
+      const reqQty = line.quantity != null ? Number(line.quantity) : null;
+      const cancelledQty = Number(line.cancelledQuantity ?? 0);
+      const qtyForAmount = (amount: string): string | null => {
+        if (reqQty == null || !Number(line.amount)) return null;
+        return this.formatPrQty((reqQty * Number(amount)) / Number(line.amount));
+      };
+      const originalAmount = asMoney(line.amount);
+      const cancelledAmount = asMoney(line.cancelledAmount ?? '0');
+      const activeAmount = activeAmountOf(originalAmount, cancelledAmount);
+      const allocatedAmount = sourcedByLine.get(line.id) ?? '0.00';
+      const orderedAmount = orderedAmountByLine.get(line.id) ?? '0.00';
+      const effectiveAllocatedAmount =
+        compareMoney(parseMoney(allocatedAmount), parseMoney(orderedAmount)) >= 0
+          ? allocatedAmount
+          : orderedAmount;
+      const availableAmount = (() => {
+        const remaining = subMoney(activeAmount, effectiveAllocatedAmount);
+        return compareMoney(parseMoney(remaining), '0.00') < 0 ? '0.00' : remaining;
+      })();
+      const orderedQty = orderedQtyByLine.get(line.id) ?? 0;
+      const receivedQty = receivedQtyByPrLine.get(line.id) ?? 0;
+      const receivedAmount =
+        reqQty != null && reqQty > 0
+          ? this.formatPrQty((Number(line.amount) * receivedQty) / reqQty)
+          : '0.00';
+      const lifecycleStatus = derivePrItemLifecycleStatus({
+        cancelledQuantity: line.cancelledQuantity ?? null,
+        cancelledAmount,
+        activeAmount,
+      });
+      const procurementStatus = derivePrProcurementStatus({
+        activeAmount,
+        allocatedAmount,
+        orderedAmount,
+        receivedAmount: Number.isFinite(Number(receivedAmount))
+          ? asMoney(receivedAmount)
+          : '0.00',
+      });
+      return {
+        ...line,
+        itemCode: item?.itemCode ?? null,
+        itemName: item?.name ?? null,
+        uomCode: item?.defaultUomCode ?? null,
+        originalQuantity: reqQty == null ? null : this.formatPrQty(reqQty),
+        cancelledQuantityValue: this.formatPrQty(cancelledQty),
+        activeQuantity:
+          reqQty == null
+            ? null
+            : this.formatPrQty(Math.max(0, reqQty - cancelledQty)),
+        allocatedQuantity: qtyForAmount(allocatedAmount),
+        orderedQuantity: this.formatPrQty(orderedQty),
+        receivedQuantity: this.formatPrQty(receivedQty),
+        availableQuantity: qtyForAmount(availableAmount),
+        originalAmount,
+        activeAmount,
+        allocatedAmount,
+        orderedAmount,
+        availableAmount,
+        lifecycleStatus,
+        procurementStatus,
+      };
+    });
+  }
+
+  private async loadPrForWorkspace(id: string, user: RequestUser) {
+    const tenantId =
+      user.role === 'platform_admin' && !user.tenantId
+        ? null
+        : this.requireTenant(user);
+    const loaded = tenantId
+      ? await this.prs.findOne({ where: { id, tenantId } })
+      : await this.prs.findOne({ where: { id } });
+    if (!loaded) throw new NotFoundException('Purchase requisition not found');
+    const pr = await this.syncCancellationIfNeeded(
+      await this.syncApprovalIfNeeded(loaded, user),
+      user,
+    );
+    return pr;
+  }
+
+  /** Released budget for this PR from the immutable ledger (never derived from cancelled demand). */
+  private async releasedBudgetForPr(prId: string, tenantId: string): Promise<string> {
+    const entries = await this.dataSource.manager.find(BudgetLedgerEntry, {
+      where: { tenantId, sourceType: 'purchase_requisition', sourceId: prId },
+      select: { eventType: true, reservedDelta: true },
+    });
+    let released = '0.00';
+    for (const entry of entries) {
+      if (entry.eventType !== 'release') continue;
+      const delta = parseSignedMoney(entry.reservedDelta);
+      if (compareMoney(delta, '0.00') < 0) {
+        released = addMoney(released, asMoney(subMoney('0.00', delta)));
+      }
+    }
+    return released;
+  }
+
+  /** GET /purchase-requisitions/:id/workspace — header, derived statuses, summary and item tracking. */
+  async getWorkspace(id: string, user: RequestUser) {
+    const detail = await this.get(id, user);
+    const pr = detail as unknown as PurchaseRequisition & {
+      lines: Array<
+        PurchaseRequisitionLine & {
+          deliveryAllocations?: Array<Record<string, unknown>> | null;
+        }
+      >;
+    };
+    const trackedLines = await this.computePrLineTracking(pr, pr.lines);
+
+    const originalAmount = sumMoneyStrings(trackedLines.map((l) => l.originalAmount));
+    const cancelledAmount = sumMoneyStrings(trackedLines.map((l) => asMoney(l.cancelledAmount ?? '0')));
+    const activeAmount = activeAmountOf(originalAmount, cancelledAmount);
+    const allocatedAmount = sumMoneyStrings(trackedLines.map((l) => l.allocatedAmount));
+    const orderedAmount = sumMoneyStrings(trackedLines.map((l) => l.orderedAmount));
+
+    const allReservations = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id },
+      order: { createdAt: 'ASC' },
+    });
+    const reservedBudget = sumMoneyStrings(
+      allReservations.filter((r) => r.status === 'active').map((r) => asMoney(r.amount)),
+    );
+    const committedBudget = sumMoneyStrings(
+      allReservations.map((r) => asMoney(r.committedAmount ?? '0')),
+    );
+    const releasedBudget = await this.releasedBudgetForPr(pr.id, pr.tenantId);
+
+    const fiscalPeriod = pr.fiscalPeriodId
+      ? await this.fiscalPeriods.findOne({
+          where: { id: pr.fiscalPeriodId },
+        })
+      : null;
+
+    const lifecycleStatus = derivePrLifecycleStatus({
+      status: pr.status,
+      cancellationApprovalStatus: pr.cancellationApprovalStatus,
+      cancelledAmount,
+      activeAmount,
+    });
+    const procurementStatus = derivePrProcurementStatus({
+      activeAmount,
+      allocatedAmount,
+      orderedAmount,
+      receivedAmount: sumMoneyStrings(
+        trackedLines.map((l) =>
+          asMoney(
+            l.originalQuantity && Number(l.originalQuantity) > 0
+              ? (Number(l.originalAmount) * Number(l.receivedQuantity ?? 0)) /
+                  Number(l.originalQuantity)
+              : '0',
+          ),
+        ),
+      ),
+    });
+
+    const availableActions = derivePrWorkspaceActions({
+      status: pr.status,
+      cancellationApprovalStatus: pr.cancellationApprovalStatus,
+      hasAvailableAmount: trackedLines.some(
+        (l) => compareMoney(parseMoney(l.availableAmount), '0.00') > 0,
+      ),
+      hasRelatedRfqs: trackedLines.some(
+        (l) => compareMoney(parseMoney(l.allocatedAmount), '0.00') > 0,
+      ),
+      hasCancellableRemaining: compareMoney(parseMoney(activeAmount), '0.00') > 0,
+    });
+
+    return {
+      ...pr,
+      lines: trackedLines,
+      lifecycleStatus,
+      procurementStatus,
+      approvalStatus: pr.approvalStatus,
+      fiscalPeriod: fiscalPeriod
+        ? {
+            id: fiscalPeriod.id,
+            code: fiscalPeriod.code,
+            startsOn: fiscalPeriod.startsOn,
+            endsOn: fiscalPeriod.endsOn,
+          }
+        : null,
+      summary: {
+        originalAmount,
+        cancelledAmount,
+        activeAmount,
+        reservedBudget,
+        committedBudget,
+        releasedBudget,
+        allocatedAmount,
+        orderedAmount,
+        procurementProgressPercent: moneyPercent(orderedAmount, activeAmount),
+        allocationProgressPercent: moneyPercent(allocatedAmount, activeAmount),
+        currency: pr.currency,
+      },
+      availableActions,
+    };
+  }
+
+  /** GET /purchase-requisitions/:id/budget — reservations + immutable ledger transactions. */
+  async getBudget(id: string, user: RequestUser, page = 1, limit = 20) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+
+    const reservationRows = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { createdAt: 'ASC' },
+    });
+    const accountIds = [
+      ...new Set(reservationRows.map((r) => r.budgetAccountId)),
+    ];
+    const accounts = accountIds.length
+      ? await manager.find(BudgetAccount, {
+          where: { id: In(accountIds), tenantId },
+        })
+      : [];
+    const accountById = new Map(accounts.map((a) => [a.id, a]));
+    const fiscalPeriodIds = [
+      ...new Set(
+        accounts.map((a) => a.fiscalPeriodId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const fiscalPeriods = fiscalPeriodIds.length
+      ? await manager.find(FiscalPeriod, {
+          where: { id: In(fiscalPeriodIds) },
+        })
+      : [];
+    const fiscalById = new Map(fiscalPeriods.map((f) => [f.id, f]));
+    const costCenterIds = [
+      ...new Set(
+        accounts.map((a) => a.costCenterId).filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const costCenters = costCenterIds.length
+      ? await manager.find(OrgUnit, {
+          where: { id: In(costCenterIds), tenantId },
+        })
+      : [];
+    const costCenterById = new Map(costCenters.map((c) => [c.id, c]));
+
+    const reservations = reservationRows.map((r) => {
+      const account = accountById.get(r.budgetAccountId);
+      const fiscal = account?.fiscalPeriodId
+        ? fiscalById.get(account.fiscalPeriodId)
+        : undefined;
+      const costCenter = account?.costCenterId
+        ? costCenterById.get(account.costCenterId)
+        : undefined;
+      return {
+        id: r.id,
+        purchaseRequisitionLineId: r.purchaseRequisitionLineId,
+        budgetAccountId: r.budgetAccountId,
+        budgetLineCode: account?.code ?? null,
+        budgetLineName: account?.name ?? null,
+        costCenterId: account?.costCenterId ?? null,
+        costCenterName: costCenter?.name ?? null,
+        fiscalPeriodId: account?.fiscalPeriodId ?? null,
+        fiscalPeriodCode: fiscal?.code ?? null,
+        amount: asMoney(r.amount),
+        committedAmount: asMoney(r.committedAmount ?? '0'),
+        status: r.status,
+        releaseReason: r.releaseReason,
+        releasedAt: r.releasedAt,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      };
+    });
+
+    const safePage = Math.max(1, Math.floor(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(limit) || 20));
+    const [transactions, total] = await manager.findAndCount(BudgetLedgerEntry, {
+      where: { tenantId, sourceType: 'purchase_requisition', sourceId: pr.id },
+      order: { createdAt: 'DESC' },
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
+    });
+
+    return {
+      purchaseRequisitionId: pr.id,
+      documentNumber: pr.documentNumber,
+      currency: pr.currency,
+      summary: {
+        reservedBudget: sumMoneyStrings(
+          reservationRows.filter((r) => r.status === 'active').map((r) => asMoney(r.amount)),
+        ),
+        committedBudget: sumMoneyStrings(
+          reservationRows.map((r) => asMoney(r.committedAmount ?? '0')),
+        ),
+        releasedBudget: await this.releasedBudgetForPr(pr.id, tenantId),
+      },
+      reservations,
+      transactions: {
+        data: transactions.map((t) => ({
+          id: t.id,
+          eventKey: t.eventKey,
+          eventType: t.eventType,
+          amount: parseSignedMoney(t.reservedDelta),
+          allocatedDelta: parseSignedMoney(t.allocatedDelta),
+          committedDelta: parseSignedMoney(t.committedDelta),
+          consumedDelta: parseSignedMoney(t.consumedDelta),
+          budgetAccountId: t.budgetAccountId,
+          budgetLineCode: accountById.get(t.budgetAccountId)?.code ?? null,
+          sourceType: t.sourceType,
+          sourceId: t.sourceId,
+          relatedDocumentNumber: pr.documentNumber,
+          createdByUserId: t.createdByUserId,
+          createdAt: t.createdAt,
+        })),
+        meta: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+        },
+      },
+    };
+  }
+
+  /** GET /purchase-requisitions/:id/related-documents — real relations from sourcing/PO/GRN data. */
+  async getRelatedDocuments(id: string, user: RequestUser) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+
+    const lines = await manager.find(PurchaseRequisitionLine, {
+      where: { purchaseRequisitionId: pr.id, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    const lineIds = lines.map((l) => l.id);
+    const lineById = new Map(lines.map((l) => [l.id, l]));
+    const itemIds = [
+      ...new Set(lines.map((l) => l.itemMasterId).filter((v): v is string => Boolean(v))),
+    ];
+    const itemMasters = itemIds.length
+      ? await manager.find(ItemMaster, { where: { id: In(itemIds), tenantId } })
+      : [];
+    const itemById = new Map(itemMasters.map((i) => [i.id, i]));
+    const relatedItemLabel = (ids: string[]) =>
+      [
+        ...new Set(
+          ids
+            .map((lineId) => {
+              const line = lineById.get(lineId);
+              const item = line?.itemMasterId ? itemById.get(line.itemMasterId) : undefined;
+              return item ? `${item.itemCode} — ${item.name}` : null;
+            })
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ].join(', ') || null;
+    const qtyForAmount = (lineId: string, amount: string): number => {
+      const line = lineById.get(lineId);
+      if (!line?.quantity || !line.amount) return 0;
+      return (Number(line.quantity) * Number(amount)) / Number(line.amount);
+    };
+
+    const documents: Array<Record<string, unknown>> = [];
+
+    const sourcingLines = lineIds.length
+      ? await manager.find(SourcingEventLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const eventIds = [...new Set(sourcingLines.map((s) => s.sourcingEventId))];
+    const events = eventIds.length
+      ? await manager.find(SourcingEvent, { where: { id: In(eventIds), tenantId } })
+      : [];
+    for (const event of events) {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === event.id);
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      const allocatedAmount = sumMoneyStrings(own.map((s) => asMoney(s.amount)));
+      documents.push({
+        id: event.id,
+        documentNumber: event.documentNumber,
+        documentType: event.eventType === 'rfp' ? 'rfp' : 'rfq',
+        status: event.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, s) => acc + qtyForAmount(s.purchaseRequisitionLineId, asMoney(s.amount)), 0),
+        ),
+        documentAmount: allocatedAmount,
+        createdAt: event.createdAt,
+        updatedAt: event.updatedAt,
+        href: event.eventType === 'rfp' ? `/buyer/rfp/${event.id}` : `/buyer/rfq/${event.id}`,
+      });
+    }
+
+    const awards = eventIds.length
+      ? await manager.find(SourcingEventAward, {
+          where: { sourcingEventId: In(eventIds), tenantId },
+        })
+      : [];
+    for (const award of awards) {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === award.sourcingEventId);
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      documents.push({
+        id: award.id,
+        documentNumber: award.documentNumber,
+        documentType: 'award',
+        status: award.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, s) => acc + qtyForAmount(s.purchaseRequisitionLineId, asMoney(s.amount)), 0),
+        ),
+        documentAmount: asMoney(award.totalAwardedAmount),
+        createdAt: award.createdAt,
+        updatedAt: award.updatedAt,
+        href: `/buyer/rfq/${award.sourcingEventId}`,
+      });
+    }
+
+    const quotations = eventIds.length
+      ? await manager.find(SupplierQuotation, {
+          where: { sourcingEventId: In(eventIds) },
+        })
+      : [];
+    for (const quotation of quotations) {
+      const own = sourcingLines.filter(
+        (s) => s.sourcingEventId === quotation.sourcingEventId,
+      );
+      const prLineIds = [...new Set(own.map((s) => s.purchaseRequisitionLineId))];
+      documents.push({
+        id: quotation.id,
+        documentNumber: quotation.documentNumber,
+        documentType: 'supplier_quotation',
+        status: quotation.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: null,
+        documentAmount: asMoney(quotation.totalAmount),
+        createdAt: quotation.createdAt,
+        updatedAt: quotation.updatedAt,
+        href: `/buyer/rfq/${quotation.sourcingEventId}`,
+      });
+    }
+
+    const poLines = lineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { tenantId, purchaseRequisitionLineId: In(lineIds) },
+        })
+      : [];
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    for (const po of purchaseOrders) {
+      const own = poLines.filter((p) => p.purchaseOrderId === po.id);
+      const prLineIds = [...new Set(own.map((p) => p.purchaseRequisitionLineId))];
+      documents.push({
+        id: po.id,
+        documentNumber: po.documentNumber,
+        documentType: 'purchase_order',
+        status: po.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, p) => acc + Number(p.quantity ?? 0), 0),
+        ),
+        documentAmount: sumMoneyStrings(own.map((p) => asMoney(p.lineTotal ?? '0'))),
+        createdAt: po.createdAt,
+        updatedAt: po.updatedAt,
+        href: `/buyer/purchase-orders/${po.id}`,
+      });
+    }
+
+    const poLineIds = poLines.map((p) => p.id);
+    const grnLines = poLineIds.length
+      ? await manager.find(GoodsReceiptLine, {
+          where: { tenantId, purchaseOrderLineId: In(poLineIds) },
+        })
+      : [];
+    const grnIds = [...new Set(grnLines.map((g) => g.goodsReceiptId))];
+    const goodsReceipts = grnIds.length
+      ? await manager.find(GoodsReceipt, { where: { id: In(grnIds), tenantId } })
+      : [];
+    const poLineById = new Map(poLines.map((p) => [p.id, p]));
+    for (const grn of goodsReceipts) {
+      const own = grnLines.filter((g) => g.goodsReceiptId === grn.id);
+      const prLineIds = [
+        ...new Set(
+          own
+            .map((g) => poLineById.get(g.purchaseOrderLineId)?.purchaseRequisitionLineId)
+            .filter((v): v is string => Boolean(v)),
+        ),
+      ];
+      documents.push({
+        id: grn.id,
+        documentNumber: grn.documentNumber,
+        documentType: 'goods_receipt',
+        status: grn.status,
+        relatedItem: relatedItemLabel(prLineIds),
+        prLineIds,
+        allocatedQuantity: this.formatPrQty(
+          own.reduce((acc, g) => acc + Number(g.quantityAccepted ?? 0), 0),
+        ),
+        documentAmount: null,
+        createdAt: grn.createdAt,
+        updatedAt: grn.updatedAt,
+        href: `/buyer/goods-receipts/${grn.id}`,
+      });
+    }
+
+    if (pr.cancellationRequestId) {
+      documents.push({
+        id: pr.cancellationRequestId,
+        documentNumber: pr.documentNumber,
+        documentType: 'cancellation_request',
+        status: pr.cancellationApprovalStatus,
+        relatedItem: null,
+        prLineIds: (pr.cancellationSelections ?? []).map((s) => s.lineId),
+        allocatedQuantity: null,
+        documentAmount: null,
+        createdAt: pr.cancellationRequestedAt,
+        updatedAt: pr.cancelledAt ?? pr.cancellationRequestedAt,
+        href: null,
+      });
+    }
+
+    const byDate = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+      new Date(String(b.createdAt ?? 0)).getTime() -
+      new Date(String(a.createdAt ?? 0)).getTime();
+    documents.sort(byDate);
+    return { purchaseRequisitionId: pr.id, documents };
+  }
+
+  /** GET /purchase-requisitions/:id/lines/:lineId — drawer detail, loaded on open only. */
+  async getLineDetail(id: string, lineId: string, user: RequestUser) {
+    const pr = await this.loadPrForWorkspace(id, user);
+    const tenantId = pr.tenantId;
+    const manager = this.dataSource.manager;
+    const line = await manager.findOne(PurchaseRequisitionLine, {
+      where: { id: lineId, purchaseRequisitionId: pr.id, tenantId },
+      relations: { deliveryAllocations: true },
+    });
+    if (!line) throw new NotFoundException('Purchase requisition line not found');
+
+    const detail = await this.get(id, user);
+    const tracked = await this.computePrLineTracking(
+      pr,
+      detail.lines as Array<
+        PurchaseRequisitionLine & {
+          deliveryAllocations?: Array<Record<string, unknown>> | null;
+        }
+      >,
+    );
+    const item = tracked.find((l) => l.id === lineId) ?? null;
+
+    const itemMaster = line.itemMasterId
+      ? await manager.findOne(ItemMaster, {
+          where: { id: line.itemMasterId, tenantId },
+        })
+      : null;
+    const requirements = await manager.find(PurchaseRequisitionLineRequirement, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+      order: { displayOrder: 'ASC', createdAt: 'ASC' },
+    });
+    const reservations = await this.reservations.find({
+      where: { purchaseRequisitionId: pr.id, tenantId, purchaseRequisitionLineId: lineId },
+      order: { createdAt: 'ASC' },
+    });
+
+    const sourcingLines = await manager.find(SourcingEventLine, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+    });
+    const eventIds = [...new Set(sourcingLines.map((s) => s.sourcingEventId))];
+    const events = eventIds.length
+      ? await manager.find(SourcingEvent, { where: { id: In(eventIds), tenantId } })
+      : [];
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const relatedRfqs = events.map((event) => {
+      const own = sourcingLines.filter((s) => s.sourcingEventId === event.id);
+      const amount = sumMoneyStrings(own.map((s) => asMoney(s.amount)));
+      return {
+        id: event.id,
+        documentNumber: event.documentNumber,
+        status: event.status,
+        allocatedAmount: amount,
+        allocatedQuantity:
+          line.quantity && line.amount
+            ? this.formatPrQty((Number(line.quantity) * Number(amount)) / Number(line.amount))
+            : null,
+        href:
+          event.eventType === 'rfp' ? `/buyer/rfp/${event.id}` : `/buyer/rfq/${event.id}`,
+      };
+    });
+
+    const poLines = await manager.find(PurchaseOrderLine, {
+      where: { tenantId, purchaseRequisitionLineId: lineId },
+    });
+    const poIds = [...new Set(poLines.map((p) => p.purchaseOrderId))];
+    const purchaseOrders = poIds.length
+      ? await manager.find(PurchaseOrder, { where: { id: In(poIds), tenantId } })
+      : [];
+    const poById = new Map(purchaseOrders.map((p) => [p.id, p]));
+    const relatedPos = poIds.map((poId) => {
+      const po = poById.get(poId);
+      const own = poLines.filter((p) => p.purchaseOrderId === poId);
+      return {
+        id: poId,
+        documentNumber: po?.documentNumber ?? null,
+        status: po?.status ?? null,
+        quantity: this.formatPrQty(own.reduce((acc, p) => acc + Number(p.quantity ?? 0), 0)),
+        amount: sumMoneyStrings(own.map((p) => asMoney(p.lineTotal ?? '0'))),
+        href: `/buyer/purchase-orders/${poId}`,
+      };
+    });
+
+    const history = await this.audit.documentHistory(user, 'purchase_requisition', pr.id);
+    const cancellationRecords = history
+      .filter((row) =>
+        row.action.startsWith('purchase_requisition.cancellation'),
+      )
+      .filter((row) => {
+        const meta = JSON.stringify(row.metadata ?? {});
+        return meta.includes(lineId);
+      })
+      .map((row) => ({
+        id: row.id,
+        action: row.action,
+        actorUserId: row.actorUserId,
+        metadata: row.metadata,
+        createdAt: row.createdAt,
+      }));
+
+    return {
+      purchaseRequisitionId: pr.id,
+      documentNumber: pr.documentNumber,
+      currency: pr.currency,
+      item,
+      itemMaster: itemMaster
+        ? {
+            id: itemMaster.id,
+            itemCode: itemMaster.itemCode,
+            name: itemMaster.name,
+            defaultUomCode: itemMaster.defaultUomCode,
+          }
+        : null,
+      requirements: requirements.map((r) => ({
+        id: r.id,
+        templateId: r.templateId,
+        requirementLevel: r.requirementLevel,
+        buyerInstructions: r.buyerInstructions,
+        fieldOverrides: r.fieldOverrides,
+      })),
+      reservations: reservations.map((r) => ({
+        id: r.id,
+        budgetAccountId: r.budgetAccountId,
+        amount: asMoney(r.amount),
+        committedAmount: asMoney(r.committedAmount ?? '0'),
+        status: r.status,
+        releaseReason: r.releaseReason,
+        releasedAt: r.releasedAt,
+      })),
+      relatedRfqs,
+      relatedPos,
+      cancellationRecords,
+    };
+  }
+
   async release(
     id: string,
     reason: 'cancel' | 'recall' | 'reject',
@@ -877,6 +3081,7 @@ export class PurchaseRequisitionsService {
       if (TERMINAL.includes(pr.status)) {
         return this.get(id, user);
       }
+      this.assertPrMutable(pr);
 
       if (BUDGET_ACTIVE_STATUSES.includes(pr.status)) {
         await this.releaseActiveReservations(
