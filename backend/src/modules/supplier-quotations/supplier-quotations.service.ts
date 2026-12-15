@@ -38,6 +38,7 @@ import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { RfqRequirementsService } from '../information-survey/services/rfq-requirements.service';
 import { NegotiationTermRevision } from '../../database/entities/negotiation-term-revision.entity';
+import { assertRfqMutable } from '../sourcing-events/rfq-cancellation';
 import {
   ProcurementTermsService,
   type DeliveryTermSnapshot,
@@ -139,6 +140,26 @@ export class SupplierQuotationsService
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
+  }
+
+  /**
+   * RFQ freeze guard for every quotation mutation: a cancelled RFQ
+   * (or one whose cancellation is pending approval) accepts no
+   * create/edit/submit/revise/negotiate/respond. With a manager the
+   * event row is locked so a concurrent RFQ cancellation cannot race
+   * a submission already inside its transaction.
+   */
+  private async assertEventMutableForMutation(
+    eventId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const event = manager
+      ? await manager.findOne(SourcingEvent, {
+          where: { id: eventId },
+          lock: { mode: 'pessimistic_write' },
+        })
+      : await this.events.findOne({ where: { id: eventId } });
+    if (event) assertRfqMutable(event);
   }
 
   private async loadQuoteForUser(
@@ -646,6 +667,11 @@ export class SupplierQuotationsService
       ...quote,
       responseStartAt: event?.responseStartAt ?? null,
       responseDeadline: event?.responseDeadline ?? null,
+      sourcingEventStatus: event?.status ?? null,
+      cancelledAt: event?.cancelledAt ?? null,
+      cancellationSupplierMessage: event?.cancellationSupplierMessage ?? null,
+      cancellationPendingApproval:
+        event?.cancellationApprovalStatus === 'pending',
       paymentTerms: event?.paymentTermsSnapshot ?? null,
       deliveryTerms: event?.deliveryTermsSnapshot ?? null,
       paymentTermsResponse: quote.paymentTermsResponse ?? null,
@@ -947,6 +973,7 @@ export class SupplierQuotationsService
         'Invitation must be accepted before quoting',
       );
     }
+    await this.assertEventMutableForMutation(invitation.sourcingEventId);
 
     const existingActive = await this.quotations.findOne({
       where: {
@@ -1181,6 +1208,7 @@ export class SupplierQuotationsService
     if (quote.status !== 'draft') {
       throw new BadRequestException('Only draft quotations can be updated');
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
 
     const event = await this.events.findOne({
       where: { id: quote.sourcingEventId, tenantId: quote.buyerTenantId },
@@ -1361,6 +1389,7 @@ export class SupplierQuotationsService
         'Quotation already accepted by the buyer — prices are locked',
       );
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
     // Prices under negotiation are locked: the supplier must first
     // respond to every pending negotiation round (accept or counter
     // via the negotiation panel) before revising the quotation.
@@ -1478,6 +1507,7 @@ export class SupplierQuotationsService
         'Cannot enter a quotation for a declined or revoked invitation',
       );
     }
+    await this.assertEventMutableForMutation(invitation.sourcingEventId);
     if (invitation.status === 'pending') {
       // Buyer is recording the supplier's quote on their behalf: mark
       // the invitation accepted (respondedBy stays null = on-behalf).
@@ -1639,6 +1669,7 @@ export class SupplierQuotationsService
     if (quote.status !== 'draft') {
       throw new BadRequestException('Only draft quotations can be submitted');
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
 
     const event = await this.events.findOne({
       where: { id: quote.sourcingEventId, tenantId: quote.buyerTenantId },
@@ -1733,6 +1764,7 @@ export class SupplierQuotationsService
     const nextVersion = quote.revisionNumber + 1;
 
     await this.dataSource.transaction(async (manager) => {
+      await this.assertEventMutableForMutation(quote.sourcingEventId, manager);
       await this.snapshotVersion(
         manager,
         quote,
@@ -1908,6 +1940,7 @@ export class SupplierQuotationsService
         'Quotation already accepted by the buyer — decision is locked',
       );
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
     const note = dto.note?.trim() ? dto.note.trim() : null;
     const decidedAt = new Date();
     quote.buyerDecision = dto.decision;
@@ -2001,6 +2034,7 @@ export class SupplierQuotationsService
         'Quotation already accepted by the buyer — prices are locked, negotiation closed',
       );
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
     const latestNegotiation = await this.negotiations.findOne({
       where: { supplierQuotationId: quote.id },
       order: { createdAt: 'DESC' },
@@ -2394,6 +2428,7 @@ export class SupplierQuotationsService
         'Only submitted quotations can respond to negotiations',
       );
     }
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
     if (!dto.lines.length && !dto.termDecisions?.length) {
       throw new BadRequestException(
         'Provide at least one negotiation line or term decision',
@@ -2792,6 +2827,7 @@ export class SupplierQuotationsService
     user: RequestUser,
   ) {
     const quote = await this.loadQuoteForUser(id, user);
+    await this.assertEventMutableForMutation(quote.sourcingEventId);
 
     let authorRole: 'buyer' | 'supplier';
     if (user.role === 'supplier') {

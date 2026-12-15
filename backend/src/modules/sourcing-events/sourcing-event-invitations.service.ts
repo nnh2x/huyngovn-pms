@@ -22,6 +22,7 @@ import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { assertRfqMutable } from './rfq-cancellation';
 import type { InviteSourcingSuppliersDto } from './dto/invite-sourcing-suppliers.dto';
 
 @Injectable()
@@ -78,6 +79,7 @@ export class SourcingEventInvitationsService {
       where: { id: sourcingEventId, tenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
+    assertRfqMutable(event);
     if (event.status !== 'draft' && event.status !== 'sent') {
       throw new BadRequestException(
         'Only draft or sent sourcing events accept invitations',
@@ -345,7 +347,10 @@ export class SourcingEventInvitationsService {
         order: { createdAt: 'DESC' },
       });
     const draftByTenant = new Map<string, string>();
-    for (const dq of draftQuotes as Array<{ id: string; supplierTenantId: string }>) {
+    for (const dq of draftQuotes as Array<{
+      id: string;
+      supplierTenantId: string;
+    }>) {
       if (!draftByTenant.has(dq.supplierTenantId)) {
         draftByTenant.set(dq.supplierTenantId, dq.id);
       }
@@ -416,10 +421,12 @@ export class SourcingEventInvitationsService {
       where: { id: invitationId, tenantId },
     });
     if (!invitation) throw new NotFoundException('Invitation not found');
+    const event = await this.events.findOne({
+      where: { id: invitation.sourcingEventId, tenantId },
+    });
+    if (event) assertRfqMutable(event);
     if (invitation.status !== 'pending') {
-      throw new BadRequestException(
-        'Only pending invitations can be resent',
-      );
+      throw new BadRequestException('Only pending invitations can be resent');
     }
     const saved = await this.invitations.save(invitation);
     await this.outbox.enqueue({
@@ -451,9 +458,7 @@ export class SourcingEventInvitationsService {
     });
     if (!invitation) throw new NotFoundException('Invitation not found');
     if (invitation.status !== 'pending') {
-      throw new BadRequestException(
-        'Only pending invitations can be revoked',
-      );
+      throw new BadRequestException('Only pending invitations can be revoked');
     }
     invitation.status = 'revoked';
     const saved = await this.invitations.save(invitation);
@@ -572,7 +577,10 @@ export class SourcingEventInvitationsService {
         })
       : [];
     const reqTemplateNameById = new Map(
-      (reqTemplates as Array<{ id: string; name: string }>).map((t) => [t.id, t.name]),
+      (reqTemplates as Array<{ id: string; name: string }>).map((t) => [
+        t.id,
+        t.name,
+      ]),
     );
     const reqsByLine = new Map<string, Array<Record<string, unknown>>>();
     for (const r of lineReqRows as Array<{
@@ -602,7 +610,9 @@ export class SourcingEventInvitationsService {
         ? { id, code: code ?? null, name: name ?? null, address: address ?? '' }
         : (locationById.get(id) ?? null);
     const firstPrLineId = lines[0]?.purchaseRequisitionLineId;
-    const firstPrLine = firstPrLineId ? prLineById.get(firstPrLineId) : undefined;
+    const firstPrLine = firstPrLineId
+      ? prLineById.get(firstPrLineId)
+      : undefined;
     const firstPr = firstPrLine
       ? await this.dataSource.getRepository('purchase_requisitions').findOne({
           where: { id: firstPrLine.purchaseRequisitionId },
@@ -615,6 +625,11 @@ export class SourcingEventInvitationsService {
       sourcingEventId: event.id,
       documentNumber: event.documentNumber,
       title: event.title,
+      eventStatus: event.status,
+      cancelledAt: event.cancelledAt ?? null,
+      cancellationSupplierMessage: event.cancellationSupplierMessage ?? null,
+      cancellationPendingApproval:
+        event.cancellationApprovalStatus === 'pending',
       responseDeadline: event.responseDeadline,
       responseStartAt: event.responseStartAt ?? null,
       paymentTerms: event.paymentTermsSnapshot ?? null,
@@ -685,6 +700,12 @@ export class SourcingEventInvitationsService {
     if (!row) throw new NotFoundException('Invitation not found');
     if (row.status !== 'pending') {
       return row;
+    }
+    if (status === 'accepted') {
+      const event = await this.events.findOne({
+        where: { id: row.sourcingEventId, tenantId: row.tenantId },
+      });
+      if (event) assertRfqMutable(event);
     }
 
     row.status = status;

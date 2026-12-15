@@ -14,6 +14,7 @@ import {
   Table,
   Tabs,
   Typography,
+  message,
 } from 'antd';
 import type { TableColumnsType, TabsProps } from 'antd';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
@@ -32,7 +33,7 @@ import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
 import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
 import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { RobotOutlined, SendOutlined, UnlockOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { RobotOutlined, SendOutlined, StopOutlined, UnlockOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { SourcingAwardPanel } from '../../components/sourcing/SourcingAwardPanel';
 import { SourcingSuppliersPanel } from '../../components/sourcing/SourcingSuppliersPanel';
@@ -40,6 +41,8 @@ import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingS
 import { StatusTag } from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { CancelSourcingEventDialog } from '../../components/sourcing/CancelSourcingEventDialog';
+import { en, type MessageKey } from '../../i18n/messages';
 import { DevQuotationDumpButton } from '../../components/sourcing/DevQuotationDump';
 import type { ItemMaster } from '../../types/item';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
@@ -105,6 +108,15 @@ function CollapsibleCell({
   );
 }
 
+function cancelReasonLabel(
+  code: string | null | undefined,
+  t: (key: MessageKey) => string,
+): string {
+  if (!code) return '—';
+  const key = `cancel.reason.${code}`;
+  return key in en ? t(key as MessageKey) : code.replaceAll('_', ' ');
+}
+
 export function BuyerSourcingEventDetailPage() {
   const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
   const infoApi = useInformationSurveyApi();
@@ -137,6 +149,7 @@ export function BuyerSourcingEventDetailPage() {
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
   const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
   const [aiOpen, setAiOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [aiWsContext, setAiWsContext] = useState<{
     view: string;
     metric: string;
@@ -1286,14 +1299,24 @@ export function BuyerSourcingEventDetailPage() {
         kicker={event.eventType === 'rfp' ? t('kicker.rfp') : t('kicker.rfq')}
         title={event.documentNumber}
         description={event.title}
-        status={<StatusTag status={event.status} />}
+        status={
+          <Space>
+            <StatusTag status={event.status} />
+            {event.cancellationApprovalStatus === 'pending' ? (
+              <Tag color="warning">{t('cancel.pendingTag')}</Tag>
+            ) : null}
+          </Space>
+        }
         actions={
           <Space wrap>
-            <DevQuotationDumpButton
-              eventId={event.id}
-              quotationsOpened={Boolean(event.quotationsOpenedAt)}
-              onDone={() => void load()}
-            />
+            {event.status !== 'cancelled' &&
+            event.cancellationApprovalStatus !== 'pending' ? (
+              <DevQuotationDumpButton
+                eventId={event.id}
+                quotationsOpened={Boolean(event.quotationsOpenedAt)}
+                onDone={() => void load()}
+              />
+            ) : null}
             <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>
               {t('ai.open')}
             </Button>
@@ -1302,9 +1325,21 @@ export function BuyerSourcingEventDetailPage() {
                 {t('sourcingDetail.sendToSuppliers')}
               </Button>
             ) : null}
-            {!event.quotationsOpenedAt ? (
+            {!event.quotationsOpenedAt &&
+            event.status !== 'cancelled' &&
+            event.cancellationApprovalStatus !== 'pending' ? (
               <Button type="primary" icon={<UnlockOutlined />} loading={openBusy} onClick={() => void openQuotations()}>
                 {t('sourcingDetail.openQuotations')}
+              </Button>
+            ) : null}
+            {event.status !== 'cancelled' &&
+            event.cancellationApprovalStatus !== 'pending' ? (
+              <Button
+                danger
+                icon={<StopOutlined aria-hidden="true" />}
+                onClick={() => setCancelOpen(true)}
+              >
+                {t('sourcingDetail.cancelRfq')}
               </Button>
             ) : null}
             <Link to={`/buyer/${event.eventType}`}>
@@ -1319,6 +1354,64 @@ export function BuyerSourcingEventDetailPage() {
       {error ? (
         <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
       ) : null}
+
+      {event.cancellationApprovalStatus === 'pending' ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('cancel.pendingTag')}
+          description={t('cancel.pendingBody')}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+
+      {event.status === 'cancelled' ? (
+        <Alert
+          type="info"
+          showIcon
+          message={t('cancel.cancelledInfoTitle')}
+          style={{ marginBottom: 16 }}
+          description={
+            <Space direction="vertical" size={2}>
+              <span>
+                <strong>{t('cancel.cancelledReason')}:</strong>{' '}
+                {cancelReasonLabel(event.cancellationReasonCode, t)}
+              </span>
+              <span>
+                <strong>{t('cancel.cancelledAt')}:</strong>{' '}
+                {event.cancelledAt
+                  ? formatDate(event.cancelledAt, locale, true)
+                  : '—'}
+              </span>
+              <span>
+                <strong>{t('cancel.cancelledBy')}:</strong>{' '}
+                {event.cancelledBy?.name ?? event.cancelledBy?.email ?? '—'}
+              </span>
+              {event.cancellationInternalRemark ? (
+                <span>
+                  <strong>{t('cancel.internalRemark')}:</strong>{' '}
+                  {event.cancellationInternalRemark}
+                </span>
+              ) : null}
+            </Space>
+          }
+        />
+      ) : null}
+
+      <CancelSourcingEventDialog
+        open={cancelOpen}
+        event={event}
+        onClose={() => setCancelOpen(false)}
+        onSuccess={(result) => {
+          setCancelOpen(false);
+          message.success(
+            result.cancellationStatus === 'pending_approval'
+              ? t('cancel.successPending')
+              : t('cancel.successCancelled'),
+          );
+          void load();
+        }}
+      />
 
       <AiAssistantDrawer
         open={aiOpen}

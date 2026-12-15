@@ -28,6 +28,7 @@ import {
   groupPoInputBySupplier,
   totalAwardedAmount,
 } from './award-allocation';
+import { assertRfqMutable } from './rfq-cancellation';
 import type {
   ApproveSourcingAwardDto,
   UpsertSourcingAwardDto,
@@ -54,7 +55,7 @@ export class SourcingAwardService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly procurementTerms: ProcurementTermsService,
-  ) { }
+  ) {}
 
   private requireBuyer(user: RequestUser): string {
     if (user.role !== 'buyer' && user.role !== 'platform_admin') {
@@ -147,6 +148,7 @@ export class SourcingAwardService {
   ) {
     const tenantId = this.requireBuyer(user);
     const event = await this.loadEvent(eventId, tenantId);
+    assertRfqMutable(event);
     this.assertQuotationsOpened(event);
 
     const award = await this.getOrCreateAward(eventId, tenantId, user);
@@ -272,6 +274,7 @@ export class SourcingAwardService {
   ) {
     const tenantId = this.requireBuyer(user);
     const event = await this.loadEvent(eventId, tenantId);
+    assertRfqMutable(event);
     this.assertQuotationsOpened(event);
 
     const existingByKey = await this.awards.findOne({
@@ -320,8 +323,10 @@ export class SourcingAwardService {
         paymentResponse: quote.paymentTermsResponse,
         deliveryResponse: quote.deliveryTermsResponse,
       });
-      const revisions =
-        await this.procurementTerms.listTermRevisions(quoteId, tenantId);
+      const revisions = await this.procurementTerms.listTermRevisions(
+        quoteId,
+        tenantId,
+      );
       const hasPending = revisions.some((r) => r.status === 'pending');
       if (
         hasPending &&

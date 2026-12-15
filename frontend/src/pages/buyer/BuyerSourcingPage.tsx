@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Tooltip } from 'antd';
+import { Button, Card, Space, Tag, Tooltip } from 'antd';
 import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
@@ -164,7 +164,14 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (s: string) => <StatusTag status={s} />,
+      render: (s: string, row: SourcingEventListItem) => (
+        <Space size={4}>
+          <StatusTag status={s} />
+          {row.cancellationApprovalStatus === 'pending' ? (
+            <Tag color="warning">{t('cancel.pendingTag')}</Tag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: '',

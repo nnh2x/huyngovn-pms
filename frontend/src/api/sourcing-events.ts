@@ -2,6 +2,10 @@ import { useMemo } from 'react';
 import type { Paginated } from '../types/purchase-requisition';
 import type { PurchaseOrderListItem } from '../types/purchase-order';
 import type {
+  CancellationHistory,
+  CancellationImpact,
+  CancelSourcingEventBody,
+  CancelSourcingEventResult,
   EligiblePrLine,
   PriceTrend,
   QuotationComparison,
@@ -185,6 +189,29 @@ const sourcingEventsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: 'SourcingEvent', id: 'LIST' }],
     }),
+    getCancellationImpact: build.query<CancellationImpact, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/cancellation-impact`,
+      }),
+      providesTags: (_result, _error, eventId) => eventTags(eventId),
+    }),
+    getCancellationHistory: build.query<CancellationHistory, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/cancellation-history`,
+      }),
+      providesTags: (_result, _error, eventId) => eventTags(eventId),
+    }),
+    cancelSourcingEvent: build.mutation<
+      CancelSourcingEventResult,
+      { eventId: string; body: CancelSourcingEventBody }
+    >({
+      query: ({ eventId, body }) => ({
+        url: `/sourcing-events/${eventId}/cancel`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, arg) => eventTags(arg.eventId),
+    }),
     listPurchaseOrdersForSourcingEvent: build.query<PurchaseOrderListItem[], string>({
       query: (eventId) => ({
         url: `/sourcing-events/${eventId}/purchase-orders`,
@@ -282,6 +309,27 @@ export function useSourcingEventsApi() {
       toggleSourcingEventPin: (eventId: string) =>
         settle(
           dispatch(sourcingEventsApi.endpoints.toggleSourcingEventPin.initiate(eventId)),
+        ),
+      getCancellationImpact: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getCancellationImpact.initiate(eventId),
+          ),
+        ),
+      getCancellationHistory: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getCancellationHistory.initiate(eventId),
+          ),
+        ),
+      cancelSourcingEvent: (eventId: string, body: CancelSourcingEventBody) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.cancelSourcingEvent.initiate({
+              eventId,
+              body,
+            }),
+          ),
         ),
       listPurchaseOrdersForSourcingEvent: (eventId: string) =>
         settle(

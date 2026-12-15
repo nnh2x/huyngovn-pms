@@ -30,6 +30,7 @@ import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
 import { SequencesService } from '../common-services/sequences.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { assertRfqMutable } from '../sourcing-events/rfq-cancellation';
 import type { CreatePurchaseOrdersFromAwardDto } from './dto/create-purchase-orders-from-award.dto';
 
 @Injectable()
@@ -198,6 +199,7 @@ export class PurchaseOrdersService {
       where: { id: eventId, tenantId },
     });
     if (!event) throw new NotFoundException('Sourcing event not found');
+    assertRfqMutable(event);
 
     const existingGen = await this.generations.findOne({
       where: { tenantId, idempotencyKey: dto.idempotencyKey },

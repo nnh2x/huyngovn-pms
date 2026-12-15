@@ -290,8 +290,25 @@ export function SupplierQuotationEditorPage() {
   const nowMs = Date.now();
   const beforeWindow = windowStart ? nowMs < new Date(windowStart).getTime() : false;
   const afterWindow = windowEnd ? nowMs > new Date(windowEnd).getTime() : false;
+  const rfqCancelled =
+    formCtx?.eventStatus === 'cancelled' ||
+    quote?.status === 'cancelled' ||
+    quote?.sourcingEventStatus === 'cancelled';
+  const rfqCancellationPending = Boolean(
+    formCtx?.cancellationPendingApproval ??
+      quote?.cancellationPendingApproval ??
+      false,
+  );
+  const rfqSupplierMessage =
+    formCtx?.cancellationSupplierMessage ??
+    quote?.cancellationSupplierMessage ??
+    null;
   const editable =
-    (quote?.status === 'draft' || isCreate) && !beforeWindow && !afterWindow;
+    (quote?.status === 'draft' || isCreate) &&
+    !beforeWindow &&
+    !afterWindow &&
+    !rfqCancelled &&
+    !rfqCancellationPending;
   const paymentReq = quote?.paymentTerms ?? formCtx?.paymentTerms ?? null;
   const deliveryReq = quote?.deliveryTerms ?? formCtx?.deliveryTerms ?? null;
   const paymentOptions = paymentOptionsOf(paymentReq);
@@ -2292,6 +2309,28 @@ export function SupplierQuotationEditorPage() {
             {t('common.total')}: {formatMoney(quote.totalAmount, quote.currency, locale)}
           </Typography.Text>
         </Space>
+      ) : null}
+
+      {rfqCancelled ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.rfqCancelledTitle')}
+          description={
+            rfqSupplierMessage ?? t('supplier.quote.rfqCancelledBody')
+          }
+        />
+      ) : null}
+
+      {!rfqCancelled && rfqCancellationPending ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('supplier.quote.rfqPendingTitle')}
+          description={t('supplier.quote.rfqPendingBody')}
+        />
       ) : null}
 
       {quote?.status === 'closed' ? (

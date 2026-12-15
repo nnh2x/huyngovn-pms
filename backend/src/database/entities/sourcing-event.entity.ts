@@ -12,6 +12,14 @@ export type SourcingEventType = 'rfq' | 'rfp';
 
 export type SourcingEventStatus = 'draft' | 'sent' | 'cancelled';
 
+/**
+ * Lifecycle of a cancellation approval request attached to a live
+ * (draft/sent) event: `none` = no request, `pending` = waiting for the
+ * approval workflow, then terminal `approved` / `rejected` / `withdrawn`.
+ */
+export type SourcingCancellationApprovalStatus =
+  'none' | 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
 @Entity({ name: 'sourcing_events' })
 @Index(['tenantId', 'documentNumber'], { unique: true })
 @Index(['tenantId', 'idempotencyKey'], { unique: true })
@@ -134,6 +142,122 @@ export class SourcingEvent {
     type: 'uuid',
   })
   createdByUserId!: string;
+
+  @Column({
+    comment:
+      'Trạng thái nghiệp vụ của sự kiện tìm nguồn cung ngay trước khi bị hủy (draft/sent), phục vụ truy vết hủy RFQ.',
+    name: 'previous_status',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  previousStatus!: SourcingEventStatus | null;
+
+  @Column({
+    comment:
+      'Mã lý do hủy RFQ do Buyer khai báo (VD: no_longer_needed, duplicate_request, incorrect_requirement).',
+    name: 'cancellation_reason_code',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  cancellationReasonCode!: string | null;
+
+  @Column({
+    comment:
+      'Ghi chú hủy RFQ chỉ dùng nội bộ phía Buyer; không gửi cho nhà cung cấp.',
+    name: 'cancellation_internal_remark',
+    type: 'text',
+    nullable: true,
+  })
+  cancellationInternalRemark!: string | null;
+
+  @Column({
+    comment:
+      'Thông điệp hủy RFQ gửi cho nhà cung cấp (hiển thị trên Supplier Portal và trong thông báo).',
+    name: 'cancellation_supplier_message',
+    type: 'text',
+    nullable: true,
+  })
+  cancellationSupplierMessage!: string | null;
+
+  @Column({
+    comment:
+      'Định danh yêu cầu hủy (approval instance khi qua phê duyệt, UUID sinh tại thời điểm hủy trực tiếp).',
+    name: 'cancellation_request_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationRequestId!: string | null;
+
+  @Column({
+    comment:
+      'Phiên phê duyệt hủy RFQ (document type cancellation) khi cấu hình phê duyệt yêu cầu duyệt trước.',
+    name: 'cancellation_approval_instance_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationApprovalInstanceId!: string | null;
+
+  @Column({
+    comment:
+      'Trạng thái phê duyệt yêu cầu hủy RFQ (none/pending/approved/rejected/withdrawn). Khi pending, RFQ giữ nguyên status và toàn bộ mutation bị khóa.',
+    name: 'cancellation_approval_status',
+    type: 'varchar',
+    length: 24,
+    default: 'none',
+  })
+  cancellationApprovalStatus!: SourcingCancellationApprovalStatus;
+
+  @Column({
+    comment: 'Người gửi yêu cầu hủy RFQ.',
+    name: 'cancellation_requested_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationRequestedByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm gửi yêu cầu hủy RFQ.',
+    name: 'cancellation_requested_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancellationRequestedAt!: Date | null;
+
+  @Column({
+    comment:
+      'Người phê duyệt cuối cùng yêu cầu hủy RFQ (khi qua Approval Workflow).',
+    name: 'cancellation_approved_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancellationApprovedByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm yêu cầu hủy RFQ được phê duyệt hoàn tất.',
+    name: 'cancellation_approved_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancellationApprovedAt!: Date | null;
+
+  @Column({
+    comment:
+      'Người thực hiện hủy RFQ (người yêu cầu khi hủy trực tiếp; người phê duyệt cuối khi qua workflow).',
+    name: 'cancelled_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  cancelledByUserId!: string | null;
+
+  @Column({
+    comment: 'Thời điểm RFQ bị hủy chính thức.',
+    name: 'cancelled_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  cancelledAt!: Date | null;
 
   @CreateDateColumn({
     comment: 'Thời điểm tạo sự kiện tìm nguồn cung.',

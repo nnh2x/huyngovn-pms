@@ -14,6 +14,7 @@ import { SupplierQuotation } from '../../database/entities/supplier-quotation.en
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
+import { assertRfqMutable } from './rfq-cancellation';
 import type { SetEvaluationCriteriaDto } from './dto/set-evaluation-criteria.dto';
 import type { UpsertQuotationScoresDto } from './dto/upsert-quotation-scores.dto';
 import {
@@ -78,6 +79,7 @@ export class SourcingEvaluationService {
   ) {
     const tenantId = this.requireBuyer(user);
     const event = await this.loadEvent(eventId, tenantId);
+    assertRfqMutable(event);
     if (event.status !== 'draft') {
       throw new BadRequestException(
         'Evaluation criteria can only be set on draft events',
@@ -130,7 +132,8 @@ export class SourcingEvaluationService {
     user: RequestUser,
   ) {
     const tenantId = this.requireBuyer(user);
-    await this.loadEvent(eventId, tenantId);
+    const event = await this.loadEvent(eventId, tenantId);
+    assertRfqMutable(event);
 
     const quote = await this.quotations.findOne({
       where: {

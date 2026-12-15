@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { CreateSourcingEventDto } from './dto/create-sourcing-event.dto';
+import { CancelSourcingEventDto } from './dto/cancel-sourcing-event.dto';
 import { ListSourcingEventsQueryDto } from './dto/list-sourcing-events-query.dto';
 import {
   ApproveSourcingAwardDto,
@@ -80,6 +81,34 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.togglePin(id, user);
+  }
+
+  @Get(':id/cancellation-impact')
+  @Roles('buyer', 'platform_admin')
+  cancellationImpact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.getCancellationImpact(id, user);
+  }
+
+  @Get(':id/cancellation-history')
+  @Roles('buyer', 'platform_admin')
+  cancellationHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.getCancellationHistory(id, user);
+  }
+
+  @Post(':id/cancel')
+  @Roles('buyer', 'platform_admin')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelSourcingEventDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.cancel(id, dto, user);
   }
 
   @Get(':id')
