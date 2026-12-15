@@ -1,0 +1,42 @@
+steps:
+  # 1. Build Docker Image
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Build Backend'
+    args:
+      - 'build'
+      - '-f'
+      - 'deploy/cloud-run/Dockerfile'
+      - '-t'
+      - '${_IMAGE}:$COMMIT_SHA'
+      - '.'
+
+  # 2. Push Docker Image
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Push Backend'
+    args:
+      - 'push'
+      - '${_IMAGE}:$COMMIT_SHA'
+
+  # 3. Deploy Backend to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'Deploy Backend'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE_NAME}'
+      - '--image=${_IMAGE}:$COMMIT_SHA'
+      - '--region=${_REGION}'
+      - '--platform=managed'
+      - '--quiet'
+
+substitutions:
+  _SERVICE_NAME: pms-dev
+  _REGION: asia-southeast1
+  _IMAGE: gcr.io/$PROJECT_ID/github.com/nnh2x/huyngovn-pms
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
+
+timeout: '1200s'
