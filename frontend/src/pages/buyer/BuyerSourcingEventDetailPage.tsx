@@ -40,6 +40,7 @@ import { SourcingSupplierQuotesPanel } from '../../components/sourcing/SourcingS
 import { StatusTag } from '../../components/layout/StatusTag';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { DevQuotationDumpButton } from '../../components/sourcing/DevQuotationDump';
 import type { ItemMaster } from '../../types/item';
 import type { PurchaseOrderListItem } from '../../types/purchase-order';
 import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
@@ -1288,6 +1289,11 @@ export function BuyerSourcingEventDetailPage() {
         status={<StatusTag status={event.status} />}
         actions={
           <Space wrap>
+            <DevQuotationDumpButton
+              eventId={event.id}
+              quotationsOpened={Boolean(event.quotationsOpenedAt)}
+              onDone={() => void load()}
+            />
             <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>
               {t('ai.open')}
             </Button>
