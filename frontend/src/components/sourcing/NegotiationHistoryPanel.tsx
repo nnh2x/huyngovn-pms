@@ -41,6 +41,7 @@ import {
   FilterField,
   SearchFilterForm,
 } from '../ui/CollapsibleSearchPanel';
+import { EnterpriseTable } from '../ui/EnterpriseTable';
 import { StatusTag, TrendIndicator } from '../layout/StatusTag';
 import type {
   QuotationNegotiationHistoryEntry,
@@ -676,7 +677,7 @@ export function NegotiationHistoryPanel({
   };
 
   const renderTable = (rows: HistRow[], variant: ViewMode) => (
-    <Table<HistRow>
+    <EnterpriseTable<HistRow>
       className="neg-history-table"
       rowKey="key"
       size={density}
@@ -684,6 +685,7 @@ export function NegotiationHistoryPanel({
       columns={buildColumns(variant)}
       dataSource={rows}
       tableLayout="fixed"
+      scroll={{ x: '100%' }}
       expandable={{
         expandedRowRender: (row) => expandedRender(row),
         rowExpandable: (row) => hasExpandable(row),

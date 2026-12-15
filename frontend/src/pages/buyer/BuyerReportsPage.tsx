@@ -9,7 +9,6 @@ import {
   List,
   Pagination,
   Row,
-  Tag,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -20,6 +19,7 @@ import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
 import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
 import { TableToolbar } from '../../components/ui/TableToolbar';
 import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
+import { SemanticTag } from '../../components/layout/StatusTag';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -180,6 +180,7 @@ export function BuyerReportsPage() {
         title: t('reports.security.col.email'),
         dataIndex: 'email',
         key: 'email',
+        width: 280,
         render: (email: string) => (
           <Typography.Text copyable={{ text: email }}>{email}</Typography.Text>
         ),
@@ -188,23 +189,31 @@ export function BuyerReportsPage() {
         title: t('reports.security.col.failures'),
         dataIndex: 'failures',
         key: 'failures',
-        render: (failures: number) => <Tag color="error">{failures}</Tag>,
+        width: 120,
+        render: (failures: number) => (
+          <SemanticTag tone="danger" size="compact">
+            {failures}
+          </SemanticTag>
+        ),
       },
       {
         title: t('reports.security.col.lastFailure'),
         dataIndex: 'lastFailureAt',
         key: 'lastFailureAt',
+        width: 190,
         render: (iso: string) => formatDate(iso, locale, true),
       },
       {
         title: t('reports.security.col.lockedUntil'),
         dataIndex: 'lockedUntil',
         key: 'lockedUntil',
+        width: 190,
         render: (iso: string) => formatDate(iso, locale, true),
       },
       {
         title: t('common.actions'),
         key: 'actions',
+        width: 150,
         render: (_, row) => (
           <Button
             size="small"
@@ -397,6 +406,7 @@ export function BuyerReportsPage() {
             columns={lockoutColumns}
             dataSource={lockouts}
             pagination={false}
+            virtual
           />
         )}
       </Card>

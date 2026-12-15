@@ -15,6 +15,78 @@
   padding-inline: 8px;
 }
 
+/* EnterpriseTable appearance layer: colors/typography/padding come
+   from --ta-* variables set by the centralized table appearance
+   resolver (theme/tableAppearance.ts). Semantic status colors
+   (--status-*) are never overridden here. */
+.enterprise-table .ant-table-thead > tr > th {
+  background: var(--ta-header-bg, var(--table-header-bg));
+  color: var(--ta-header-fg, inherit);
+  font-size: var(--ta-header-font-size, 12px);
+  font-weight: var(--ta-header-font-weight, 600);
+  padding-block: var(--ta-header-pad-block, 10px);
+  padding-inline: var(--ta-cell-pad-inline, 12px);
+}
+.enterprise-table .ant-table-thead > tr > th[colspan] {
+  background: var(--ta-group-bg, var(--table-header-group-bg));
+  color: var(--ta-group-fg, inherit);
+}
+.enterprise-table .ant-table-tbody > tr > td {
+  background: var(--ta-row-bg);
+  font-size: var(--ta-body-font-size, 14px);
+  font-weight: var(--ta-body-font-weight, 400);
+  line-height: var(--ta-line-height, 1.5);
+  padding-block: var(--ta-cell-pad-block, 10px);
+  padding-inline: var(--ta-cell-pad-inline, 12px);
+}
+/* Numeric (right-aligned) cells get their own weight from the
+   table appearance; tabular figures are already global. */
+.enterprise-table .ant-table-tbody > tr > td[style*='text-align: right'] {
+  font-weight: var(--ta-numeric-font-weight, 600);
+}
+.enterprise-table .ant-table-tbody > tr:hover > td {
+  background: var(--ta-hover-bg);
+}
+.enterprise-table--zebra .ant-table-tbody > tr:nth-child(even) > td {
+  background: var(--ta-row-alt-bg);
+}
+.enterprise-table .ant-table-tbody > tr.ant-table-row-selected > td {
+  background: var(--ta-selected-bg);
+  color: var(--ta-selected-fg);
+}
+.enterprise-table .ant-table-expanded-row > td {
+  background: var(--ta-expanded-bg);
+}
+.enterprise-table .ant-table-summary > tr > td {
+  background: var(--ta-summary-bg);
+  color: var(--ta-summary-fg);
+  font-weight: 600;
+}
+.enterprise-table--no-h-div .ant-table-tbody > tr > td,
+.enterprise-table--no-h-div .ant-table-thead > tr > th {
+  border-bottom-color: transparent;
+}
+.enterprise-table--no-v-div .ant-table-tbody > tr > td:not(:last-child),
+.enterprise-table--no-v-div .ant-table-thead > tr > th:not(:last-child) {
+  border-inline-end-color: transparent;
+}
+.enterprise-table--ellipsis .ant-table-tbody > tr > td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enterprise-table__column-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.enterprise-table__drag-handle {
+  cursor: grab;
+  color: var(--color-ink-muted);
+  flex: none;
+}
+
 /* Grouped column headers (nested columns): paint the group row a
    deeper tint than the column row below it so the two header rows
    never read as one merged band against the body rows. */

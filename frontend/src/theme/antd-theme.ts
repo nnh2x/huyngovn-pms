@@ -1,7 +1,13 @@
 import { theme as antdAlgorithms, type ThemeConfig } from 'antd';
 import type { Palette } from './palettes';
+import type { ResolvedTableTheme } from './tableAppearance';
 
-export function antdTheme(palette: Palette, motionEnabled = true, borderRadius = 6): ThemeConfig {
+export function antdTheme(
+  palette: Palette,
+  motionEnabled = true,
+  borderRadius = 6,
+  tableTheme?: ResolvedTableTheme,
+): ThemeConfig {
   const dark = palette.id === 'dark';
   return {
     algorithm: dark ? antdAlgorithms.darkAlgorithm : antdAlgorithms.defaultAlgorithm,
@@ -63,16 +69,19 @@ export function antdTheme(palette: Palette, motionEnabled = true, borderRadius =
         itemBorderRadius: 8,
       },
       Table: {
-        // Match --table-header-bg in tokens.css: a tinted header that
-        // stays visibly distinct from white body rows, the layout
-        // background and the row hover color.
-        headerBg: dark ? '#1E2B25' : '#E9EFEA',
-        headerColor: palette.colorText,
+        // Header tint stays visibly distinct from white body rows,
+        // the layout background and the row hover color. Values come
+        // from the centralized table appearance resolver when the
+        // user has customized table appearance (see tableAppearance.ts);
+        // defaults mirror --table-header-bg in tokens.css.
+        headerBg: tableTheme?.antdTokens.headerBg ?? (dark ? '#1E2B25' : '#E9EFEA'),
+        headerColor: tableTheme?.antdTokens.headerColor ?? palette.colorText,
         headerSplitColor: palette.colorBorder,
-        rowHoverBg: dark ? '#27392F' : '#F3F7F3',
-        cellPaddingBlock: 10,
-        cellPaddingInline: 12,
-        borderColor: palette.colorBorder,
+        rowHoverBg: tableTheme?.antdTokens.rowHoverBg ?? (dark ? '#27392F' : '#F3F7F3'),
+        rowSelectedBg: tableTheme?.antdTokens.rowSelectedBg,
+        cellPaddingBlock: tableTheme?.antdTokens.cellPaddingBlock ?? 10,
+        cellPaddingInline: tableTheme?.antdTokens.cellPaddingInline ?? 12,
+        borderColor: tableTheme?.antdTokens.borderColor ?? palette.colorBorder,
         headerBorderRadius: 8,
       },
       Card: {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Badge, Tag, Tooltip } from 'antd';
 import {
   ArrowDownOutlined,
@@ -560,28 +560,37 @@ export function FinancialIndicator({
   );
 }
 
-/** Standardized numeric badge (notification/task counters). */
+/**
+ * Standardized numeric badge (notification/task counters).
+ * Forwards ref and HTML attributes (e.g. a Popover trigger's
+ * onClick) to the underlying Badge so it can wrap triggers.
+ */
 export function CountBadge({
   count,
   dot = false,
   showZero = false,
   offset,
   children,
+  ref,
+  ...rest
 }: {
   count?: number;
   dot?: boolean;
   showZero?: boolean;
   offset?: [number, number];
+  ref?: Ref<HTMLSpanElement>;
   children?: ReactNode;
-}) {
+} & React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <Badge
+      ref={ref}
       count={dot ? undefined : count}
       dot={dot}
       showZero={showZero}
       overflowCount={99}
       size="small"
       offset={offset}
+      {...rest}
     >
       {children}
     </Badge>

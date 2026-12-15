@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { http } from './api/client';
 import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { AuthProvider } from './context/AuthContext';
+import { UserPreferencesSync } from './theme/UserPreferencesSync';
 import { useI18n } from './i18n/LocaleProvider';
 import { AppShell } from './layout/AppShell';
 import { BuyerMasterDataLayout } from './layout/BuyerMasterDataLayout';
@@ -524,6 +525,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <UserPreferencesSync />
         <AppRoutes />
       </AuthProvider>
     </BrowserRouter>

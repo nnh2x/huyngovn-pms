@@ -20,6 +20,7 @@ import { AuditEvent } from './database/entities/audit-event.entity';
 import { NumberSequence } from './database/entities/number-sequence.entity';
 import { OutboxMessage } from './database/entities/outbox-message.entity';
 import { InAppNotification } from './database/entities/in-app-notification.entity';
+import { UserPreference } from './database/entities/user-preference.entity';
 import { AiConversation } from './database/entities/ai-conversation.entity';
 import { AiMessage } from './database/entities/ai-message.entity';
 import { AiAgentRun } from './database/entities/ai-agent-run.entity';
@@ -90,6 +91,7 @@ import { InformationRequestLink } from './database/entities/information-request-
 import { InformationActivityLog } from './database/entities/information-activity-log.entity';
 import { InformationExportJob } from './database/entities/information-export-job.entity';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
 import { CompanyProfileModule } from './modules/company-profile/company-profile.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { EmployeesModule } from './modules/employees/employees.module';
@@ -232,6 +234,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               NumberSequence,
               OutboxMessage,
               InAppNotification,
+              UserPreference,
               AiConversation,
               AiMessage,
               AiAgentRun,
@@ -391,6 +394,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     CommonServicesModule,
     AiModule,
     NotificationsModule,
+    UserPreferencesModule,
     TenantsModule,
     CompanyProfileModule,
     OrganizationModule,

@@ -32,6 +32,7 @@ import { AuditEvent } from './entities/audit-event.entity';
 import { NumberSequence } from './entities/number-sequence.entity';
 import { OutboxMessage } from './entities/outbox-message.entity';
 import { InAppNotification } from './entities/in-app-notification.entity';
+import { UserPreference } from './entities/user-preference.entity';
 import { AiConversation } from './entities/ai-conversation.entity';
 import { AiMessage } from './entities/ai-message.entity';
 import { AiAgentRun } from './entities/ai-agent-run.entity';
@@ -157,6 +158,7 @@ export const AppDataSource = new DataSource({
     NumberSequence,
     OutboxMessage,
     InAppNotification,
+    UserPreference,
     AiConversation,
     AiMessage,
     AiAgentRun,
