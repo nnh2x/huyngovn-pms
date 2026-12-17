@@ -6,17 +6,28 @@ export type ComparisonLineCell = {
   unitPrice: string;
   taxAmount: string;
   subtotalExTax: string;
+  /** qty × unit price + tax — excludes delivery fees (stored separately). */
   lineTotal: string;
+  /** Sum of this quote line's delivery fees across delivery locations. */
+  shippingCost: string;
+  /** lineTotal + shippingCost — the comparable per-item cost (§8.1). */
+  evaluatedTotalCost: string;
   quantity: string | null;
 };
 
+/**
+ * Historical name kept for compatibility: despite "LineTotal", the
+ * winner is ranked by evaluated cost (line total + shipping) so a
+ * cheap item price with expensive freight does not win by default.
+ */
 export function lowestLineTotalQuotationId(
   cells: ComparisonLineCell[],
 ): string | null {
   if (cells.length === 0) return null;
+  const costOf = (c: ComparisonLineCell) => c.evaluatedTotalCost ?? c.lineTotal;
   let best = cells[0];
   for (const cell of cells.slice(1)) {
-    if (compareMoney(cell.lineTotal, best.lineTotal) < 0) {
+    if (compareMoney(costOf(cell), costOf(best)) < 0) {
       best = cell;
     }
   }

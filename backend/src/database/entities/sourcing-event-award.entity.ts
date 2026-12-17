@@ -61,6 +61,26 @@ export class SourcingEventAward {
 
   @Column({
     comment:
+      'Chiến lược award: single_supplier (một NCC thắng toàn bộ) hoặc item_level (chọn NCC theo từng item).',
+    name: 'strategy',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  strategy!: string | null;
+
+  @Column({
+    comment:
+      'Phương pháp khuyến nghị tạo nên allocation: lowest_evaluated_cost, weighted_score, price_fallback hoặc manual.',
+    name: 'recommendation_method',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  recommendationMethod!: string | null;
+
+  @Column({
+    comment:
       'Khóa chống thực hiện trùng thao tác approve trên quyết định trao thầu.',
     name: 'approve_idempotency_key',
     type: 'varchar',

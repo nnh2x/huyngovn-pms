@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { asMoney, subMoney } from '../../common/money';
+import { addMoney, asMoney, subMoney } from '../../common/money';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
@@ -534,6 +534,32 @@ export class SourcingQuotationComparisonService {
       linesByQuote.set(row.supplierQuotationId, bucket);
     }
 
+    // Delivery fees live outside lineTotal (qty × unit + tax); sum them
+    // per quote line so each cell can expose shipping and the evaluated
+    // cost (lineTotal + shipping) used for ranking.
+    const allLineIds = allQuoteLines.map((l) => l.id);
+    const feeRows = allLineIds.length
+      ? await this.quoteLineFees.find({
+          where: { supplierQuotationLineId: In(allLineIds) },
+        })
+      : [];
+    const shippingByQuoteLine = new Map<string, string>();
+    for (const fee of feeRows) {
+      const prior =
+        shippingByQuoteLine.get(fee.supplierQuotationLineId) ?? '0.00';
+      shippingByQuoteLine.set(
+        fee.supplierQuotationLineId,
+        addMoney(prior, asMoney(fee.feeAmount)),
+      );
+    }
+    const shippingByQuote = new Map<string, string>();
+    for (const row of allQuoteLines) {
+      const fee = shippingByQuoteLine.get(row.id);
+      if (!fee) continue;
+      const prior = shippingByQuote.get(row.supplierQuotationId) ?? '0.00';
+      shippingByQuote.set(row.supplierQuotationId, addMoney(prior, fee));
+    }
+
     const lineMatrix = eventLineRows.map((eventLine) => {
       const cells: ComparisonLineCell[] = [];
       for (const quote of quotes) {
@@ -544,6 +570,7 @@ export class SourcingQuotationComparisonService {
         if (!match) continue;
         const lineTotal = asMoney(match.lineTotal);
         const taxAmount = asMoney(match.taxAmount);
+        const shippingCost = shippingByQuoteLine.get(match.id) ?? '0.00';
         cells.push({
           quotationId: quote.id,
           supplierTenantId: quote.supplierTenantId,
@@ -551,6 +578,8 @@ export class SourcingQuotationComparisonService {
           taxAmount,
           subtotalExTax: asMoney(subMoney(lineTotal, taxAmount)),
           lineTotal,
+          shippingCost,
+          evaluatedTotalCost: addMoney(lineTotal, shippingCost),
           quantity: match.quantity,
         });
       }
@@ -590,6 +619,7 @@ export class SourcingQuotationComparisonService {
         currency: quote.currency,
         leadTimeDays: quote.leadTimeDays,
         totalAmount: asMoney(quote.totalAmount),
+        shippingTotalAmount: shippingByQuote.get(quote.id) ?? '0.00',
         normalizedTotalAmount: comparableTotals
           ? asMoney(quote.totalAmount)
           : null,

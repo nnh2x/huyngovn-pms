@@ -28,6 +28,10 @@ export type SourcingEventListItem = {
   cancellationApprovedAt?: string | null;
   cancelledByUserId?: string | null;
   cancelledAt?: string | null;
+  /** RFQ closure trail (set once award is approved and POs cover it). */
+  closedAt?: string | null;
+  closedByUserId?: string | null;
+  closedAwardId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -503,6 +507,10 @@ export type ComparisonLineCell = {
   supplierTenantId: string;
   unitPrice: string;
   lineTotal: string;
+  /** Sum of this quote line's delivery fees (excluded from lineTotal). */
+  shippingCost?: string;
+  /** lineTotal + shippingCost. */
+  evaluatedTotalCost?: string;
 };
 
 export type ComparisonMatrixLine = {
@@ -518,9 +526,13 @@ export type QuotationComparisonRow = {
   supplierTenantId: string;
   currency: string;
   totalAmount: string;
+  shippingTotalAmount?: string;
   priceRank: number | null;
   status?: string;
   weightedTotal: string | null;
+  leadTimeDays?: number | null;
+  scoreRank?: number | null;
+  revisionNumber?: number | null;
 };
 
 export type QuotationComparison = {
@@ -575,6 +587,118 @@ export type SourcingEvaluationResult = {
   supplierTenantId: string;
   totalAmount: string;
   weightedTotal: string;
+  scores?: Array<{
+    criterionKey: string;
+    score: string;
+    isCompliant?: boolean | null;
+  }>;
+};
+
+export type SourcingCriterionKey =
+  | 'price'
+  | 'technical_compliance'
+  | 'lead_time'
+  | 'reliability'
+  | 'technical_rfp';
+
+export type SourcingEvaluationCriterion = {
+  id: string;
+  criterionKey: SourcingCriterionKey;
+  label: string;
+  weightPercent: string;
+  sortOrder?: number;
+};
+
+export type QuotationCriterionScoreInput = {
+  criterionKey: string;
+  score: string;
+  isCompliant?: boolean;
+};
+
+/** Mirror of the backend award-recommendation engine output. */
+export type AwardRecommendationAlternative = {
+  quotationId: string;
+  quotationLineId: string;
+  documentNumber: string;
+  supplierTenantId: string;
+  unitPrice: string;
+  taxAmount: string;
+  shippingCost: string;
+  evaluatedTotalCost: string;
+  priceRank: number | null;
+  priceDifference: string | null;
+  priceDifferencePercent: string | null;
+  leadTimeDays: number | null;
+  weightedTotal: string | null;
+  eligible: boolean;
+  blockingReasons: string[];
+};
+
+export type AwardItemRecommendation = {
+  sourcingEventLineId: string;
+  recommendedQuotationId: string | null;
+  recommendedQuotationLineId: string | null;
+  tiedQuotationIds: string[];
+  reasons: string[];
+  blockingReasons: string[];
+  alternatives: AwardRecommendationAlternative[];
+};
+
+export type AwardRecommendations = {
+  sourcingEventId: string;
+  eventType: string;
+  quotationsOpenedAt: string | null;
+  recommendationMethod: string;
+  comparableTotals: boolean;
+  currenciesPresent: string[];
+  warnings: string[];
+  perItem: AwardItemRecommendation[];
+  singleSupplier: {
+    recommendedQuotationId: string | null;
+    tiedQuotationIds: string[];
+    reasons: string[];
+    ranked: Array<{
+      quotationId: string;
+      documentNumber: string;
+      supplierTenantId: string;
+      totalEvaluatedCost: string;
+      shippingTotalAmount: string;
+      coverageCount: number;
+      fullCoverage: boolean;
+      leadTimeDays: number | null;
+      validityDate: string | null;
+      weightedTotal: string | null;
+      priceRank: number | null;
+      eligible: boolean;
+      blockingReasons: string[];
+      reasons: string[];
+    }>;
+  };
+  bestPerItemTotalAmount: string | null;
+  bestSingleTotalAmount: string | null;
+  expectedPurchaseOrdersBestPerItem: number | null;
+  priceScoreSuggestions: Array<{
+    quotationId: string;
+    suggestedPriceScore: string | null;
+  }>;
+};
+
+export type AwardValidationIssue = {
+  code: string;
+  message: string;
+  severity: 'blocking' | 'warning';
+  sourcingEventLineId?: string;
+  supplierQuotationId?: string;
+};
+
+export type AwardValidationResult = {
+  isValid: boolean;
+  totalAwardedAmount: string;
+  expectedPurchaseOrderCount: number;
+  strategy: string | null;
+  recommendationMethod: string | null;
+  blockingIssues: AwardValidationIssue[];
+  warnings: AwardValidationIssue[];
 };
 
 export type SourcingAwardAllocation = {
@@ -582,11 +706,19 @@ export type SourcingAwardAllocation = {
   supplierQuotationId: string;
   supplierQuotationLineId: string;
   awardedAmount: string;
+  selectionReason?: string | null;
+  unitPriceSnapshot?: string | null;
+  taxAmountSnapshot?: string | null;
+  awardedQuantity?: string | null;
+  leadTimeDaysSnapshot?: number | null;
+  quotationRevisionNumber?: number | null;
 };
 
 export type SourcingAward = {
   sourcingEventId: string;
   status: string | null;
   totalAwardedAmount?: string;
+  strategy?: string | null;
+  recommendationMethod?: string | null;
   allocations: SourcingAwardAllocation[];
 };

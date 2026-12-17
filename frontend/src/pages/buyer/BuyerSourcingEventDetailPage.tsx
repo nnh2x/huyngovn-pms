@@ -138,6 +138,16 @@ const SourcingAwardPanel = lazy(() =>
     default: m.SourcingAwardPanel,
   })),
 );
+const SourcingEvaluationPanel = lazy(() =>
+  import('../../components/sourcing/SourcingEvaluationPanel').then((m) => ({
+    default: m.SourcingEvaluationPanel,
+  })),
+);
+const SourcingProgressStepper = lazy(() =>
+  import('../../components/sourcing/SourcingProgressStepper').then((m) => ({
+    default: m.SourcingProgressStepper,
+  })),
+);
 const RfqBuyerRequirementsPanel = lazy(() =>
   import('../../components/information-survey/RfqBuyerRequirementsPanel').then(
     (m) => ({ default: m.RfqBuyerRequirementsPanel }),
@@ -158,7 +168,7 @@ function cancelReasonLabel(
 }
 
 export function BuyerSourcingEventDetailPage() {
-  const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+  const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, closeSourcingEvent, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
   const infoApi = useInformationSurveyApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
@@ -184,6 +194,7 @@ export function BuyerSourcingEventDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [openBusy, setOpenBusy] = useState(false);
+  const [closeBusy, setCloseBusy] = useState(false);
   const [sendBusy, setSendBusy] = useState(false);
   const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
@@ -434,6 +445,21 @@ export function BuyerSourcingEventDetailPage() {
     }
   }
 
+  async function closeRfq(): Promise<void> {
+    if (!session?.token || !id) return;
+    setCloseBusy(true);
+    setError(null);
+    try {
+      await closeSourcingEvent(id);
+      message.success(t('awardWs.closed'));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Close RFQ failed');
+    } finally {
+      setCloseBusy(false);
+    }
+  }
+
   async function openQuotations(): Promise<void> {
     if (!session?.token || !id) return;
     setOpenBusy(true);
@@ -679,24 +705,6 @@ export function BuyerSourcingEventDetailPage() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [prDetails, prLineById, budgetById, itemById, deliveryLocationById, t, locale, reqByRfqLine, reqTemplateNameById],
     );
-
-  const evalColumns: TableColumnsType<SourcingEvaluationResult> = useMemo(
-    () => [
-      {
-        title: t('sourcingDetail.col.rank'),
-        key: 'rank',
-        width: 72,
-        render: (_, __, index) => index + 1,
-      },
-      { title: t('sourcingDetail.col.quote'), dataIndex: 'documentNumber' },
-      {
-        title: t('sourcingDetail.col.score'),
-        dataIndex: 'weightedTotal',
-        align: 'right',
-      },
-    ],
-    [t],
-  );
 
   if (loading) {
     return (
@@ -1075,20 +1083,16 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const evaluationPanel = (
-    <Card variant="borderless">
-      {results.length === 0 ? (
-        <Typography.Text type="secondary">{t('sourcingDetail.noScored')}</Typography.Text>
-      ) : (
-        <Table
-          rowKey="quotationId"
-          size="middle"
-          pagination={false}
-          columns={evalColumns}
-          dataSource={results}
-          scroll={{ x: 'max-content' }}
-        />
-      )}
-    </Card>
+    <Suspense fallback={<TabPanelFallback />}>
+      <SourcingEvaluationPanel
+        event={event}
+        comparison={comparison}
+        results={results}
+        getSupplierLabel={getSupplierLabel}
+        onChanged={() => void load()}
+        onError={setError}
+      />
+    </Suspense>
   );
 
   const negotiationHistoryPanel = (
@@ -1163,6 +1167,9 @@ export function BuyerSourcingEventDetailPage() {
             onUpdated={setAward}
             onError={setError}
             onPurchaseOrdersCreated={() => void load()}
+            getSupplierLabel={getSupplierLabel}
+            onClosed={() => void load()}
+            eventPosCount={eventPos.length}
           />
           </Suspense>
         ) : null,
@@ -1188,6 +1195,7 @@ export function BuyerSourcingEventDetailPage() {
         actions={
           <Space wrap>
             {event.status !== 'cancelled' &&
+            event.status !== 'closed' &&
             event.cancellationApprovalStatus !== 'pending' ? (
               <DevQuotationDumpButton
                 eventId={event.id}
@@ -1205,12 +1213,14 @@ export function BuyerSourcingEventDetailPage() {
             ) : null}
             {!event.quotationsOpenedAt &&
             event.status !== 'cancelled' &&
+            event.status !== 'closed' &&
             event.cancellationApprovalStatus !== 'pending' ? (
               <Button type="primary" icon={<UnlockOutlined />} loading={openBusy} onClick={() => void openQuotations()}>
                 {t('sourcingDetail.openQuotations')}
               </Button>
             ) : null}
             {event.status !== 'cancelled' &&
+            event.status !== 'closed' &&
             event.cancellationApprovalStatus !== 'pending' ? (
               <Button
                 danger
@@ -1273,6 +1283,24 @@ export function BuyerSourcingEventDetailPage() {
               ) : null}
             </Space>
           }
+        />
+      ) : null}
+
+      {event.status === 'closed' ? (
+        <Alert
+          type="success"
+          showIcon
+          message={t('sourcingDetail.closedInfoTitle')}
+          description={
+            <Space direction="vertical" size={2}>
+              <span>{t('sourcingDetail.closedInfoBody')}</span>
+              <span>
+                <strong>{t('cancel.cancelledAt')}:</strong>{' '}
+                {event.closedAt ? formatDate(event.closedAt, locale, true) : '—'}
+              </span>
+            </Space>
+          }
+          style={{ marginBottom: 16 }}
         />
       ) : null}
 
@@ -1354,6 +1382,23 @@ export function BuyerSourcingEventDetailPage() {
           </Space>
         ) : null}
       </Drawer>
+
+      <Suspense fallback={null}>
+        <SourcingProgressStepper
+          event={event}
+          awardStatus={award?.status ?? null}
+          resultsCount={results.length}
+          submittedCount={
+            supplierQuotes.filter((q) => q.status === 'submitted').length
+          }
+          eventPosCount={eventPos.length}
+          openBusy={openBusy}
+          closeBusy={closeBusy}
+          onOpenQuotations={() => void openQuotations()}
+          onCloseRfq={() => void closeRfq()}
+          onGoTab={(tabKey) => setSearchParams({ tab: tabKey })}
+        />
+      </Suspense>
 
       <Tabs
         className="rfq-detail-tabs"

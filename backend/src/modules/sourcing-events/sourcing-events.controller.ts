@@ -18,12 +18,14 @@ import { ListSourcingEventsQueryDto } from './dto/list-sourcing-events-query.dto
 import {
   ApproveSourcingAwardDto,
   UpsertSourcingAwardDto,
+  ValidateSourcingAwardDto,
 } from './dto/upsert-sourcing-award.dto';
 import { SetEvaluationCriteriaDto } from './dto/set-evaluation-criteria.dto';
 import { UpsertQuotationScoresDto } from './dto/upsert-quotation-scores.dto';
 import { CreatePurchaseOrdersFromAwardDto } from '../purchase-orders/dto/create-purchase-orders-from-award.dto';
 import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.service';
 import { SourcingAwardService } from './sourcing-award.service';
+import { SourcingAwardRecommendationService } from './sourcing-award-recommendation.service';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
 import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
@@ -38,6 +40,7 @@ export class SourcingEventsController {
     private readonly comparison: SourcingQuotationComparisonService,
     private readonly award: SourcingAwardService,
     private readonly purchaseOrders: PurchaseOrdersService,
+    private readonly recommendations: SourcingAwardRecommendationService,
   ) {}
 
   @Post()
@@ -215,6 +218,34 @@ export class SourcingEventsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.award.approveAward(id, dto, user);
+  }
+
+  @Get(':id/award-recommendations')
+  @Roles('buyer', 'platform_admin')
+  awardRecommendations(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.recommendations.getRecommendations(id, user);
+  }
+
+  @Post(':id/award/validate')
+  @Roles('buyer', 'platform_admin')
+  validateAward(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ValidateSourcingAwardDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.award.validateAward(id, user, dto);
+  }
+
+  @Post(':id/close')
+  @Roles('buyer', 'platform_admin')
+  close(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.closeEvent(id, user);
   }
 
   @Get(':id/award/po-input')

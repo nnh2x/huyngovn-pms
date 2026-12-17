@@ -24,6 +24,9 @@ export function assertRfqMutable(event: RfqCancellableEvent): void {
   if (event.status === 'cancelled') {
     throw new BadRequestException('RFQ has been cancelled');
   }
+  if (event.status === 'closed') {
+    throw new BadRequestException('RFQ has been closed');
+  }
   if (isRfqCancellationPending(event)) {
     throw new BadRequestException(
       'RFQ cancellation is pending approval — operations are locked until the request is decided',

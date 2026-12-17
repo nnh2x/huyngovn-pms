@@ -10,7 +10,7 @@ import { timestampColumnType } from '../column-types';
 
 export type SourcingEventType = 'rfq' | 'rfp';
 
-export type SourcingEventStatus = 'draft' | 'sent' | 'cancelled';
+export type SourcingEventStatus = 'draft' | 'sent' | 'closed' | 'cancelled';
 
 /**
  * Lifecycle of a cancellation approval request attached to a live
@@ -258,6 +258,30 @@ export class SourcingEvent {
     nullable: true,
   })
   cancelledAt!: Date | null;
+
+  @Column({
+    comment: 'Thời điểm Buyer đóng RFQ sau khi award đã duyệt và PO đã tạo đủ.',
+    name: 'closed_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  closedAt!: Date | null;
+
+  @Column({
+    comment: 'Người dùng đóng RFQ.',
+    name: 'closed_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  closedByUserId!: string | null;
+
+  @Column({
+    comment: 'Quyết định trao thầu đã duyệt gắn với lần đóng RFQ này.',
+    name: 'closed_award_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  closedAwardId!: string | null;
 
   @CreateDateColumn({
     comment: 'Thời điểm tạo sự kiện tìm nguồn cung.',

@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import type { Paginated } from '../types/purchase-requisition';
 import type { PurchaseOrderListItem } from '../types/purchase-order';
 import type {
+  AwardRecommendations,
+  AwardValidationResult,
   CancellationHistory,
   CancellationImpact,
   CancelSourcingEventBody,
@@ -9,8 +11,10 @@ import type {
   EligiblePrLine,
   PriceTrend,
   QuotationComparison,
+  QuotationCriterionScoreInput,
   SourcingAward,
   SourcingAwardAllocation,
+  SourcingEvaluationCriterion,
   SourcingEvaluationResult,
   SourcingEventDetail,
   SourcingEventListItem,
@@ -136,14 +140,99 @@ const sourcingEventsApi = baseApi.injectEndpoints({
     }),
     upsertSourcingAward: build.mutation<
       SourcingAward,
-      { eventId: string; allocations: SourcingAwardAllocation[] }
+      {
+        eventId: string;
+        allocations: SourcingAwardAllocation[];
+        strategy?: string;
+        recommendationMethod?: string;
+      }
     >({
-      query: ({ eventId, allocations }) => ({
+      query: ({ eventId, allocations, strategy, recommendationMethod }) => ({
         url: `/sourcing-events/${eventId}/award`,
         method: 'PUT',
-        body: { allocations },
+        body: {
+          allocations,
+          ...(strategy ? { strategy } : {}),
+          ...(recommendationMethod ? { recommendationMethod } : {}),
+        },
       }),
       invalidatesTags: (_result, _error, { eventId }) => eventTags(eventId),
+    }),
+    getEvaluationCriteria: build.query<SourcingEvaluationCriterion[], string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/evaluation-criteria`,
+      }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:evaluation` },
+      ],
+    }),
+    setEvaluationCriteria: build.mutation<
+      SourcingEvaluationCriterion[],
+      {
+        eventId: string;
+        criteria: Array<{
+          criterionKey: string;
+          label: string;
+          weightPercent: string;
+        }>;
+      }
+    >({
+      query: ({ eventId, criteria }) => ({
+        url: `/sourcing-events/${eventId}/evaluation-criteria`,
+        method: 'PUT',
+        body: { criteria },
+      }),
+      invalidatesTags: (_result, _error, { eventId }) => [
+        { type: 'SourcingEvent', id: `${eventId}:evaluation` },
+        { type: 'SourcingEvent', id: `${eventId}:comparison` },
+      ],
+    }),
+    upsertQuotationScores: build.mutation<
+      { quotationId: string; weightedTotal: string },
+      { eventId: string; quotationId: string; scores: QuotationCriterionScoreInput[] }
+    >({
+      query: ({ eventId, quotationId, scores }) => ({
+        url: `/sourcing-events/${eventId}/quotations/${quotationId}/evaluation-scores`,
+        method: 'PUT',
+        body: { scores },
+      }),
+      invalidatesTags: (_result, _error, { eventId }) => [
+        { type: 'SourcingEvent', id: `${eventId}:evaluation` },
+        { type: 'SourcingEvent', id: `${eventId}:comparison` },
+      ],
+    }),
+    getAwardRecommendations: build.query<AwardRecommendations, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/award-recommendations`,
+      }),
+      providesTags: (_result, _error, eventId) => [
+        { type: 'SourcingEvent', id: `${eventId}:award` },
+      ],
+    }),
+    validateSourcingAward: build.mutation<
+      AwardValidationResult,
+      {
+        eventId: string;
+        allocations?: SourcingAwardAllocation[];
+        strategy?: string;
+      }
+    >({
+      query: ({ eventId, allocations, strategy }) => ({
+        url: `/sourcing-events/${eventId}/award/validate`,
+        method: 'POST',
+        body: {
+          ...(allocations ? { allocations } : {}),
+          ...(strategy ? { strategy } : {}),
+        },
+      }),
+    }),
+    closeSourcingEvent: build.mutation<SourcingEventDetail, string>({
+      query: (eventId) => ({
+        url: `/sourcing-events/${eventId}/close`,
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: (_result, _error, eventId) => eventTags(eventId),
     }),
     approveSourcingAward: build.mutation<
       SourcingAward,
@@ -270,13 +359,80 @@ export function useSourcingEventsApi() {
         settle(
           dispatch(sourcingEventsApi.endpoints.createSourcingEvent.initiate(body)),
         ),
-      upsertSourcingAward: (eventId: string, allocations: SourcingAwardAllocation[]) =>
+      upsertSourcingAward: (
+        eventId: string,
+        allocations: SourcingAwardAllocation[],
+        opts?: { strategy?: string; recommendationMethod?: string },
+      ) =>
         settle(
           dispatch(
             sourcingEventsApi.endpoints.upsertSourcingAward.initiate({
               eventId,
               allocations,
+              strategy: opts?.strategy,
+              recommendationMethod: opts?.recommendationMethod,
             }),
+          ),
+        ),
+      getEvaluationCriteria: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getEvaluationCriteria.initiate(eventId),
+          ),
+        ),
+      setEvaluationCriteria: (
+        eventId: string,
+        criteria: Array<{
+          criterionKey: string;
+          label: string;
+          weightPercent: string;
+        }>,
+      ) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.setEvaluationCriteria.initiate({
+              eventId,
+              criteria,
+            }),
+          ),
+        ),
+      upsertQuotationScores: (
+        eventId: string,
+        quotationId: string,
+        scores: QuotationCriterionScoreInput[],
+      ) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.upsertQuotationScores.initiate({
+              eventId,
+              quotationId,
+              scores,
+            }),
+          ),
+        ),
+      getAwardRecommendations: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.getAwardRecommendations.initiate(eventId),
+          ),
+        ),
+      validateSourcingAward: (
+        eventId: string,
+        args?: { allocations?: SourcingAwardAllocation[]; strategy?: string },
+      ) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.validateSourcingAward.initiate({
+              eventId,
+              allocations: args?.allocations,
+              strategy: args?.strategy,
+            }),
+          ),
+        ),
+      closeSourcingEvent: (eventId: string) =>
+        settle(
+          dispatch(
+            sourcingEventsApi.endpoints.closeSourcingEvent.initiate(eventId),
           ),
         ),
       approveSourcingAward: (eventId: string, idempotencyKey: string) =>

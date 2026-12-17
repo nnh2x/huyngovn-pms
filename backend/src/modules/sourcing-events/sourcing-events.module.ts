@@ -38,6 +38,7 @@ import { SourcingEventInvitationsService } from './sourcing-event-invitations.se
 import { SourcingEventsController } from './sourcing-events.controller';
 import { SourcingEvaluationService } from './sourcing-evaluation.service';
 import { SourcingAwardService } from './sourcing-award.service';
+import { SourcingAwardRecommendationService } from './sourcing-award-recommendation.service';
 import { SourcingQuotationComparisonService } from './sourcing-quotation-comparison.service';
 import { SourcingEventsService } from './sourcing-events.service';
 
@@ -86,6 +87,7 @@ import { SourcingEventsService } from './sourcing-events.service';
     SourcingEvaluationService,
     SourcingQuotationComparisonService,
     SourcingAwardService,
+    SourcingAwardRecommendationService,
   ],
   exports: [
     SourcingEventsService,
@@ -93,6 +95,7 @@ import { SourcingEventsService } from './sourcing-events.service';
     SourcingEvaluationService,
     SourcingQuotationComparisonService,
     SourcingAwardService,
+    SourcingAwardRecommendationService,
   ],
 })
 export class SourcingEventsModule {}

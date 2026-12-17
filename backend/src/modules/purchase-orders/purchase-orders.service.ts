@@ -229,6 +229,26 @@ export class PurchaseOrdersService {
       throw new BadRequestException('Approved award is required');
     }
 
+    // Retry safety (rfq_supplier.md §14): generation runs in one
+    // transaction, so a generation already recorded for this award
+    // means every PO exists — return them instead of creating
+    // duplicates when the buyer retries with a fresh key.
+    const existingForAward = await this.generations.findOne({
+      where: { tenantId, sourcingEventId: eventId, awardId: award.id },
+    });
+    if (existingForAward) {
+      const orders = await this.orders.find({
+        where: { purchaseOrderGenerationId: existingForAward.id, tenantId },
+        order: { documentNumber: 'ASC' },
+      });
+      return {
+        generationId: existingForAward.id,
+        purchaseOrders: await Promise.all(
+          orders.map((o) => this.mapOrderResponse(o)),
+        ),
+      };
+    }
+
     const awardLineRows = await this.awardLines.find({
       where: { awardId: award.id, tenantId },
     });
@@ -315,8 +335,15 @@ export class PurchaseOrdersService {
               sourcingEventAwardLineId: awardLine.id,
               supplierQuotationId: awardLine.supplierQuotationId,
               supplierQuotationLineId: awardLine.supplierQuotationLineId,
-              unitPrice: asMoney(qLine.unitPrice),
-              taxAmount: asMoney(qLine.taxAmount),
+              // Approved award snapshot wins over the live quote price.
+              unitPrice:
+                awardLine.unitPriceSnapshot != null
+                  ? asMoney(awardLine.unitPriceSnapshot)
+                  : asMoney(qLine.unitPrice),
+              taxAmount:
+                awardLine.taxAmountSnapshot != null
+                  ? asMoney(awardLine.taxAmountSnapshot)
+                  : asMoney(qLine.taxAmount),
               lineTotal,
               quantity: qLine.quantity,
             }),

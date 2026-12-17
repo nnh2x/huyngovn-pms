@@ -36,6 +36,8 @@ import { ApprovalInstance } from '../../database/entities/approval-instance.enti
 import { ApprovalInstanceEvent } from '../../database/entities/approval-instance-event.entity';
 import { PrBudgetReservation } from '../../database/entities/pr-budget-reservation.entity';
 import { SourcingEventAward } from '../../database/entities/sourcing-event-award.entity';
+import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
+import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
 import { AuditEvent } from '../../database/entities/audit-event.entity';
 import { OutboxMessage } from '../../database/entities/outbox-message.entity';
 import { Tenant } from '../../database/entities/tenant.entity';
@@ -564,6 +566,105 @@ export class SourcingEventsService {
   }
 
   /**
+   * RFQ closure (rfq_supplier.md §15): an RFQ may close only when its
+   * award is approved, every RFQ item is allocated, and every award
+   * allocation has been converted into a purchase order line. Closing
+   * freezes the event (assertRfqMutable rejects 'closed'), records
+   * who/when and the approved award, and is idempotent. Delivery and
+   * payment completion of the POs are NOT closure prerequisites.
+   */
+  async closeEvent(eventId: string, user: RequestUser) {
+    const tenantId = this.requireTenant(user);
+    if (user.role !== 'buyer' && user.role !== 'platform_admin') {
+      throw new ForbiddenException();
+    }
+    const event = await this.events.findOne({
+      where: { id: eventId, tenantId },
+    });
+    if (!event) throw new NotFoundException('Sourcing event not found');
+    if (event.status === 'closed') {
+      return this.get(eventId, user);
+    }
+    assertRfqMutable(event);
+
+    const award = await this.dataSource
+      .getRepository(SourcingEventAward)
+      .findOne({
+        where: { sourcingEventId: eventId, tenantId, status: 'approved' },
+      });
+    if (!award) {
+      throw new BadRequestException(
+        'Approved award is required before closing the RFQ',
+      );
+    }
+
+    const eventLines = await this.eventLines.find({
+      where: { sourcingEventId: eventId, tenantId },
+    });
+    const awardLines = await this.dataSource
+      .getRepository(SourcingEventAwardLine)
+      .find({ where: { awardId: award.id, tenantId } });
+    const allocatedLineIds = new Set(
+      awardLines.map((l) => l.sourcingEventLineId),
+    );
+    const unallocated = eventLines.filter((l) => !allocatedLineIds.has(l.id));
+    const duplicated = awardLines.length !== allocatedLineIds.size;
+    if (eventLines.length === 0 || unallocated.length > 0 || duplicated) {
+      throw new BadRequestException(
+        'All RFQ items must be allocated exactly once before closing the RFQ',
+      );
+    }
+
+    const orders = await this.dataSource.getRepository(PurchaseOrder).find({
+      where: { sourcingEventId: eventId, tenantId },
+    });
+    const activeOrderIds = orders
+      .filter((o) => o.status !== 'cancelled')
+      .map((o) => o.id);
+    const poLines = activeOrderIds.length
+      ? await this.dataSource.getRepository(PurchaseOrderLine).find({
+          where: { purchaseOrderId: In(activeOrderIds), tenantId },
+        })
+      : [];
+    const coveredAwardLineIds = new Set(
+      poLines
+        .map((l) => l.sourcingEventAwardLineId)
+        .filter((v): v is string => Boolean(v)),
+    );
+    const missingPoLines = awardLines.filter(
+      (l) => !coveredAwardLineIds.has(l.id),
+    );
+    if (missingPoLines.length > 0) {
+      throw new BadRequestException(
+        `Purchase orders are not fully generated for this award (${missingPoLines.length} allocation(s) missing)`,
+      );
+    }
+
+    const closedAt = new Date();
+    event.status = 'closed';
+    event.closedAt = closedAt;
+    event.closedByUserId = user.sub;
+    event.closedAwardId = award.id;
+    await this.events.save(event);
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'sourcing_event.closed',
+      resourceType: 'sourcing_event',
+      resourceId: eventId,
+      metadata: {
+        awardId: award.id,
+        awardDocumentNumber: award.documentNumber,
+        purchaseOrderCount: activeOrderIds.length,
+        closedAt: closedAt.toISOString(),
+      },
+    });
+
+    return this.get(eventId, user);
+  }
+
+  /**
    * Centralized RFQ cancellation analysis (single source of truth for
    * the preview endpoint, the cancel endpoint and the approval sync).
    * Read-only: it never writes. Callers re-run it inside the
@@ -815,6 +916,7 @@ export class SourcingEventsService {
 
     const blockingReasons: string[] = [];
     if (event.status === 'cancelled') blockingReasons.push('ALREADY_CANCELLED');
+    if (event.status === 'closed') blockingReasons.push('ALREADY_CLOSED');
     if (activePOs.length > 0) blockingReasons.push('PURCHASE_ORDERS_EXIST');
     if (award?.status === 'approved') blockingReasons.push('AWARD_APPROVED');
 
@@ -985,6 +1087,9 @@ export class SourcingEventsService {
     if (!loaded) throw new NotFoundException('Sourcing event not found');
     const event = await this.syncCancellationIfNeeded(loaded, user);
 
+    if (event.status === 'closed') {
+      throw new BadRequestException('RFQ has been closed');
+    }
     if (event.status === 'cancelled') {
       return {
         sourcingEventId: eventId,

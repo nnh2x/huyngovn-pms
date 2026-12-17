@@ -1891,6 +1891,37 @@ budgetAccountId: budgetDefault.body.id,
       throw new Error('quotation comparison matrix mismatch');
     }
 
+    const recommendations = await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/award-recommendations`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    if (
+      recommendations.body.perItem?.length !== 2 ||
+      recommendations.body.perItem.some(
+        (row: { recommendedQuotationId?: string }) =>
+          row.recommendedQuotationId !== quote.body.id,
+      ) ||
+      recommendations.body.singleSupplier?.recommendedQuotationId !==
+        quote.body.id ||
+      recommendations.body.bestPerItemTotalAmount !== '800.00'
+    ) {
+      throw new Error('award recommendations mismatch');
+    }
+
+    const validateNoDraft = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/award/validate`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    if (
+      validateNoDraft.body.isValid !== false ||
+      !validateNoDraft.body.blockingIssues?.some(
+        (issue: { code?: string }) => issue.code === 'NO_AWARD_DRAFT',
+      )
+    ) {
+      throw new Error('award validate without draft mismatch');
+    }
+
     const buyerQuoteView = await request(server)
       .get(`/api/v1/supplier-quotations/${quote.body.id}`)
       .set('Authorization', `Bearer ${token}`)
@@ -1948,6 +1979,19 @@ budgetAccountId: budgetDefault.body.id,
         ],
       })
       .expect(400);
+
+    const awardValidate = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/award/validate`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    if (
+      awardValidate.body.isValid !== true ||
+      awardValidate.body.totalAwardedAmount !== '800.00' ||
+      awardValidate.body.expectedPurchaseOrderCount !== 1
+    ) {
+      throw new Error('award validate mismatch');
+    }
 
     const awardApproveKey = `award-approve-${Date.now()}`;
     const approvedAward = await request(server)
@@ -2824,6 +2868,31 @@ budgetAccountId: budgetDefault.body.id,
       .expect(200);
     if (versionsFinal.body.length !== 2) {
       throw new Error('quotation should have two immutable versions');
+    }
+
+    // RFQ closure runs last for this event: once closed, supplier
+    // quotation mutations are blocked, so the resubmit/version checks
+    // above must finish first.
+    const closedRfq = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/close`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    if (
+      closedRfq.body.status !== 'closed' ||
+      !closedRfq.body.closedAt ||
+      closedRfq.body.closedAwardId !== approvedAward.body.id
+    ) {
+      throw new Error('RFQ closure failed');
+    }
+
+    const closedRfqAgain = await request(server)
+      .post(`/api/v1/sourcing-events/${sourcing.body.id}/close`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({})
+      .expect(201);
+    if (closedRfqAgain.body.status !== 'closed') {
+      throw new Error('RFQ closure is not idempotent');
     }
 
     await request(server)

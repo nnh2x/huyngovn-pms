@@ -75,6 +75,64 @@ export class SourcingEventAwardLine {
   })
   awardedAmount!: string;
 
+  @Column({
+    comment:
+      'Lý do Buyer chọn NCC cho dòng này, bắt buộc khi lựa chọn khác khuyến nghị hệ thống (override).',
+    name: 'selection_reason',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  selectionReason!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot đơn giá tại thời điểm lưu draft/duyệt award; PO dùng snapshot này thay vì giá sống trên quotation.',
+    name: 'unit_price_snapshot',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+  })
+  unitPriceSnapshot!: string | null;
+
+  @Column({
+    comment: 'Snapshot tiền thuế của dòng báo giá tại thời điểm lưu award.',
+    name: 'tax_amount_snapshot',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+  })
+  taxAmountSnapshot!: string | null;
+
+  @Column({
+    comment: 'Snapshot số lượng của dòng báo giá tại thời điểm lưu award.',
+    name: 'awarded_quantity',
+    type: 'decimal',
+    precision: 18,
+    scale: 4,
+    nullable: true,
+  })
+  awardedQuantity!: string | null;
+
+  @Column({
+    comment:
+      'Snapshot số ngày giao hàng của quotation tại thời điểm lưu award.',
+    name: 'lead_time_days_snapshot',
+    type: 'int',
+    nullable: true,
+  })
+  leadTimeDaysSnapshot!: number | null;
+
+  @Column({
+    comment: 'Snapshot revision của quotation tại thời điểm lưu award.',
+    name: 'quotation_revision_number',
+    type: 'int',
+    nullable: true,
+  })
+  quotationRevisionNumber!: number | null;
+
   @CreateDateColumn({
     comment: 'Thời điểm tạo dòng trao thầu.',
     name: 'created_at',
