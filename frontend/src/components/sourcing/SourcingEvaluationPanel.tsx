@@ -409,15 +409,80 @@ export function SourcingEvaluationPanel({
         <Alert type="info" showIcon message={t('sourcingDetail.quotesNotOpened')} />
       ) : null}
 
-      {loaded && criteria.length === 0 && !isDraft && !frozen ? (
+      {loaded && criteria.length === 0 && !frozen ? (
         event.eventType === 'rfp' ? (
-          <Alert type="error" showIcon message={t('evalPanel.rfpMissing')} />
+          <Alert
+            type="error"
+            showIcon
+            message={
+              <Flex justify="space-between" align="center" wrap gap="small">
+                <span>{t('evalPanel.rfpMissing')}</span>
+                {canEditCriteria ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() =>
+                      document
+                        .getElementById('eval-criteria-card')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                  >
+                    {t('evalPanel.configureCriteria')}
+                  </Button>
+                ) : null}
+              </Flex>
+            }
+          />
+        ) : canEditCriteria ? (
+          <Alert
+            type="info"
+            showIcon
+            message={
+              <Flex justify="space-between" align="center" wrap gap="small">
+                <span>{t('evalPanel.priceFallbackEditable')}</span>
+                <Space wrap>
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      document
+                        .getElementById('eval-criteria-card')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                  >
+                    {t('evalPanel.configureCriteria')}
+                  </Button>
+                  {onGoAward ? (
+                    <Button size="small" type="primary" onClick={onGoAward}>
+                      {t('sourcingDetail.next.ctaAward')}
+                    </Button>
+                  ) : null}
+                </Space>
+              </Flex>
+            }
+          />
         ) : (
           <Alert type="warning" showIcon message={t('evalPanel.priceFallback')} />
         )
       ) : null}
 
-      <Card title={t('evalPanel.criteria')} variant="borderless">
+      {loaded &&
+      criteria.length > 0 &&
+      !frozen &&
+      quotes.length > 0 &&
+      results.length < quotes.length ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={`${t('evalPanel.incomplete')} ${results.length}/${quotes.length} ${t('evalPanel.incompleteSuffix')}`}
+        />
+      ) : null}
+
+      <Card
+        id="eval-criteria-card"
+        title={t('evalPanel.criteria')}
+        variant="borderless"
+        style={{ scrollMarginTop: 140 }}
+      >
         {canEditCriteria ? (
           <Space direction="vertical" size="small" style={{ width: '100%' }}>
             {rows.map((row, idx) => (
