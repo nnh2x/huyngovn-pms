@@ -20,6 +20,7 @@ import { ReplacePurchaseRequisitionLinesDto } from './dto/replace-purchase-requi
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { SubmitPurchaseRequisitionDto } from './dto/submit-purchase-requisition.dto';
 import { CancelPurchaseRequisitionDto } from './dto/cancel-purchase-requisition.dto';
+import { CopyPurchaseRequisitionDto } from './dto/copy-purchase-requisition.dto';
 import { PurchaseRequisitionsService } from './purchase-requisitions.service';
 
 @ApiTags('purchase-requisitions')
@@ -82,6 +83,16 @@ export class PurchaseRequisitionsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.prs.revise(id, user);
+  }
+
+  @Post(':id/copy')
+  @Roles('buyer', 'platform_admin')
+  copy(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CopyPurchaseRequisitionDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.prs.copy(id, user, dto);
   }
 
   @Post(':id/close')

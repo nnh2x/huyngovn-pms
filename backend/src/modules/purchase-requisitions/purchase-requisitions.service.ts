@@ -67,6 +67,7 @@ import { ProcurementConfig } from '../../database/entities/procurement-config.en
 import { ApprovalInstancesService } from '../approval-instances/approval-instances.service';
 import { ApprovalWorkflowsService } from '../approval-workflows/approval-workflows.service';
 import type { CancelPurchaseRequisitionDto } from './dto/cancel-purchase-requisition.dto';
+import type { CopyPurchaseRequisitionDto } from './dto/copy-purchase-requisition.dto';
 import type { CreateApprovalInstanceDto } from '../approval-instances/dto/create-approval-instance.dto';
 import type { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import type { LinkPrAttachmentDto } from './dto/link-pr-attachment.dto';
@@ -695,6 +696,125 @@ export class PurchaseRequisitionsService {
       metadata: { revisionNumber: pr.revisionNumber },
     });
     return this.get(id, user);
+  }
+
+  /**
+   * Copy an existing PR into a brand-new draft (new document number,
+   * status draft, revision 1). Reuses create() so every business rule
+   * (open fiscal period, active budget accounts for the period and
+   * department, delivery locations, requester membership) is
+   * re-validated for the copy instead of trusting the source snapshot.
+   * The source PR is never mutated; attachments are not copied. An
+   * already-past expiresAt is dropped so the draft is not born expired.
+   */
+  async copy(
+    id: string,
+    user: RequestUser,
+    dto: CopyPurchaseRequisitionDto = {},
+  ) {
+    const tenantId = this.requireTenant(user);
+    const source = await this.prs.findOne({ where: { id, tenantId } });
+    if (!source) throw new NotFoundException('Purchase requisition not found');
+
+    const sourceLines = await this.lines.find({
+      where: { purchaseRequisitionId: source.id, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    if (sourceLines.length === 0) {
+      throw new BadRequestException(
+        'Source purchase requisition has no lines to copy',
+      );
+    }
+
+    const allocations = await this.dataSource
+      .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+      .find({
+        where: {
+          purchaseRequisitionLineId: In(sourceLines.map((l) => l.id)),
+        },
+        order: { createdAt: 'ASC' },
+      });
+    const allocationsByLine = new Map<
+      string,
+      Array<{
+        deliveryLocationId: string;
+        quantity: string;
+        deliveryFeeAmount: string;
+      }>
+    >();
+    for (const a of allocations) {
+      const bucket = allocationsByLine.get(a.purchaseRequisitionLineId) ?? [];
+      bucket.push({
+        deliveryLocationId: a.deliveryLocationId,
+        quantity: a.quantity,
+        deliveryFeeAmount: a.deliveryFeeAmount,
+      });
+      allocationsByLine.set(a.purchaseRequisitionLineId, bucket);
+    }
+
+    const lines: LineInput[] = sourceLines.map((l) => ({
+      lineNumber: l.lineNumber,
+      lineType: l.lineType,
+      deliveryLocationId: l.deliveryLocationId ?? undefined,
+      budgetAccountId: l.budgetAccountId,
+      amount: l.amount,
+      quantity: l.quantity ?? undefined,
+      unitPrice: l.unitPrice ?? undefined,
+      description: l.description ?? undefined,
+      itemMasterId: l.itemMasterId ?? undefined,
+      neededByDate: l.neededByDate ?? source.neededByDate ?? undefined,
+      deliveryAllocations: allocationsByLine.get(l.id),
+    }));
+    const missingDate = lines.find(
+      (l) => l.lineType !== 'delivery' && !l.neededByDate,
+    );
+    if (missingDate) {
+      throw new BadRequestException(
+        `Source PR line ${missingDate.lineNumber} has no needed-by date — set it on the source PR before copying`,
+      );
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const title =
+      dto.title?.trim() ||
+      (source.title ? `${source.title} (copy)`.slice(0, 255) : undefined);
+
+    const created = await this.create(
+      {
+        requisitionType: source.requisitionType,
+        currency: source.currency,
+        quotationCurrencies: source.quotationCurrencies ?? undefined,
+        fiscalPeriodId: source.fiscalPeriodId,
+        title,
+        orgUnitId: source.orgUnitId ?? undefined,
+        requestedByUserId: source.requestedByUserId ?? undefined,
+        requireDelivery: source.requireDelivery,
+        deliveryLocationId: source.deliveryLocationId ?? undefined,
+        neededByDate: source.neededByDate ?? undefined,
+        expiresAt:
+          source.expiresAt && source.expiresAt > today
+            ? source.expiresAt
+            : undefined,
+        notes: source.notes ?? undefined,
+        lines,
+      } as CreatePurchaseRequisitionDto,
+      user,
+    );
+
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'purchase_requisition.copied',
+      resourceType: 'purchase_requisition',
+      resourceId: created.id,
+      metadata: {
+        sourcePrId: source.id,
+        sourceDocumentNumber: source.documentNumber,
+        sourceStatus: source.status,
+      },
+    });
+
+    return created;
   }
 
   async close(id: string, user: RequestUser) {

@@ -142,6 +142,20 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
         { type: 'PurchaseRequisition', id: arg.id },
       ],
     }),
+    copyPurchaseRequisition: build.mutation<
+      PurchaseRequisitionDetail,
+      { id: string; title?: string }
+    >({
+      query: ({ id, title }) => ({
+        url: `/purchase-requisitions/${id}/copy`,
+        method: 'POST',
+        body: title ? { title } : {},
+      }),
+      invalidatesTags: [
+        { type: 'PurchaseRequisition', id: 'LIST' },
+        { type: 'ProcurementDashboard', id: 'CURRENT' },
+      ],
+    }),
     recallPurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
       query: (id) => ({
         url: `/purchase-requisitions/${id}/recall`,
@@ -254,6 +268,14 @@ export function usePurchaseRequisitionsApi() {
         settle(
           dispatch(
             purchaseRequisitionsApi.endpoints.getPrLineDetail.initiate({ id, lineId }),
+          ),
+        ),
+      copyPurchaseRequisition: (id: string, title?: string) =>
+        settle(
+          dispatch(
+            purchaseRequisitionsApi.endpoints.copyPurchaseRequisition.initiate(
+              { id, title },
+            ),
           ),
         ),
       recallPurchaseRequisition: (id: string) =>

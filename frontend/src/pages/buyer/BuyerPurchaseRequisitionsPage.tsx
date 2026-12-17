@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { CopyOutlined } from '@ant-design/icons';
 import { Button, Card, DatePicker, Input, Segmented, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useOrganizationApi } from '../../api/organization';
@@ -14,6 +15,7 @@ import {
   type EnterpriseColumnsType,
 } from '../../components/ui/EnterpriseTable';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n/LocaleProvider';
 import type { PurchaseRequisitionListItem } from '../../types/purchase-requisition';
@@ -35,7 +37,9 @@ const PR_TABS: PrTabOption[] = [
 ];
 
 export function BuyerPurchaseRequisitionsPage() {
-  const { listPurchaseRequisitions } = usePurchaseRequisitionsApi();
+  const { listPurchaseRequisitions, copyPurchaseRequisition } =
+    usePurchaseRequisitionsApi();
+  const navigate = useNavigate();
   const { listOrgUnits } = useOrganizationApi();
   const { listEmployeeProfiles, listEmployeeDirectoryUsers } = useEmployeesApi();
 
@@ -66,6 +70,7 @@ export function BuyerPurchaseRequisitionsPage() {
   >([]);
   const [users, setUsers] = useState<Array<{ id: string; label: string }>>([]);
   const [exporting, setExporting] = useState(false);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -290,6 +295,28 @@ export function BuyerPurchaseRequisitionsPage() {
   const userLabel = (id?: string | null): string =>
     !id ? '—' : (userLabelById.get(id) ?? `#${id.slice(0, 8)}`);
 
+  function copyPr(row: PurchaseRequisitionListItem): void {
+    confirmDialog({
+      title: t('pr.copyTitle'),
+      content: `${t('pr.copyConfirmPrefix')} ${row.documentNumber}. ${t('pr.copyConfirmSuffix')}`,
+      okText: t('pr.copy'),
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        setCopyingId(row.id);
+        setError(null);
+        try {
+          const created = await copyPurchaseRequisition(row.id);
+          navigate(`/buyer/purchase-requisitions/${created.id}`);
+        } catch (err) {
+          setError(
+            err instanceof Error ? err.message : 'Copy PR failed',
+          );
+          setCopyingId(null);
+        }
+      },
+    });
+  }
+
   const columns: EnterpriseColumnsType<PurchaseRequisitionListItem> = [
     {
       title: t('pr.col.number'),
@@ -359,6 +386,22 @@ export function BuyerPurchaseRequisitionsPage() {
       dataIndex: 'updatedAt',
       key: 'updatedAt',
       render: (v: string) => formatDate(v, locale, true),
+    },
+    {
+      title: t('common.actions'),
+      key: 'actions',
+      width: 130,
+      render: (_, row) => (
+        <Button
+          size="small"
+          icon={<CopyOutlined />}
+          loading={copyingId === row.id}
+          disabled={copyingId != null}
+          onClick={() => copyPr(row)}
+        >
+          {t('pr.copy')}
+        </Button>
+      ),
     },
   ];
 
