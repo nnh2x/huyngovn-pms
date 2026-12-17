@@ -506,6 +506,8 @@ export type ComparisonLineCell = {
   quotationId: string;
   supplierTenantId: string;
   unitPrice: string;
+  taxAmount?: string;
+  quantity?: string | null;
   lineTotal: string;
   /** Sum of this quote line's delivery fees (excluded from lineTotal). */
   shippingCost?: string;

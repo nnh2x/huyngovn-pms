@@ -20,6 +20,7 @@ import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { useI18n } from '../../i18n/LocaleProvider';
 import { en, type MessageKey } from '../../i18n/messages';
 import type {
+  AwardRecommendations,
   QuotationComparison,
   SourcingCriterionKey,
   SourcingEvaluationCriterion,
@@ -52,6 +53,8 @@ type Props = {
   getSupplierLabel: (supplierTenantId?: string | null) => string;
   onChanged: () => void;
   onError: (message: string) => void;
+  onGoAward?: () => void;
+  lineLabels?: Record<string, string>;
 };
 
 export function SourcingEvaluationPanel({
@@ -61,6 +64,8 @@ export function SourcingEvaluationPanel({
   getSupplierLabel,
   onChanged,
   onError,
+  onGoAward,
+  lineLabels,
 }: Props) {
   const { getEvaluationCriteria, setEvaluationCriteria, upsertQuotationScores, getAwardRecommendations } =
     useSourcingEventsApi();
@@ -73,9 +78,14 @@ export function SourcingEvaluationPanel({
   const [busyCriteria, setBusyCriteria] = useState(false);
   const [busyQuoteId, setBusyQuoteId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [recommendations, setRecommendations] =
+    useState<AwardRecommendations | null>(null);
 
   const isDraft = event.status === 'draft';
   const frozen = event.status === 'closed' || event.status === 'cancelled';
+  // Criteria remain editable after the event is sent until scoring
+  // starts (backend-locked once scores exist or the award is approved).
+  const canEditCriteria = !frozen && results.length === 0;
 
   const keyLabel = (key: string): string => {
     const k = `evalPanel.key.${key}` as MessageKey;
@@ -91,6 +101,7 @@ export function SourcingEvaluationPanel({
       ]);
       if (cancelled) return;
       setCriteria(crit);
+      setRecommendations(recs);
       setLoaded(true);
       const suggestionByQuote = new Map(
         (recs?.priceScoreSuggestions ?? []).map((s) => [s.quotationId, s.suggestedPriceScore]),
@@ -104,7 +115,7 @@ export function SourcingEvaluationPanel({
             weight: Number(c.weightPercent),
           })),
         );
-      } else if (event.status === 'draft') {
+      } else if (event.status === 'draft' || event.status === 'sent') {
         const preset: Array<[SourcingCriterionKey, number]> =
           event.eventType === 'rfp'
             ? [
@@ -227,6 +238,11 @@ export function SourcingEvaluationPanel({
         })),
       );
       setCriteria(saved);
+      if (saved.length > 0) {
+        void getAwardRecommendations(event.id)
+          .then((r) => setRecommendations(r))
+          .catch(() => undefined);
+      }
       message.success(t('evalPanel.criteriaSaved'));
       onChanged();
     } catch (err) {
@@ -402,7 +418,7 @@ export function SourcingEvaluationPanel({
       ) : null}
 
       <Card title={t('evalPanel.criteria')} variant="borderless">
-        {isDraft && !frozen ? (
+        {canEditCriteria ? (
           <Space direction="vertical" size="small" style={{ width: '100%' }}>
             {rows.map((row, idx) => (
               <Flex key={`${row.criterionKey}-${idx}`} gap="small" wrap>
@@ -491,14 +507,22 @@ export function SourcingEvaluationPanel({
             ))}
             {!frozen ? (
               <Typography.Text type="secondary">
-                {t('evalPanel.criteriaDraftOnly')}
+                {t('evalPanel.criteriaLocked')}
               </Typography.Text>
             ) : null}
           </Space>
         ) : loaded ? (
-          <Typography.Text type="secondary">
-            {t('evalPanel.noCriteriaScores')}
-          </Typography.Text>
+          <Space wrap align="center">
+            <Tag color="orange">{t('evalPanel.methodFallback')}</Tag>
+            <Typography.Text type="secondary">
+              {t('evalPanel.noCriteriaSent')}
+            </Typography.Text>
+            {onGoAward ? (
+              <Button size="small" type="primary" onClick={onGoAward}>
+                {t('sourcingDetail.next.ctaAward')}
+              </Button>
+            ) : null}
+          </Space>
         ) : null}
       </Card>
 
@@ -545,15 +569,171 @@ export function SourcingEvaluationPanel({
         </Card>
       ) : null}
 
-      <Card title={t('evalPanel.scores')} variant="borderless">
+      <Card
+        title={
+          criteria.length === 0 && loaded
+            ? t('evalPanel.priceRanking')
+            : t('evalPanel.scores')
+        }
+        variant="borderless"
+        extra={
+          criteria.length === 0 && loaded && onGoAward ? (
+            <Button size="small" type="primary" onClick={onGoAward}>
+              {t('sourcingDetail.next.ctaAward')}
+            </Button>
+          ) : undefined
+        }
+      >
         {quotes.length === 0 ? (
           <Typography.Text type="secondary">
             {t('evalPanel.noQuotes')}
           </Typography.Text>
         ) : criteria.length === 0 ? (
-          <Typography.Text type="secondary">
-            {t('evalPanel.noCriteriaScores')}
-          </Typography.Text>
+          recommendations ? (
+            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              <Table
+                rowKey="quotationId"
+                size="small"
+                pagination={false}
+                scroll={{ x: 'max-content' }}
+                dataSource={recommendations.singleSupplier.ranked}
+                columns={[
+                  {
+                    title: t('sourcingDetail.col.rank'),
+                    key: 'rank',
+                    width: 64,
+                    render: (_, r) => r.priceRank ?? '—',
+                  },
+                  {
+                    title: t('sourcingDetail.col.supplier'),
+                    key: 'supplier',
+                    render: (_, r) => getSupplierLabel(r.supplierTenantId),
+                  },
+                  {
+                    title: t('sourcingDetail.col.quote'),
+                    dataIndex: 'documentNumber',
+                  },
+                  {
+                    title: t('awardWs.goodsAmount'),
+                    key: 'goods',
+                    align: 'right',
+                    render: (_, r) =>
+                      formatMoney(
+                        (
+                          Number(r.totalEvaluatedCost) -
+                          Number(r.shippingTotalAmount)
+                        ).toFixed(2),
+                        comparison?.quotations.find(
+                          (q) => q.quotationId === r.quotationId,
+                        )?.currency ?? 'VND',
+                        locale,
+                      ),
+                  },
+                  {
+                    title: t('awardWs.shippingTotal'),
+                    key: 'shipping',
+                    align: 'right',
+                    render: (_, r) =>
+                      formatMoney(
+                        r.shippingTotalAmount,
+                        comparison?.quotations.find(
+                          (q) => q.quotationId === r.quotationId,
+                        )?.currency ?? 'VND',
+                        locale,
+                      ),
+                  },
+                  {
+                    title: t('awardWs.totalAwardValue'),
+                    key: 'total',
+                    align: 'right',
+                    render: (_, r) => (
+                      <Typography.Text strong>
+                        {formatMoney(
+                          r.totalEvaluatedCost,
+                          comparison?.quotations.find(
+                            (q) => q.quotationId === r.quotationId,
+                          )?.currency ?? 'VND',
+                          locale,
+                        )}
+                      </Typography.Text>
+                    ),
+                  },
+                  {
+                    title: t('evalPanel.priceScore'),
+                    key: 'priceScore',
+                    align: 'right',
+                    width: 150,
+                    render: (_, r) =>
+                      recommendations.priceScoreSuggestions.find(
+                        (s) => s.quotationId === r.quotationId,
+                      )?.suggestedPriceScore ?? '—',
+                  },
+                  {
+                    title: t('terms.field.leadTime'),
+                    key: 'lead',
+                    width: 110,
+                    render: (_, r) =>
+                      r.leadTimeDays != null ? `${r.leadTimeDays}d` : '—',
+                  },
+                  {
+                    title: t('awardWs.scenarioEligible'),
+                    key: 'eligible',
+                    width: 140,
+                    render: (_, r) =>
+                      r.eligible && r.fullCoverage ? (
+                        <Tag color="green">
+                          {t('awardWs.scenarioEligible')}
+                        </Tag>
+                      ) : (
+                        <Tag color="red">
+                          {r.blockingReasons.join(', ') ||
+                            t('awardWs.missingCoverage')}
+                        </Tag>
+                      ),
+                  },
+                ]}
+              />
+              <div>
+                <Typography.Text strong>
+                  {t('evalPanel.perItemRec')}
+                </Typography.Text>
+                <Space direction="vertical" size={2} style={{ marginTop: 6 }}>
+                  {recommendations.perItem.map((p, idx) => {
+                    const line = event.lines[idx];
+                    const alt = p.alternatives.find(
+                      (a) => a.quotationId === p.recommendedQuotationId,
+                    );
+                    return (
+                      <Typography.Text key={p.sourcingEventLineId}>
+                        {lineLabels?.[p.sourcingEventLineId] ??
+                          `#${idx + 1}${line?.description ? ` ${line.description}` : ''}`}{' '}
+                        —{' '}
+                        {p.recommendedQuotationId ? (
+                          <>
+                            {getSupplierLabel(alt?.supplierTenantId)}
+                            {alt
+                              ? ` · ${formatMoney(alt.evaluatedTotalCost, 'VND', locale)}`
+                              : ''}
+                            {Number(alt?.shippingCost ?? 0) > 0
+                              ? ` (${t('awardWs.shipping')}: ${formatMoney(alt?.shippingCost ?? '0', 'VND', locale)})`
+                              : ''}
+                          </>
+                        ) : p.tiedQuotationIds.length > 0 ? (
+                          <Tag color="warning">
+                            {t('awardWs.tied')} ({p.tiedQuotationIds.length})
+                          </Tag>
+                        ) : (
+                          `—${p.blockingReasons.length ? ` (${p.blockingReasons.join(', ')})` : ''}`
+                        )}
+                      </Typography.Text>
+                    );
+                  })}
+                </Space>
+              </div>
+            </Space>
+          ) : (
+            <Typography.Text type="secondary">—</Typography.Text>
+          )
         ) : (
           <Table
             rowKey="quotationId"

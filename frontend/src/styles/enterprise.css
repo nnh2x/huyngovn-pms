@@ -237,6 +237,31 @@
   background: var(--color-workspace-bg);
 }
 
+/* Award Decision Workspace: dashboard/scenario grids + sticky footer
+   pinned to the bottom of the scrollport while the tab content scrolls. */
+.award-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.award-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.award-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  margin-top: 16px;
+  padding: 10px 0 4px;
+  background: var(--color-bg-elevated, #fff);
+  border-top: 1px solid var(--color-border);
+}
+
 .page-header__title.ant-typography {
   margin: 0;
   font-family: var(--font-ui);

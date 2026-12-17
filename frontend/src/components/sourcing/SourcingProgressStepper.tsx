@@ -166,7 +166,12 @@ export function SourcingProgressStepper({
   }
 
   return (
-    <Card variant="borderless" size="small" style={{ marginBottom: 16 }}>
+    <Card
+      variant="borderless"
+      size="small"
+      style={{ marginBottom: 12 }}
+      styles={{ body: { padding: '10px 16px' } }}
+    >
       <Steps
         size="small"
         current={closed ? steps.length : current}
@@ -177,7 +182,7 @@ export function SourcingProgressStepper({
       <Alert
         type={alertType}
         showIcon
-        style={{ marginTop: 12 }}
+        style={{ marginTop: 8 }}
         message={
           <Flex justify="space-between" align="center" gap="small" wrap>
             <span>

@@ -11,6 +11,7 @@ import { SourcingEvaluationCriterion } from '../../database/entities/sourcing-ev
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationEvaluationScore } from '../../database/entities/supplier-quotation-evaluation-score.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { SourcingEventAward } from '../../database/entities/sourcing-event-award.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { assertTenantAccess } from '../tenants/tenant-access';
@@ -80,10 +81,39 @@ export class SourcingEvaluationService {
     const tenantId = this.requireBuyer(user);
     const event = await this.loadEvent(eventId, tenantId);
     assertRfqMutable(event);
-    if (event.status !== 'draft') {
+    // Criteria stay editable after the event is sent (e.g. a sent RFQ
+    // created without criteria) until scoring starts. Two hard guards:
+    // replacing criteria would orphan recorded scores (they reference
+    // criterion ids), and criteria are meaningless once an award is
+    // approved. assertRfqMutable already blocks cancelled/closed RFQs.
+    const approvedAward = await this.dataSource
+      .getRepository(SourcingEventAward)
+      .findOne({
+        where: { sourcingEventId: eventId, tenantId, status: 'approved' },
+      });
+    if (approvedAward) {
       throw new BadRequestException(
-        'Evaluation criteria can only be set on draft events',
+        'Evaluation criteria cannot be changed after the award is approved',
       );
+    }
+    const eventQuoteIds = await this.quotations
+      .find({
+        where: { sourcingEventId: eventId, buyerTenantId: tenantId },
+        select: ['id'],
+      })
+      .then((rows) => rows.map((r) => r.id));
+    if (eventQuoteIds.length > 0) {
+      const recorded = await this.scores
+        .createQueryBuilder('score')
+        .where('score.supplierQuotationId IN (:...ids)', {
+          ids: eventQuoteIds,
+        })
+        .getCount();
+      if (recorded > 0) {
+        throw new BadRequestException(
+          'Evaluation criteria cannot be changed after quotations have been scored',
+        );
+      }
     }
 
     const keys = dto.criteria.map((c) => c.criterionKey);

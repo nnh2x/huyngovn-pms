@@ -25,7 +25,8 @@
   when evaluation is complete, else evaluated cost; `price_fallback` for
   legacy RFQs without criteria). Mixed currencies never compared.
   Expired quotations are ineligible but listed with reasons.
-- **Evaluation UI**: criteria editor (draft only, weights sum 100,
+- **Evaluation UI**: criteria editor (editable until scoring starts or
+  the award is approved — backend guards both, weights sum 100,
   preset RFQ price=100 / RFP mix), scoring matrix per quotation with
   compliant switches (non-compliant → 0 at backend), automatic price-score
   suggestion prefill (editable), weighted ranking with breakdown.
@@ -70,6 +71,34 @@
 | PO retry with new key does not duplicate | `createFromAward` generation lookup; smoke same-key idempotency kept |
 | Close requires approved award + full allocation + full PO coverage; idempotent | `closeEvent` + e2e smoke closure assertions |
 | Frontend builds (strict TS) and backend builds | `npm run build` both packages |
+
+## Award Decision Workspace refactor (follow-up)
+
+- Dashboard: responsive icon grid (estimated / awarded goods / shipping /
+  total award / savings goods-basis + % / items / suppliers / expected POs)
+  with a state tag distinguishing current selection vs saved draft vs
+  approved snapshot; over-estimate awards raise a warning (FE + backend
+  `ESTIMATE_EXCEEDED` validation warning, same goods basis both sides).
+- Scenario cards for Single / Best-per-item / Manual with goods, shipping,
+  total, suppliers, expected POs, evaluation score, goods-basis savings
+  and eligibility status; Apply/Reset/Clear/Undo retained.
+- Allocation table on EnterpriseTable: grouped headers (Item / Supplier
+  evaluation / Goods / Shipping / Award result), fixed item+action columns,
+  column visibility/resizing via saved table prefs, expandable rows with
+  delivery points and terms, rich supplier select (score/rank/prices/
+  eligibility, search, sort by total/score/lead time, eligible-only filter).
+- Supplier allocation summary grouped by supplier (qty, goods, shipping,
+  total, share %, expected POs per current PO grouping rule), expandable
+  to lines/delivery points.
+- Validation panel gains a Passed/Failed checklist (completeness,
+  eligibility, terms, evaluation, override reasons, quotation freshness
+  incl. revision changes) above the detailed issue lists.
+- Sticky action footer (total, allocated count, save state; Validate /
+  Save Draft / Approve / Create PO / Close) with dirty tracking and a
+  `beforeunload` guard for unsaved changes. Stepper compacted; sticky
+  header/tabs were already provided by the detail page CSS.
+- Audit metadata on award draft save/approve now includes the allocation
+  list (line, supplier quotation, amount, selection reason).
 
 ## Deferred (Phase 2/3 per task §21)
 

@@ -1091,6 +1091,10 @@ export function BuyerSourcingEventDetailPage() {
         getSupplierLabel={getSupplierLabel}
         onChanged={() => void load()}
         onError={setError}
+        onGoAward={() =>
+          setSearchParams({ tab: SourcingEventTab.Award })
+        }
+        lineLabels={rfqLineLabels}
       />
     </Suspense>
   );
@@ -1170,6 +1174,7 @@ export function BuyerSourcingEventDetailPage() {
             getSupplierLabel={getSupplierLabel}
             onClosed={() => void load()}
             eventPosCount={eventPos.length}
+            lineLabels={rfqLineLabels}
           />
           </Suspense>
         ) : null,

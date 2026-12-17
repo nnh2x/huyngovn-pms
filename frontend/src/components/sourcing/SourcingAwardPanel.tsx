@@ -19,6 +19,16 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import {
+  BankOutlined,
+  ContainerOutlined,
+  DollarOutlined,
+  FileDoneOutlined,
+  MoneyCollectOutlined,
+  ProfileOutlined,
+  ShoppingCartOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import { useSourcingEventsApi } from '../../api/sourcing-events';
 import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
 import { useI18n } from '../../i18n/LocaleProvider';
@@ -35,7 +45,10 @@ import type {
 } from '../../types/sourcing';
 import { formatMoney } from '../../utils/format';
 import { StatusTag } from '../layout/StatusTag';
-import { EnterpriseTable } from '../ui/EnterpriseTable';
+import {
+  EnterpriseTable,
+  type EnterpriseColumnsType,
+} from '../ui/EnterpriseTable';
 import {
   deliveryOptionsOf,
   paymentOptionsOf,
@@ -80,6 +93,8 @@ type Props = {
   getSupplierLabel?: (supplierTenantId?: string | null) => string;
   onClosed?: () => void;
   eventPosCount?: number;
+  /** Enriched per-line labels from the detail page (item code/name or PR line description). */
+  lineLabels?: Record<string, string>;
 };
 
 /**
@@ -100,6 +115,7 @@ export function SourcingAwardPanel({
   getSupplierLabel,
   onClosed,
   eventPosCount,
+  lineLabels,
 }: Props) {
   const {
     upsertSourcingAward,
@@ -130,6 +146,8 @@ export function SourcingAwardPanel({
     { id: string; documentNumber: string }[]
   >([]);
   const [history, setHistory] = useState<SelectionSnapshot[]>([]);
+  const [sortMode, setSortMode] = useState<'total' | 'score' | 'lead'>('total');
+  const [eligibleOnly, setEligibleOnly] = useState(false);
   const initializedRef = useRef(false);
   const quoteDetailCache = useRef(new Map<string, SupplierQuotationDetail>());
 
@@ -305,16 +323,6 @@ export function SourcingAwardPanel({
     cell: { shippingCost?: string } | undefined,
   ): number => (cell?.shippingCost ? Number(cell.shippingCost) : 0);
 
-  const selectedTotal = useMemo(
-    () =>
-      selectedEntries.reduce(
-        (sum, [lineId, qid]) => sum + evaluatedOfCell(cellOf(lineId, qid)),
-        0,
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedEntries, cellsByLine],
-  );
-
   const selectedShippingTotal = useMemo(
     () =>
       selectedEntries.reduce(
@@ -358,10 +366,66 @@ export function SourcingAwardPanel({
   }, [recommendations]);
 
   const estimatedTotal = Number(event.totalAmount ?? 0) || 0;
-  const variance = estimatedTotal - selectedTotal;
   const selectedSupplierCount = new Set(
     selectedEntries.map(([, qid]) => qid),
   ).size;
+
+  // Awarded goods basis — exactly what Save Draft sends to the backend
+  // and what purchase orders will total (per line: the lower of the RFQ
+  // line amount and the quoted line total; shipping stays separate).
+  // Savings compare this against the estimate on the same basis.
+  const awardedGoodsWorking = useMemo(
+    () =>
+      selectedEntries.reduce((sum, [lineId, qid]) => {
+        const cell = cellOf(lineId, qid);
+        if (!cell) return sum;
+        const lineAmount = Number(lineById.get(lineId)?.amount ?? cell.lineTotal);
+        return sum + Math.min(lineAmount, Number(cell.lineTotal));
+      }, 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedEntries, cellsByLine, lineById],
+  );
+
+  const awardedGoodsValue = locked
+    ? Number(award?.totalAwardedAmount ?? 0)
+    : awardedGoodsWorking;
+  const savings = estimatedTotal - awardedGoodsValue;
+  const savingsPct =
+    estimatedTotal > 0 ? (savings / estimatedTotal) * 100 : null;
+
+  // Dirty tracking vs the saved draft (strategy + allocation map), used
+  // by the sticky footer status and the unsaved-changes page guard.
+  const savedKey = useMemo(() => {
+    const entries = (award?.allocations ?? [])
+      .map((a) => [a.sourcingEventLineId, a.supplierQuotationId] as const)
+      .sort((x, y) => x[0].localeCompare(y[0]));
+    const distinct = new Set(entries.map(([, qid]) => qid)).size;
+    const effectiveStrategy =
+      award?.strategy ??
+      (entries.length === 0 ? null : distinct > 1 ? 'item_level' : 'single_supplier');
+    return JSON.stringify({ s: effectiveStrategy, e: entries });
+  }, [award]);
+  const workingKey = JSON.stringify({
+    s: strategy,
+    e: Object.entries(effectiveSelection).sort((x, y) =>
+      x[0].localeCompare(y[0]),
+    ),
+  });
+  const isDirty = locked
+    ? false
+    : award
+      ? workingKey !== savedKey
+      : history.length > 0;
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
 
   const overrideLineIds = useMemo(
     () =>
@@ -571,8 +635,12 @@ export function SourcingAwardPanel({
           dataIndex: 'sourcingEventLineId',
           key: 'eventLine',
           render: (id: string) => {
+            const label = lineLabels?.[id];
+            if (label) return <Typography.Text strong>{label}</Typography.Text>;
             const line = lineById.get(id);
-            return line ? `#${line.lineNumber ?? ''} — ${line.description ?? ''}`.replace('— ', '— ').trim() : `#${id.slice(0, 8)}`;
+            if (line?.description)
+              return `#${line.lineNumber ?? ''} — ${line.description}`;
+            return `#${id.slice(0, 8)}`;
           },
         },
         {
@@ -672,179 +740,507 @@ export function SourcingAwardPanel({
         },
       ],
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [lineById, quoteById, locale, highlightZones, supplierZoneByQuoteId, locationZones, t, cellsByLine],
+      [lineById, quoteById, locale, highlightZones, supplierZoneByQuoteId, locationZones, t, cellsByLine, lineLabels],
     );
 
-  const workingColumns: TableColumnsType<SourcingEventDetail['lines'][number]> = useMemo(
+  const workingColumns: EnterpriseColumnsType<
+    SourcingEventDetail['lines'][number]
+  > = useMemo(
     () => [
       {
-        title: t('awardWs.lineItem'),
-        key: 'item',
-        width: 260,
-        render: (_, line, idx) => (
-          <Space direction="vertical" size={0}>
-            <Typography.Text strong>{`#${idx + 1}`}</Typography.Text>
-            {line.description ? (
-              <Typography.Text type="secondary">{line.description}</Typography.Text>
-            ) : null}
-          </Space>
-        ),
-      },
-      {
-        title: t('awardWs.recommended'),
-        key: 'recommended',
-        width: 280,
-        render: (_, line) => {
-          const rec = recByLine.get(line.id);
-          if (!rec) return '—';
-          if (rec.tiedQuotationIds.length > 0) {
-            return (
-              <Tag color="warning">
-                {t('awardWs.tied')} ({rec.tiedQuotationIds.length})
-              </Tag>
-            );
-          }
-          if (!rec.recommendedQuotationId)
-            return rec.blockingReasons.length ? (
-              <Tag color="red">{rec.blockingReasons.join(', ')}</Tag>
-            ) : (
-              '—'
-            );
-          const alt = rec.alternatives.find(
-            (a) => a.quotationId === rec.recommendedQuotationId,
-          );
-          return (
-            <Space direction="vertical" size={2}>
-              <span>
-                {supplierLabel(rec.recommendedQuotationId)}
-                {alt ? ` · ${formatMoney(alt.evaluatedTotalCost, quoteById.get(alt.quotationId)?.currency ?? 'VND', locale)}` : ''}
-              </span>
-              {alt && Number(alt.shippingCost) > 0 ? (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {t('awardWs.shipping')}:{' '}
-                  {formatMoney(alt.shippingCost, quoteById.get(alt.quotationId)?.currency ?? 'VND', locale)}
+        title: t('awardWs.groupItem'),
+        children: [
+          {
+            title: t('awardWs.lineItem'),
+            key: 'item',
+            width: 220,
+            fixed: 'left',
+            required: true,
+            render: (_, line, idx) => (
+              <Space direction="vertical" size={0}>
+                <Typography.Text strong>
+                  {lineLabels?.[line.id] ?? `#${idx + 1}`}
                 </Typography.Text>
-              ) : null}
-              <Space wrap size={4}>
-                {rec.reasons.map((r) => (
-                  <Tag key={r} color="green">
-                    {reasonLabel(r)}
-                  </Tag>
-                ))}
-              </Space>
-            </Space>
-          );
-        },
-      },
-      {
-        title: t('awardWs.selectSupplier'),
-        key: 'select',
-        width: 340,
-        render: (_, line) => {
-          const qid = effectiveSelection[line.id];
-          const rec = recByLine.get(line.id);
-          const cell = qid ? cellOf(line.id, qid) : undefined;
-          if (strategy === 'single_supplier') {
-            return (
-              <Space wrap size={4}>
-                <Typography.Text>
-                  {qid ? supplierLabel(qid) : t('awardWs.unallocated')}
-                </Typography.Text>
-                {cell ? (
+                {line.description &&
+                lineLabels?.[line.id] &&
+                line.description !== lineLabels[line.id] ? (
                   <Typography.Text type="secondary">
-                    {formatMoney(evaluatedOfCell(cell).toFixed(2), quoteById.get(qid)?.currency ?? 'VND', locale)}
-                    {shippingOfCell(cell) > 0 ? (
-                      <Typography.Text type="secondary">
-                        {' '}
-                        · {t('awardWs.shipping')}:{' '}
-                        {formatMoney(cell.shippingCost ?? '0', quoteById.get(qid)?.currency ?? 'VND', locale)}
-                      </Typography.Text>
-                    ) : null}
+                    {line.description}
                   </Typography.Text>
-                ) : qid ? (
-                  <Tag color="red">{t('awardWs.missingCoverage')}</Tag>
                 ) : null}
               </Space>
-            );
-          }
-          return (
-            <Select
-              style={{ width: '100%' }}
-              value={qid || undefined}
-              placeholder={t('awardWs.selectSupplier')}
-              onChange={(v: string) =>
-                applySelection({
-                  selection: { ...selection, [line.id]: v },
-                })
-              }
-              options={(cellsByLine.get(line.id) ?? []).map((c) => {
-                const a = rec?.alternatives.find(
-                  (x) => x.quotationId === c.quotationId,
+            ),
+          },
+          {
+            title: t('awardWs.requiredQty'),
+            key: 'reqQty',
+            width: 110,
+            align: 'right',
+            render: (_, line) => {
+              const qid =
+                effectiveSelection[line.id] ??
+                recByLine.get(line.id)?.recommendedQuotationId;
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              return cell?.quantity ?? '—';
+            },
+          },
+        ],
+      },
+      {
+        title: t('awardWs.groupSupplier'),
+        children: [
+          {
+            title: t('awardWs.recommended'),
+            key: 'recommended',
+            width: 260,
+            render: (_, line) => {
+              const rec = recByLine.get(line.id);
+              if (!rec) return '—';
+              if (rec.tiedQuotationIds.length > 0) {
+                return (
+                  <Tag color="warning">
+                    {t('awardWs.tied')} ({rec.tiedQuotationIds.length})
+                  </Tag>
                 );
-                const isRec = rec?.recommendedQuotationId === c.quotationId;
-                return {
-                  value: c.quotationId,
-                  disabled: a != null && !a.eligible,
-                  label: `${supplierLabel(c.quotationId)} · ${quoteById.get(c.quotationId)?.documentNumber ?? ''} · ${formatMoney(evaluatedOfCell(c).toFixed(2), quoteById.get(c.quotationId)?.currency ?? 'VND', locale)}${shippingOfCell(c) > 0 ? ` · ${t('awardWs.shipping')} ${formatMoney(c.shippingCost ?? '0', quoteById.get(c.quotationId)?.currency ?? 'VND', locale)}` : ''}${isRec ? ' ★' : ''}`,
-                };
-              })}
-            />
-          );
-        },
+              }
+              if (!rec.recommendedQuotationId)
+                return rec.blockingReasons.length ? (
+                  <Tag color="red">{rec.blockingReasons.join(', ')}</Tag>
+                ) : (
+                  '—'
+                );
+              const alt = rec.alternatives.find(
+                (a) => a.quotationId === rec.recommendedQuotationId,
+              );
+              return (
+                <Space direction="vertical" size={2}>
+                  <span>
+                    {supplierLabel(rec.recommendedQuotationId)}
+                    {alt
+                      ? ` · ${formatMoney(alt.evaluatedTotalCost, quoteById.get(alt.quotationId)?.currency ?? 'VND', locale)}`
+                      : ''}
+                  </span>
+                  {alt && Number(alt.shippingCost) > 0 ? (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {t('awardWs.shipping')}:{' '}
+                      {formatMoney(
+                        alt.shippingCost,
+                        quoteById.get(alt.quotationId)?.currency ?? 'VND',
+                        locale,
+                      )}
+                    </Typography.Text>
+                  ) : null}
+                  <Space wrap size={4}>
+                    {rec.reasons.map((r) => (
+                      <Tag key={r} color="green">
+                        {reasonLabel(r)}
+                      </Tag>
+                    ))}
+                  </Space>
+                </Space>
+              );
+            },
+          },
+          {
+            title: t('awardWs.selectSupplier'),
+            key: 'select',
+            width: 300,
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const rec = recByLine.get(line.id);
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              if (strategy === 'single_supplier') {
+                return (
+                  <Space wrap size={4}>
+                    <Typography.Text>
+                      {qid ? supplierLabel(qid) : t('awardWs.unallocated')}
+                    </Typography.Text>
+                    {cell ? (
+                      <Typography.Text type="secondary">
+                        {formatMoney(
+                          evaluatedOfCell(cell).toFixed(2),
+                          quoteById.get(qid)?.currency ?? 'VND',
+                          locale,
+                        )}
+                        {shippingOfCell(cell) > 0 ? (
+                          <Typography.Text type="secondary">
+                            {' '}
+                            · {t('awardWs.shipping')}:{' '}
+                            {formatMoney(
+                              cell.shippingCost ?? '0',
+                              quoteById.get(qid)?.currency ?? 'VND',
+                              locale,
+                            )}
+                          </Typography.Text>
+                        ) : null}
+                      </Typography.Text>
+                    ) : qid ? (
+                      <Tag color="red">{t('awardWs.missingCoverage')}</Tag>
+                    ) : null}
+                  </Space>
+                );
+              }
+              const optionCells = (cellsByLine.get(line.id) ?? [])
+                .filter((c) => {
+                  if (!eligibleOnly) return true;
+                  const a = rec?.alternatives.find(
+                    (x) => x.quotationId === c.quotationId,
+                  );
+                  return a == null || a.eligible;
+                })
+                .sort((x, y) => {
+                  const altX = rec?.alternatives.find(
+                    (a) => a.quotationId === x.quotationId,
+                  );
+                  const altY = rec?.alternatives.find(
+                    (a) => a.quotationId === y.quotationId,
+                  );
+                  if (sortMode === 'score') {
+                    const byScore =
+                      Number(altY?.weightedTotal ?? -1) -
+                      Number(altX?.weightedTotal ?? -1);
+                    if (byScore !== 0) return byScore;
+                  }
+                  if (sortMode === 'lead') {
+                    const byLead =
+                      (quoteById.get(x.quotationId)?.leadTimeDays ??
+                        Number.MAX_SAFE_INTEGER) -
+                      (quoteById.get(y.quotationId)?.leadTimeDays ??
+                        Number.MAX_SAFE_INTEGER);
+                    if (byLead !== 0) return byLead;
+                  }
+                  return evaluatedOfCell(x) - evaluatedOfCell(y);
+                });
+              return (
+                <Select
+                  style={{ width: '100%' }}
+                  value={qid || undefined}
+                  placeholder={t('awardWs.selectSupplier')}
+                  showSearch
+                  optionFilterProp="label"
+                  onChange={(v: string) =>
+                    applySelection({
+                      selection: { ...selection, [line.id]: v },
+                    })
+                  }
+                  optionRender={(props) => {
+                    const oqid = String(props.value);
+                    const ocell = cellOf(line.id, oqid);
+                    const oalt = rec?.alternatives.find(
+                      (a) => a.quotationId === oqid,
+                    );
+                    const orow = quoteById.get(oqid);
+                    const currency = orow?.currency ?? 'VND';
+                    const isRec = rec?.recommendedQuotationId === oqid;
+                    return (
+                      <Space direction="vertical" size={0}>
+                        <Space wrap size={4}>
+                          <Typography.Text strong>
+                            {supplierLabel(oqid)}
+                          </Typography.Text>
+                          {isRec ? (
+                            <Tag color="green">
+                              {t('awardWs.recommended')}
+                            </Tag>
+                          ) : null}
+                          {oalt && !oalt.eligible ? (
+                            <Tag color="red">{t('awardWs.failed')}</Tag>
+                          ) : null}
+                        </Space>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 12 }}
+                        >
+                          {orow?.documentNumber ?? ''} ·{' '}
+                          {t('awardWs.unitPrice')}:{' '}
+                          {ocell
+                            ? formatMoney(ocell.unitPrice, currency, locale)
+                            : '—'}{' '}
+                          · {t('awardWs.goodsAmount')}:{' '}
+                          {ocell
+                            ? formatMoney(ocell.lineTotal, currency, locale)
+                            : '—'}
+                        </Typography.Text>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 12 }}
+                        >
+                          {t('awardWs.shipping')}:{' '}
+                          {formatMoney(
+                            ocell?.shippingCost ?? '0',
+                            currency,
+                            locale,
+                          )}{' '}
+                          · {t('awardWs.totalAwardValue')}:{' '}
+                          {ocell
+                            ? formatMoney(
+                                evaluatedOfCell(ocell).toFixed(2),
+                                currency,
+                                locale,
+                              )
+                            : '—'}
+                          {orow?.weightedTotal != null
+                            ? ` · ${t('awardWs.evaluationScore')} ${orow.weightedTotal}`
+                            : ''}
+                          {orow?.priceRank != null
+                            ? ` · #${orow.priceRank}`
+                            : ''}
+                        </Typography.Text>
+                      </Space>
+                    );
+                  }}
+                  options={optionCells.map((c) => {
+                    const a = rec?.alternatives.find(
+                      (x) => x.quotationId === c.quotationId,
+                    );
+                    const isRec =
+                      rec?.recommendedQuotationId === c.quotationId;
+                    return {
+                      value: c.quotationId,
+                      disabled: a != null && !a.eligible,
+                      label: `${supplierLabel(c.quotationId)} · ${quoteById.get(c.quotationId)?.documentNumber ?? ''} · ${formatMoney(evaluatedOfCell(c).toFixed(2), quoteById.get(c.quotationId)?.currency ?? 'VND', locale)}${shippingOfCell(c) > 0 ? ` · ${t('awardWs.shipping')} ${formatMoney(c.shippingCost ?? '0', quoteById.get(c.quotationId)?.currency ?? 'VND', locale)}` : ''}${isRec ? ' ★' : ''}`,
+                    };
+                  })}
+                />
+              );
+            },
+          },
+          {
+            title: t('awardWs.evaluationScore'),
+            key: 'scoreRank',
+            width: 150,
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const row = qid ? quoteById.get(qid) : undefined;
+              if (!row) return '—';
+              return (
+                <Space wrap size={4}>
+                  {row.priceRank != null ? (
+                    <Tag>#{row.priceRank}</Tag>
+                  ) : null}
+                  {row.weightedTotal != null ? (
+                    <Tag color="blue">{row.weightedTotal}</Tag>
+                  ) : null}
+                  {row.priceRank == null && row.weightedTotal == null
+                    ? '—'
+                    : null}
+                </Space>
+              );
+            },
+          },
+          {
+            title: t('awardWs.scenarioEligible'),
+            key: 'eligibility',
+            width: 130,
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              if (!qid) return '—';
+              const alt = recByLine
+                .get(line.id)
+                ?.alternatives.find((a) => a.quotationId === qid);
+              if (alt && !alt.eligible)
+                return <Tag color="red">{t('awardWs.failed')}</Tag>;
+              return <Tag color="green">{t('awardWs.scenarioEligible')}</Tag>;
+            },
+          },
+        ],
       },
       {
-        title: t('awardWs.awardTotal'),
-        key: 'amount',
-        align: 'right',
-        width: 170,
-        render: (_, line) => {
-          const qid = effectiveSelection[line.id];
-          const cell = qid ? cellOf(line.id, qid) : undefined;
-          if (!cell) return '—';
-          const currency =
-            quoteById.get(qid)?.currency ?? 'VND';
-          const shipping = shippingOfCell(cell);
-          return (
-            <Space direction="vertical" size={0} align="end">
-              <Typography.Text strong>
-                {formatMoney(
-                  evaluatedOfCell(cell).toFixed(2),
-                  currency,
-                  locale,
-                )}
-              </Typography.Text>
-              {shipping > 0 ? (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {t('awardWs.itemsAmount')}{' '}
-                  {formatMoney(cell.lineTotal, currency, locale)} +{' '}
-                  {t('awardWs.shipping')}{' '}
-                  {formatMoney(cell.shippingCost ?? '0', currency, locale)}
-                </Typography.Text>
-              ) : null}
-            </Space>
-          );
-        },
+        title: t('awardWs.groupGoods'),
+        children: [
+          {
+            title: t('awardWs.unitPrice'),
+            key: 'unitPrice',
+            width: 130,
+            align: 'right',
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              return cell
+                ? formatMoney(
+                    cell.unitPrice,
+                    quoteById.get(qid)?.currency ?? 'VND',
+                    locale,
+                  )
+                : '—';
+            },
+          },
+          {
+            title: t('awardWs.quantity'),
+            key: 'qty',
+            width: 90,
+            align: 'right',
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              return cell?.quantity ?? '—';
+            },
+          },
+          {
+            title: t('awardWs.goodsAmount'),
+            key: 'goodsAmount',
+            width: 150,
+            align: 'right',
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              return cell
+                ? formatMoney(
+                    cell.lineTotal,
+                    quoteById.get(qid)?.currency ?? 'VND',
+                    locale,
+                  )
+                : '—';
+            },
+          },
+        ],
       },
       {
-        title: t('awardWs.selected'),
-        key: 'state',
-        width: 150,
-        render: (_, line) => {
-          const qid = effectiveSelection[line.id];
-          if (!qid) return <Tag>{t('awardWs.unallocated')}</Tag>;
-          const rec = recByLine.get(line.id);
-          if (rec?.recommendedQuotationId === qid)
-            return <Tag color="green">{t('awardWs.recommended')}</Tag>;
-          if (rec?.tiedQuotationIds.includes(qid))
-            return <Tag color="warning">{t('awardWs.tied')}</Tag>;
-          if (rec?.recommendedQuotationId)
-            return <Tag color="orange">{t('awardWs.overrideReason')}</Tag>;
-          return <Tag color="blue">{t('awardWs.selected')}</Tag>;
-        },
+        title: t('awardWs.groupShipping'),
+        children: [
+          {
+            title: t('awardWs.deliveryPoint'),
+            key: 'deliveryPoints',
+            width: 170,
+            render: (_, line) => {
+              const locs = line.deliveryLocations ?? [];
+              if (!locs.length)
+                return (
+                  <Typography.Text type="secondary">—</Typography.Text>
+                );
+              const text = locs
+                .map((l) => l.code ?? l.name ?? l.id.slice(0, 8))
+                .join(', ');
+              return (
+                <Tooltip
+                  title={locs
+                    .map(
+                      (l) =>
+                        [l.name, l.address].filter(Boolean).join(' — ') ||
+                        l.code ||
+                        l.id,
+                    )
+                    .join('\n')}
+                >
+                  <Typography.Text>{text}</Typography.Text>
+                </Tooltip>
+              );
+            },
+          },
+          {
+            title: t('awardWs.shipping'),
+            key: 'shippingCost',
+            width: 140,
+            align: 'right',
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              if (!cell) return '—';
+              return formatMoney(
+                cell.shippingCost ?? '0.00',
+                quoteById.get(qid)?.currency ?? 'VND',
+                locale,
+              );
+            },
+          },
+        ],
+      },
+      {
+        title: t('awardWs.groupResult'),
+        children: [
+          {
+            title: t('awardWs.totalAwardValue'),
+            key: 'amount',
+            width: 170,
+            align: 'right',
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              const cell = qid ? cellOf(line.id, qid) : undefined;
+              if (!cell) return '—';
+              const currency = quoteById.get(qid)?.currency ?? 'VND';
+              const shipping = shippingOfCell(cell);
+              return (
+                <Space direction="vertical" size={0} align="end">
+                  <Typography.Text strong>
+                    {formatMoney(
+                      evaluatedOfCell(cell).toFixed(2),
+                      currency,
+                      locale,
+                    )}
+                  </Typography.Text>
+                  {shipping > 0 ? (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {t('awardWs.itemsAmount')}{' '}
+                      {formatMoney(cell.lineTotal, currency, locale)} +{' '}
+                      {t('awardWs.shipping')}{' '}
+                      {formatMoney(cell.shippingCost ?? '0', currency, locale)}
+                    </Typography.Text>
+                  ) : null}
+                </Space>
+              );
+            },
+          },
+          {
+            title: t('awardWs.validationStatus'),
+            key: 'rowValidation',
+            width: 140,
+            render: (_, line) => {
+              const qid = effectiveSelection[line.id];
+              if (!qid) return <Tag color="red">{t('awardWs.failed')}</Tag>;
+              const alt = recByLine
+                .get(line.id)
+                ?.alternatives.find((a) => a.quotationId === qid);
+              if (alt && !alt.eligible)
+                return <Tag color="red">{t('awardWs.failed')}</Tag>;
+              if (overrideLineIds.includes(line.id))
+                return (
+                  <Tag color="warning">{t('awardWs.overrideReason')}</Tag>
+                );
+              return <Tag color="green">{t('awardWs.passed')}</Tag>;
+            },
+          },
+          {
+            title: t('common.actions'),
+            key: 'rowActions',
+            width: 80,
+            fixed: 'right',
+            required: true,
+            render: (_, line) =>
+              strategy === 'item_level' && effectiveSelection[line.id] ? (
+                <Button
+                  size="small"
+                  type="text"
+                  danger
+                  aria-label={t('awardWs.clearSelection')}
+                  title={t('awardWs.clearSelection')}
+                  onClick={() => {
+                    const nextSel = { ...selection };
+                    delete nextSel[line.id];
+                    applySelection({ selection: nextSel });
+                  }}
+                >
+                  ×
+                </Button>
+              ) : null,
+          },
+        ],
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, locale, recByLine, effectiveSelection, strategy, cellsByLine, quoteById, selection],
+    [
+      t,
+      locale,
+      recByLine,
+      effectiveSelection,
+      strategy,
+      cellsByLine,
+      quoteById,
+      selection,
+      sortMode,
+      eligibleOnly,
+      overrideLineIds,
+      lineLabels,
+    ],
   );
 
   const poPreviewGroups = useMemo(() => {
@@ -869,40 +1265,136 @@ export function SourcingAwardPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [award, cellsByLine]);
 
+  const bestSingleGoods = useMemo(() => {
+    const total = recommendations?.bestSingleTotalAmount;
+    return total != null && bestSingleShipping != null
+      ? Number(total) - bestSingleShipping
+      : null;
+  }, [recommendations, bestSingleShipping]);
+
+  const bestPerItemGoods = useMemo(() => {
+    const total = recommendations?.bestPerItemTotalAmount;
+    return total != null && bestPerItemShipping != null
+      ? Number(total) - bestPerItemShipping
+      : null;
+  }, [recommendations, bestPerItemShipping]);
+
+  const bestSingleScore = useMemo(() => {
+    const recId = recommendations?.singleSupplier.recommendedQuotationId;
+    if (!recId) return null;
+    return (
+      recommendations?.singleSupplier.ranked.find(
+        (r) => r.quotationId === recId,
+      )?.weightedTotal ?? null
+    );
+  }, [recommendations]);
+
+  const bestPerItemSupplierCount = useMemo(() => {
+    if (!recommendations) return 0;
+    return new Set(
+      recommendations.perItem
+        .map(
+          (p) =>
+            p.alternatives.find((a) => a.quotationId === p.recommendedQuotationId)
+              ?.supplierTenantId,
+        )
+        .filter(Boolean),
+    ).size;
+  }, [recommendations]);
+
+  // Per-supplier allocation summary source entries: the approved
+  // snapshot when locked, otherwise the working selection.
+  const supplierSummaryGroups = useMemo(() => {
+    type Entry = {
+      lineId: string;
+      goods: number;
+      shipping: number;
+      qty: number;
+    };
+    const entries: Array<Entry & { qid: string }> = locked
+      ? (award?.allocations ?? []).map((a) => {
+          const cell = cellOf(a.sourcingEventLineId, a.supplierQuotationId);
+          return {
+            lineId: a.sourcingEventLineId,
+            qid: a.supplierQuotationId,
+            goods: Number(a.awardedAmount) || 0,
+            shipping: shippingOfCell(cell),
+            qty: Number(cell?.quantity ?? 0),
+          };
+        })
+      : selectedEntries.map(([lineId, qid]) => {
+          const cell = cellOf(lineId, qid);
+          const lineAmount = Number(
+            lineById.get(lineId)?.amount ?? cell?.lineTotal ?? 0,
+          );
+          return {
+            lineId,
+            qid,
+            goods: cell
+              ? Math.min(lineAmount, Number(cell.lineTotal))
+              : 0,
+            shipping: shippingOfCell(cell),
+            qty: Number(cell?.quantity ?? 0),
+          };
+        });
+    const map = new Map<string, Array<Entry & { qid: string }>>();
+    for (const e of entries) {
+      const bucket = map.get(e.qid) ?? [];
+      bucket.push(e);
+      map.set(e.qid, bucket);
+    }
+    return [...map.entries()].map(([qid, lines]) => ({
+      qid,
+      lines,
+      goods: lines.reduce((s, l) => s + l.goods, 0),
+      shipping: lines.reduce((s, l) => s + l.shipping, 0),
+      qty: lines.reduce((s, l) => s + l.qty, 0),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, award, selectedEntries, cellsByLine, lineById]);
+
+  const shippingValue = locked ? lockedShippingTotal : selectedShippingTotal;
+  const totalAwardValue = awardedGoodsValue + shippingValue;
+  const stateLabel = locked
+    ? t('awardWs.stateApproved')
+    : !award
+      ? t('awardWs.stateSelection')
+      : isDirty
+        ? t('awardWs.stateUnsaved')
+        : t('awardWs.stateDraftSaved');
+  const stateColor = locked ? 'green' : isDirty ? 'orange' : award ? 'blue' : 'default';
+
   const summaryCards = [
-    { label: t('awardWs.estimated'), value: formatMoney(event.totalAmount ?? '0', 'VND', locale) },
     {
-      label: locked ? t('awardWs.awardTotal') : t('awardWs.scenarioCurrent'),
-      value: formatMoney(
-        locked
-          ? (award?.totalAwardedAmount ?? '0')
-          : selectedTotal.toFixed(2),
-        'VND',
-        locale,
-      ),
+      label: t('awardWs.estimated'),
+      value: formatMoney(event.totalAmount ?? '0', 'VND', locale),
+      icon: <DollarOutlined />,
+    },
+    {
+      label: t('awardWs.goodsValue'),
+      value: formatMoney(awardedGoodsValue.toFixed(2), 'VND', locale),
+      icon: <ShoppingCartOutlined />,
     },
     {
       label: t('awardWs.shippingTotal'),
-      value: formatMoney(
-        (locked ? lockedShippingTotal : selectedShippingTotal).toFixed(2),
-        'VND',
-        locale,
-      ),
+      value: formatMoney(shippingValue.toFixed(2), 'VND', locale),
+      icon: <ContainerOutlined />,
     },
     {
-      label: t('awardWs.variance'),
-      value: formatMoney(
-        (locked
-          ? estimatedTotal - Number(award?.totalAwardedAmount ?? 0)
-          : variance
-        ).toFixed(2),
-        'VND',
-        locale,
-      ),
+      label: t('awardWs.totalAwardValue'),
+      value: formatMoney(totalAwardValue.toFixed(2), 'VND', locale),
+      icon: <MoneyCollectOutlined />,
+    },
+    {
+      label: t('awardWs.savings'),
+      value: formatMoney(savings.toFixed(2), 'VND', locale),
+      sub: savingsPct != null ? `${savingsPct.toFixed(1)}%` : undefined,
+      icon: <BankOutlined />,
     },
     {
       label: t('awardWs.itemsAwarded'),
       value: `${locked ? (award?.allocations.length ?? 0) : selectedEntries.length}/${event.lines.length}`,
+      icon: <ProfileOutlined />,
     },
     {
       label: t('awardWs.suppliersSelected'),
@@ -911,12 +1403,14 @@ export function SourcingAwardPanel({
           ? new Set((award?.allocations ?? []).map((a) => a.supplierQuotationId)).size
           : selectedSupplierCount,
       ),
+      icon: <TeamOutlined />,
     },
     {
       label: t('awardWs.expectedPos'),
       value: String(
         locked ? poPreviewGroups.length : recommendations?.expectedPurchaseOrdersBestPerItem ?? selectedSupplierCount,
       ),
+      icon: <FileDoneOutlined />,
     },
   ];
 
@@ -1005,18 +1499,53 @@ export function SourcingAwardPanel({
         <Typography.Text type="secondary">No award draft yet.</Typography.Text>
       )}
 
-      <Flex wrap gap="small" style={{ margin: '12px 0' }}>
+      <Flex align="center" gap="small" style={{ marginTop: 8 }}>
+        <Tag color={stateColor}>{stateLabel}</Tag>
+      </Flex>
+      <div className="award-dashboard-grid">
         {summaryCards.map((c) => (
-          <Card key={c.label} size="small" variant="borderless" style={{ minWidth: 170 }}>
-            <Space direction="vertical" size={2}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {c.label}
-              </Typography.Text>
-              <Typography.Text strong>{c.value}</Typography.Text>
-            </Space>
+          <Card key={c.label} size="small" variant="borderless">
+            <Flex gap="small" align="flex-start">
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  flex: '0 0 auto',
+                  background: 'var(--color-bg-elevated, #f5f5f5)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-primary)',
+                  fontSize: 16,
+                }}
+              >
+                {c.icon}
+              </span>
+              <Space direction="vertical" size={0}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {c.label}
+                </Typography.Text>
+                <Typography.Text strong>{c.value}</Typography.Text>
+                {c.sub ? (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {c.sub}
+                  </Typography.Text>
+                ) : null}
+              </Space>
+            </Flex>
           </Card>
         ))}
-      </Flex>
+      </div>
+      {estimatedTotal > 0 && awardedGoodsValue > estimatedTotal ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('awardWs.estimateExceeded')}
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
 
       {canEdit && !frozen ? (
         <>
@@ -1085,78 +1614,171 @@ export function SourcingAwardPanel({
           </Typography.Paragraph>
 
           <Card title={t('awardWs.scenarios')} size="small" variant="borderless" style={{ marginBottom: 12 }}>
-            <Flex wrap gap="small">
-              <Space size="small">
-                <Typography.Text>{t('awardWs.scenarioBestSingle')}:</Typography.Text>
-                <Typography.Text strong>
-                  {recommendations?.bestSingleTotalAmount
-                    ? formatMoney(recommendations.bestSingleTotalAmount, 'VND', locale)
-                    : '—'}
-                </Typography.Text>
-                {bestSingleShipping != null && bestSingleShipping > 0 ? (
-                  <Typography.Text type="secondary">
-                    {t('awardWs.shipping')}:{' '}
-                    {formatMoney(bestSingleShipping.toFixed(2), 'VND', locale)}
-                  </Typography.Text>
-                ) : null}
-                <Button
-                  size="small"
-                  disabled={!recommendations?.singleSupplier.recommendedQuotationId}
-                  onClick={() =>
+            <div className="award-scenario-grid">
+              {[
+                {
+                  key: 'single',
+                  title: t('awardWs.scenarioBestSingle'),
+                  goods: bestSingleGoods,
+                  shipping: bestSingleShipping,
+                  total: recommendations?.bestSingleTotalAmount ?? null,
+                  suppliers: recommendations?.singleSupplier
+                    .recommendedQuotationId
+                    ? 1
+                    : 0,
+                  pos: recommendations?.singleSupplier
+                    .recommendedQuotationId
+                    ? 1
+                    : 0,
+                  score: bestSingleScore,
+                  eligible: Boolean(
+                    recommendations?.singleSupplier.recommendedQuotationId,
+                  ),
+                  onApply: () =>
                     applySelection({
                       strategy: 'single_supplier',
                       singleQuoteId:
                         recommendations?.singleSupplier
                           .recommendedQuotationId ?? '',
-                    })
-                  }
-                >
-                  {t('awardWs.applyScenario')}
-                </Button>
-              </Space>
-              <Space size="small">
-                <Typography.Text>{t('awardWs.scenarioBestPerItem')}:</Typography.Text>
-                <Typography.Text strong>
-                  {recommendations?.bestPerItemTotalAmount
-                    ? formatMoney(recommendations.bestPerItemTotalAmount, 'VND', locale)
-                    : '—'}
-                </Typography.Text>
-                {bestPerItemShipping != null && bestPerItemShipping > 0 ? (
-                  <Typography.Text type="secondary">
-                    {t('awardWs.shipping')}:{' '}
-                    {formatMoney(bestPerItemShipping.toFixed(2), 'VND', locale)}
-                  </Typography.Text>
-                ) : null}
-                <Button
-                  size="small"
-                  disabled={!recommendations?.bestPerItemTotalAmount}
-                  onClick={() => {
+                    }),
+                  disabled:
+                    !recommendations?.singleSupplier
+                      .recommendedQuotationId,
+                },
+                {
+                  key: 'perItem',
+                  title: t('awardWs.scenarioBestPerItem'),
+                  goods: bestPerItemGoods,
+                  shipping: bestPerItemShipping,
+                  total: recommendations?.bestPerItemTotalAmount ?? null,
+                  suppliers: bestPerItemSupplierCount,
+                  pos: bestPerItemSupplierCount,
+                  score: null,
+                  eligible: Boolean(
+                    recommendations?.bestPerItemTotalAmount,
+                  ),
+                  onApply: () => {
                     const sel: Record<string, string> = {};
                     for (const p of recommendations?.perItem ?? []) {
                       if (p.recommendedQuotationId)
-                        sel[p.sourcingEventLineId] = p.recommendedQuotationId;
+                        sel[p.sourcingEventLineId] =
+                          p.recommendedQuotationId;
                     }
-                    applySelection({ strategy: 'item_level', selection: sel });
-                  }}
+                    applySelection({
+                      strategy: 'item_level',
+                      selection: sel,
+                    });
+                  },
+                  disabled: !recommendations?.bestPerItemTotalAmount,
+                },
+                {
+                  key: 'manual',
+                  title: t('awardWs.scenarioCurrent'),
+                  goods: awardedGoodsWorking,
+                  shipping: selectedShippingTotal,
+                  total:
+                    selectedEntries.length > 0
+                      ? awardedGoodsWorking + selectedShippingTotal
+                      : null,
+                  suppliers: selectedSupplierCount,
+                  pos: selectedSupplierCount,
+                  score: null,
+                  eligible:
+                    selectedEntries.length > 0 &&
+                    selectedEntries.length === event.lines.length,
+                  onApply: null,
+                  disabled: true,
+                },
+              ].map((scenario) => (
+                <Card
+                  key={scenario.key}
+                  size="small"
+                  variant="borderless"
+                  styles={{ body: { padding: '10px 12px' } }}
                 >
-                  {t('awardWs.applyScenario')}
-                </Button>
-              </Space>
-              <Space size="small">
-                <Typography.Text>{t('awardWs.scenarioCurrent')}:</Typography.Text>
-                <Typography.Text strong>
-                  {selectedEntries.length
-                    ? formatMoney(selectedTotal.toFixed(2), 'VND', locale)
-                    : '—'}
-                </Typography.Text>
-                {selectedShippingTotal > 0 ? (
-                  <Typography.Text type="secondary">
-                    {t('awardWs.shipping')}:{' '}
-                    {formatMoney(selectedShippingTotal.toFixed(2), 'VND', locale)}
-                  </Typography.Text>
-                ) : null}
-              </Space>
-            </Flex>
+                  <Flex
+                    justify="space-between"
+                    align="center"
+                    style={{ marginBottom: 8 }}
+                  >
+                    <Typography.Text strong>
+                      {scenario.title}
+                    </Typography.Text>
+                    {scenario.eligible ? (
+                      <Tag color="green">
+                        {t('awardWs.scenarioEligible')}
+                      </Tag>
+                    ) : (
+                      <Tag>{t('awardWs.scenarioIneligible')}</Tag>
+                    )}
+                  </Flex>
+                  <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                    {(
+                      [
+                        [
+                          t('awardWs.goodsValue'),
+                          scenario.goods != null
+                            ? formatMoney(scenario.goods.toFixed(2), 'VND', locale)
+                            : '—',
+                        ],
+                        [
+                          t('awardWs.shippingTotal'),
+                          scenario.shipping != null
+                            ? formatMoney(scenario.shipping.toFixed(2), 'VND', locale)
+                            : '—',
+                        ],
+                        [
+                          t('awardWs.totalAwardValue'),
+                          scenario.total != null
+                            ? formatMoney(Number(scenario.total).toFixed(2), 'VND', locale)
+                            : '—',
+                        ],
+                        [
+                          t('awardWs.suppliersSelected'),
+                          String(scenario.suppliers),
+                        ],
+                        [t('awardWs.expectedPos'), String(scenario.pos)],
+                        [
+                          t('awardWs.evaluationScore'),
+                          scenario.score ?? '—',
+                        ],
+                        [
+                          t('awardWs.savings'),
+                          scenario.goods != null
+                            ? formatMoney(
+                                (estimatedTotal - scenario.goods).toFixed(2),
+                                'VND',
+                                locale,
+                              )
+                            : '—',
+                        ],
+                      ] as Array<[string, string]>
+                    ).map(([label, value]) => (
+                      <Flex key={label} justify="space-between">
+                        <Typography.Text type="secondary">
+                          {label}
+                        </Typography.Text>
+                        <Typography.Text>{value}</Typography.Text>
+                      </Flex>
+                    ))}
+                  </Space>
+                  {scenario.onApply ? (
+                    <Button
+                      size="small"
+                      style={{ marginTop: 8 }}
+                      disabled={scenario.disabled}
+                      onClick={scenario.onApply}
+                    >
+                      {t('awardWs.applyScenario')}
+                    </Button>
+                  ) : (
+                    <Tag color={stateColor} style={{ marginTop: 8 }}>
+                      {stateLabel}
+                    </Tag>
+                  )}
+                </Card>
+              ))}
+            </div>
             {recommendations?.warnings.includes('CURRENCY_NOT_COMPARABLE') ? (
               <Alert
                 type="warning"
@@ -1166,14 +1788,82 @@ export function SourcingAwardPanel({
               />
             ) : null}
           </Card>
-
-          <Table
+          <Flex wrap gap="small" align="center" style={{ marginBottom: 8 }}>
+            <Typography.Text type="secondary">
+              {t('awardWs.sortBy')}
+            </Typography.Text>
+            <Segmented
+              size="small"
+              value={sortMode}
+              onChange={(v) => setSortMode(v as typeof sortMode)}
+              options={[
+                { label: t('awardWs.sortTotal'), value: 'total' },
+                { label: t('awardWs.sortScore'), value: 'score' },
+                { label: t('awardWs.sortLead'), value: 'lead' },
+              ]}
+            />
+            <Space size="small" align="center">
+              <Switch
+                size="small"
+                checked={eligibleOnly}
+                onChange={setEligibleOnly}
+              />
+              <Typography.Text>{t('awardWs.eligibleOnly')}</Typography.Text>
+            </Space>
+          </Flex>
+          <EnterpriseTable<SourcingEventDetail['lines'][number]>
+            tableId="rfq-award-allocation"
+            showColumnSettings
             rowKey="id"
             size="small"
-            pagination={false}
             scroll={{ x: 'max-content' }}
             columns={workingColumns}
             dataSource={event.lines}
+            expandable={{
+              expandedRowRender: (line) => {
+                const qid = effectiveSelection[line.id];
+                const row = qid ? quoteById.get(qid) : undefined;
+                const locs = line.deliveryLocations ?? [];
+                return (
+                  <Space direction="vertical" size={4}>
+                    {locs.length > 0 ? (
+                      locs.map((loc) => (
+                        <div key={loc.id}>
+                          <Tag>
+                            {loc.code ?? loc.name ?? loc.id.slice(0, 8)}
+                          </Tag>{' '}
+                          <Typography.Text type="secondary">
+                            × {loc.quantity} ·{' '}
+                            {formatMoney(
+                              loc.deliveryFeeAmount ?? '0',
+                              'VND',
+                              locale,
+                            )}
+                            {loc.address ? ` · ${loc.address}` : ''}
+                          </Typography.Text>
+                        </div>
+                      ))
+                    ) : (
+                      <Typography.Text type="secondary">—</Typography.Text>
+                    )}
+                    <Typography.Text type="secondary">
+                      {t('terms.paymentTerm')}:{' '}
+                      {paymentOptionsOf(event.paymentTermsSnapshot)
+                        .map((o) => o.code)
+                        .join(', ') || '—'}{' '}
+                      · {t('terms.deliveryTerm')}:{' '}
+                      {deliveryOptionsOf(event.deliveryTermsSnapshot)
+                        .map((o) => o.code)
+                        .join(', ') || '—'}
+                      {row
+                        ? ` · ${t('awardWs.evaluationScore')}: ${row.weightedTotal ?? '—'} · ${row.leadTimeDays ?? '—'}d`
+                        : ''}
+                    </Typography.Text>
+                  </Space>
+                );
+              },
+              rowExpandable: () => true,
+            }}
           />
 
           {overrideLineIds.length > 0 ? (
@@ -1200,39 +1890,185 @@ export function SourcingAwardPanel({
             </Flex>
           ) : null}
 
-          <Flex wrap gap="small" style={{ marginTop: 16 }}>
-            <Button
-              type="primary"
-              loading={busy === 'save'}
-              disabled={busy != null}
-              onClick={() => void saveDraft()}
+          {supplierSummaryGroups.length > 0 ? (
+            <Card
+              title={t('awardWs.supplierSummary')}
+              size="small"
+              variant="borderless"
+              style={{ marginTop: 12 }}
             >
-              {t('awardWs.saveDraft')}
-            </Button>
-            <Button
-              loading={busy === 'validate'}
-              disabled={busy != null}
-              onClick={() => void runValidate()}
-            >
-              {t('awardWs.validate')}
-            </Button>
-            <Button
-              type="default"
-              disabled={
-                busy != null ||
-                !award?.allocations?.length ||
-                award.status === 'approved'
-              }
-              onClick={() => void openApprove()}
-            >
-              {t('awardWs.approve')}
-            </Button>
-          </Flex>
+              <Table
+                rowKey="qid"
+                size="small"
+                pagination={false}
+                scroll={{ x: 'max-content' }}
+                dataSource={supplierSummaryGroups}
+                expandable={{
+                  expandedRowRender: (group) => (
+                    <Space direction="vertical" size={2}>
+                      {group.lines.map((entry) => {
+                        const line = lineById.get(entry.lineId);
+                        const idx = event.lines.findIndex(
+                          (l) => l.id === entry.lineId,
+                        );
+                        const locs = line?.deliveryLocations ?? [];
+                        return (
+                          <Typography.Text key={entry.lineId}>
+                            {lineLabels?.[entry.lineId] ??
+                              `#${idx + 1} ${line?.description ?? ''}`}{' '}
+                            ·{' '}
+                            {formatMoney(entry.goods.toFixed(2), 'VND', locale)}{' '}
+                            + {t('awardWs.shipping')}{' '}
+                            {formatMoney(entry.shipping.toFixed(2), 'VND', locale)}
+                            {locs.length
+                              ? ` · ${locs
+                                  .map((l) => l.code ?? l.name ?? '')
+                                  .filter(Boolean)
+                                  .join(', ')}`
+                              : ''}
+                          </Typography.Text>
+                        );
+                      })}
+                    </Space>
+                  ),
+                }}
+                columns={[
+                  {
+                    title: t('sourcingDetail.col.supplier'),
+                    key: 'supplier',
+                    render: (_, g) => supplierLabel(g.qid),
+                  },
+                  {
+                    title: t('awardWs.itemsAwarded'),
+                    key: 'items',
+                    width: 130,
+                    render: (_, g) => g.lines.length,
+                  },
+                  {
+                    title: t('awardWs.awardedQty'),
+                    key: 'qty',
+                    width: 140,
+                    align: 'right',
+                    render: (_, g) => g.qty,
+                  },
+                  {
+                    title: t('awardWs.goodsAmount'),
+                    key: 'goods',
+                    width: 160,
+                    align: 'right',
+                    render: (_, g) =>
+                      formatMoney(g.goods.toFixed(2), 'VND', locale),
+                  },
+                  {
+                    title: t('awardWs.shippingTotal'),
+                    key: 'shipping',
+                    width: 160,
+                    align: 'right',
+                    render: (_, g) =>
+                      formatMoney(g.shipping.toFixed(2), 'VND', locale),
+                  },
+                  {
+                    title: t('awardWs.totalAwardValue'),
+                    key: 'total',
+                    width: 170,
+                    align: 'right',
+                    render: (_, g) => (
+                      <Typography.Text strong>
+                        {formatMoney(
+                          (g.goods + g.shipping).toFixed(2),
+                          'VND',
+                          locale,
+                        )}
+                      </Typography.Text>
+                    ),
+                  },
+                  {
+                    title: t('awardWs.allocationShare'),
+                    key: 'share',
+                    width: 140,
+                    align: 'right',
+                    render: (_, g) => {
+                      const grand = supplierSummaryGroups.reduce(
+                        (s, x) => s + x.goods + x.shipping,
+                        0,
+                      );
+                      return grand > 0
+                        ? `${(((g.goods + g.shipping) / grand) * 100).toFixed(1)}%`
+                        : '—';
+                    },
+                  },
+                  {
+                    title: t('awardWs.expectedPos'),
+                    key: 'pos',
+                    width: 150,
+                    // PO generation groups strictly by supplier today
+                    // (groupPoInputBySupplier), so one PO per supplier.
+                    render: () => 1,
+                  },
+                ]}
+              />
+            </Card>
+          ) : null}
         </>
       ) : null}
 
       {validation ? (
         <div style={{ marginTop: 12 }}>
+          <Space wrap size={4} style={{ marginBottom: 8 }}>
+            {(
+              [
+                [
+                  t('awardWs.checkCompleteness'),
+                  !validation.blockingIssues.some((i) =>
+                    ['UNALLOCATED_ITEM', 'DUPLICATE_ITEM_ALLOCATION'].includes(i.code),
+                  ),
+                ],
+                [
+                  t('awardWs.checkEligibility'),
+                  !validation.blockingIssues.some((i) =>
+                    [
+                      'QUOTATION_NOT_SUBMITTED',
+                      'QUOTATION_EXPIRED',
+                      'QUOTATION_LINE_MISMATCH',
+                    ].includes(i.code),
+                  ),
+                ],
+                [
+                  t('awardWs.checkTerms'),
+                  !validation.blockingIssues.some((i) =>
+                    i.code.startsWith('TERMS_'),
+                  ),
+                ],
+                [
+                  t('awardWs.checkEvaluation'),
+                  !validation.blockingIssues.some((i) =>
+                    i.code.startsWith('EVALUATION_'),
+                  ),
+                ],
+                [
+                  t('awardWs.checkOverride'),
+                  !validation.blockingIssues.some(
+                    (i) => i.code === 'OVERRIDE_WITHOUT_REASON',
+                  ),
+                ],
+                [
+                  t('awardWs.checkFreshness'),
+                  !validation.blockingIssues.some(
+                    (i) => i.code === 'QUOTATION_CHANGED',
+                  ),
+                ],
+              ] as Array<[string, boolean]>
+            ).map(([label, ok]) => (
+              <Tag key={label} color={ok ? 'green' : 'red'}>
+                {ok ? '✓' : '✗'} {label}
+              </Tag>
+            ))}
+            {validation.warnings.length > 0 ? (
+              <Tag color="orange">
+                {t('awardWs.warnings')}: {validation.warnings.length}
+              </Tag>
+            ) : null}
+          </Space>
           {validation.blockingIssues.length === 0 ? (
             <Alert type="success" showIcon message={t('awardWs.validOk')} />
           ) : null}
@@ -1295,6 +2131,88 @@ export function SourcingAwardPanel({
               ...row,
               key: `${row.sourcingEventLineId}-${i}`,
             }))}
+            expandable={{
+              expandedRowRender: (row) => {
+                const cell = cellOf(
+                  row.sourcingEventLineId,
+                  row.supplierQuotationId,
+                );
+                const quoteRow = quoteById.get(row.supplierQuotationId);
+                const currency = quoteRow?.currency ?? 'VND';
+                const locs =
+                  lineById.get(row.sourcingEventLineId)
+                    ?.deliveryLocations ?? [];
+                return (
+                  <Space direction="vertical" size={4}>
+                    <Space wrap size="large">
+                      <span>
+                        {t('awardWs.unitPrice')}:{' '}
+                        <strong>
+                          {row.unitPriceSnapshot
+                            ? formatMoney(row.unitPriceSnapshot, currency, locale)
+                            : cell
+                              ? formatMoney(cell.unitPrice, currency, locale)
+                              : '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('awardWs.quantity')}:{' '}
+                        <strong>
+                          {row.awardedQuantity ?? cell?.quantity ?? '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('awardWs.goodsAmount')}:{' '}
+                        <strong>
+                          {formatMoney(row.awardedAmount, currency, locale)}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('awardWs.shipping')}:{' '}
+                        <strong>
+                          {cell
+                            ? formatMoney(cell.shippingCost ?? '0', currency, locale)
+                            : '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('terms.field.leadTime')}:{' '}
+                        <strong>
+                          {row.leadTimeDaysSnapshot ??
+                            quoteRow?.leadTimeDays ??
+                            '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('sourcingDetail.col.revision')}:{' '}
+                        <strong>
+                          v
+                          {row.quotationRevisionNumber ??
+                            quoteRow?.revisionNumber ??
+                            '—'}
+                        </strong>
+                      </span>
+                    </Space>
+                    {row.selectionReason ? (
+                      <Typography.Text>
+                        {t('awardWs.overrideReason')}: {row.selectionReason}
+                      </Typography.Text>
+                    ) : null}
+                    {locs.length > 0 ? (
+                      <Space wrap size={4}>
+                        {locs.map((loc) => (
+                          <Tag key={loc.id}>
+                            {loc.code ?? loc.name ?? loc.id.slice(0, 8)}
+                            {loc.quantity ? ` × ${loc.quantity}` : ''}
+                          </Tag>
+                        ))}
+                      </Space>
+                    ) : null}
+                  </Space>
+                );
+              },
+              rowExpandable: () => true,
+            }}
             onRow={(row: SourcingAward['allocations'][number]) => {
               const zone = highlightZones
                 ? supplierZoneByQuoteId.get(row.supplierQuotationId)
@@ -1338,31 +2256,6 @@ export function SourcingAwardPanel({
         </Card>
       ) : null}
 
-      {locked ? (
-        <Flex wrap gap="small" style={{ marginTop: 16 }}>
-          {createdPos.length === 0 && !hasPos ? (
-            <Button
-              type="primary"
-              disabled={busy != null}
-              loading={busy === 'po'}
-              onClick={() => void createPos()}
-            >
-              {t('awardWs.createPos')}
-            </Button>
-          ) : null}
-          {showClose ? (
-            <Button
-              type="primary"
-              disabled={busy != null}
-              loading={busy === 'close'}
-              onClick={() => void closeRfq()}
-            >
-              {t('awardWs.closeRfq')}
-            </Button>
-          ) : null}
-        </Flex>
-      ) : null}
-
       {createdPos.length > 0 ? (
         <Flex vertical gap="small" style={{ marginTop: 12 }}>
           {createdPos.map((po) => (
@@ -1371,6 +2264,85 @@ export function SourcingAwardPanel({
             </Link>
           ))}
         </Flex>
+      ) : null}
+
+      {(canEdit && !frozen) || locked ? (
+        <div className="award-sticky-footer">
+          <Flex justify="space-between" align="center" wrap gap="small">
+            <Space wrap size="middle">
+              <span>
+                {t('awardWs.totalAwardValue')}:{' '}
+                <Typography.Text strong>
+                  {formatMoney(totalAwardValue.toFixed(2), 'VND', locale)}
+                </Typography.Text>
+              </span>
+              <span>
+                {t('awardWs.itemsAwarded')}:{' '}
+                {locked
+                  ? (award?.allocations.length ?? 0)
+                  : selectedEntries.length}
+                /{event.lines.length}
+              </span>
+              <Tag color={stateColor}>{stateLabel}</Tag>
+            </Space>
+            <Space wrap>
+              {canEdit && !frozen ? (
+                <>
+                  <Button
+                    loading={busy === 'validate'}
+                    disabled={busy != null}
+                    onClick={() => void runValidate()}
+                  >
+                    {t('awardWs.validate')}
+                  </Button>
+                  <Button
+                    type="primary"
+                    loading={busy === 'save'}
+                    disabled={busy != null}
+                    onClick={() => void saveDraft()}
+                  >
+                    {t('awardWs.saveDraft')}
+                  </Button>
+                  <Button
+                    disabled={
+                      busy != null ||
+                      !award?.allocations?.length ||
+                      award.status === 'approved'
+                    }
+                    title={
+                      !award?.allocations?.length
+                        ? t('awardWs.saveFirst')
+                        : undefined
+                    }
+                    onClick={() => void openApprove()}
+                  >
+                    {t('awardWs.approve')}
+                  </Button>
+                </>
+              ) : null}
+              {locked && createdPos.length === 0 && !hasPos ? (
+                <Button
+                  type="primary"
+                  disabled={busy != null}
+                  loading={busy === 'po'}
+                  onClick={() => void createPos()}
+                >
+                  {t('awardWs.createPos')}
+                </Button>
+              ) : null}
+              {showClose ? (
+                <Button
+                  type="primary"
+                  disabled={busy != null}
+                  loading={busy === 'close'}
+                  onClick={() => void closeRfq()}
+                >
+                  {t('awardWs.closeRfq')}
+                </Button>
+              ) : null}
+            </Space>
+          </Flex>
+        </div>
       ) : null}
 
       <Modal

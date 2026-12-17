@@ -304,6 +304,12 @@ export class SourcingAwardService {
         strategy: dto.strategy ?? award.strategy,
         recommendationMethod:
           dto.recommendationMethod ?? award.recommendationMethod,
+        allocations: persistRows.map((r) => ({
+          sourcingEventLineId: r.sourcingEventLineId,
+          supplierQuotationId: r.supplierQuotationId,
+          awardedAmount: asMoney(r.awardedAmount),
+          selectionReason: r.selectionReason,
+        })),
       },
     });
 
@@ -372,6 +378,7 @@ export class SourcingAwardService {
       selectionReason?: string | null;
       unitPriceSnapshot?: string | null;
       taxAmountSnapshot?: string | null;
+      quotationRevisionNumber?: number | null;
     };
     const allocations: Alloc[] = supplied
       ? supplied.map((a) => ({ ...a }))
@@ -383,6 +390,7 @@ export class SourcingAwardService {
           selectionReason: l.selectionReason,
           unitPriceSnapshot: l.unitPriceSnapshot,
           taxAmountSnapshot: l.taxAmountSnapshot,
+          quotationRevisionNumber: l.quotationRevisionNumber,
         }));
 
     const eventLineRows = await this.eventLines.find({
@@ -542,11 +550,15 @@ export class SourcingAwardService {
         }
         const isStale =
           award?.status !== 'approved' &&
-          a.unitPriceSnapshot != null &&
-          (compareMoney(a.unitPriceSnapshot, asMoney(qLine.unitPrice)) !== 0 ||
-            (a.taxAmountSnapshot != null &&
-              compareMoney(a.taxAmountSnapshot, asMoney(qLine.taxAmount)) !==
-                0));
+          ((a.unitPriceSnapshot != null &&
+            (compareMoney(a.unitPriceSnapshot, asMoney(qLine.unitPrice)) !==
+              0 ||
+              (a.taxAmountSnapshot != null &&
+                compareMoney(a.taxAmountSnapshot, asMoney(qLine.taxAmount)) !==
+                  0))) ||
+            (quote != null &&
+              a.quotationRevisionNumber != null &&
+              quote.revisionNumber !== a.quotationRevisionNumber));
         if (isStale) {
           block({
             ...ref,
@@ -593,6 +605,24 @@ export class SourcingAwardService {
           });
         }
       }
+    }
+
+    // Financial sanity (non-blocking): awarded goods value above the
+    // estimated RFQ lines amount is surfaced as a warning so the buyer
+    // consciously approves an over-estimate award. Same basis on both
+    // sides — item amounts including tax, excluding shipping.
+    const estimatedTotal = eventLineRows.reduce(
+      (acc, l) => addMoney(acc, asMoney(l.amount)),
+      '0.00',
+    );
+    if (
+      estimatedTotal !== '0.00' &&
+      compareMoney(totalAwarded, estimatedTotal) > 0
+    ) {
+      warn({
+        code: 'ESTIMATE_EXCEEDED',
+        message: 'Awarded goods value exceeds the estimated purchase value',
+      });
     }
 
     // Commercial terms: required terms must be agreed, pending term
@@ -807,6 +837,12 @@ export class SourcingAwardService {
         totalAwardedAmount: asMoney(award.totalAwardedAmount),
         strategy: award.strategy,
         recommendationMethod: award.recommendationMethod,
+        allocations: lines.map((l) => ({
+          sourcingEventLineId: l.sourcingEventLineId,
+          supplierQuotationId: l.supplierQuotationId,
+          awardedAmount: asMoney(l.awardedAmount),
+          selectionReason: l.selectionReason,
+        })),
       },
     });
 

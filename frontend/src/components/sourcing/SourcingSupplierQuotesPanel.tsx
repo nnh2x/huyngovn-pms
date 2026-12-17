@@ -121,6 +121,12 @@ export function SourcingSupplierQuotesPanel({
   const [target, setTarget] = useState<DecisionTarget | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
+  const [bulkDecision, setBulkDecision] = useState<
+    'accepted' | 'rejected' | null
+  >(null);
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [negQuote, setNegQuote] = useState<SupplierQuotationDetail | null>(null);
   const [negChecked, setNegChecked] = useState<string[]>([]);
   const [negUnitPrices, setNegUnitPrices] = useState<Record<string, string>>({});
@@ -197,6 +203,14 @@ export function SourcingSupplierQuotesPanel({
     try {
       const res = await listSupplierQuotationsByEvent(eventId);
       setQuotes(res.quotations ?? []);
+      // Drop bulk-selection ids that are no longer decidable (decision
+      // recorded elsewhere, withdrawn, or resubmitted as a new row).
+      const decidable = new Set(
+        (res.quotations ?? [])
+          .filter((q) => q.status === 'submitted' && !q.buyerDecision)
+          .map((q) => q.id),
+      );
+      setSelectedQuoteIds((prev) => prev.filter((id) => decidable.has(id)));
       setDrafts(res.draftQuotations ?? []);
       setOpenedAt(res.quotationsOpenedAt ?? null);
       onError?.(null);
@@ -239,6 +253,58 @@ export function SourcingSupplierQuotesPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  function openBulk(decision: 'accepted' | 'rejected') {
+    if (selectedQuoteIds.length === 0) return;
+    setBulkNote('');
+    setBulkDecision(decision);
+  }
+
+  async function confirmBulk() {
+    if (!bulkDecision || bulkBusy) return;
+    const ids = [...selectedQuoteIds];
+    if (ids.length === 0) return;
+    const byId = new Map(quotes.map((q) => [q.id, q]));
+    setBulkBusy(true);
+    let okCount = 0;
+    const failedIds: string[] = [];
+    const failedDocs: string[] = [];
+    // Sequential by design: each decision notifies that supplier, and
+    // per-quotation failures must not abort the rest of the batch.
+    for (const quotationId of ids) {
+      try {
+        await buyerDecisionQuotation({
+          quotationId,
+          eventId,
+          decision: bulkDecision,
+          note: bulkNote.trim() || undefined,
+        });
+        okCount += 1;
+      } catch {
+        failedIds.push(quotationId);
+        failedDocs.push(
+          byId.get(quotationId)?.documentNumber ?? quotationId.slice(0, 8),
+        );
+      }
+    }
+    setBulkBusy(false);
+    setBulkDecision(null);
+    setBulkNote('');
+    // Keep only the failures selected so the buyer can retry them.
+    setSelectedQuoteIds(failedIds);
+    if (okCount > 0) {
+      message.success(
+        `${t('sourcingDetail.supplierQuotes.notified')} (${okCount}/${ids.length})`,
+      );
+    }
+    if (failedDocs.length > 0) {
+      message.error(
+        `${t('sourcingDetail.supplierQuotes.bulkPartial')}: ${failedDocs.join(', ')}`,
+      );
+    }
+    await load();
+    await onChanged?.();
   }
 
   function allocationsOfNegLine(line: SupplierQuotationLineDetail) {
@@ -1490,6 +1556,41 @@ export function SourcingSupplierQuotesPanel({
             {t('sourcingDetail.supplierQuotes.empty')}
           </Typography.Text>
         ) : (
+          <>
+          <Flex wrap gap="small" align="center" style={{ marginBottom: 12 }}>
+            <Space wrap>
+              <Button
+                type="primary"
+                disabled={selectedQuoteIds.length === 0 || bulkBusy}
+                onClick={() => openBulk('accepted')}
+              >
+                {t('sourcingDetail.supplierQuotes.bulkAccept')} (
+                {selectedQuoteIds.length})
+              </Button>
+              <Button
+                danger
+                disabled={selectedQuoteIds.length === 0 || bulkBusy}
+                onClick={() => openBulk('rejected')}
+              >
+                {t('sourcingDetail.supplierQuotes.bulkReject')} (
+                {selectedQuoteIds.length})
+              </Button>
+              {selectedQuoteIds.length > 0 ? (
+                <Button
+                  type="text"
+                  disabled={bulkBusy}
+                  onClick={() => setSelectedQuoteIds([])}
+                >
+                  {t('sourcingDetail.supplierQuotes.bulkClear')}
+                </Button>
+              ) : null}
+            </Space>
+            <Typography.Text type="secondary">
+              {selectedQuoteIds.length}{' '}
+              {t('sourcingDetail.supplierQuotes.bulkSelected')} ·{' '}
+              {t('sourcingDetail.supplierQuotes.bulkHint')}
+            </Typography.Text>
+          </Flex>
           <Table<SupplierQuotationDetail>
             rowKey="id"
             size="middle"
@@ -1497,6 +1598,16 @@ export function SourcingSupplierQuotesPanel({
             loading={loading}
             columns={columns}
             dataSource={quotes}
+            rowSelection={{
+              selectedRowKeys: selectedQuoteIds,
+              onChange: (keys) =>
+                setSelectedQuoteIds(keys.map(String)),
+              getCheckboxProps: (quote) => ({
+                disabled:
+                  quote.status !== 'submitted' || Boolean(quote.buyerDecision),
+                title: t('sourcingDetail.supplierQuotes.bulkHint'),
+              }),
+            }}
             scroll={{ x: 'max-content' }}
             expandable={{
               expandedRowRender: (quote) => (
@@ -1744,6 +1855,7 @@ export function SourcingSupplierQuotesPanel({
               ),
             }}
           />
+          </>
         )}
       </Card>
 
@@ -1794,6 +1906,78 @@ export function SourcingSupplierQuotesPanel({
             <Input.TextArea
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+              rows={3}
+              maxLength={1000}
+              style={{ marginTop: 8 }}
+            />
+          </div>
+        </Space>
+      </Modal>
+
+      <Modal
+        open={bulkDecision != null}
+        title={
+          bulkDecision === 'accepted'
+            ? t('sourcingDetail.supplierQuotes.bulkTitleAccept')
+            : bulkDecision === 'rejected'
+              ? t('sourcingDetail.supplierQuotes.bulkTitleReject')
+              : ''
+        }
+        onOk={() => void confirmBulk()}
+        onCancel={() => {
+          if (!bulkBusy) {
+            setBulkDecision(null);
+            setBulkNote('');
+          }
+        }}
+        confirmLoading={bulkBusy}
+        closable={!bulkBusy}
+        maskClosable={!bulkBusy}
+        okText={
+          bulkDecision === 'accepted'
+            ? `${t('sourcingDetail.supplierQuotes.bulkAccept')} (${selectedQuoteIds.length})`
+            : bulkDecision === 'rejected'
+              ? `${t('sourcingDetail.supplierQuotes.bulkReject')} (${selectedQuoteIds.length})`
+              : ''
+        }
+        okButtonProps={
+          bulkDecision === 'rejected' ? { danger: true } : undefined
+        }
+        destroyOnHidden
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <div
+            style={{
+              maxHeight: 180,
+              overflowY: 'auto',
+              border: '1px solid var(--color-border)',
+              borderRadius: 6,
+              padding: '8px 12px',
+            }}
+          >
+            <Space direction="vertical" size={2}>
+              {selectedQuoteIds.map((qid) => {
+                const q = quotes.find((x) => x.id === qid);
+                return (
+                  <Typography.Text key={qid}>
+                    {q?.documentNumber ?? qid.slice(0, 8)} ·{' '}
+                    {supplierDisplayLabel(q?.supplierTenantId)}
+                    {q
+                      ? ` · ${money(q.totalAmount, q.currency)}`
+                      : ''}
+                  </Typography.Text>
+                );
+              })}
+            </Space>
+          </div>
+          <div>
+            <Typography.Text strong>
+              {t('sourcingDetail.supplierQuotes.noteLabel')}
+            </Typography.Text>
+            <Input.TextArea
+              value={bulkNote}
+              onChange={(e) => setBulkNote(e.target.value)}
               placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
               rows={3}
               maxLength={1000}
