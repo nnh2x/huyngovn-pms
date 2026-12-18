@@ -210,6 +210,36 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { purchaseOrderId }) =>
         poTags(purchaseOrderId),
     }),
+    commitPurchaseOrderBudget: build.mutation<
+      unknown,
+      { purchaseOrderId: string; idempotencyKey: string }
+    >({
+      query: ({ purchaseOrderId, idempotencyKey }) => ({
+        url: `/purchase-orders/${purchaseOrderId}/commit-budget`,
+        method: "POST",
+        body: { idempotencyKey },
+      }),
+      invalidatesTags: (_result, _error, { purchaseOrderId }) =>
+        poTags(purchaseOrderId),
+    }),
+    submitPurchaseOrder: build.mutation<
+      PurchaseOrderDetail,
+      { purchaseOrderId: string; idempotencyKey: string }
+    >({
+      query: ({ purchaseOrderId, idempotencyKey }) => ({
+        url: `/purchase-orders/${purchaseOrderId}/submit`,
+        method: "POST",
+        body: { idempotencyKey },
+      }),
+      invalidatesTags: (_result, _error, { purchaseOrderId }) => [
+        ...poTags(purchaseOrderId),
+        { type: "ApprovalInstance", id: "INBOX" },
+        {
+          type: "ApprovalInstance",
+          id: `purchase_order:${purchaseOrderId}`,
+        },
+      ],
+    }),
     createPoGoodsReceipt: build.mutation<
       { id: string; documentNumber: string; status: string },
       { purchaseOrderId: string; body: CreateGrnBody }
@@ -256,7 +286,32 @@ export function usePurchaseOrdersApi() {
         ),
       getPurchaseOrder: (id: string) =>
         settle(
-          dispatch(purchaseOrdersApi.endpoints.getPurchaseOrder.initiate(id)),
+          dispatch(
+            purchaseOrdersApi.endpoints.getPurchaseOrder.initiate(id, {
+              forceRefetch: true,
+            }),
+          ),
+        ),
+      commitPurchaseOrderBudget: (
+        purchaseOrderId: string,
+        idempotencyKey: string,
+      ) =>
+        settle(
+          dispatch(
+            purchaseOrdersApi.endpoints.commitPurchaseOrderBudget.initiate({
+              purchaseOrderId,
+              idempotencyKey,
+            }),
+          ),
+        ),
+      submitPurchaseOrder: (purchaseOrderId: string, idempotencyKey: string) =>
+        settle(
+          dispatch(
+            purchaseOrdersApi.endpoints.submitPurchaseOrder.initiate({
+              purchaseOrderId,
+              idempotencyKey,
+            }),
+          ),
         ),
       getPoChangeHistory: (id: string) =>
         settle(

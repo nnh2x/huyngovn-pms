@@ -68,6 +68,23 @@ export function formatQuantity(
   }
 }
 
+/** Whole-number display. `10.0000` and `168000.0` read as integers. */
+export function formatInteger(
+  value: string | number | null | undefined,
+  locale: LocaleCode = "vi",
+): string {
+  if (value == null || value === "") return "—";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  try {
+    return new Intl.NumberFormat(intlLocale(locale), {
+      maximumFractionDigits: 0,
+    }).format(num);
+  } catch {
+    return String(Math.round(num));
+  }
+}
+
 /** Compact relative timestamp for notification lists ("just now", "5m ago",
  * "3h ago"); older stamps fall back to the medium date format. */
 export function formatRelativeTime(

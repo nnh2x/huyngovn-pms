@@ -91,10 +91,13 @@ export class PurchaseOrdersController {
 
   @Get(':id')
   @Roles('buyer', 'platform_admin', 'supplier')
-  get(
+  async get(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: RequestUser,
   ) {
+    if (user.role === 'buyer' || user.role === 'platform_admin') {
+      await this.lifecycle.refreshApprovalSync(id, user);
+    }
     return this.service.get(id, user);
   }
 

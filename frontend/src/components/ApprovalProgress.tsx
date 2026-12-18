@@ -14,11 +14,14 @@ export function ApprovalProgress({
   documentType,
   documentId,
   defaultCollapsed = false,
+  reloadKey = 0,
 }: {
   documentType: string;
   documentId: string;
   /** Start with the progress tree folded (dropdown-style). */
   defaultCollapsed?: boolean;
+  /** Bump to reload after a submit or decision on this document. */
+  reloadKey?: number;
 }) {
   const { listApprovalInstancesForDocument, getApprovalInstance } =
     useApprovalInstancesApi();
@@ -36,12 +39,12 @@ export function ApprovalProgress({
     if (!session?.token) return;
     try {
       const [instances, users] = await Promise.all([
-        listApprovalInstancesForDocument(documentType, documentId),
+        listApprovalInstancesForDocument(documentType, documentId, true),
         listEmployeeDirectoryUsers(),
       ]);
       setApproverEmails(new Map(users.map((user) => [user.id, user.email])));
       setDetail(
-        instances[0] ? await getApprovalInstance(instances[0].id) : null,
+        instances[0] ? await getApprovalInstance(instances[0].id, true) : null,
       );
     } catch (err) {
       setError(
@@ -55,6 +58,7 @@ export function ApprovalProgress({
     listApprovalInstancesForDocument,
     listEmployeeDirectoryUsers,
     getApprovalInstance,
+    reloadKey,
   ]);
 
   useEffect(() => {

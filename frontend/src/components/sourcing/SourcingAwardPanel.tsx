@@ -1540,8 +1540,7 @@ export function SourcingAwardPanel({
     [recommendations, quotes, quoteById, locale],
   );
 
-  const relatedPos =
-    eventPos && eventPos.length > 0 ? eventPos : createdPos;
+  const relatedPos = eventPos && eventPos.length > 0 ? eventPos : createdPos;
   const hasPos = relatedPos.length > 0 || (eventPosCount ?? 0) > 0;
   const showClose = locked && hasPos && event.status !== "closed";
 
@@ -2325,9 +2324,9 @@ export function SourcingAwardPanel({
                       <span>
                         {t("terms.field.leadTime")}:{" "}
                         <strong>
-                          {row.leadTimeDaysSnapshot ??
+                          {(row.leadTimeDaysSnapshot ??
                           quoteRow?.leadTimeDays ??
-                          null
+                          null)
                             ? `${row.leadTimeDaysSnapshot ?? quoteRow?.leadTimeDays} ${t("sourcing.suppliers.leadDaysUnit")}`
                             : "—"}
                         </strong>
@@ -2413,7 +2412,11 @@ export function SourcingAwardPanel({
                   ) : null}
                 </span>
                 <Typography.Text strong>
-                  {formatMoney((g.total + g.shipping).toFixed(2), "VND", locale)}
+                  {formatMoney(
+                    (g.total + g.shipping).toFixed(2),
+                    "VND",
+                    locale,
+                  )}
                 </Typography.Text>
               </Flex>
             ))}

@@ -5470,7 +5470,8 @@ export const vi: Record<MessageKey, string> = {
   "po.detailCancelReason": "Lý do hủy",
   "po.detailCancelAction": "Hủy PO",
   "po.detailCancelConfirmTitle": "Hủy đơn mua hàng này?",
-  "po.detailCancelConfirmBody": "Thao tác này sẽ giải phóng cam kết ngân sách còn mở.",
+  "po.detailCancelConfirmBody":
+    "Thao tác này sẽ giải phóng cam kết ngân sách còn mở.",
   "po.detailCancelNeedReason": "Vui lòng nhập lý do hủy.",
   "po.detailGrnTitle": "Tạo phiếu nhận hàng",
   "po.detailGrnNote":

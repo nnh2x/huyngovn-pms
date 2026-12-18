@@ -70,9 +70,14 @@ export function useApprovalInstancesApi() {
   const dispatch = useAppDispatch();
   return useMemo(
     () => ({
-      listApprovalInbox: () =>
+      listApprovalInbox: (fresh = false) =>
         settle(
-          dispatch(approvalInstancesApi.endpoints.listApprovalInbox.initiate()),
+          dispatch(
+            approvalInstancesApi.endpoints.listApprovalInbox.initiate(
+              undefined,
+              { forceRefetch: fresh },
+            ),
+          ),
         ),
       listApprovalHistory: () =>
         settle(
@@ -80,20 +85,24 @@ export function useApprovalInstancesApi() {
             approvalInstancesApi.endpoints.listApprovalHistory.initiate(),
           ),
         ),
-      getApprovalInstance: (id: string) =>
+      getApprovalInstance: (id: string, fresh = false) =>
         settle(
           dispatch(
-            approvalInstancesApi.endpoints.getApprovalInstance.initiate(id),
+            approvalInstancesApi.endpoints.getApprovalInstance.initiate(id, {
+              forceRefetch: fresh,
+            }),
           ),
         ),
       listApprovalInstancesForDocument: (
         documentType: string,
         documentId: string,
+        fresh = false,
       ) =>
         settle(
           dispatch(
             approvalInstancesApi.endpoints.listApprovalInstancesForDocument.initiate(
               { documentType, documentId },
+              { forceRefetch: fresh },
             ),
           ),
         ),

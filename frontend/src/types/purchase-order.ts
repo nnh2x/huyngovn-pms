@@ -69,6 +69,7 @@ export type PurchaseOrderDetail = {
   currency: string;
   totalAmount: string;
   shippingAmount: string;
+  budgetCommittedAt?: string | null;
   paymentTerms: string | null;
   paymentTermsSnapshot?:
     import("./procurement-terms").PaymentTermSnapshot | null;

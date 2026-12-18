@@ -9,6 +9,10 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { asMoney, multiplyMoneyByRate } from '../../common/money';
 import { ApprovalInstance } from '../../database/entities/approval-instance.entity';
+import { BudgetAccount } from '../../database/entities/budget-account.entity';
+import { CostCenterOrgUnit } from '../../database/entities/cost-center-org-unit.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
 import { PurchaseOrderIssuedVersionLine } from '../../database/entities/purchase-order-issued-version-line.entity';
 import { PurchaseOrderIssuedVersion } from '../../database/entities/purchase-order-issued-version.entity';
 import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
@@ -50,6 +54,50 @@ export class PurchaseOrderLifecycleService {
     if (!user.tenantId) throw new ForbiddenException('Tenant context required');
     assertTenantAccess(user.tenantId, user);
     return user.tenantId;
+  }
+
+  /**
+   * Same scope PR approval uses: the source department, plus the first
+   * line's cost center, so a workflow pinned to that pair can match.
+   */
+  private async approvalMatchContext(
+    order: PurchaseOrder,
+    tenantId: string,
+  ): Promise<{ orgUnitId?: string; costCenterId?: string }> {
+    const lines = await this.orderLines.find({
+      where: { purchaseOrderId: order.id, tenantId },
+      order: { lineNumber: 'ASC' },
+    });
+    const first = lines[0];
+    if (!first) return {};
+    const prLine = await this.dataSource
+      .getRepository(PurchaseRequisitionLine)
+      .findOne({
+        where: { id: first.purchaseRequisitionLineId, tenantId },
+      });
+    if (!prLine) return {};
+    const pr = await this.dataSource
+      .getRepository(PurchaseRequisition)
+      .findOne({
+        where: { id: prLine.purchaseRequisitionId, tenantId },
+      });
+    const account = prLine.budgetAccountId
+      ? await this.dataSource.getRepository(BudgetAccount).findOne({
+          where: { id: prLine.budgetAccountId, tenantId },
+        })
+      : null;
+    let orgUnitId = pr?.orgUnitId ?? null;
+    const costCenterId = account?.costCenterId ?? null;
+    if (!orgUnitId && costCenterId) {
+      const link = await this.dataSource
+        .getRepository(CostCenterOrgUnit)
+        .findOne({ where: { costCenterId, tenantId } });
+      orgUnitId = link?.orgUnitId ?? null;
+    }
+    return {
+      ...(orgUnitId ? { orgUnitId } : {}),
+      ...(costCenterId ? { costCenterId } : {}),
+    };
   }
 
   private async loadOrder(
@@ -105,11 +153,13 @@ export class PurchaseOrderLifecycleService {
       throw new BadRequestException('Budget must be committed before submit');
     }
 
+    const matchContext = await this.approvalMatchContext(order, tenantId);
     const instancePayload: CreateApprovalInstanceDto = {
       documentType: 'purchase_order',
       documentId: order.id,
       amount: multiplyMoneyByRate(order.totalAmount, order.exchangeRate),
       idempotencyKey: `po:${order.id}:approval:${dto.idempotencyKey}`,
+      ...matchContext,
     };
     const instance = await this.approval.create(instancePayload, user);
 

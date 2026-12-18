@@ -15,7 +15,7 @@ import {
   type FindOptionsWhere,
 } from 'typeorm';
 import { Tenant } from '../../database/entities/tenant.entity';
-import { addMoney, asMoney, subMoney } from '../../common/money';
+import { addMoney, asMoney, compareMoney, subMoney } from '../../common/money';
 import {
   ProcurementTermsService,
   paymentTermSummary,
@@ -338,7 +338,166 @@ export class PurchaseOrdersService {
     const tenantId = this.requireBuyer(user);
     const order = await this.orders.findOne({ where: { id, tenantId } });
     if (!order) throw new NotFoundException('Purchase order not found');
+    await this.syncDraftRfqShipping(order, user);
     return this.mapOrderResponse(order);
+  }
+
+  /**
+   * A draft RFQ purchase order keeps the awarded unit price. Shipping is
+   * quoted per delivery location and can land after the order is generated.
+   * Copy those fees onto the draft once, so the detail screen and later
+   * issue use the same inherited amounts.
+   */
+  private async syncDraftRfqShipping(
+    order: PurchaseOrder,
+    user: RequestUser,
+  ): Promise<void> {
+    if (order.sourceType !== 'rfq' || order.status !== 'draft') return;
+    const tenantId = order.tenantId;
+    const lines = await this.orderLines.find({
+      where: { tenantId, purchaseOrderId: order.id },
+      order: { lineNumber: 'ASC' },
+    });
+    const quoteLineIds = lines
+      .map((line) => line.supplierQuotationLineId)
+      .filter((id): id is string => Boolean(id));
+    if (!quoteLineIds.length) return;
+
+    const scheduleRepo = this.dataSource.getRepository(
+      PurchaseOrderDeliverySchedule,
+    );
+    const existingSchedules = await scheduleRepo.find({
+      where: {
+        tenantId,
+        purchaseOrderLineId: In(lines.map((line) => line.id)),
+      },
+    });
+    if (existingSchedules.length) return;
+
+    const [fees, prLines, allocations] = await Promise.all([
+      this.dataSource.getRepository(SupplierQuotationLineDeliveryFee).find({
+        where: { supplierQuotationLineId: In(quoteLineIds) },
+      }),
+      this.dataSource.getRepository(PurchaseRequisitionLine).find({
+        where: {
+          tenantId,
+          id: In(lines.map((line) => line.purchaseRequisitionLineId)),
+        },
+      }),
+      this.dataSource
+        .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+        .find({
+          where: {
+            tenantId,
+            purchaseRequisitionLineId: In(
+              lines.map((line) => line.purchaseRequisitionLineId),
+            ),
+          },
+        }),
+    ]);
+    if (!fees.length) return;
+
+    const feesByQuoteLineLocation = new Map(
+      fees.map((fee) => [
+        `${fee.supplierQuotationLineId}:${fee.deliveryLocationId}`,
+        fee,
+      ]),
+    );
+    const prLineById = new Map(prLines.map((line) => [line.id, line]));
+    const updates: {
+      line: PurchaseOrderLine;
+      shippingAmount: string;
+      splits: ReturnType<typeof awardDeliverySplits>;
+    }[] = [];
+    for (const line of lines) {
+      if (!line.supplierQuotationLineId || !line.quantity) continue;
+      if (compareMoney(asMoney(line.shippingAmount), '0.00') !== 0) continue;
+      let splits: ReturnType<typeof awardDeliverySplits>;
+      try {
+        splits = awardDeliverySplits(
+          effectiveAwardDeliveryPoints(
+            allocations.filter(
+              (row) =>
+                row.purchaseRequisitionLineId ===
+                line.purchaseRequisitionLineId,
+            ),
+            prLineById.get(line.purchaseRequisitionLineId),
+            line.quantity,
+          ),
+          feesByQuoteLineLocation,
+          line.supplierQuotationLineId,
+          line.quantity,
+        );
+      } catch {
+        continue;
+      }
+      const shippingAmount = splits.reduce(
+        (sum, split) => addMoney(sum, split.shippingAmount),
+        '0.00',
+      );
+      if (compareMoney(shippingAmount, '0.00') === 0) continue;
+      updates.push({ line, shippingAmount, splits });
+    }
+    if (!updates.length) return;
+
+    let shippingTotal = asMoney(order.shippingAmount);
+    let total = asMoney(order.totalAmount);
+    await this.dataSource.transaction(async (manager) => {
+      const lineRepo = manager.getRepository(PurchaseOrderLine);
+      const schedules = manager.getRepository(PurchaseOrderDeliverySchedule);
+      for (const update of updates) {
+        const lineTotal = addMoney(
+          asMoney(update.line.lineTotal),
+          update.shippingAmount,
+        );
+        const result = await lineRepo.update(
+          {
+            id: update.line.id,
+            tenantId,
+            shippingAmount: update.line.shippingAmount,
+          },
+          { shippingAmount: update.shippingAmount, lineTotal },
+        );
+        if (!result.affected) continue;
+        shippingTotal = addMoney(shippingTotal, update.shippingAmount);
+        total = addMoney(total, update.shippingAmount);
+        const prLine = prLineById.get(update.line.purchaseRequisitionLineId);
+        await schedules.save(
+          update.splits.map(({ allocation, fee, quantity, shippingAmount }) =>
+            schedules.create({
+              tenantId,
+              purchaseOrderLineId: update.line.id,
+              deliveryLocationId: allocation.deliveryLocationId,
+              deliveryLocationCode:
+                fee?.deliveryLocationCode ?? allocation.deliveryLocationCode,
+              deliveryLocationName:
+                fee?.deliveryLocationName ?? allocation.deliveryLocationName,
+              deliveryAddressSnapshot:
+                fee?.deliveryAddress ?? allocation.deliveryAddress,
+              scheduledQuantity: quantity,
+              shippingAmount,
+              requestedDeliveryDate: prLine?.neededByDate ?? null,
+              deliveryTerms: order.deliveryTermsSnapshot,
+              receivedQuantity: '0',
+            }),
+          ),
+        );
+      }
+      await manager.getRepository(PurchaseOrder).update(
+        { id: order.id, tenantId },
+        { shippingAmount: shippingTotal, totalAmount: total },
+      );
+    });
+    order.shippingAmount = shippingTotal;
+    order.totalAmount = total;
+    await this.audit.log({
+      tenantId,
+      actorUserId: user.sub,
+      action: 'purchase_order.shipping_inherited',
+      resourceType: 'purchase_order',
+      resourceId: order.id,
+      metadata: { shippingAmount: shippingTotal, totalAmount: total },
+    });
   }
 
   async listDeliverySchedules(id: string, user: RequestUser) {
