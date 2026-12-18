@@ -1,14 +1,14 @@
-import { useMemo } from 'react';
-import type { PriceTrendPoint } from '../../../types/sourcing';
+import { useMemo } from "react";
+import type { PriceTrendPoint } from "../../../types/sourcing";
 import {
   pointMetricValue,
   type PriceMetric,
   type SupplierTrendModel,
-} from '../../../utils/negotiationTrend';
+} from "../../../utils/negotiationTrend";
 
 type Props = {
   model: SupplierTrendModel;
-  metric: Exclude<PriceMetric, 'split'>;
+  metric: Exclude<PriceMetric, "split">;
   qty: number | null;
   color: string;
   /** Shared round axis (union across suppliers). */
@@ -23,7 +23,7 @@ const H = 68;
 const PAD_X = 8;
 const PAD_T = 8;
 const PAD_B = 12;
-const BUYER_COLOR = '#fa8c16';
+const BUYER_COLOR = "#fa8c16";
 
 /**
  * Lightweight SVG sparkline for one supplier — no chart instance, so
@@ -42,15 +42,16 @@ export function SupplierSparkline({
 }: Props) {
   const { actualSegs, buyerSegs, actualDots, buyerDots } = useMemo(() => {
     const xFor = (i: number) =>
-      PAD_X + (rounds.length <= 1 ? (W - PAD_X * 2) / 2 : (i * (W - PAD_X * 2)) / (rounds.length - 1));
+      PAD_X +
+      (rounds.length <= 1
+        ? (W - PAD_X * 2) / 2
+        : (i * (W - PAD_X * 2)) / (rounds.length - 1));
     const yFor = (v: number) =>
       domain
         ? PAD_T +
           (1 - (v - domain[0]) / (domain[1] - domain[0])) * (H - PAD_T - PAD_B)
         : PAD_T;
-    const build = (
-      pick: (round: number) => PriceTrendPoint | undefined,
-    ) => {
+    const build = (pick: (round: number) => PriceTrendPoint | undefined) => {
       const values = rounds.map((r) => {
         const p = pick(r);
         return p ? pointMetricValue(p, qty, metric) : null;
@@ -88,7 +89,13 @@ export function SupplierSparkline({
   if (!domain || (!actualDots.length && !buyerDots.length)) {
     return (
       <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
-        <text x={W / 2} y={H / 2 + 4} textAnchor="middle" fontSize="11" fill="currentColor">
+        <text
+          x={W / 2}
+          y={H / 2 + 4}
+          textAnchor="middle"
+          fontSize="11"
+          fill="currentColor"
+        >
           —
         </text>
       </svg>
@@ -105,18 +112,39 @@ export function SupplierSparkline({
       aria-label={model.series.documentNumber}
     >
       {buyerSegs.map((d, i) => (
-        <path key={`b${i}`} d={d} fill="none" stroke={BUYER_COLOR} strokeWidth="1.2" strokeDasharray="3 2" />
+        <path
+          key={`b${i}`}
+          d={d}
+          fill="none"
+          stroke={BUYER_COLOR}
+          strokeWidth="1.2"
+          strokeDasharray="3 2"
+        />
       ))}
       {actualSegs.map((d, i) => (
-        <path key={`a${i}`} d={d} fill="none" stroke={color} strokeWidth="1.8" />
+        <path
+          key={`a${i}`}
+          d={d}
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+        />
       ))}
       {buyerDots.map((d, i) => (
-        <circle key={`bd${i}`} cx={d.x} cy={d.y} r="2.4" fill="#fff" stroke={BUYER_COLOR} strokeWidth="1.4">
+        <circle
+          key={`bd${i}`}
+          cx={d.x}
+          cy={d.y}
+          r="2.4"
+          fill="#fff"
+          stroke={BUYER_COLOR}
+          strokeWidth="1.4"
+        >
           <title>{`R${d.round}: ${formatValue(d.v)}`}</title>
         </circle>
       ))}
       {actualDots.map((d, i) =>
-        d.kind === 'counter' ? (
+        d.kind === "counter" ? (
           <polygon
             key={`ad${i}`}
             points={`${d.x},${d.y - 3.4} ${d.x + 3.4},${d.y} ${d.x},${d.y + 3.4} ${d.x - 3.4},${d.y}`}
@@ -129,10 +157,10 @@ export function SupplierSparkline({
             key={`ad${i}`}
             cx={d.x}
             cy={d.y}
-            r={d.kind === 'accepted' ? 3.6 : 2.6}
+            r={d.kind === "accepted" ? 3.6 : 2.6}
             fill={color}
-            stroke={d.kind === 'accepted' ? '#fff' : color}
-            strokeWidth={d.kind === 'accepted' ? 1.4 : 0}
+            stroke={d.kind === "accepted" ? "#fff" : color}
+            strokeWidth={d.kind === "accepted" ? 1.4 : 0}
           >
             <title>{`R${d.round}: ${formatValue(d.v)}`}</title>
           </circle>

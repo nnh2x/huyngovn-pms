@@ -1,23 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { App as AntApp, Button, Card, Space, Typography } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { useInformationSurveyApi } from '../../api/information-survey';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { SupplierQuotationListItem } from '../../types/sourcing';
-import { formatMoney } from '../../utils/format';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { App as AntApp, Button, Card, Space, Typography } from "antd";
+import type { TableColumnsType } from "antd";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import { useInformationSurveyApi } from "../../api/information-survey";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { SupplierQuotationListItem } from "../../types/sourcing";
+import { formatMoney } from "../../utils/format";
 
 export function SupplierQuotationsPage() {
-  const { listMySupplierQuotations, submitSupplierQuotation, getSupplierQuotation } =
-    useSupplierQuotationsApi();
+  const {
+    listMySupplierQuotations,
+    submitSupplierQuotation,
+    getSupplierQuotation,
+  } = useSupplierQuotationsApi();
   const { getQuotationRequirements } = useInformationSurveyApi();
   const { message } = AntApp.useApp();
 
@@ -28,8 +31,8 @@ export function SupplierQuotationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -38,8 +41,8 @@ export function SupplierQuotationsPage() {
       (row) =>
         row.documentNumber.toLowerCase().includes(q) ||
         row.sourcingEventId.toLowerCase().includes(q) ||
-        (row.sourcingEventDocumentNumber ?? '').toLowerCase().includes(q) ||
-        (row.sourcingEventTitle ?? '').toLowerCase().includes(q) ||
+        (row.sourcingEventDocumentNumber ?? "").toLowerCase().includes(q) ||
+        (row.sourcingEventTitle ?? "").toLowerCase().includes(q) ||
         (row.sourcePrDocumentNumbers ?? []).some((n) =>
           n.toLowerCase().includes(q),
         ),
@@ -51,8 +54,8 @@ export function SupplierQuotationsPage() {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
   }
 
   const load = useCallback(async () => {
@@ -63,7 +66,9 @@ export function SupplierQuotationsPage() {
       const data = await listMySupplierQuotations();
       setRows(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load quotations');
+      setError(
+        err instanceof Error ? err.message : "Failed to load quotations",
+      );
       setRows([]);
     } finally {
       setLoading(false);
@@ -83,17 +88,17 @@ export function SupplierQuotationsPage() {
     const missingPayment =
       row.paymentTermsRequired &&
       (!row.paymentTermsResponseStatus ||
-        row.paymentTermsResponseStatus === 'pending');
+        row.paymentTermsResponseStatus === "pending");
     const missingDelivery =
       row.deliveryTermsRequired &&
       (!row.deliveryTermsResponseStatus ||
-        row.deliveryTermsResponseStatus === 'pending');
+        row.deliveryTermsResponseStatus === "pending");
     if (missingPayment || missingDelivery) {
       message.warning(
         t(
           missingPayment
-            ? 'supplier.quote.payTermRequired'
-            : 'supplier.quote.delTermRequired',
+            ? "supplier.quote.payTermRequired"
+            : "supplier.quote.delTermRequired",
         ),
       );
       navigate(`/supplier/quotations/${row.id}`);
@@ -110,7 +115,7 @@ export function SupplierQuotationsPage() {
         (l) => !l.neededByDate,
       );
       if (missingNeededBy.length) {
-        message.warning(t('supplier.quote.neededByRequired'));
+        message.warning(t("supplier.quote.neededByRequired"));
         navigate(`/supplier/quotations/${row.id}`);
         return;
       }
@@ -118,12 +123,12 @@ export function SupplierQuotationsPage() {
       const incompleteRequired = (reqCtx?.lines ?? []).flatMap((l) =>
         l.requirements.filter(
           (r) =>
-            r.requirementLevel === 'required' &&
-            r.completionStatus !== 'completed',
+            r.requirementLevel === "required" &&
+            r.completionStatus !== "completed",
         ),
       );
       if (incompleteRequired.length) {
-        message.warning(t('infoSurvey.rfq.submitBlocked'));
+        message.warning(t("infoSurvey.rfq.submitBlocked"));
         navigate(`/supplier/quotations/${row.id}`);
         return;
       }
@@ -134,27 +139,27 @@ export function SupplierQuotationsPage() {
     setError(null);
     try {
       await submitSupplierQuotation(row.id);
-      message.success(t('common.submittedSuccess'));
+      message.success(t("common.submittedSuccess"));
       await load();
     } catch (err) {
-      const raw = err instanceof Error ? err.message : 'Submit failed';
+      const raw = err instanceof Error ? err.message : "Submit failed";
       if (
-        raw.includes('PAYMENT_TERMS_RESPONSE_REQUIRED') ||
-        raw.includes('PAYMENT_TERM_SELECTION_REQUIRED')
+        raw.includes("PAYMENT_TERMS_RESPONSE_REQUIRED") ||
+        raw.includes("PAYMENT_TERM_SELECTION_REQUIRED")
       ) {
-        message.warning(t('supplier.quote.payTermRequired'));
+        message.warning(t("supplier.quote.payTermRequired"));
         navigate(`/supplier/quotations/${row.id}`);
       } else if (
-        raw.includes('DELIVERY_TERMS_RESPONSE_REQUIRED') ||
-        raw.includes('DELIVERY_TERM_SELECTION_REQUIRED')
+        raw.includes("DELIVERY_TERMS_RESPONSE_REQUIRED") ||
+        raw.includes("DELIVERY_TERM_SELECTION_REQUIRED")
       ) {
-        message.warning(t('supplier.quote.delTermRequired'));
+        message.warning(t("supplier.quote.delTermRequired"));
         navigate(`/supplier/quotations/${row.id}`);
-      } else if (raw.includes('NEEDED_BY_DATE_REQUIRED')) {
-        message.warning(t('supplier.quote.neededByRequired'));
+      } else if (raw.includes("NEEDED_BY_DATE_REQUIRED")) {
+        message.warning(t("supplier.quote.neededByRequired"));
         navigate(`/supplier/quotations/${row.id}`);
-      } else if (raw.includes('RFQ_ITEM_REQUIREMENT_INCOMPLETE')) {
-        message.warning(t('infoSurvey.rfq.submitBlocked'));
+      } else if (raw.includes("RFQ_ITEM_REQUIREMENT_INCOMPLETE")) {
+        message.warning(t("infoSurvey.rfq.submitBlocked"));
         navigate(`/supplier/quotations/${row.id}`);
       } else {
         setError(raw);
@@ -166,9 +171,9 @@ export function SupplierQuotationsPage() {
 
   const columns: TableColumnsType<SupplierQuotationListItem> = [
     {
-      title: t('supplier.quote.col.number'),
-      dataIndex: 'documentNumber',
-      key: 'documentNumber',
+      title: t("supplier.quote.col.number"),
+      dataIndex: "documentNumber",
+      key: "documentNumber",
       render: (num: string, row) => (
         <Link to={`/supplier/quotations/${row.id}`}>
           <strong>{num}</strong>
@@ -176,26 +181,27 @@ export function SupplierQuotationsPage() {
       ),
     },
     {
-      title: t('supplier.quote.col.event'),
-      key: 'event',
+      title: t("supplier.quote.col.event"),
+      key: "event",
       width: 340,
       render: (_: unknown, row: SupplierQuotationListItem) => (
         <span>
           <Typography.Text strong copyable={{ text: row.sourcingEventId }}>
-            {row.sourcingEventDocumentNumber ?? `#${row.sourcingEventId.slice(0, 8)}`}
+            {row.sourcingEventDocumentNumber ??
+              `#${row.sourcingEventId.slice(0, 8)}`}
           </Typography.Text>
           {row.sourcingEventTitle ? (
-            <span style={{ display: 'block' }}>
+            <span style={{ display: "block" }}>
               <Typography.Text type="secondary">
                 {row.sourcingEventTitle}
               </Typography.Text>
             </span>
           ) : null}
           {row.sourcePrDocumentNumbers?.length ? (
-            <span style={{ display: 'block' }}>
+            <span style={{ display: "block" }}>
               <Typography.Text type="secondary">
-                {t('supplier.quote.col.sourcePr')}:{' '}
-                {row.sourcePrDocumentNumbers.join(', ')}
+                {t("supplier.quote.col.sourcePr")}:{" "}
+                {row.sourcePrDocumentNumbers.join(", ")}
               </Typography.Text>
             </span>
           ) : null}
@@ -203,50 +209,50 @@ export function SupplierQuotationsPage() {
       ),
     },
     {
-      title: t('common.total'),
-      dataIndex: 'totalAmount',
-      key: 'total',
-      align: 'right',
-      render: (v: string) => formatMoney(v, 'VND', locale),
+      title: t("common.total"),
+      dataIndex: "totalAmount",
+      key: "total",
+      align: "right",
+      render: (v: string) => formatMoney(v, "VND", locale),
     },
     {
-      title: t('supplier.quote.col.revision'),
-      dataIndex: 'revisionNumber',
-      key: 'revision',
+      title: t("supplier.quote.col.revision"),
+      dataIndex: "revisionNumber",
+      key: "revision",
       render: (n: number) => `v${n}`,
     },
     {
-      title: t('common.status'),
-      dataIndex: 'status',
-      key: 'status',
+      title: t("common.status"),
+      dataIndex: "status",
+      key: "status",
       render: (_, row) => (
         <StatusTag
           status={
-            row.negotiationStatus === 'negotiating'
-              ? 'negotiating'
-              : row.negotiationStatus === 'negotiated'
-                ? 'negotiated'
+            row.negotiationStatus === "negotiating"
+              ? "negotiating"
+              : row.negotiationStatus === "negotiated"
+                ? "negotiated"
                 : row.status
           }
         />
       ),
     },
     {
-      title: '',
-      key: 'actions',
+      title: "",
+      key: "actions",
       render: (_, row) => (
         <Space wrap>
           <Link to={`/supplier/quotations/${row.id}`}>
-            <Button>{t('common.open')}</Button>
+            <Button>{t("common.open")}</Button>
           </Link>
-          {row.status === 'draft' ? (
+          {row.status === "draft" ? (
             <Button
               type="primary"
               disabled={busyId === row.id}
               loading={busyId === row.id}
               onClick={() => void submit(row)}
             >
-              {t('supplier.quote.submit')}
+              {t("supplier.quote.submit")}
             </Button>
           ) : null}
         </Space>
@@ -257,12 +263,14 @@ export function SupplierQuotationsPage() {
   return (
     <div className="ws-list ws-list--fill">
       <PageHeader
-        kicker={t('kicker.supplierSourcing')}
-        title={t('quotations.title')}
-        description={t('quotations.desc')}
+        kicker={t("kicker.supplierSourcing")}
+        title={t("quotations.title")}
+        description={t("quotations.desc")}
         actions={
           <Link to="/supplier/invitations">
-            <Button type="primary">{t('supplier.quote.fromInvitations')}</Button>
+            <Button type="primary">
+              {t("supplier.quote.fromInvitations")}
+            </Button>
           </Link>
         }
       />
@@ -276,10 +284,7 @@ export function SupplierQuotationsPage() {
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
 
         {error ? (
           <ErrorState
@@ -294,7 +299,7 @@ export function SupplierQuotationsPage() {
           loading={loading}
           columns={columns}
           dataSource={filteredRows}
-          emptyText={t('supplier.quote.empty')}
+          emptyText={t("supplier.quote.empty")}
         />
       </Card>
     </div>

@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App as AntApp, Button, Card, Form, Input, Select } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useBuyerSuppliersApi, type BuyerSupplierLink } from '../../api/buyer-suppliers';
-import { useItemCategoriesApi } from '../../api/item-categories';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { confirmDialog } from '../../components/ui/ConfirmDialog';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { ItemCategory } from '../../types/item';
-import { formatSupplierName } from '../../utils/format';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { App as AntApp, Button, Card, Form, Input, Select } from "antd";
+import type { TableColumnsType } from "antd";
+import {
+  useBuyerSuppliersApi,
+  type BuyerSupplierLink,
+} from "../../api/buyer-suppliers";
+import { useItemCategoriesApi } from "../../api/item-categories";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { confirmDialog } from "../../components/ui/ConfirmDialog";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { ItemCategory } from "../../types/item";
+import { formatSupplierName } from "../../utils/format";
 
 export function BuyerSuppliersPage() {
   const { listBuyerSuppliers, inviteBuyerSupplier, updateBuyerSupplierStatus } =
@@ -37,7 +40,7 @@ export function BuyerSuppliersPage() {
     try {
       setRows(await listBuyerSuppliers());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load');
+      setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setLoading(false);
     }
@@ -52,21 +55,26 @@ export function BuyerSuppliersPage() {
     void listItemCategories()
       .then(setCategories)
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed to load categories');
+        setError(
+          err instanceof Error ? err.message : "Failed to load categories",
+        );
       });
   }, [session?.token, listItemCategories]);
 
   const toggleStatus = useCallback(
-    async (row: BuyerSupplierLink, action: 'activate' | 'suspend'): Promise<void> => {
+    async (
+      row: BuyerSupplierLink,
+      action: "activate" | "suspend",
+    ): Promise<void> => {
       if (!session?.token) return;
       setBusy(true);
       setError(null);
       try {
         await updateBuyerSupplierStatus(row.id, action);
-        message.success(t('common.updatedSuccess'));
+        message.success(t("common.updatedSuccess"));
         await load();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Update failed');
+        setError(err instanceof Error ? err.message : "Update failed");
       } finally {
         setBusy(false);
       }
@@ -77,33 +85,33 @@ export function BuyerSuppliersPage() {
   const columns: TableColumnsType<BuyerSupplierLink> = useMemo(
     () => [
       {
-        title: t('suppliers.col.name'),
-        key: 'supplier',
+        title: t("suppliers.col.name"),
+        key: "supplier",
         render: (_, row) => formatSupplierName(row, row.supplierTenantId),
       },
       {
-        title: t('common.status'),
-        dataIndex: 'status',
-        key: 'status',
+        title: t("common.status"),
+        dataIndex: "status",
+        key: "status",
         render: (s: string) => <StatusTag status={s} />,
       },
       {
-        title: t('suppliers.col.categories'),
-        dataIndex: 'categories',
-        key: 'categories',
-        render: (cats: string[]) => cats.join(', ') || '—',
+        title: t("suppliers.col.categories"),
+        dataIndex: "categories",
+        key: "categories",
+        render: (cats: string[]) => cats.join(", ") || "—",
       },
       {
-        title: '',
-        key: 'actions',
+        title: "",
+        key: "actions",
         render: (_, row) =>
-          row.status === 'suspended' ? (
+          row.status === "suspended" ? (
             <Button
               size="small"
               disabled={busy}
-              onClick={() => void toggleStatus(row, 'activate')}
+              onClick={() => void toggleStatus(row, "activate")}
             >
-              {t('suppliers.activate')}
+              {t("suppliers.activate")}
             </Button>
           ) : (
             <Button
@@ -112,16 +120,16 @@ export function BuyerSuppliersPage() {
               disabled={busy}
               onClick={() =>
                 confirmDialog({
-                  title: t('suppliers.confirmSuspendTitle'),
-                  content: t('suppliers.confirmSuspendDesc'),
-                  okText: t('suppliers.suspend'),
-                  cancelText: t('common.cancel'),
+                  title: t("suppliers.confirmSuspendTitle"),
+                  content: t("suppliers.confirmSuspendDesc"),
+                  okText: t("suppliers.suspend"),
+                  cancelText: t("common.cancel"),
                   danger: true,
-                  onOk: () => toggleStatus(row, 'suspend'),
+                  onOk: () => toggleStatus(row, "suspend"),
                 })
               }
             >
-              {t('suppliers.suspend')}
+              {t("suppliers.suspend")}
             </Button>
           ),
       },
@@ -132,9 +140,9 @@ export function BuyerSuppliersPage() {
   return (
     <div className="ws-list">
       <PageHeader
-        kicker={t('kicker.suppliers')}
-        title={t('master.links')}
-        description={t('suppliers.desc')}
+        kicker={t("kicker.suppliers")}
+        title={t("master.links")}
+        description={t("suppliers.desc")}
       />
       {error ? (
         <ErrorState
@@ -151,11 +159,15 @@ export function BuyerSuppliersPage() {
           columns={columns}
           dataSource={rows}
           pagination={false}
-          emptyText={t('suppliers.empty')}
+          emptyText={t("suppliers.empty")}
         />
       </Card>
 
-      <Card title={t('suppliers.linkExisting')} variant="borderless" style={{ marginTop: 16 }}>
+      <Card
+        title={t("suppliers.linkExisting")}
+        variant="borderless"
+        style={{ marginTop: 16 }}
+      >
         <Form
           form={form}
           layout="vertical"
@@ -169,10 +181,10 @@ export function BuyerSuppliersPage() {
                 categories: values.categories ?? [],
               });
               form.resetFields();
-              message.success(t('common.saved'));
+              message.success(t("common.saved"));
               await load();
             } catch (err) {
-              setError(err instanceof Error ? err.message : 'Invite failed');
+              setError(err instanceof Error ? err.message : "Invite failed");
             } finally {
               setBusy(false);
             }
@@ -180,22 +192,25 @@ export function BuyerSuppliersPage() {
         >
           <Form.Item
             name="supplierTaxId"
-            label={t('suppliers.field.tax')}
-            rules={[{ required: true, message: t('suppliers.needId') }]}
+            label={t("suppliers.field.tax")}
+            rules={[{ required: true, message: t("suppliers.needId") }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="categories" label={t('suppliers.field.categories')}>
+          <Form.Item name="categories" label={t("suppliers.field.categories")}>
             <Select
               mode="multiple"
               optionFilterProp="label"
               options={categories
-                .filter((c) => c.status === 'active')
-                .map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` }))}
+                .filter((c) => c.status === "active")
+                .map((c) => ({
+                  value: c.code,
+                  label: `${c.code} — ${c.name}`,
+                }))}
             />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={busy}>
-            {t('suppliers.invite')}
+            {t("suppliers.invite")}
           </Button>
         </Form>
       </Card>

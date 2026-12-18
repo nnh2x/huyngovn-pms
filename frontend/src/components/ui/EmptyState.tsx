@@ -1,4 +1,4 @@
-import { Button, Empty } from 'antd';
+import { Button, Empty } from "antd";
 
 export function EmptyState({
   title,

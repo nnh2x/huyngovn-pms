@@ -1,13 +1,13 @@
-import { useMemo } from 'react';
-import { baseApi, settle, readTenantId } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle, readTenantId } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 import type {
   AgentEvent,
   AgentPageContext,
   AgentResponse,
   AiConversation,
   AiStoredMessage,
-} from '../types/ai-agent';
+} from "../types/ai-agent";
 
 type ConversationListParams = {
   module?: string;
@@ -18,31 +18,37 @@ type ConversationListParams = {
 const aiAgentApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listAiConversations: build.query<AiConversation[], ConversationListParams>({
-      query: (params) => ({ url: '/ai/agent/conversations', params }),
-      providesTags: [{ type: 'AiConversation', id: 'LIST' }],
+      query: (params) => ({ url: "/ai/agent/conversations", params }),
+      providesTags: [{ type: "AiConversation", id: "LIST" }],
     }),
     getAiConversation: build.query<
       { conversation: AiConversation; messages: AiStoredMessage[] },
       string
     >({
       query: (id) => ({ url: `/ai/agent/conversations/${id}` }),
-      providesTags: (_result, error, id) => (error ? [] : [{ type: 'AiConversation', id }]),
+      providesTags: (_result, error, id) =>
+        error ? [] : [{ type: "AiConversation", id }],
     }),
     createAiConversation: build.mutation<
       AiConversation,
-      { module?: string; entityType?: string; entityId?: string; title?: string }
+      {
+        module?: string;
+        entityType?: string;
+        entityId?: string;
+        title?: string;
+      }
     >({
       query: (body) => ({
-        url: '/ai/agent/conversations',
-        method: 'POST',
+        url: "/ai/agent/conversations",
+        method: "POST",
         body,
       }),
-      invalidatesTags: [{ type: 'AiConversation', id: 'LIST' }],
+      invalidatesTags: [{ type: "AiConversation", id: "LIST" }],
     }),
     cancelAiRun: build.mutation<{ cancelled: boolean }, string>({
       query: (runId) => ({
         url: `/ai/agent/runs/${runId}/cancel`,
-        method: 'POST',
+        method: "POST",
       }),
     }),
   }),
@@ -53,7 +59,9 @@ export function useAiAgentApi() {
   return useMemo(
     () => ({
       listConversations: (params: ConversationListParams = {}) =>
-        settle(dispatch(aiAgentApi.endpoints.listAiConversations.initiate(params))),
+        settle(
+          dispatch(aiAgentApi.endpoints.listAiConversations.initiate(params)),
+        ),
       getConversation: (id: string) =>
         settle(dispatch(aiAgentApi.endpoints.getAiConversation.initiate(id))),
       createConversation: (body: {
@@ -62,7 +70,9 @@ export function useAiAgentApi() {
         entityId?: string;
         title?: string;
       }) =>
-        settle(dispatch(aiAgentApi.endpoints.createAiConversation.initiate(body))),
+        settle(
+          dispatch(aiAgentApi.endpoints.createAiConversation.initiate(body)),
+        ),
       cancelRun: (runId: string) =>
         settle(dispatch(aiAgentApi.endpoints.cancelAiRun.initiate(runId))),
     }),
@@ -72,7 +82,7 @@ export function useAiAgentApi() {
 
 function readToken(): string | null {
   try {
-    const raw = sessionStorage.getItem('pms.session');
+    const raw = sessionStorage.getItem("pms.session");
     if (!raw) return null;
     return (JSON.parse(raw) as { token?: string }).token ?? null;
   } catch {
@@ -95,14 +105,14 @@ export async function streamAgentMessage(input: {
 }): Promise<void> {
   const token = readToken();
   const tenantAtStart = readTenantId();
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
   const response = await fetch(
     `${baseUrl}/ai/agent/conversations/${input.conversationId}/messages/stream`,
     {
-      method: 'POST',
+      method: "POST",
       headers: {
-        Authorization: `Bearer ${token ?? ''}`,
-        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token ?? ""}`,
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         content: input.content,
@@ -131,21 +141,21 @@ export async function streamAgentMessage(input: {
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = "";
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     if (readTenantId() !== tenantAtStart) {
-      throw new Error('Tenant changed during AI run; response discarded');
+      throw new Error("Tenant changed during AI run; response discarded");
     }
     buffer += decoder.decode(value, { stream: true });
     let idx: number;
-    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
       const frame = buffer.slice(0, idx).trim();
       buffer = buffer.slice(idx + 2);
-      if (!frame.startsWith('data:')) continue;
+      if (!frame.startsWith("data:")) continue;
       const payload = frame.slice(5).trim();
-      if (!payload || payload === '[DONE]') continue;
+      if (!payload || payload === "[DONE]") continue;
       try {
         input.onEvent(JSON.parse(payload) as AgentEvent);
       } catch {

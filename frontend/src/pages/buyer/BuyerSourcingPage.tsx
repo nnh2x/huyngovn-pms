@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button, Card, Space, Tooltip } from 'antd';
-import { PushpinFilled, PushpinOutlined } from '@ant-design/icons';
-import type { TableColumnsType } from 'antd';
-import { useSourcingEventsApi } from '../../api/sourcing-events';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { SemanticTag, StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { SourcingEventListItem } from '../../types/sourcing';
-import { formatDate } from '../../utils/format';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button, Card, Space, Tooltip } from "antd";
+import { PushpinFilled, PushpinOutlined } from "@ant-design/icons";
+import type { TableColumnsType } from "antd";
+import { useSourcingEventsApi } from "../../api/sourcing-events";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { SemanticTag, StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { SourcingEventListItem } from "../../types/sourcing";
+import { formatDate } from "../../utils/format";
 
-type SourcingKind = 'rfq' | 'rfp';
+type SourcingKind = "rfq" | "rfp";
 
 export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   const { listSourcingEvents, toggleSourcingEventPin } = useSourcingEventsApi();
@@ -28,14 +28,24 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [pinningId, setPinningId] = useState<string | null>(null);
   const listPath = `/buyer/${eventType}`;
   const copy =
-    eventType === 'rfq'
-      ? { title: t('rfq.title'), desc: t('rfq.desc'), create: t('rfq.create'), kicker: t('kicker.rfq') }
-      : { title: t('rfp.title'), desc: t('rfp.desc'), create: t('rfp.create'), kicker: t('kicker.rfp') };
+    eventType === "rfq"
+      ? {
+          title: t("rfq.title"),
+          desc: t("rfq.desc"),
+          create: t("rfq.create"),
+          kicker: t("kicker.rfq"),
+        }
+      : {
+          title: t("rfp.title"),
+          desc: t("rfp.desc"),
+          create: t("rfp.create"),
+          kicker: t("kicker.rfp"),
+        };
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -50,9 +60,10 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       });
       setRows(res.data);
       setTotal(res.meta.total);
-      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1)
+        setPage(page - 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load events');
+      setError(err instanceof Error ? err.message : "Failed to load events");
       setRows([]);
     } finally {
       setLoading(false);
@@ -69,8 +80,8 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
     setPage(1);
   }
 
@@ -83,19 +94,23 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       );
       if (!next) return updated;
       const target = updated.find((r) => r.id === row.id);
-      return target ? [target, ...updated.filter((r) => r.id !== row.id)] : updated;
+      return target
+        ? [target, ...updated.filter((r) => r.id !== row.id)]
+        : updated;
     });
     setPinningId(row.id);
     try {
       const res = await toggleSourcingEventPin(row.id);
       if (res.pinned !== next) {
         setRows((prev) =>
-          prev.map((r) => (r.id === row.id ? { ...r, pinnedByMe: res.pinned } : r)),
+          prev.map((r) =>
+            r.id === row.id ? { ...r, pinnedByMe: res.pinned } : r,
+          ),
         );
       }
     } catch (err) {
       setRows(previousRows);
-      setError(err instanceof Error ? err.message : 'Pin failed');
+      setError(err instanceof Error ? err.message : "Pin failed");
     } finally {
       setPinningId(null);
     }
@@ -103,16 +118,22 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
 
   const columns: TableColumnsType<SourcingEventListItem> = [
     {
-      title: '',
-      key: 'pin',
+      title: "",
+      key: "pin",
       width: 48,
-      align: 'center',
+      align: "center",
       render: (_, row) => (
-        <Tooltip title={row.pinnedByMe ? t('sourcing.pinRemove') : t('sourcing.pinAdd')}>
+        <Tooltip
+          title={
+            row.pinnedByMe ? t("sourcing.pinRemove") : t("sourcing.pinAdd")
+          }
+        >
           <Button
             type="text"
             size="small"
-            className={row.pinnedByMe ? 'sourcing-pin-btn is-pinned' : 'sourcing-pin-btn'}
+            className={
+              row.pinnedByMe ? "sourcing-pin-btn is-pinned" : "sourcing-pin-btn"
+            }
             icon={
               row.pinnedByMe ? (
                 <PushpinFilled aria-hidden="true" />
@@ -121,7 +142,9 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
               )
             }
             aria-pressed={Boolean(row.pinnedByMe)}
-            aria-label={row.pinnedByMe ? t('sourcing.pinRemove') : t('sourcing.pinAdd')}
+            aria-label={
+              row.pinnedByMe ? t("sourcing.pinRemove") : t("sourcing.pinAdd")
+            }
             loading={pinningId === row.id}
             disabled={pinningId === row.id}
             onClick={() => void handleTogglePin(row)}
@@ -130,9 +153,9 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       ),
     },
     {
-      title: t('master.field.code'),
-      dataIndex: 'documentNumber',
-      key: 'code',
+      title: t("master.field.code"),
+      dataIndex: "documentNumber",
+      key: "code",
       render: (num: string, row) => (
         <Link to={`${listPath}/${row.id}`}>
           <strong>{num}</strong>
@@ -140,48 +163,48 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
       ),
     },
     {
-      title: t('rfq.field.title'),
-      dataIndex: 'title',
-      key: 'title',
+      title: t("rfq.field.title"),
+      dataIndex: "title",
+      key: "title",
     },
     {
-      title: t('rfq.field.deadline'),
-      dataIndex: 'responseDeadline',
-      key: 'deadline',
+      title: t("rfq.field.deadline"),
+      dataIndex: "responseDeadline",
+      key: "deadline",
       render: (iso: string) => formatDate(iso, locale),
     },
     {
-      title: t('nav.quotations'),
-      key: 'quotations',
+      title: t("nav.quotations"),
+      key: "quotations",
       render: (_, row) =>
         row.quotationsOpenedAt ? (
           <StatusTag status="open" />
         ) : (
-          <span style={{ color: 'var(--ant-color-text-secondary)' }}>—</span>
+          <span style={{ color: "var(--ant-color-text-secondary)" }}>—</span>
         ),
     },
     {
-      title: t('common.status'),
-      dataIndex: 'status',
-      key: 'status',
+      title: t("common.status"),
+      dataIndex: "status",
+      key: "status",
       render: (s: string, row: SourcingEventListItem) => (
         <Space size={4}>
           <StatusTag status={s} />
-          {row.cancellationApprovalStatus === 'pending' ? (
+          {row.cancellationApprovalStatus === "pending" ? (
             <SemanticTag tone="warning" size="compact">
-              {t('cancel.pendingTag')}
+              {t("cancel.pendingTag")}
             </SemanticTag>
           ) : null}
         </Space>
       ),
     },
     {
-      title: '',
-      key: 'actions',
+      title: "",
+      key: "actions",
       render: (_, row) => (
         <Link to={`${listPath}/${row.id}`}>
           <Button type="link" size="small">
-            {t('common.open')}
+            {t("common.open")}
           </Button>
         </Link>
       ),
@@ -207,14 +230,11 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
         onSearch={applySearch}
         onReset={resetSearch}
         loading={loading}
-        placeholder={t('pr.search')}
+        placeholder={t("pr.search")}
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
 
         {error ? (
           <ErrorState
@@ -227,12 +247,14 @@ export function BuyerSourcingPage({ eventType }: { eventType: SourcingKind }) {
         <EnterpriseTable<SourcingEventListItem>
           rowKey="id"
           rowClassName={(row) =>
-            (row as SourcingEventListItem).pinnedByMe ? 'sourcing-row--pinned' : ''
+            (row as SourcingEventListItem).pinnedByMe
+              ? "sourcing-row--pinned"
+              : ""
           }
           loading={loading}
           columns={columns}
           dataSource={rows}
-          emptyText={eventType === 'rfq' ? t('rfq.empty') : t('rfp.empty')}
+          emptyText={eventType === "rfq" ? t("rfq.empty") : t("rfp.empty")}
           pagination={{
             current: page,
             pageSize,

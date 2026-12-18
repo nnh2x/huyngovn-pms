@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   App,
@@ -10,47 +10,51 @@ import {
   Pagination,
   Row,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useAuditApi, type AuditEvent } from '../../api/audit';
-import { useAuthApi, type LoginLockout } from '../../api/auth';
-import { confirmDialog } from '../../components/ui/ConfirmDialog';
-import { useProcurementDashboardApi } from '../../api/procurement-dashboard';
-import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { SemanticTag } from '../../components/layout/StatusTag';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { StatCard } from '../../components/ui/StatCard';
-import { useAuth } from '../../context/AuthContext';
-import { useSupplierLookup } from '../../hooks/useSupplierLookup';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { ProcurementDashboard } from '../../types/procurement-dashboard';
-import { formatDate, formatMoney } from '../../utils/format';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import { useAuditApi, type AuditEvent } from "../../api/audit";
+import { useAuthApi, type LoginLockout } from "../../api/auth";
+import { confirmDialog } from "../../components/ui/ConfirmDialog";
+import { useProcurementDashboardApi } from "../../api/procurement-dashboard";
+import {
+  CollapsibleSearchPanel,
+  FilterField,
+  SearchFilterForm,
+} from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { SemanticTag } from "../../components/layout/StatusTag";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { StatCard } from "../../components/ui/StatCard";
+import { useAuth } from "../../context/AuthContext";
+import { useSupplierLookup } from "../../hooks/useSupplierLookup";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { ProcurementDashboard } from "../../types/procurement-dashboard";
+import { formatDate, formatMoney } from "../../utils/format";
 
 const AUDIT_PAGE_SIZE = 25;
 
 function auditToCsv(rows: AuditEvent[]): string {
   const header = [
-    'id',
-    'action',
-    'resourceType',
-    'resourceId',
-    'actorUserId',
-    'email',
-    'ipAddress',
-    'createdAt',
+    "id",
+    "action",
+    "resourceType",
+    "resourceId",
+    "actorUserId",
+    "email",
+    "ipAddress",
+    "createdAt",
   ];
   const escape = (v: string | null) => {
-    const s = v ?? '';
-    if (s.includes(',') || s.includes('"')) {
+    const s = v ?? "";
+    if (s.includes(",") || s.includes('"')) {
       return `"${s.replace(/"/g, '""')}"`;
     }
     return s;
   };
-  const lines = [header.join(',')];
+  const lines = [header.join(",")];
   for (const row of rows) {
     lines.push(
       [
@@ -59,15 +63,17 @@ function auditToCsv(rows: AuditEvent[]): string {
         row.resourceType,
         row.resourceId,
         row.actorUserId,
-        typeof row.metadata?.email === 'string' ? row.metadata.email : '',
-        typeof row.metadata?.ipAddress === 'string' ? row.metadata.ipAddress : '',
+        typeof row.metadata?.email === "string" ? row.metadata.email : "",
+        typeof row.metadata?.ipAddress === "string"
+          ? row.metadata.ipAddress
+          : "",
         row.createdAt,
       ]
         .map((c) => escape(c))
-        .join(','),
+        .join(","),
     );
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 export function BuyerReportsPage() {
@@ -84,10 +90,10 @@ export function BuyerReportsPage() {
   const [auditRows, setAuditRows] = useState<AuditEvent[]>([]);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotal, setAuditTotal] = useState(0);
-  const [auditResourceType, setAuditResourceType] = useState('');
-  const [auditAction, setAuditAction] = useState('');
-  const [auditResourceDraft, setAuditResourceDraft] = useState('');
-  const [auditActionDraft, setAuditActionDraft] = useState('');
+  const [auditResourceType, setAuditResourceType] = useState("");
+  const [auditAction, setAuditAction] = useState("");
+  const [auditResourceDraft, setAuditResourceDraft] = useState("");
+  const [auditActionDraft, setAuditActionDraft] = useState("");
 
   function applyAuditSearch() {
     setAuditResourceType(auditResourceDraft);
@@ -96,10 +102,10 @@ export function BuyerReportsPage() {
   }
 
   function resetAuditSearch() {
-    setAuditResourceDraft('');
-    setAuditResourceType('');
-    setAuditActionDraft('');
-    setAuditAction('');
+    setAuditResourceDraft("");
+    setAuditResourceType("");
+    setAuditActionDraft("");
+    setAuditAction("");
     setAuditPage(1);
   }
   const [auditLoading, setAuditLoading] = useState(true);
@@ -118,11 +124,17 @@ export function BuyerReportsPage() {
       setAuditRows(res.data);
       setAuditTotal(res.meta.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Audit load failed');
+      setError(err instanceof Error ? err.message : "Audit load failed");
     } finally {
       setAuditLoading(false);
     }
-  }, [session?.token, auditPage, auditResourceType, auditAction, listAuditEvents]);
+  }, [
+    session?.token,
+    auditPage,
+    auditResourceType,
+    auditAction,
+    listAuditEvents,
+  ]);
 
   const loadDashboard = useCallback(async () => {
     if (!session?.token) return;
@@ -130,7 +142,7 @@ export function BuyerReportsPage() {
     try {
       setDash(await getProcurementDashboard());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load');
+      setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setDashLoading(false);
     }
@@ -148,7 +160,9 @@ export function BuyerReportsPage() {
     try {
       setLockouts(await getLoginLockouts());
     } catch (err) {
-      setLockoutsError(err instanceof Error ? err.message : 'Lockout load failed');
+      setLockoutsError(
+        err instanceof Error ? err.message : "Lockout load failed",
+      );
     } finally {
       setLockoutsLoading(false);
     }
@@ -156,15 +170,15 @@ export function BuyerReportsPage() {
 
   function handleUnlock(email: string) {
     confirmDialog({
-      title: t('reports.security.unlockConfirmTitle'),
-      content: `${email} ${t('reports.security.unlockConfirmContent')}`,
-      okText: t('reports.security.unlock'),
-      cancelText: t('common.cancel'),
+      title: t("reports.security.unlockConfirmTitle"),
+      content: `${email} ${t("reports.security.unlockConfirmContent")}`,
+      okText: t("reports.security.unlock"),
+      cancelText: t("common.cancel"),
       onOk: async () => {
         setUnlockingEmail(email);
         try {
           await unlockLogin(email);
-          message.success(t('reports.security.unlocked'));
+          message.success(t("reports.security.unlocked"));
           await loadLockouts();
           void loadAudit();
         } finally {
@@ -177,18 +191,18 @@ export function BuyerReportsPage() {
   const lockoutColumns: TableColumnsType<LoginLockout> = useMemo(
     () => [
       {
-        title: t('reports.security.col.email'),
-        dataIndex: 'email',
-        key: 'email',
+        title: t("reports.security.col.email"),
+        dataIndex: "email",
+        key: "email",
         width: 280,
         render: (email: string) => (
           <Typography.Text copyable={{ text: email }}>{email}</Typography.Text>
         ),
       },
       {
-        title: t('reports.security.col.failures'),
-        dataIndex: 'failures',
-        key: 'failures',
+        title: t("reports.security.col.failures"),
+        dataIndex: "failures",
+        key: "failures",
         width: 120,
         render: (failures: number) => (
           <SemanticTag tone="danger" size="compact">
@@ -197,22 +211,22 @@ export function BuyerReportsPage() {
         ),
       },
       {
-        title: t('reports.security.col.lastFailure'),
-        dataIndex: 'lastFailureAt',
-        key: 'lastFailureAt',
+        title: t("reports.security.col.lastFailure"),
+        dataIndex: "lastFailureAt",
+        key: "lastFailureAt",
         width: 190,
         render: (iso: string) => formatDate(iso, locale, true),
       },
       {
-        title: t('reports.security.col.lockedUntil'),
-        dataIndex: 'lockedUntil',
-        key: 'lockedUntil',
+        title: t("reports.security.col.lockedUntil"),
+        dataIndex: "lockedUntil",
+        key: "lockedUntil",
         width: 190,
         render: (iso: string) => formatDate(iso, locale, true),
       },
       {
-        title: t('common.actions'),
-        key: 'actions',
+        title: t("common.actions"),
+        key: "actions",
         width: 150,
         render: (_, row) => (
           <Button
@@ -220,7 +234,7 @@ export function BuyerReportsPage() {
             loading={unlockingEmail === row.email}
             onClick={() => handleUnlock(row.email)}
           >
-            {t('reports.security.unlock')}
+            {t("reports.security.unlock")}
           </Button>
         ),
       },
@@ -245,31 +259,38 @@ export function BuyerReportsPage() {
   const auditColumns: TableColumnsType<AuditEvent> = useMemo(
     () => [
       {
-        title: t('reports.audit.col.time'),
-        dataIndex: 'createdAt',
-        key: 'time',
+        title: t("reports.audit.col.time"),
+        dataIndex: "createdAt",
+        key: "time",
         render: (iso: string) => formatDate(iso, locale, true),
       },
-      { title: t('reports.audit.col.action'), dataIndex: 'action', key: 'action' },
       {
-        title: t('reports.audit.col.resource'),
-        key: 'resource',
+        title: t("reports.audit.col.action"),
+        dataIndex: "action",
+        key: "action",
+      },
+      {
+        title: t("reports.audit.col.resource"),
+        key: "resource",
         render: (_, row) => (
           <Typography.Text
             type="secondary"
             copyable={row.resourceId ? { text: row.resourceId } : false}
           >
             {row.resourceType}
-            {row.resourceId ? ` · #${row.resourceId.slice(0, 8)}` : ''}
+            {row.resourceId ? ` · #${row.resourceId.slice(0, 8)}` : ""}
           </Typography.Text>
         ),
       },
       {
-        title: t('reports.audit.col.actor'),
-        key: 'actor',
+        title: t("reports.audit.col.actor"),
+        key: "actor",
         render: (_, row) =>
           row.actorUserId ? (
-            <Typography.Text type="secondary" copyable={{ text: row.actorUserId }}>
+            <Typography.Text
+              type="secondary"
+              copyable={{ text: row.actorUserId }}
+            >
               #{row.actorUserId.slice(0, 8)}
             </Typography.Text>
           ) : (
@@ -277,15 +298,17 @@ export function BuyerReportsPage() {
           ),
       },
       {
-        title: t('reports.audit.col.detail'),
-        key: 'detail',
+        title: t("reports.audit.col.detail"),
+        key: "detail",
         render: (_, row) => {
           const meta = row.metadata ?? {};
           const parts = [meta.email, meta.ipAddress].filter(
-            (v): v is string => typeof v === 'string' && v.length > 0,
+            (v): v is string => typeof v === "string" && v.length > 0,
           );
           return parts.length > 0 ? (
-            <Typography.Text type="secondary">{parts.join(' · ')}</Typography.Text>
+            <Typography.Text type="secondary">
+              {parts.join(" · ")}
+            </Typography.Text>
           ) : (
             <Typography.Text type="secondary">—</Typography.Text>
           );
@@ -297,10 +320,10 @@ export function BuyerReportsPage() {
 
   function downloadCsv(): void {
     const blob = new Blob([auditToCsv(auditRows)], {
-      type: 'text/csv;charset=utf-8',
+      type: "text/csv;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
     a.download = `audit-events-page-${auditPage}.csv`;
     a.click();
@@ -310,9 +333,9 @@ export function BuyerReportsPage() {
   return (
     <div className="ws-list">
       <PageHeader
-        kicker={t('kicker.insights')}
-        title={t('reports.title')}
-        description={t('reports.desc')}
+        kicker={t("kicker.insights")}
+        title={t("reports.title")}
+        description={t("reports.desc")}
       />
       {error ? (
         <ErrorState
@@ -327,53 +350,64 @@ export function BuyerReportsPage() {
       ) : null}
 
       {dashLoading ? (
-        <LoadingSkeleton variant="dashboard" showHeader={false} tabs={0} statCards={4} />
+        <LoadingSkeleton
+          variant="dashboard"
+          showHeader={false}
+          tabs={0}
+          statCards={4}
+        />
       ) : dash ? (
         <>
           <Row gutter={[16, 16]}>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label={t('reports.kpi.totalPr')}
+                label={t("reports.kpi.totalPr")}
                 value={String(dash.purchaseRequisitions.total)}
-                hint={t('dash.kpi.openPrHint')}
+                hint={t("dash.kpi.openPrHint")}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label={t('reports.kpi.pendingPr')}
+                label={t("reports.kpi.pendingPr")}
                 value={String(
-                  dash.purchaseRequisitions.countsByStatus.pending_approval ?? 0,
+                  dash.purchaseRequisitions.countsByStatus.pending_approval ??
+                    0,
                 )}
-                hint={t('dash.kpi.pendingHint')}
+                hint={t("dash.kpi.pendingHint")}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label={t('reports.kpi.issuedPo')}
-                value={formatMoney(dash.purchaseOrders.issuedTotalAmount, 'VND', locale)}
+                label={t("reports.kpi.issuedPo")}
+                value={formatMoney(
+                  dash.purchaseOrders.issuedTotalAmount,
+                  "VND",
+                  locale,
+                )}
                 hint={`${dash.purchaseOrders.total} PO`}
               />
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <StatCard
-                label={t('reports.kpi.openShip')}
+                label={t("reports.kpi.openShip")}
                 value={String(dash.delivery.openShipments)}
-                hint={`${dash.delivery.lateByPlannedShipDate} ${t('dash.kpi.late')}`}
+                hint={`${dash.delivery.lateByPlannedShipDate} ${t("dash.kpi.late")}`}
               />
             </Col>
           </Row>
           <Card
-            title={t('reports.spend')}
+            title={t("reports.spend")}
             variant="borderless"
             style={{ marginTop: 16 }}
           >
             <List
               dataSource={dash.spend.bySupplier}
-              locale={{ emptyText: t('dash.noSpend') }}
+              locale={{ emptyText: t("dash.noSpend") }}
               renderItem={(row) => (
                 <List.Item>
-                  {getSupplierLabel(row.supplierTenantId)} —{' '}
-                  {formatMoney(row.totalAmount, 'VND', locale)} ({row.orderCount} PO)
+                  {getSupplierLabel(row.supplierTenantId)} —{" "}
+                  {formatMoney(row.totalAmount, "VND", locale)} (
+                  {row.orderCount} PO)
                 </List.Item>
               )}
             />
@@ -381,9 +415,13 @@ export function BuyerReportsPage() {
         </>
       ) : null}
 
-      <Card title={t('reports.security.title')} variant="borderless" style={{ marginTop: 16 }}>
+      <Card
+        title={t("reports.security.title")}
+        variant="borderless"
+        style={{ marginTop: 16 }}
+      >
         <Typography.Paragraph type="secondary" style={{ marginTop: -4 }}>
-          {t('reports.security.desc')}
+          {t("reports.security.desc")}
         </Typography.Paragraph>
         {lockoutsError ? (
           <Alert
@@ -398,7 +436,9 @@ export function BuyerReportsPage() {
           refreshLoading={lockoutsLoading}
         />
         {!lockoutsLoading && lockouts.length === 0 && !lockoutsError ? (
-          <Typography.Text type="secondary">{t('reports.security.empty')}</Typography.Text>
+          <Typography.Text type="secondary">
+            {t("reports.security.empty")}
+          </Typography.Text>
         ) : (
           <EnterpriseTable<LoginLockout>
             rowKey="email"
@@ -411,25 +451,29 @@ export function BuyerReportsPage() {
         )}
       </Card>
 
-      <Card title={t('reports.audit')} variant="borderless" style={{ marginTop: 16 }}>
+      <Card
+        title={t("reports.audit")}
+        variant="borderless"
+        style={{ marginTop: 16 }}
+      >
         <CollapsibleSearchPanel
           onSearch={applyAuditSearch}
           onReset={resetAuditSearch}
           loading={auditLoading}
         >
           <SearchFilterForm>
-            <FilterField label={t('reports.audit.resourcePh')}>
+            <FilterField label={t("reports.audit.resourcePh")}>
               <Input
                 allowClear
-                placeholder={t('reports.audit.resourcePh')}
+                placeholder={t("reports.audit.resourcePh")}
                 value={auditResourceDraft}
                 onChange={(e) => setAuditResourceDraft(e.target.value)}
               />
             </FilterField>
-            <FilterField label={t('reports.audit.actionPh')}>
+            <FilterField label={t("reports.audit.actionPh")}>
               <Input
                 allowClear
-                placeholder={t('reports.audit.actionPh')}
+                placeholder={t("reports.audit.actionPh")}
                 value={auditActionDraft}
                 onChange={(e) => setAuditActionDraft(e.target.value)}
               />
@@ -440,11 +484,8 @@ export function BuyerReportsPage() {
           onRefresh={() => void loadAudit()}
           refreshLoading={auditLoading}
           extra={
-            <Button
-              disabled={auditRows.length === 0}
-              onClick={downloadCsv}
-            >
-              {t('common.export')}
+            <Button disabled={auditRows.length === 0} onClick={downloadCsv}>
+              {t("common.export")}
             </Button>
           }
         />
@@ -465,7 +506,7 @@ export function BuyerReportsPage() {
             total={auditTotal}
             showSizeChanger={false}
             onChange={(p) => setAuditPage(p)}
-            showTotal={(totalCount) => `${totalCount} ${t('common.records')}`}
+            showTotal={(totalCount) => `${totalCount} ${t("common.records")}`}
           />
         ) : null}
       </Card>

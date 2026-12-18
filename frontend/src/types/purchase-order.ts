@@ -1,4 +1,4 @@
-import type { SupplierPoConfirmationAction } from './enums';
+import type { SupplierPoConfirmationAction } from "./enums";
 
 export type PurchaseOrderListItem = {
   id: string;
@@ -7,6 +7,11 @@ export type PurchaseOrderListItem = {
   approvalStatus: string;
   supplierConfirmationStatus: string;
   supplierTenantId: string;
+  sourceType?: "rfq" | "pr";
+  sourcingEventId?: string | null;
+  sourcePurchaseRequisitionId?: string | null;
+  poDate?: string;
+  poType?: string | null;
   currency: string;
   totalAmount: string;
   issuedAt: string | null;
@@ -17,9 +22,22 @@ export type PurchaseOrderListItem = {
 export type PurchaseOrderLine = {
   id: string;
   lineNumber: number;
+  purchaseRequisitionLineId: string;
+  sourcingEventLineId: string | null;
+  sourcingEventAwardLineId: string | null;
+  supplierQuotationLineId: string | null;
   unitPrice: string;
   taxAmount: string;
+  shippingAmount: string;
   lineTotal: string;
+  quantity: string | null;
+  deliverySchedules?: {
+    deliveryLocationId: string;
+    deliveryLocationName: string | null;
+    deliveryAddressSnapshot: string | null;
+    scheduledQuantity: string;
+    shippingAmount: string;
+  }[];
 };
 
 export type PurchaseOrderDetail = {
@@ -29,11 +47,20 @@ export type PurchaseOrderDetail = {
   approvalStatus: string;
   supplierConfirmationStatus: string;
   supplierTenantId: string;
+  sourceType?: "rfq" | "pr";
+  sourcingEventId?: string | null;
+  awardId?: string | null;
+  sourcePurchaseRequisitionId?: string | null;
+  poDate?: string;
+  poType?: string | null;
   currency: string;
   totalAmount: string;
+  shippingAmount: string;
   paymentTerms: string | null;
-  paymentTermsSnapshot?: import('./procurement-terms').PaymentTermSnapshot | null;
-  deliveryTermsSnapshot?: import('./procurement-terms').DeliveryTermSnapshot | null;
+  paymentTermsSnapshot?:
+    import("./procurement-terms").PaymentTermSnapshot | null;
+  deliveryTermsSnapshot?:
+    import("./procurement-terms").DeliveryTermSnapshot | null;
   issuedAt: string | null;
   issuedVersionNumber: number | null;
   lines: PurchaseOrderLine[];

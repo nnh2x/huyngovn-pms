@@ -1,6 +1,6 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
-import { App as AntApp, Button } from 'antd';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { useEffect, useRef, type CSSProperties } from "react";
+import { App as AntApp, Button } from "antd";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 /**
  * Errors surface as Ant Design notifications instead of inline banners:
@@ -38,7 +38,7 @@ export function ErrorState({
             retryRef.current?.();
           }}
         >
-          {t('common.retry')}
+          {t("common.retry")}
         </Button>
       ) : undefined,
     });

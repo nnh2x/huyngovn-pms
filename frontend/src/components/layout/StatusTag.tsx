@@ -1,5 +1,5 @@
-import type { ReactNode, Ref } from 'react';
-import { Badge, Tag, Tooltip } from 'antd';
+import type { ReactNode, Ref } from "react";
+import { Badge, Tag, Tooltip } from "antd";
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -7,10 +7,10 @@ import {
   ClockCircleOutlined,
   CloseCircleOutlined,
   MinusOutlined,
-} from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { en, type MessageKey } from '../../i18n/messages';
-import { formatMoney } from '../../utils/format';
+} from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { en, type MessageKey } from "../../i18n/messages";
+import { formatMoney } from "../../utils/format";
 
 /**
  * Enterprise label/tag design system.
@@ -26,184 +26,180 @@ import { formatMoney } from '../../utils/format';
  */
 
 export type StatusTone =
-  | 'success'
-  | 'processing'
-  | 'warning'
-  | 'danger'
-  | 'neutral'
-  | 'negotiation';
+  "success" | "processing" | "warning" | "danger" | "neutral" | "negotiation";
 
-export type StatusSize = 'compact' | 'default' | 'large';
+export type StatusSize = "compact" | "default" | "large";
 
-export type StatusVariant = 'soft' | 'outline' | 'solid' | 'text' | 'dot';
+export type StatusVariant = "soft" | "outline" | "solid" | "text" | "dot";
 
 export type StatusDomain =
-  | 'generic'
-  | 'pr'
-  | 'rfq'
-  | 'quotation'
-  | 'negotiation'
-  | 'approval'
-  | 'purchaseOrder'
-  | 'award'
-  | 'budget'
-  | 'supplier'
-  | 'job';
+  | "generic"
+  | "pr"
+  | "rfq"
+  | "quotation"
+  | "negotiation"
+  | "approval"
+  | "purchaseOrder"
+  | "award"
+  | "budget"
+  | "supplier"
+  | "job";
 
 const GENERIC_TONES: Record<string, StatusTone> = {
-  draft: 'neutral',
-  sent: 'processing',
-  pending_approval: 'processing',
-  pending: 'processing',
-  approved: 'success',
-  submitted: 'processing',
-  negotiating: 'negotiation',
-  negotiated: 'success',
-  accepted: 'success',
-  acknowledged: 'success',
-  open: 'processing',
-  invited: 'processing',
-  suspended: 'warning',
-  blacklisted: 'danger',
-  active: 'success',
-  closed: 'neutral',
-  withdrawn: 'warning',
-  declined: 'danger',
-  rejected: 'danger',
-  cancelled: 'neutral',
-  none: 'neutral',
-  partial: 'warning',
-  full: 'success',
-  returned: 'warning',
-  change_requested: 'warning',
-  countered: 'negotiation',
-  counter: 'negotiation',
-  issued: 'processing',
-  in_progress: 'processing',
-  processing: 'processing',
-  running: 'processing',
-  queued: 'neutral',
-  scheduled: 'processing',
-  completed: 'success',
-  confirmed: 'success',
-  failed: 'danger',
-  error: 'danger',
-  expired: 'warning',
-  reserved: 'processing',
-  released: 'neutral',
-  accepted_target: 'success',
-  final: 'success',
-  skipped: 'neutral',
-  inactive: 'neutral',
+  draft: "neutral",
+  sent: "processing",
+  pending_approval: "processing",
+  pending: "processing",
+  approved: "success",
+  submitted: "processing",
+  negotiating: "negotiation",
+  negotiated: "success",
+  accepted: "success",
+  acknowledged: "success",
+  open: "processing",
+  invited: "processing",
+  suspended: "warning",
+  blacklisted: "danger",
+  active: "success",
+  closed: "neutral",
+  withdrawn: "warning",
+  declined: "danger",
+  rejected: "danger",
+  cancelled: "neutral",
+  none: "neutral",
+  partial: "warning",
+  full: "success",
+  returned: "warning",
+  change_requested: "warning",
+  countered: "negotiation",
+  counter: "negotiation",
+  issued: "processing",
+  in_progress: "processing",
+  processing: "processing",
+  running: "processing",
+  queued: "neutral",
+  scheduled: "processing",
+  completed: "success",
+  confirmed: "success",
+  failed: "danger",
+  error: "danger",
+  expired: "warning",
+  reserved: "processing",
+  released: "neutral",
+  accepted_target: "success",
+  final: "success",
+  skipped: "neutral",
+  inactive: "neutral",
 };
 
-const DOMAIN_TONES: Partial<Record<StatusDomain, Record<string, StatusTone>>> = {
-  pr: {
-    draft: 'neutral',
-    submitted: 'processing',
-    pending_approval: 'processing',
-    approved: 'success',
-    returned: 'warning',
-    rejected: 'danger',
-    recalled: 'warning',
-    closed: 'neutral',
-    cancelled: 'neutral',
-    none: 'neutral',
-    pending: 'processing',
-    // PR lifecycle dimension (derived backend-side; distinct from approval)
-    active: 'success',
-    pending_cancellation: 'warning',
-    partially_cancelled: 'warning',
-    fully_cancelled: 'danger',
-    // PR procurement dimension (derived backend-side)
-    not_allocated: 'neutral',
-    partially_allocated: 'processing',
-    fully_allocated: 'success',
-    partially_ordered: 'processing',
-    fully_ordered: 'success',
-    completed: 'success',
-  },
-  rfq: {
-    draft: 'neutral',
-    sent: 'processing',
-    cancelled: 'neutral',
-    open: 'processing',
-    invited: 'processing',
-  },
-  quotation: {
-    draft: 'neutral',
-    submitted: 'processing',
-    withdrawn: 'warning',
-    closed: 'neutral',
-    cancelled: 'neutral',
-  },
-  negotiation: {
-    pending: 'warning',
-    accepted_target: 'success',
-    counter: 'negotiation',
-    countered: 'negotiation',
-    final: 'success',
-    accepted: 'success',
-    rejected: 'danger',
-  },
-  approval: {
-    none: 'neutral',
-    pending: 'processing',
-    in_progress: 'processing',
-    approved: 'success',
-    rejected: 'danger',
-    returned: 'warning',
-    cancelled: 'neutral',
-    completed: 'success',
-    skipped: 'neutral',
-  },
-  purchaseOrder: {
-    draft: 'neutral',
-    pending_approval: 'processing',
-    approved: 'success',
-    issued: 'processing',
-    cancelled: 'neutral',
-    pending: 'warning',
-    acknowledged: 'success',
-    rejected: 'danger',
-    change_requested: 'warning',
-    none: 'neutral',
-  },
-  award: {
-    draft: 'neutral',
-    approved: 'success',
-    cancelled: 'neutral',
-  },
-  budget: {
-    none: 'neutral',
-    reserved: 'processing',
-    released: 'neutral',
-    active: 'success',
-    inactive: 'neutral',
-    overspent: 'danger',
-  },
-  supplier: {
-    active: 'success',
-    invited: 'processing',
-    pending_response: 'warning',
-    accepted: 'success',
-    quotation_submitted: 'processing',
-    declined: 'danger',
-    expired: 'warning',
-    revoked: 'danger',
-    suspended: 'warning',
-    blacklisted: 'danger',
-  },
-  job: {
-    pending: 'processing',
-    queued: 'neutral',
-    running: 'processing',
-    in_progress: 'processing',
-    completed: 'success',
-    failed: 'danger',
-    cancelled: 'neutral',
-  },
-};
+const DOMAIN_TONES: Partial<Record<StatusDomain, Record<string, StatusTone>>> =
+  {
+    pr: {
+      draft: "neutral",
+      submitted: "processing",
+      pending_approval: "processing",
+      approved: "success",
+      returned: "warning",
+      rejected: "danger",
+      recalled: "warning",
+      closed: "neutral",
+      cancelled: "neutral",
+      none: "neutral",
+      pending: "processing",
+      // PR lifecycle dimension (derived backend-side; distinct from approval)
+      active: "success",
+      pending_cancellation: "warning",
+      partially_cancelled: "warning",
+      fully_cancelled: "danger",
+      // PR procurement dimension (derived backend-side)
+      not_allocated: "neutral",
+      partially_allocated: "processing",
+      fully_allocated: "success",
+      partially_ordered: "processing",
+      fully_ordered: "success",
+      completed: "success",
+    },
+    rfq: {
+      draft: "neutral",
+      sent: "processing",
+      cancelled: "neutral",
+      open: "processing",
+      invited: "processing",
+    },
+    quotation: {
+      draft: "neutral",
+      submitted: "processing",
+      withdrawn: "warning",
+      closed: "neutral",
+      cancelled: "neutral",
+    },
+    negotiation: {
+      pending: "warning",
+      accepted_target: "success",
+      counter: "negotiation",
+      countered: "negotiation",
+      final: "success",
+      accepted: "success",
+      rejected: "danger",
+    },
+    approval: {
+      none: "neutral",
+      pending: "processing",
+      in_progress: "processing",
+      approved: "success",
+      rejected: "danger",
+      returned: "warning",
+      cancelled: "neutral",
+      completed: "success",
+      skipped: "neutral",
+    },
+    purchaseOrder: {
+      draft: "neutral",
+      pending_approval: "processing",
+      approved: "success",
+      issued: "processing",
+      cancelled: "neutral",
+      pending: "warning",
+      acknowledged: "success",
+      rejected: "danger",
+      change_requested: "warning",
+      none: "neutral",
+    },
+    award: {
+      draft: "neutral",
+      approved: "success",
+      cancelled: "neutral",
+    },
+    budget: {
+      none: "neutral",
+      reserved: "processing",
+      released: "neutral",
+      active: "success",
+      inactive: "neutral",
+      overspent: "danger",
+    },
+    supplier: {
+      active: "success",
+      invited: "processing",
+      pending_response: "warning",
+      accepted: "success",
+      quotation_submitted: "processing",
+      declined: "danger",
+      expired: "warning",
+      revoked: "danger",
+      suspended: "warning",
+      blacklisted: "danger",
+    },
+    job: {
+      pending: "processing",
+      queued: "neutral",
+      running: "processing",
+      in_progress: "processing",
+      completed: "success",
+      failed: "danger",
+      cancelled: "neutral",
+    },
+  };
 
 const STATUS_ICONS: Record<string, ReactNode> = {
   approved: <CheckCircleOutlined aria-hidden="true" />,
@@ -228,9 +224,7 @@ function resolveTone(
   tone?: StatusTone,
 ): StatusTone {
   if (tone) return tone;
-  return (
-    DOMAIN_TONES[domain]?.[status] ?? GENERIC_TONES[status] ?? 'neutral'
-  );
+  return DOMAIN_TONES[domain]?.[status] ?? GENERIC_TONES[status] ?? "neutral";
 }
 
 type PillProps = {
@@ -248,8 +242,8 @@ type PillProps = {
 
 function Pill({
   tone,
-  size = 'default',
-  variant = 'soft',
+  size = "default",
+  variant = "soft",
   icon,
   showDot = true,
   tooltip,
@@ -259,23 +253,23 @@ function Pill({
   children,
 }: PillProps) {
   const className = [
-    'status-pill',
+    "status-pill",
     `status-pill--${tone}`,
     `status-pill--size-${size}`,
     `status-pill--variant-${variant}`,
-    disabled ? 'status-pill--disabled' : '',
+    disabled ? "status-pill--disabled" : "",
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
   const tag = (
     <Tag
-      bordered={variant === 'outline'}
+      bordered={variant === "outline"}
       className={className}
       onClick={onClick}
       style={style}
     >
       {icon}
-      {showDot && variant !== 'text' ? (
+      {showDot && variant !== "text" ? (
         <span className="status-pill__dot" aria-hidden="true" />
       ) : null}
       <span>{children}</span>
@@ -286,11 +280,11 @@ function Pill({
 
 export function StatusTag({
   status,
-  domain = 'generic',
+  domain = "generic",
   label,
   tone,
-  size = 'default',
-  variant = 'soft',
+  size = "default",
+  variant = "soft",
   icon,
   tooltip,
   disabled,
@@ -312,14 +306,13 @@ export function StatusTag({
   if (!status) {
     return (
       <Pill tone="neutral" size={size} variant={variant} disabled={disabled}>
-        {label ?? '—'}
+        {label ?? "—"}
       </Pill>
     );
   }
   const key = `status.${status}`;
   const text =
-    label ??
-    (key in en ? t(key as MessageKey) : status.replaceAll('_', ' '));
+    label ?? (key in en ? t(key as MessageKey) : status.replaceAll("_", " "));
   const resolvedIcon =
     icon === false ? undefined : (icon ?? STATUS_ICONS[status]);
   return (
@@ -339,9 +332,9 @@ export function StatusTag({
 
 /** Tone-driven tag for ad-hoc labels that are not business statuses. */
 export function SemanticTag({
-  tone = 'neutral',
-  size = 'default',
-  variant = 'soft',
+  tone = "neutral",
+  size = "default",
+  variant = "soft",
   icon,
   dot = false,
   tooltip,
@@ -380,7 +373,7 @@ export function SemanticTag({
 
 /** Neutral outlined classifier (document/item types, requirement levels…). */
 export function CategoryTag({
-  size = 'default',
+  size = "default",
   tooltip,
   onClick,
   style,
@@ -407,53 +400,52 @@ export function CategoryTag({
 }
 
 const PRIORITY_TONES: Record<string, StatusTone> = {
-  critical: 'danger',
-  high: 'warning',
-  medium: 'processing',
-  low: 'neutral',
+  critical: "danger",
+  high: "warning",
+  medium: "processing",
+  low: "neutral",
 };
 
 export function PriorityTag({ priority }: { priority?: string | null }) {
   const { t } = useI18n();
   if (!priority) return null;
   const key = `priority.${priority}`;
-  const text =
-    key in en ? t(key as MessageKey) : priority.replaceAll('_', ' ');
+  const text = key in en ? t(key as MessageKey) : priority.replaceAll("_", " ");
   return (
-    <SemanticTag tone={PRIORITY_TONES[priority] ?? 'neutral'} size="compact">
+    <SemanticTag tone={PRIORITY_TONES[priority] ?? "neutral"} size="compact">
       {text}
     </SemanticTag>
   );
 }
 
 const VALIDATION_TONES: Record<string, StatusTone> = {
-  valid: 'success',
-  invalid: 'danger',
-  missing: 'warning',
-  incomplete: 'warning',
+  valid: "success",
+  invalid: "danger",
+  missing: "warning",
+  incomplete: "warning",
 };
 
 export function ValidationIndicator({
   status,
   label,
-  size = 'compact',
+  size = "compact",
 }: {
-  status: 'valid' | 'invalid' | 'missing' | 'incomplete';
+  status: "valid" | "invalid" | "missing" | "incomplete";
   label?: string;
   size?: StatusSize;
 }) {
   const { t } = useI18n();
   const key = `validation.${status}`;
   const text =
-    label ?? (key in en ? t(key as MessageKey) : status.replaceAll('_', ' '));
+    label ?? (key in en ? t(key as MessageKey) : status.replaceAll("_", " "));
   return (
     <SemanticTag
-      tone={VALIDATION_TONES[status] ?? 'neutral'}
+      tone={VALIDATION_TONES[status] ?? "neutral"}
       size={size}
       icon={
-        status === 'valid'
+        status === "valid"
           ? STATUS_ICONS.approved
-          : status === 'invalid'
+          : status === "invalid"
             ? STATUS_ICONS.error
             : STATUS_ICONS.pending
       }
@@ -463,8 +455,8 @@ export function ValidationIndicator({
   );
 }
 
-export type TrendDirection = 'increase' | 'decrease' | 'unchanged';
-export type BusinessImpact = 'favorable' | 'unfavorable' | 'neutral';
+export type TrendDirection = "increase" | "decrease" | "unchanged";
+export type BusinessImpact = "favorable" | "unfavorable" | "neutral";
 
 /**
  * Direction (arrow) and business impact (color) are separate axes:
@@ -473,7 +465,7 @@ export type BusinessImpact = 'favorable' | 'unfavorable' | 'neutral';
  */
 export function TrendIndicator({
   direction,
-  impact = 'neutral',
+  impact = "neutral",
   secondary,
   children,
 }: {
@@ -483,9 +475,9 @@ export function TrendIndicator({
   children: ReactNode;
 }) {
   const icon =
-    direction === 'increase' ? (
+    direction === "increase" ? (
       <ArrowUpOutlined aria-hidden="true" />
-    ) : direction === 'decrease' ? (
+    ) : direction === "decrease" ? (
       <ArrowDownOutlined aria-hidden="true" />
     ) : (
       <MinusOutlined aria-hidden="true" />
@@ -494,14 +486,14 @@ export function TrendIndicator({
     <span>
       <span
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
+          display: "inline-flex",
+          alignItems: "center",
           gap: 4,
           color:
-            impact === 'favorable'
-              ? 'var(--status-success-fg)'
-              : impact === 'unfavorable'
-                ? 'var(--status-danger-fg)'
+            impact === "favorable"
+              ? "var(--status-success-fg)"
+              : impact === "unfavorable"
+                ? "var(--status-danger-fg)"
                 : undefined,
         }}
       >
@@ -509,9 +501,7 @@ export function TrendIndicator({
         <span>{children}</span>
       </span>
       {secondary != null ? (
-        <span
-          style={{ display: 'block', color: 'var(--color-ink-muted)' }}
-        >
+        <span style={{ display: "block", color: "var(--color-ink-muted)" }}>
           {secondary}
         </span>
       ) : null}
@@ -534,38 +524,38 @@ export function FinancialIndicator({
   impact?: BusinessImpact;
 }) {
   const { locale } = useI18n();
-  const cur = currency ?? 'VND';
+  const cur = currency ?? "VND";
   const hasChange = changePct != null || changeAmount != null;
   const direction: TrendDirection =
     changePct == null
-      ? 'unchanged'
+      ? "unchanged"
       : changePct > 0
-        ? 'increase'
+        ? "increase"
         : changePct < 0
-          ? 'decrease'
-          : 'unchanged';
+          ? "decrease"
+          : "unchanged";
   const pctFormatted =
     changePct == null
       ? null
-      : `${changePct > 0 ? '+' : changePct < 0 ? '−' : ''}${new Intl.NumberFormat(
-          locale === 'vi' ? 'vi-VN' : 'en-US',
+      : `${changePct > 0 ? "+" : changePct < 0 ? "−" : ""}${new Intl.NumberFormat(
+          locale === "vi" ? "vi-VN" : "en-US",
           { minimumFractionDigits: 1, maximumFractionDigits: 1 },
         ).format(Math.abs(changePct))}%`;
   const parts = [pctFormatted].filter(Boolean);
   return (
     <span>
-      <span>{value == null ? '—' : formatMoney(value, cur, locale)}</span>
+      <span>{value == null ? "—" : formatMoney(value, cur, locale)}</span>
       {hasChange ? (
         <TrendIndicator
           direction={direction}
           impact={impact}
           secondary={
             changeAmount != null
-              ? `${changeAmount > 0 ? '+' : changeAmount < 0 ? '−' : ''}${formatMoney(Math.abs(changeAmount), cur, locale)}`
+              ? `${changeAmount > 0 ? "+" : changeAmount < 0 ? "−" : ""}${formatMoney(Math.abs(changeAmount), cur, locale)}`
               : undefined
           }
         >
-          {parts.join(' · ') || '—'}
+          {parts.join(" · ") || "—"}
         </TrendIndicator>
       ) : null}
     </span>

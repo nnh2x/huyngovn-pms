@@ -1,13 +1,13 @@
-import { useMemo } from 'react';
-import type { ProcurementDashboard } from '../types/procurement-dashboard';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import type { ProcurementDashboard } from "../types/procurement-dashboard";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 const procurementDashboardApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getProcurementDashboard: build.query<ProcurementDashboard, void>({
-      query: () => ({ url: '/procurement-dashboard' }),
-      providesTags: [{ type: 'ProcurementDashboard', id: 'CURRENT' }],
+      query: () => ({ url: "/procurement-dashboard" }),
+      providesTags: [{ type: "ProcurementDashboard", id: "CURRENT" }],
     }),
   }),
 });

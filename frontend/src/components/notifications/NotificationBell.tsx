@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { Button, Popover } from 'antd';
-import { CountBadge } from '../layout/StatusTag';
-import { BellOutlined } from '@ant-design/icons';
-import { useUnreadNotificationCount } from '../../api/notifications';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { PortalRole } from '../../types/enums';
-import { NotificationList } from './NotificationList';
-import './notifications.css';
+import { useState } from "react";
+import { Button, Popover } from "antd";
+import { CountBadge } from "../layout/StatusTag";
+import { BellOutlined } from "@ant-design/icons";
+import { useUnreadNotificationCount } from "../../api/notifications";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { PortalRole } from "../../types/enums";
+import { NotificationList } from "./NotificationList";
+import "./notifications.css";
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -16,7 +16,9 @@ export function NotificationBell() {
   const { session } = useAuth();
   const { t } = useI18n();
   const portal =
-    session?.portal === PortalRole.Supplier ? PortalRole.Supplier : PortalRole.Buyer;
+    session?.portal === PortalRole.Supplier
+      ? PortalRole.Supplier
+      : PortalRole.Buyer;
 
   return (
     <Popover
@@ -28,7 +30,11 @@ export function NotificationBell() {
       destroyOnHidden
       overlayClassName="notify-popover"
       content={
-        <div onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+        <div
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+          }}
+        >
           <NotificationList
             portal={portal}
             variant="dropdown"
@@ -45,8 +51,8 @@ export function NotificationBell() {
           aria-haspopup="dialog"
           aria-label={
             unread > 0
-              ? `${t('notify.title')}, ${unread} ${t('notify.unreadSuffix')}`
-              : t('notify.title')
+              ? `${t("notify.title")}, ${unread} ${t("notify.unreadSuffix")}`
+              : t("notify.title")
           }
         />
       </CountBadge>

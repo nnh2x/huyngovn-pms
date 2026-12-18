@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Button, Space, Typography } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import type { ReactNode } from "react";
+import { Button, Space, Typography } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 
 export type PageHeaderCrumb = { title: string; href?: string };
 
@@ -46,7 +46,7 @@ export function PageHeader({
             type="text"
             aria-label="Go back"
             icon={<ArrowLeftOutlined />}
-            onClick={() => (typeof back === 'function' ? back() : navigate(-1))}
+            onClick={() => (typeof back === "function" ? back() : navigate(-1))}
           />
         ) : null}
         <div className="min-w-0">
@@ -54,8 +54,14 @@ export function PageHeader({
             <Typography.Text type="secondary" className="page-header__crumb">
               {breadcrumb.map((item, index) => (
                 <span key={index}>
-                  {index > 0 ? <span className="page-header__crumb-sep"> / </span> : null}
-                  {item.href ? <a href={item.href}>{item.title}</a> : item.title}
+                  {index > 0 ? (
+                    <span className="page-header__crumb-sep"> / </span>
+                  ) : null}
+                  {item.href ? (
+                    <a href={item.href}>{item.title}</a>
+                  ) : (
+                    item.title
+                  )}
                 </span>
               ))}
             </Typography.Text>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -13,27 +13,27 @@ import {
   Spin,
   Table,
   Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { en, type MessageKey } from '../../i18n/messages';
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { usePurchaseRequisitionsApi } from "../../api/purchase-requisitions";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { en, type MessageKey } from "../../i18n/messages";
 import type {
   CancelPurchaseRequisitionResult,
   PrCancellationImpact,
   PurchaseRequisitionDetail,
-} from '../../types/purchase-requisition';
-import { formatMoney } from '../../utils/format';
-import { StatusTag } from '../layout/StatusTag';
+} from "../../types/purchase-requisition";
+import { formatMoney } from "../../utils/format";
+import { StatusTag } from "../layout/StatusTag";
 
 const REASON_CODES = [
-  'demand_cancelled',
-  'purchasing_plan_changed',
-  'duplicate_request',
-  'incorrect_information',
-  'budget_adjustment',
-  'scope_changed',
-  'other',
+  "demand_cancelled",
+  "purchasing_plan_changed",
+  "duplicate_request",
+  "incorrect_information",
+  "budget_adjustment",
+  "scope_changed",
+  "other",
 ] as const;
 
 type Props = {
@@ -42,7 +42,7 @@ type Props = {
   requesterLabel?: string;
   departmentLabel?: string;
   /** Open in partial scope with one line preselected (per-item cancel). */
-  initialScope?: 'full' | 'partial';
+  initialScope?: "full" | "partial";
   initialLineId?: string;
   onClose: () => void;
   onSuccess: (result: CancelPurchaseRequisitionResult) => void;
@@ -72,13 +72,11 @@ export function CancelPurchaseRequisitionDialog({
   const [impact, setImpact] = useState<PrCancellationImpact | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [scope, setScope] = useState<'full' | 'partial'>('full');
-  const [selections, setSelections] = useState<
-    Record<string, Selection>
-  >({});
+  const [scope, setScope] = useState<"full" | "partial">("full");
+  const [selections, setSelections] = useState<Record<string, Selection>>({});
   const [reasonCode, setReasonCode] = useState<string | undefined>(undefined);
-  const [remark, setRemark] = useState('');
-  const [supplierMessage, setSupplierMessage] = useState('');
+  const [remark, setRemark] = useState("");
+  const [supplierMessage, setSupplierMessage] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -88,11 +86,11 @@ export function CancelPurchaseRequisitionDialog({
     let cancelled = false;
     setImpact(null);
     setLoadError(null);
-    setScope(initialScope ?? 'full');
+    setScope(initialScope ?? "full");
     setSelections({});
     setReasonCode(undefined);
-    setRemark('');
-    setSupplierMessage('');
+    setRemark("");
+    setSupplierMessage("");
     setConfirmed(false);
     setSubmitError(null);
     setSubmitting(false);
@@ -110,14 +108,14 @@ export function CancelPurchaseRequisitionDialog({
                 quantity:
                   target.unallocatedQuantity ||
                   target.cancellableQuantity ||
-                  '',
+                  "",
               },
             });
           }
         }
       })
       .catch(() => {
-        if (!cancelled) setLoadError(t('prCancel.loadError'));
+        if (!cancelled) setLoadError(t("prCancel.loadError"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -129,19 +127,17 @@ export function CancelPurchaseRequisitionDialog({
   }, [open, pr.id, initialLineId, initialScope]);
 
   const codeText = (key: string): string =>
-    key in en ? t(key as MessageKey) : key.replaceAll('_', ' ');
+    key in en ? t(key as MessageKey) : key.replaceAll("_", " ");
 
   const selectedItems = useMemo(
     () =>
-      (impact?.items ?? []).filter(
-        (item) => selections[item.lineId]?.checked,
-      ),
+      (impact?.items ?? []).filter((item) => selections[item.lineId]?.checked),
     [impact, selections],
   );
 
   const estimatedRelease = useMemo(() => {
-    if (!impact) return '0.00';
-    if (scope === 'full') return impact.budget.budgetToReleaseAmount;
+    if (!impact) return "0.00";
+    if (scope === "full") return impact.budget.budgetToReleaseAmount;
     const total = selectedItems.reduce((acc, item) => {
       const release = Number(item.releaseAmount);
       const maxQty = item.unallocatedQuantity
@@ -162,9 +158,7 @@ export function CancelPurchaseRequisitionDialog({
     confirmed &&
     !submitting &&
     !loading &&
-    (scope === 'full'
-      ? Boolean(impact?.eligible)
-      : selectedItems.length > 0);
+    (scope === "full" ? Boolean(impact?.eligible) : selectedItems.length > 0);
 
   const handleSubmit = async () => {
     if (!reasonCode) return;
@@ -177,7 +171,7 @@ export function CancelPurchaseRequisitionDialog({
         supplierMessage: supplierMessage.trim() || undefined,
         scope,
         items:
-          scope === 'partial'
+          scope === "partial"
             ? selectedItems.map((item) => {
                 const qty = selections[item.lineId]?.quantity;
                 return qty && item.requestedQuantity
@@ -190,7 +184,7 @@ export function CancelPurchaseRequisitionDialog({
       onSuccess(result);
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : t('prCancel.loadError'),
+        err instanceof Error ? err.message : t("prCancel.loadError"),
       );
       setSubmitting(false);
     }
@@ -198,12 +192,12 @@ export function CancelPurchaseRequisitionDialog({
 
   const setSelection = (lineId: string, patch: Partial<Selection>) => {
     setSelections((prev) => {
-      const current = prev[lineId] ?? { checked: false, quantity: '' };
+      const current = prev[lineId] ?? { checked: false, quantity: "" };
       return { ...prev, [lineId]: { ...current, ...patch } };
     });
   };
 
-  const toggleLine = (item: PrCancellationImpact['items'][number]) => {
+  const toggleLine = (item: PrCancellationImpact["items"][number]) => {
     const current = selections[item.lineId];
     const nextChecked = !current?.checked;
     setSelection(item.lineId, {
@@ -212,77 +206,84 @@ export function CancelPurchaseRequisitionDialog({
         current?.quantity ||
         item.unallocatedQuantity ||
         item.cancellableQuantity ||
-        '',
+        "",
     });
   };
 
-  const itemColumns: ColumnsType<PrCancellationImpact['items'][number]> = [
-    ...(scope === 'partial'
+  const itemColumns: ColumnsType<PrCancellationImpact["items"][number]> = [
+    ...(scope === "partial"
       ? [
           {
-            title: '',
-            key: 'select',
+            title: "",
+            key: "select",
             width: 44,
-            render: (_v: unknown, row: PrCancellationImpact['items'][number]) => (
+            render: (
+              _v: unknown,
+              row: PrCancellationImpact["items"][number],
+            ) => (
               <Checkbox
                 checked={Boolean(selections[row.lineId]?.checked)}
                 onChange={() => toggleLine(row)}
                 disabled={
-                  !row.cancellableQuantity &&
-                  row.requestedQuantity != null
+                  !row.cancellableQuantity && row.requestedQuantity != null
                 }
               />
             ),
-          } satisfies ColumnsType<PrCancellationImpact['items'][number]>[number],
+          } satisfies ColumnsType<
+            PrCancellationImpact["items"][number]
+          >[number],
         ]
       : []),
     {
-      title: t('prCancel.colItem'),
-      key: 'item',
+      title: t("prCancel.colItem"),
+      key: "item",
       render: (_v, row) => (
         <Space direction="vertical" size={0}>
-          <Typography.Text>{row.itemName ?? '—'}</Typography.Text>
+          <Typography.Text>{row.itemName ?? "—"}</Typography.Text>
           <Typography.Text type="secondary">
-            {row.itemCode ?? ''} · #{row.lineNumber}
+            {row.itemCode ?? ""} · #{row.lineNumber}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: t('prCancel.colRequested'),
-      key: 'requestedQuantity',
-      align: 'right',
+      title: t("prCancel.colRequested"),
+      key: "requestedQuantity",
+      align: "right",
       render: (_v, row) => row.requestedQuantity ?? row.amount,
     },
     {
-      title: t('prCancel.colAllocated'),
-      key: 'allocatedQuantity',
-      align: 'right',
-      render: (_v, row) => row.allocatedQuantity ?? '—',
+      title: t("prCancel.colAllocated"),
+      key: "allocatedQuantity",
+      align: "right",
+      render: (_v, row) => row.allocatedQuantity ?? "—",
     },
     {
-      title: t('prCancel.colOrdered'),
-      key: 'orderedQuantity',
-      align: 'right',
+      title: t("prCancel.colOrdered"),
+      key: "orderedQuantity",
+      align: "right",
       render: (_v, row) => row.orderedQuantity,
     },
     {
-      title: t('prCancel.colCancelled'),
-      key: 'alreadyCancelledQuantity',
-      align: 'right',
+      title: t("prCancel.colCancelled"),
+      key: "alreadyCancelledQuantity",
+      align: "right",
       render: (_v, row) => row.alreadyCancelledQuantity,
     },
     {
-      title: t('prCancel.colToCancel'),
-      key: 'quantityToCancel',
-      align: 'right',
+      title: t("prCancel.colToCancel"),
+      key: "quantityToCancel",
+      align: "right",
       width: 150,
       render: (_v, row) => {
-        if (scope === 'full') {
-          return row.quantityToCancel ?? formatMoney(row.cancelAmount, pr.currency, locale);
+        if (scope === "full") {
+          return (
+            row.quantityToCancel ??
+            formatMoney(row.cancelAmount, pr.currency, locale)
+          );
         }
-        if (!selections[row.lineId]?.checked) return '—';
-        if (row.requestedQuantity == null) return t('prCancel.scope.full');
+        if (!selections[row.lineId]?.checked) return "—";
+        if (row.requestedQuantity == null) return t("prCancel.scope.full");
         const maxQty = row.unallocatedQuantity
           ? Number(row.unallocatedQuantity)
           : row.cancellableQuantity
@@ -294,13 +295,13 @@ export function CancelPurchaseRequisitionDialog({
             max={maxQty}
             step={1}
             value={
-              selections[row.lineId]?.quantity === ''
+              selections[row.lineId]?.quantity === ""
                 ? undefined
                 : Number(selections[row.lineId]?.quantity)
             }
             onChange={(v) =>
               setSelection(row.lineId, {
-                quantity: v == null ? '' : String(v),
+                quantity: v == null ? "" : String(v),
               })
             }
             style={{ width: 110 }}
@@ -309,13 +310,13 @@ export function CancelPurchaseRequisitionDialog({
       },
     },
     {
-      title: t('prCancel.colRemaining'),
-      key: 'remainingQuantityAfter',
-      align: 'right',
+      title: t("prCancel.colRemaining"),
+      key: "remainingQuantityAfter",
+      align: "right",
       render: (_v, row) => {
-        if (scope === 'full') return row.remainingQuantityAfter ?? '—';
+        if (scope === "full") return row.remainingQuantityAfter ?? "—";
         if (!selections[row.lineId]?.checked || row.requestedQuantity == null) {
-          return row.requestedQuantity ?? '—';
+          return row.requestedQuantity ?? "—";
         }
         const remaining =
           Number(row.requestedQuantity) -
@@ -323,38 +324,42 @@ export function CancelPurchaseRequisitionDialog({
           Number(selections[row.lineId]?.quantity || 0);
         return Number.isFinite(remaining)
           ? parseFloat(remaining.toFixed(6)).toString()
-          : '—';
+          : "—";
       },
     },
     {
-      title: t('prCancel.colRelease'),
-      key: 'releaseAmount',
-      align: 'right',
+      title: t("prCancel.colRelease"),
+      key: "releaseAmount",
+      align: "right",
       render: (_v, row) =>
-        formatMoney(row.releaseAmount, impact?.budget.currency ?? pr.currency, locale),
+        formatMoney(
+          row.releaseAmount,
+          impact?.budget.currency ?? pr.currency,
+          locale,
+        ),
     },
   ];
 
   return (
     <Modal
       open={open}
-      title={t('prCancel.dialogTitle')}
+      title={t("prCancel.dialogTitle")}
       width="90vw"
-      style={{ top: '5vh' }}
+      style={{ top: "5vh" }}
       styles={{
         content: {
-          height: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
+          height: "90vh",
+          display: "flex",
+          flexDirection: "column",
         },
-        body: { flex: 1, minHeight: 0, overflowY: 'auto' },
+        body: { flex: 1, minHeight: 0, overflowY: "auto" },
       }}
       onCancel={submitting ? undefined : onClose}
       maskClosable={!submitting}
       footer={
         <Space>
           <Button onClick={onClose} disabled={submitting}>
-            {t('common.cancel')}
+            {t("common.cancel")}
           </Button>
           <Button
             type="primary"
@@ -364,38 +369,38 @@ export function CancelPurchaseRequisitionDialog({
             onClick={() => void handleSubmit()}
           >
             {impact?.approvalRequirement.required
-              ? t('prCancel.requestApproval')
-              : t('prCancel.submitDirect')}
+              ? t("prCancel.requestApproval")
+              : t("prCancel.submitDirect")}
           </Button>
         </Space>
       }
     >
-      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space direction="vertical" size={16} style={{ width: "100%" }}>
         <div>
           <Typography.Title level={5} style={{ marginTop: 0 }}>
-            {t('prCancel.sectionPr')}
+            {t("prCancel.sectionPr")}
           </Typography.Title>
           <Descriptions bordered size="small" column={4}>
-            <Descriptions.Item label={t('sourcingDetail.documentNumber')}>
+            <Descriptions.Item label={t("sourcingDetail.documentNumber")}>
               {pr.documentNumber}
             </Descriptions.Item>
-            <Descriptions.Item label={t('infoSurvey.builder.sectionTitle')}>
-              {pr.title ?? '—'}
+            <Descriptions.Item label={t("infoSurvey.builder.sectionTitle")}>
+              {pr.title ?? "—"}
             </Descriptions.Item>
-            <Descriptions.Item label={t('pr.field.requester')}>
-              {requesterLabel ?? '—'}
+            <Descriptions.Item label={t("pr.field.requester")}>
+              {requesterLabel ?? "—"}
             </Descriptions.Item>
-            <Descriptions.Item label={t('pr.detail.department')}>
-              {departmentLabel ?? '—'}
+            <Descriptions.Item label={t("pr.detail.department")}>
+              {departmentLabel ?? "—"}
             </Descriptions.Item>
-            <Descriptions.Item label={t('common.status')}>
+            <Descriptions.Item label={t("common.status")}>
               <StatusTag status={pr.status} />
             </Descriptions.Item>
           </Descriptions>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '32px 0' }}>
+          <div style={{ textAlign: "center", padding: "32px 0" }}>
             <Spin />
           </div>
         ) : loadError ? (
@@ -406,7 +411,7 @@ export function CancelPurchaseRequisitionDialog({
               <Alert
                 type="error"
                 showIcon
-                message={t('prCancel.blockingTitle')}
+                message={t("prCancel.blockingTitle")}
                 description={
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {impact.blockingReasons.map((code) => (
@@ -421,7 +426,7 @@ export function CancelPurchaseRequisitionDialog({
               <Alert
                 type="warning"
                 showIcon
-                message={t('prCancel.warningsTitle')}
+                message={t("prCancel.warningsTitle")}
                 description={
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {impact.warnings.map((code) => (
@@ -434,25 +439,25 @@ export function CancelPurchaseRequisitionDialog({
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('prCancel.sectionScope')}
+                {t("prCancel.sectionScope")}
               </Typography.Title>
               <Radio.Group
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
               >
-                <Radio value="full">{t('prCancel.scopeFull')}</Radio>
-                <Radio value="partial">{t('prCancel.scopePartial')}</Radio>
+                <Radio value="full">{t("prCancel.scopeFull")}</Radio>
+                <Radio value="partial">{t("prCancel.scopePartial")}</Radio>
               </Radio.Group>
               <Typography.Paragraph type="secondary" style={{ marginTop: 6 }}>
-                {scope === 'full'
-                  ? t('prCancel.scopeFullHint')
-                  : t('prCancel.scopePartialHint')}
+                {scope === "full"
+                  ? t("prCancel.scopeFullHint")
+                  : t("prCancel.scopePartialHint")}
               </Typography.Paragraph>
             </div>
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('prCancel.sectionItems')}
+                {t("prCancel.sectionItems")}
               </Typography.Title>
               <Table
                 size="small"
@@ -462,12 +467,12 @@ export function CancelPurchaseRequisitionDialog({
                 dataSource={impact.items}
                 columns={itemColumns}
               />
-              {scope === 'partial' && selectedItems.length === 0 ? (
+              {scope === "partial" && selectedItems.length === 0 ? (
                 <Alert
                   type="info"
                   showIcon
                   style={{ marginTop: 8 }}
-                  message={t('prCancel.noItemsSelected')}
+                  message={t("prCancel.noItemsSelected")}
                 />
               ) : null}
             </div>
@@ -476,7 +481,7 @@ export function CancelPurchaseRequisitionDialog({
               impact.relatedPOs.length > 0) && (
               <div>
                 <Typography.Title level={5} style={{ marginTop: 0 }}>
-                  {t('prCancel.sectionRelated')}
+                  {t("prCancel.sectionRelated")}
                 </Typography.Title>
                 {impact.relatedRfqs.length > 0 ? (
                   <Table
@@ -487,18 +492,18 @@ export function CancelPurchaseRequisitionDialog({
                     dataSource={impact.relatedRfqs}
                     columns={[
                       {
-                        title: t('prCancel.colRfq'),
-                        dataIndex: 'documentNumber',
-                        key: 'documentNumber',
+                        title: t("prCancel.colRfq"),
+                        dataIndex: "documentNumber",
+                        key: "documentNumber",
                       },
                       {
-                        title: t('prCancel.colStatus'),
-                        key: 'status',
+                        title: t("prCancel.colStatus"),
+                        key: "status",
                         render: (_v, row) => <StatusTag status={row.status} />,
                       },
                       {
-                        title: t('prCancel.colHandling'),
-                        key: 'handling',
+                        title: t("prCancel.colHandling"),
+                        key: "handling",
                         render: (_v, row) =>
                           codeText(`prCancel.handling.${row.handling}`),
                       },
@@ -515,19 +520,19 @@ export function CancelPurchaseRequisitionDialog({
                     dataSource={impact.relatedPOs}
                     columns={[
                       {
-                        title: t('prCancel.colPo'),
-                        dataIndex: 'documentNumber',
-                        key: 'documentNumber',
+                        title: t("prCancel.colPo"),
+                        dataIndex: "documentNumber",
+                        key: "documentNumber",
                       },
                       {
-                        title: t('prCancel.colStatus'),
-                        key: 'status',
+                        title: t("prCancel.colStatus"),
+                        key: "status",
                         render: (_v, row) => <StatusTag status={row.status} />,
                       },
                       {
-                        title: t('prCancel.colRelease'),
-                        key: 'totalAmount',
-                        align: 'right',
+                        title: t("prCancel.colRelease"),
+                        key: "totalAmount",
+                        align: "right",
                         render: (_v, row) =>
                           formatMoney(row.totalAmount, pr.currency, locale),
                       },
@@ -544,11 +549,11 @@ export function CancelPurchaseRequisitionDialog({
                         {impact.requiredActions.map((action, idx) => (
                           <li key={idx}>
                             {codeText(
-                              `prCancel.action.${String(action.type ?? '')}`,
+                              `prCancel.action.${String(action.type ?? "")}`,
                             )}
                             {action.documentNumber
                               ? `: ${String(action.documentNumber)}`
-                              : ''}
+                              : ""}
                           </li>
                         ))}
                       </ul>
@@ -560,24 +565,24 @@ export function CancelPurchaseRequisitionDialog({
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('prCancel.sectionBudget')}
+                {t("prCancel.sectionBudget")}
               </Typography.Title>
               <Descriptions bordered size="small" column={3}>
-                <Descriptions.Item label={t('prCancel.budgetCurrentReserved')}>
+                <Descriptions.Item label={t("prCancel.budgetCurrentReserved")}>
                   {formatMoney(
                     impact.budget.currentReservedAmount,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('prCancel.budgetToRelease')}>
+                <Descriptions.Item label={t("prCancel.budgetToRelease")}>
                   {formatMoney(
                     estimatedRelease,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('prCancel.budgetRemaining')}>
+                <Descriptions.Item label={t("prCancel.budgetRemaining")}>
                   {formatMoney(
                     Math.max(
                       0,
@@ -590,7 +595,7 @@ export function CancelPurchaseRequisitionDialog({
                 </Descriptions.Item>
               </Descriptions>
               <Typography.Text type="secondary">
-                {t('prCancel.budgetNote')}
+                {t("prCancel.budgetNote")}
               </Typography.Text>
             </div>
           </>
@@ -600,22 +605,22 @@ export function CancelPurchaseRequisitionDialog({
           <Alert
             type="info"
             showIcon
-            message={t('prCancel.approvalRequiredNote')}
+            message={t("prCancel.approvalRequiredNote")}
           />
         ) : null}
 
         <div>
           <Typography.Title level={5} style={{ marginTop: 0 }}>
-            {t('prCancel.sectionInfo')}
+            {t("prCancel.sectionInfo")}
           </Typography.Title>
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Space direction="vertical" size={12} style={{ width: "100%" }}>
             <div>
               <Typography.Text strong>
-                {t('prCancel.reasonLabel')} *
+                {t("prCancel.reasonLabel")} *
               </Typography.Text>
               <Select
-                style={{ width: '100%', marginTop: 6 }}
-                placeholder={t('prCancel.reasonPlaceholder')}
+                style={{ width: "100%", marginTop: 6 }}
+                placeholder={t("prCancel.reasonPlaceholder")}
                 value={reasonCode}
                 onChange={(v) => setReasonCode(v)}
                 options={REASON_CODES.map((code) => ({
@@ -625,19 +630,19 @@ export function CancelPurchaseRequisitionDialog({
               />
             </div>
             <div>
-              <Typography.Text strong>{t('prCancel.remark')}</Typography.Text>
+              <Typography.Text strong>{t("prCancel.remark")}</Typography.Text>
               <Input.TextArea
                 style={{ marginTop: 6 }}
                 rows={2}
                 maxLength={1000}
                 value={remark}
                 onChange={(e) => setRemark(e.target.value)}
-                placeholder={t('prCancel.remarkPlaceholder')}
+                placeholder={t("prCancel.remarkPlaceholder")}
               />
             </div>
             <div>
               <Typography.Text strong>
-                {t('prCancel.supplierMessage')}
+                {t("prCancel.supplierMessage")}
               </Typography.Text>
               <Input.TextArea
                 style={{ marginTop: 6 }}
@@ -645,7 +650,7 @@ export function CancelPurchaseRequisitionDialog({
                 maxLength={1000}
                 value={supplierMessage}
                 onChange={(e) => setSupplierMessage(e.target.value)}
-                placeholder={t('prCancel.supplierMessagePlaceholder')}
+                placeholder={t("prCancel.supplierMessagePlaceholder")}
               />
             </div>
           </Space>
@@ -659,7 +664,7 @@ export function CancelPurchaseRequisitionDialog({
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
         >
-          {t('prCancel.confirmCheck')}
+          {t("prCancel.confirmCheck")}
         </Checkbox>
       </Space>
     </Modal>

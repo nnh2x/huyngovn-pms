@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import type { Paginated } from '../types/purchase-requisition';
+import { useMemo } from "react";
+import type { Paginated } from "../types/purchase-requisition";
 import type {
   DeliveryShipment,
   GoodsReceipt,
@@ -8,11 +8,52 @@ import type {
   PurchaseOrderDetail,
   PurchaseOrderListItem,
   SupplierPoConfirmationAction,
-} from '../types/purchase-order';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+} from "../types/purchase-order";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 type PageParams = { page?: number; limit?: number; search?: string };
+export type PurchaseOrderSourceDocument = {
+  purchaseOrderLineId: string;
+  purchaseRequisitionId: string | null;
+  purchaseRequisitionLineId: string;
+  sourcingEventLineId: string | null;
+  awardLineId: string | null;
+  quotationId: string | null;
+  quotationLineId: string | null;
+  quantity: string | null;
+  unitPrice: string;
+  estimatedUnitPrice?: string | null;
+  priceVariance?: string | null;
+  shippingAmount: string;
+  taxAmount: string;
+  totalAmount: string;
+};
+export type PurchaseOrderDeliverySchedule = {
+  id: string;
+  purchaseOrderLineId: string;
+  deliveryLocationId: string;
+  deliveryLocationName: string | null;
+  deliveryAddressSnapshot: string | null;
+  scheduledQuantity: string;
+  shippingAmount: string;
+  requestedDeliveryDate: string | null;
+};
+export type CreatePurchaseOrderFromPrBody = {
+  supplierId: string;
+  idempotencyKey: string;
+  poDate?: string;
+  poType?: string;
+  paymentTerms?: string;
+  deliveryLocationId?: string;
+  lines: {
+    prLineId: string;
+    quantity: string;
+    unitPrice: string;
+    taxAmount?: string;
+    shippingAmount?: string;
+  }[];
+};
 
 type SupplierConfirmationBody = {
   action: SupplierPoConfirmationAction;
@@ -35,32 +76,65 @@ type CreateGrnBody = {
 };
 
 const poTags = (id: string) => [
-  { type: 'PurchaseOrder' as const, id: 'LIST' },
-  { type: 'PurchaseOrder' as const, id: 'MINE' },
-  { type: 'PurchaseOrder' as const, id },
-  { type: 'ProcurementDashboard' as const, id: 'CURRENT' },
+  { type: "PurchaseOrder" as const, id: "LIST" },
+  { type: "PurchaseOrder" as const, id: "MINE" },
+  { type: "PurchaseOrder" as const, id },
+  { type: "ProcurementDashboard" as const, id: "CURRENT" },
 ];
 
 const purchaseOrdersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    listPurchaseOrders: build.query<Paginated<PurchaseOrderListItem>, PageParams>({
-      query: (params) => ({
-        url: withQuery('/purchase-orders', params),
+    createPurchaseOrderFromPr: build.mutation<
+      { purchaseOrders: PurchaseOrderDetail[] },
+      { prId: string; body: CreatePurchaseOrderFromPrBody }
+    >({
+      query: ({ prId, body }) => ({
+        url: `/purchase-orders/from-pr/${prId}`,
+        method: "POST",
+        body,
       }),
-      providesTags: [{ type: 'PurchaseOrder', id: 'LIST' }],
+      invalidatesTags: [
+        { type: "PurchaseOrder", id: "LIST" },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "ProcurementDashboard", id: "CURRENT" },
+      ],
+    }),
+    listPurchaseOrders: build.query<
+      Paginated<PurchaseOrderListItem>,
+      PageParams
+    >({
+      query: (params) => ({
+        url: withQuery("/purchase-orders", params),
+      }),
+      providesTags: [{ type: "PurchaseOrder", id: "LIST" }],
     }),
     listMyPurchaseOrders: build.query<PurchaseOrderListItem[], void>({
-      query: () => ({ url: '/purchase-orders/mine' }),
-      providesTags: [{ type: 'PurchaseOrder', id: 'MINE' }],
+      query: () => ({ url: "/purchase-orders/mine" }),
+      providesTags: [{ type: "PurchaseOrder", id: "MINE" }],
     }),
     getPurchaseOrder: build.query<PurchaseOrderDetail, string>({
       query: (id) => ({ url: `/purchase-orders/${id}` }),
-      providesTags: (_result, _error, id) => [{ type: 'PurchaseOrder', id }],
+      providesTags: (_result, _error, id) => [{ type: "PurchaseOrder", id }],
     }),
     getPoChangeHistory: build.query<PoChangeHistory, string>({
       query: (id) => ({ url: `/purchase-orders/${id}/change-history` }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseOrder', id: `${id}:history` },
+        { type: "PurchaseOrder", id: `${id}:history` },
+      ],
+    }),
+    getPoSourceDocuments: build.query<PurchaseOrderSourceDocument[], string>({
+      query: (id) => ({ url: `/purchase-orders/${id}/source-documents` }),
+      providesTags: (_result, _error, id) => [
+        { type: "PurchaseOrder", id: `${id}:sources` },
+      ],
+    }),
+    getPoDeliverySchedules: build.query<
+      PurchaseOrderDeliverySchedule[],
+      string
+    >({
+      query: (id) => ({ url: `/purchase-orders/${id}/delivery-schedules` }),
+      providesTags: (_result, _error, id) => [
+        { type: "PurchaseOrder", id: `${id}:schedules` },
       ],
     }),
     listPoDeliveryShipments: build.query<DeliveryShipment[], string>({
@@ -68,7 +142,7 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
         url: `/purchase-orders/${purchaseOrderId}/delivery-shipments`,
       }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseOrder', id: `${id}:shipments` },
+        { type: "PurchaseOrder", id: `${id}:shipments` },
       ],
     }),
     listPoGoodsReceipts: build.query<GoodsReceipt[], string>({
@@ -76,7 +150,7 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
         url: `/purchase-orders/${purchaseOrderId}/goods-receipts`,
       }),
       providesTags: (_result, _error, id) => [
-        { type: 'GoodsReceipt', id: `PO:${id}` },
+        { type: "GoodsReceipt", id: `PO:${id}` },
       ],
     }),
     listPoConfirmationEvents: build.query<PoConfirmationEvent[], string>({
@@ -84,7 +158,7 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
         url: `/purchase-orders/${purchaseOrderId}/confirmation-events`,
       }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseOrder', id: `${id}:confirmations` },
+        { type: "PurchaseOrder", id: `${id}:confirmations` },
       ],
     }),
     submitSupplierPoConfirmation: build.mutation<
@@ -93,12 +167,12 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
     >({
       query: ({ purchaseOrderId, body }) => ({
         url: `/purchase-orders/${purchaseOrderId}/supplier-confirmation`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, { purchaseOrderId }) => [
         ...poTags(purchaseOrderId),
-        { type: 'PurchaseOrder', id: `${purchaseOrderId}:confirmations` },
+        { type: "PurchaseOrder", id: `${purchaseOrderId}:confirmations` },
       ],
     }),
     submitBuyerPoConfirmationRespond: build.mutation<
@@ -107,12 +181,12 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
     >({
       query: ({ purchaseOrderId, body }) => ({
         url: `/purchase-orders/${purchaseOrderId}/confirmation/respond`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, { purchaseOrderId }) => [
         ...poTags(purchaseOrderId),
-        { type: 'PurchaseOrder', id: `${purchaseOrderId}:confirmations` },
+        { type: "PurchaseOrder", id: `${purchaseOrderId}:confirmations` },
       ],
     }),
     cancelPurchaseOrder: build.mutation<
@@ -121,7 +195,7 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
     >({
       query: ({ purchaseOrderId, body }) => ({
         url: `/purchase-orders/${purchaseOrderId}/cancel`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, { purchaseOrderId }) =>
@@ -133,13 +207,13 @@ const purchaseOrdersApi = baseApi.injectEndpoints({
     >({
       query: ({ purchaseOrderId, body }) => ({
         url: `/purchase-orders/${purchaseOrderId}/goods-receipts`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, { purchaseOrderId }) => [
         ...poTags(purchaseOrderId),
-        { type: 'GoodsReceipt', id: 'LIST' },
-        { type: 'GoodsReceipt', id: `PO:${purchaseOrderId}` },
+        { type: "GoodsReceipt", id: "LIST" },
+        { type: "GoodsReceipt", id: `PO:${purchaseOrderId}` },
       ],
     }),
   }),
@@ -149,16 +223,52 @@ export function usePurchaseOrdersApi() {
   const dispatch = useAppDispatch();
   return useMemo(
     () => ({
+      createPurchaseOrderFromPr: (
+        prId: string,
+        body: CreatePurchaseOrderFromPrBody,
+      ) =>
+        settle(
+          dispatch(
+            purchaseOrdersApi.endpoints.createPurchaseOrderFromPr.initiate({
+              prId,
+              body,
+            }),
+          ),
+        ),
       listPurchaseOrders: (params: PageParams = {}) =>
         settle(
-          dispatch(purchaseOrdersApi.endpoints.listPurchaseOrders.initiate(params)),
+          dispatch(
+            purchaseOrdersApi.endpoints.listPurchaseOrders.initiate(params),
+          ),
         ),
       listMyPurchaseOrders: () =>
-        settle(dispatch(purchaseOrdersApi.endpoints.listMyPurchaseOrders.initiate())),
+        settle(
+          dispatch(purchaseOrdersApi.endpoints.listMyPurchaseOrders.initiate()),
+        ),
       getPurchaseOrder: (id: string) =>
-        settle(dispatch(purchaseOrdersApi.endpoints.getPurchaseOrder.initiate(id))),
+        settle(
+          dispatch(purchaseOrdersApi.endpoints.getPurchaseOrder.initiate(id)),
+        ),
       getPoChangeHistory: (id: string) =>
-        settle(dispatch(purchaseOrdersApi.endpoints.getPoChangeHistory.initiate(id))),
+        settle(
+          dispatch(purchaseOrdersApi.endpoints.getPoChangeHistory.initiate(id)),
+        ),
+      getPoSourceDocuments: (id: string) =>
+        settle(
+          dispatch(
+            purchaseOrdersApi.endpoints.getPoSourceDocuments.initiate(id, {
+              forceRefetch: true,
+            }),
+          ),
+        ),
+      getPoDeliverySchedules: (id: string) =>
+        settle(
+          dispatch(
+            purchaseOrdersApi.endpoints.getPoDeliverySchedules.initiate(id, {
+              forceRefetch: true,
+            }),
+          ),
+        ),
       listPoDeliveryShipments: (purchaseOrderId: string) =>
         settle(
           dispatch(
@@ -170,7 +280,9 @@ export function usePurchaseOrdersApi() {
       listPoGoodsReceipts: (purchaseOrderId: string) =>
         settle(
           dispatch(
-            purchaseOrdersApi.endpoints.listPoGoodsReceipts.initiate(purchaseOrderId),
+            purchaseOrdersApi.endpoints.listPoGoodsReceipts.initiate(
+              purchaseOrderId,
+            ),
           ),
         ),
       listPoConfirmationEvents: (purchaseOrderId: string) =>
@@ -199,10 +311,12 @@ export function usePurchaseOrdersApi() {
       ) =>
         settle(
           dispatch(
-            purchaseOrdersApi.endpoints.submitBuyerPoConfirmationRespond.initiate({
-              purchaseOrderId,
-              body,
-            }),
+            purchaseOrdersApi.endpoints.submitBuyerPoConfirmationRespond.initiate(
+              {
+                purchaseOrderId,
+                body,
+              },
+            ),
           ),
         ),
       cancelPurchaseOrder: (purchaseOrderId: string, body: CancelPoBody) =>

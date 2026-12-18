@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   App as AntApp,
   Button,
@@ -18,28 +18,32 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { useProcurementTermsApi } from '../../api/procurement-terms';
-import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
-import type { PaymentTerm } from '../../types/procurement-terms';
-import { paymentOptionsOf } from '../../types/procurement-terms';
-import { SemanticTag, StatusTag } from '../layout/StatusTag';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { useSupplierLookup } from '../../hooks/useSupplierLookup';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import { useProcurementTermsApi } from "../../api/procurement-terms";
+import { useSourcingInvitationsApi } from "../../api/sourcing-invitations";
+import type { PaymentTerm } from "../../types/procurement-terms";
+import { paymentOptionsOf } from "../../types/procurement-terms";
+import { SemanticTag, StatusTag } from "../layout/StatusTag";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { useSupplierLookup } from "../../hooks/useSupplierLookup";
 import type {
   SupplierQuotationDetail,
   SupplierQuotationLineDetail,
-} from '../../types/sourcing';
-import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
+} from "../../types/sourcing";
+import {
+  formatDate,
+  formatMoney,
+  moneyInputFormatter,
+  moneyInputParser,
+} from "../../utils/format";
 
 function formatIntQty(value?: string | null): string {
-  if (value == null) return '—';
+  if (value == null) return "—";
   const n = Number(value);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
 }
-
 
 /** Distinct zone colour per index (golden-angle hue walk). */
 function zoneColor(index: number) {
@@ -72,13 +76,13 @@ function columnsScrollX(
         )
       );
     }
-    return sum + (typeof col.width === 'number' ? col.width : 160);
+    return sum + (typeof col.width === "number" ? col.width : 160);
   }, 0);
 }
 
 type DecisionTarget = {
   quote: SupplierQuotationDetail;
-  decision: 'accepted' | 'rejected';
+  decision: "accepted" | "rejected";
 };
 
 type Props = {
@@ -119,33 +123,47 @@ export function SourcingSupplierQuotesPanel({
   );
   const [loading, setLoading] = useState(true);
   const [target, setTarget] = useState<DecisionTarget | null>(null);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
   const [bulkDecision, setBulkDecision] = useState<
-    'accepted' | 'rejected' | null
+    "accepted" | "rejected" | null
   >(null);
-  const [bulkNote, setBulkNote] = useState('');
+  const [bulkNote, setBulkNote] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [negQuote, setNegQuote] = useState<SupplierQuotationDetail | null>(null);
+  const [negQuote, setNegQuote] = useState<SupplierQuotationDetail | null>(
+    null,
+  );
   const [negChecked, setNegChecked] = useState<string[]>([]);
-  const [negUnitPrices, setNegUnitPrices] = useState<Record<string, string>>({});
-  const [negFees, setNegFees] = useState<Record<string, Record<string, string>>>({});
-  const [negNote, setNegNote] = useState('');
+  const [negUnitPrices, setNegUnitPrices] = useState<Record<string, string>>(
+    {},
+  );
+  const [negFees, setNegFees] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const [negNote, setNegNote] = useState("");
   const [negBusy, setNegBusy] = useState(false);
-  const [negDiscount, setNegDiscount] = useState('');
-  const [negShipDiscount, setNegShipDiscount] = useState('');
+  const [negDiscount, setNegDiscount] = useState("");
+  const [negShipDiscount, setNegShipDiscount] = useState("");
   const [confirmNegOpen, setConfirmNegOpen] = useState(false);
-  const [cmpItemFilter, setCmpItemFilter] = useState<Record<string, string | undefined>>({});
+  const [cmpItemFilter, setCmpItemFilter] = useState<
+    Record<string, string | undefined>
+  >({});
   const [highlightLocations, setHighlightLocations] = useState(true);
-  const [cmpLocFilter, setCmpLocFilter] = useState<Record<string, string[]>>({});
+  const [cmpLocFilter, setCmpLocFilter] = useState<Record<string, string[]>>(
+    {},
+  );
   const [cmpViewMode, setCmpViewMode] = useState<
-    Record<string, 'all' | 'unit' | 'shipping'>
+    Record<string, "all" | "unit" | "shipping">
   >({});
   const termsApi = useProcurementTermsApi();
   const { getSupplierManagement } = useSourcingInvitationsApi();
-  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
-  const [negPaymentTermId, setNegPaymentTermId] = useState<string | undefined>(undefined);
+  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>(
+    [],
+  );
+  const [negPaymentTermId, setNegPaymentTermId] = useState<string | undefined>(
+    undefined,
+  );
   const [negLeadDays, setNegLeadDays] = useState<number | undefined>(undefined);
   const [supplierInfoByTenantId, setSupplierInfoByTenantId] = useState<
     Record<string, { code: string; name: string; taxCode: string | null }>
@@ -157,19 +175,22 @@ export function SourcingSupplierQuotesPanel({
   function supplierDisplayLabel(tenantId: string | null | undefined) {
     const info = tenantId ? supplierInfoByTenantId[tenantId] : undefined;
     if (info) {
-      const parts = [info.code, info.taxCode].filter(
-        (v): v is string => Boolean(v?.trim()),
+      const parts = [info.code, info.taxCode].filter((v): v is string =>
+        Boolean(v?.trim()),
       );
-      if (parts.length) return parts.join(' - ');
+      if (parts.length) return parts.join(" - ");
       if (info.name) return info.name;
     }
     return getSupplierLabel(tenantId);
   }
 
   useEffect(() => {
-    void termsApi.listActivePaymentTerms().then((rows) => {
-      setActivePaymentTerms(rows);
-    }).catch(() => undefined);
+    void termsApi
+      .listActivePaymentTerms()
+      .then((rows) => {
+        setActivePaymentTerms(rows);
+      })
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -207,7 +228,7 @@ export function SourcingSupplierQuotesPanel({
       // recorded elsewhere, withdrawn, or resubmitted as a new row).
       const decidable = new Set(
         (res.quotations ?? [])
-          .filter((q) => q.status === 'submitted' && !q.buyerDecision)
+          .filter((q) => q.status === "submitted" && !q.buyerDecision)
           .map((q) => q.id),
       );
       setSelectedQuoteIds((prev) => prev.filter((id) => decidable.has(id)));
@@ -215,7 +236,7 @@ export function SourcingSupplierQuotesPanel({
       setOpenedAt(res.quotationsOpenedAt ?? null);
       onError?.(null);
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : 'Load failed');
+      onError?.(err instanceof Error ? err.message : "Load failed");
     } finally {
       setLoading(false);
     }
@@ -227,9 +248,9 @@ export function SourcingSupplierQuotesPanel({
 
   function openDecision(
     quote: SupplierQuotationDetail,
-    decision: 'accepted' | 'rejected',
+    decision: "accepted" | "rejected",
   ) {
-    setNote('');
+    setNote("");
     setTarget({ quote, decision });
   }
 
@@ -243,21 +264,21 @@ export function SourcingSupplierQuotesPanel({
         decision: target.decision,
         note: note.trim() || undefined,
       });
-      message.success(t('sourcingDetail.supplierQuotes.notified'));
+      message.success(t("sourcingDetail.supplierQuotes.notified"));
       setTarget(null);
-      setNote('');
+      setNote("");
       await load();
       await onChanged?.();
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : 'Decision failed');
+      onError?.(err instanceof Error ? err.message : "Decision failed");
     } finally {
       setBusy(false);
     }
   }
 
-  function openBulk(decision: 'accepted' | 'rejected') {
+  function openBulk(decision: "accepted" | "rejected") {
     if (selectedQuoteIds.length === 0) return;
-    setBulkNote('');
+    setBulkNote("");
     setBulkDecision(decision);
   }
 
@@ -290,17 +311,17 @@ export function SourcingSupplierQuotesPanel({
     }
     setBulkBusy(false);
     setBulkDecision(null);
-    setBulkNote('');
+    setBulkNote("");
     // Keep only the failures selected so the buyer can retry them.
     setSelectedQuoteIds(failedIds);
     if (okCount > 0) {
       message.success(
-        `${t('sourcingDetail.supplierQuotes.notified')} (${okCount}/${ids.length})`,
+        `${t("sourcingDetail.supplierQuotes.notified")} (${okCount}/${ids.length})`,
       );
     }
     if (failedDocs.length > 0) {
       message.error(
-        `${t('sourcingDetail.supplierQuotes.bulkPartial')}: ${failedDocs.join(', ')}`,
+        `${t("sourcingDetail.supplierQuotes.bulkPartial")}: ${failedDocs.join(", ")}`,
       );
     }
     await load();
@@ -310,24 +331,24 @@ export function SourcingSupplierQuotesPanel({
   function allocationsOfNegLine(line: SupplierQuotationLineDetail) {
     return line.deliveryFees?.length
       ? line.deliveryFees.map((fee) => ({
-        id: fee.deliveryLocationId,
-        code: fee.code,
-        name: fee.name,
-        label: [fee.code, fee.name].filter(Boolean).join(' · '),
-        address: fee.address,
-        quantity: fee.quantity,
-        currentFeeAmount: fee.feeAmount as string | null,
-      }))
+          id: fee.deliveryLocationId,
+          code: fee.code,
+          name: fee.name,
+          label: [fee.code, fee.name].filter(Boolean).join(" · "),
+          address: fee.address,
+          quantity: fee.quantity,
+          currentFeeAmount: fee.feeAmount as string | null,
+        }))
       : (line.deliveryLocations ?? []).map((loc) => ({
-        id: loc.id,
-        code: loc.code,
-        name: loc.name,
-        label: [loc.code, loc.name].filter(Boolean).join(' · '),
-        address: loc.address,
-        quantity: loc.quantity,
-        currentFeeAmount:
-          Number(loc.deliveryFeeAmount) > 0 ? loc.deliveryFeeAmount : null,
-      }));
+          id: loc.id,
+          code: loc.code,
+          name: loc.name,
+          label: [loc.code, loc.name].filter(Boolean).join(" · "),
+          address: loc.address,
+          quantity: loc.quantity,
+          currentFeeAmount:
+            Number(loc.deliveryFeeAmount) > 0 ? loc.deliveryFeeAmount : null,
+        }));
   }
 
   function openNegotiate(quote: SupplierQuotationDetail) {
@@ -335,11 +356,11 @@ export function SourcingSupplierQuotesPanel({
     setNegChecked([]);
     setNegUnitPrices({});
     setNegFees({});
-    setNegNote('');
+    setNegNote("");
     setNegPaymentTermId(undefined);
     setNegLeadDays(undefined);
-    setNegDiscount('');
-    setNegShipDiscount('');
+    setNegDiscount("");
+    setNegShipDiscount("");
     setConfirmNegOpen(false);
   }
 
@@ -356,10 +377,11 @@ export function SourcingSupplierQuotesPanel({
   }
 
   function toggleAllNegLines(checked: boolean) {
-    setNegChecked(checked ? (negQuote?.lines ?? []).map((l) => l.sourcingEventLineId) : []);
+    setNegChecked(
+      checked ? (negQuote?.lines ?? []).map((l) => l.sourcingEventLineId) : [],
+    );
     // Same keep-state behaviour as toggleNegLine.
   }
-
 
   function applyUnitDiscount() {
     const pct = Number(negDiscount);
@@ -380,9 +402,9 @@ export function SourcingSupplierQuotesPanel({
     const hasExisting = negChecked.some((id) => negUnitPrices[id]);
     if (hasExisting) {
       modal.confirm({
-        title: t('sourcingDetail.supplierQuotes.negotiateOverwriteTitle'),
-        content: t('sourcingDetail.supplierQuotes.negotiateOverwriteContent'),
-        okText: t('common.confirm'),
+        title: t("sourcingDetail.supplierQuotes.negotiateOverwriteTitle"),
+        content: t("sourcingDetail.supplierQuotes.negotiateOverwriteContent"),
+        okText: t("common.confirm"),
         onOk: apply,
       });
     } else {
@@ -398,7 +420,9 @@ export function SourcingSupplierQuotesPanel({
         const next: Record<string, Record<string, string>> = { ...prev };
         for (const line of negQuote.lines ?? []) {
           if (!negChecked.includes(line.sourcingEventLineId)) continue;
-          const fees: Record<string, string> = { ...(next[line.sourcingEventLineId] ?? {}) };
+          const fees: Record<string, string> = {
+            ...(next[line.sourcingEventLineId] ?? {}),
+          };
           for (const alloc of allocationsOfNegLine(line)) {
             const cur = Number(alloc.currentFeeAmount ?? 0);
             if (cur > 0) {
@@ -415,9 +439,9 @@ export function SourcingSupplierQuotesPanel({
     );
     if (hasExisting) {
       modal.confirm({
-        title: t('sourcingDetail.supplierQuotes.negotiateOverwriteTitle'),
-        content: t('sourcingDetail.supplierQuotes.negotiateOverwriteContent'),
-        okText: t('common.confirm'),
+        title: t("sourcingDetail.supplierQuotes.negotiateOverwriteTitle"),
+        content: t("sourcingDetail.supplierQuotes.negotiateOverwriteContent"),
+        okText: t("common.confirm"),
         onOk: apply,
       });
     } else {
@@ -452,20 +476,34 @@ export function SourcingSupplierQuotesPanel({
           .map((alloc) => ({
             deliveryLocationId: alloc.id,
             targetFeeAmount:
-              negFees[line.sourcingEventLineId]?.[alloc.id] ?? '',
+              negFees[line.sourcingEventLineId]?.[alloc.id] ?? "",
           }))
-          .filter((fee) => fee.targetFeeAmount !== ''),
+          .filter((fee) => fee.targetFeeAmount !== ""),
       }))
-      .filter((line) => line.targetUnitPrice || line.deliveryFeeTargets.length > 0);
+      .filter(
+        (line) => line.targetUnitPrice || line.deliveryFeeTargets.length > 0,
+      );
   }
 
   function buildNegotiationTerms() {
     return [
       ...(negPaymentTermId
-        ? [{ termType: 'payment', fieldKey: 'paymentTerm', proposedValue: negPaymentTermId }]
+        ? [
+            {
+              termType: "payment",
+              fieldKey: "paymentTerm",
+              proposedValue: negPaymentTermId,
+            },
+          ]
         : []),
       ...(negLeadDays !== undefined
-        ? [{ termType: 'delivery', fieldKey: 'leadTimeDays', proposedValue: negLeadDays }]
+        ? [
+            {
+              termType: "delivery",
+              fieldKey: "leadTimeDays",
+              proposedValue: negLeadDays,
+            },
+          ]
         : []),
     ];
   }
@@ -477,7 +515,7 @@ export function SourcingSupplierQuotesPanel({
     // The backend negotiation contract requires at least one priced
     // line; term proposals ride along with a price negotiation.
     if (!lines.length) {
-      message.error(t('sourcingDetail.supplierQuotes.negotiateEmpty'));
+      message.error(t("sourcingDetail.supplierQuotes.negotiateEmpty"));
       return;
     }
     const hasInvalidTarget = lines.some(
@@ -492,7 +530,7 @@ export function SourcingSupplierQuotesPanel({
         ),
     );
     if (hasInvalidTarget) {
-      message.error(t('sourcingDetail.supplierQuotes.negotiateEmpty'));
+      message.error(t("sourcingDetail.supplierQuotes.negotiateEmpty"));
       return;
     }
     setNegBusy(true);
@@ -504,13 +542,13 @@ export function SourcingSupplierQuotesPanel({
         terms: terms.length ? terms : undefined,
         note: negNote.trim() || undefined,
       });
-      message.success(t('sourcingDetail.supplierQuotes.negotiatedSent'));
+      message.success(t("sourcingDetail.supplierQuotes.negotiatedSent"));
       setConfirmNegOpen(false);
       setNegQuote(null);
       await load();
       await onChanged?.();
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : 'Negotiation failed');
+      onError?.(err instanceof Error ? err.message : "Negotiation failed");
     } finally {
       setNegBusy(false);
     }
@@ -547,8 +585,8 @@ export function SourcingSupplierQuotesPanel({
       map.set(id, {
         id,
         code: code?.trim() || id.slice(0, 8),
-        name: name?.trim() || '',
-        address: address?.trim() || '',
+        name: name?.trim() || "",
+        address: address?.trim() || "",
       });
     };
     for (const line of quote.lines ?? []) {
@@ -569,14 +607,17 @@ export function SourcingSupplierQuotesPanel({
       for (const f of line.latestNegotiation?.deliveryFeeTargets ?? []) {
         add(f.deliveryLocationId, f.code, f.name, f.address);
       }
-      for (const f of line.latestNegotiation?.supplierResponse?.deliveryFeeTargets ?? []) {
+      for (const f of line.latestNegotiation?.supplierResponse
+        ?.deliveryFeeTargets ?? []) {
         add(f.deliveryLocationId, f.code, f.name, f.address);
       }
     }
     return [...map.values()];
   }
 
-  function cmpCurrentFeeByLoc(line: SupplierQuotationLineDetail): Map<string, string> {
+  function cmpCurrentFeeByLoc(
+    line: SupplierQuotationLineDetail,
+  ): Map<string, string> {
     const map = new Map<string, string>();
     for (const fee of line.deliveryFees ?? []) {
       map.set(fee.deliveryLocationId, fee.feeAmount);
@@ -611,7 +652,7 @@ export function SourcingSupplierQuotesPanel({
     line: SupplierQuotationLineDetail,
     buyerDecision?: string | null,
   ): string {
-    if (buyerDecision === 'accepted') return line.unitPrice;
+    if (buyerDecision === "accepted") return line.unitPrice;
     const neg = line.latestNegotiation;
     const resp = neg?.supplierResponse;
     if (!neg || !resp) return line.unitPrice;
@@ -636,7 +677,7 @@ export function SourcingSupplierQuotesPanel({
     buyerDecision: string | null | undefined,
     currentByLoc: Map<string, string>,
   ): string | null {
-    if (buyerDecision === 'accepted') return currentByLoc.get(locId) ?? null;
+    if (buyerDecision === "accepted") return currentByLoc.get(locId) ?? null;
     const neg = line.latestNegotiation;
     const respFee = neg?.supplierResponse?.deliveryFeeTargets.find(
       (f) => f.deliveryLocationId === locId,
@@ -654,7 +695,10 @@ export function SourcingSupplierQuotesPanel({
     return currentByLoc.get(locId) ?? null;
   }
 
-  function cmpApplicable(line: SupplierQuotationLineDetail, locId: string): boolean {
+  function cmpApplicable(
+    line: SupplierQuotationLineDetail,
+    locId: string,
+  ): boolean {
     if (cmpAllocQtyByLoc(line).has(locId)) return true;
     if (
       line.latestNegotiation?.deliveryFeeTargets.some(
@@ -678,12 +722,18 @@ export function SourcingSupplierQuotesPanel({
     const qty = Number(line.quantity) || 0;
     const currentByLoc = cmpCurrentFeeByLoc(line);
     let previous = qty * (Number(cmpPreviousUnit(line)) || 0);
-    let negotiated = qty * (Number(cmpNegotiatedUnit(line, buyerDecision)) || 0);
+    let negotiated =
+      qty * (Number(cmpNegotiatedUnit(line, buyerDecision)) || 0);
     for (const loc of locations) {
       if (!cmpApplicable(line, loc.id)) continue;
       const prevFee = cmpPreviousFee(line, loc.id, currentByLoc);
       if (prevFee != null) previous += Number(prevFee) || 0;
-      const negFee = cmpNegotiatedFee(line, loc.id, buyerDecision, currentByLoc);
+      const negFee = cmpNegotiatedFee(
+        line,
+        loc.id,
+        buyerDecision,
+        currentByLoc,
+      );
       if (negFee != null) negotiated += Number(negFee) || 0;
     }
     return { previous, negotiated };
@@ -711,7 +761,8 @@ export function SourcingSupplierQuotesPanel({
     const previous = previousItems + taxTotal;
     const negotiated = negotiatedItems + taxTotal;
     const diff = negotiated - previous;
-    const reductionPct = previous > 0 ? ((previous - negotiated) / previous) * 100 : 0;
+    const reductionPct =
+      previous > 0 ? ((previous - negotiated) / previous) * 100 : 0;
     return {
       previous,
       negotiated,
@@ -728,14 +779,17 @@ export function SourcingSupplierQuotesPanel({
     after: string | number | null | undefined,
     currency: string,
   ) => {
-    if (before == null || after == null || before === '' || after === '') return '—';
+    if (before == null || after == null || before === "" || after === "")
+      return "—";
     const diff = Number(after) - Number(before);
-    if (!Number.isFinite(diff)) return '—';
+    if (!Number.isFinite(diff)) return "—";
     if (diff === 0) {
-      return <Typography.Text type="secondary">{money(0, currency)}</Typography.Text>;
+      return (
+        <Typography.Text type="secondary">{money(0, currency)}</Typography.Text>
+      );
     }
     return (
-      <Typography.Text type={diff < 0 ? 'success' : 'danger'} strong>
+      <Typography.Text type={diff < 0 ? "success" : "danger"} strong>
         {money(diff, currency)}
       </Typography.Text>
     );
@@ -744,7 +798,7 @@ export function SourcingSupplierQuotesPanel({
   function buildCmpColumns(
     quote: SupplierQuotationDetail,
     locIds: string[],
-    viewMode: 'all' | 'unit' | 'shipping',
+    viewMode: "all" | "unit" | "shipping",
     highlight: boolean,
   ): TableColumnsType<SupplierQuotationLineDetail> {
     const currency = quote.currency;
@@ -754,174 +808,205 @@ export function SourcingSupplierQuotesPanel({
       ? allLocations.filter((l) => locIds.includes(l.id))
       : allLocations;
     const moneyOrDash = (v: string | null | undefined) =>
-      v != null && v !== '' ? money(v, currency) : '—';
+      v != null && v !== "" ? money(v, currency) : "—";
 
     const locationColumns: TableColumnsType<SupplierQuotationLineDetail> =
       locations.map((loc) => {
         const zone = highlight
-          ? zoneColor(Math.max(0, allLocations.findIndex((l) => l.id === loc.id)))
+          ? zoneColor(
+              Math.max(
+                0,
+                allLocations.findIndex((l) => l.id === loc.id),
+              ),
+            )
           : undefined;
         return {
-        title: (
-          <Tooltip
-            title={[loc.name || loc.code, loc.address].filter(Boolean).join(' — ')}
-          >
-            <span style={{ cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>
-              <span style={{ fontWeight: 600, display: 'block', color: zone?.text }}>{loc.code}</span>
-              {loc.name ? (
+          title: (
+            <Tooltip
+              title={[loc.name || loc.code, loc.address]
+                .filter(Boolean)
+                .join(" — ")}
+            >
+              <span
+                style={{
+                  cursor: "help",
+                  display: "block",
+                  textAlign: "center",
+                  width: "100%",
+                }}
+              >
                 <span
                   style={{
-                    display: 'block',
-                    fontWeight: 400,
-                    fontSize: 11,
-                    maxWidth: 280,
-                    textAlign: 'center',
-                    margin: '0 auto',
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
+                    fontWeight: 600,
+                    display: "block",
+                    color: zone?.text,
                   }}
                 >
-                  {loc.name}
+                  {loc.code}
                 </span>
-              ) : null}
-            </span>
-          </Tooltip>
-        ),
-        key: `cmp-loc-${loc.id}`,
-        align: 'center',
-        onHeaderCell: () =>
-          zone ? { style: { backgroundColor: zone.bg, color: zone.text } } : {},
-        children: [
-          {
-            title: t('pr.field.deliveryQty'),
-            key: `cmp-qty-${loc.id}`,
-            width: 150,
-            align: 'right',
-            onCell: (row: SupplierQuotationLineDetail) =>
-              cmpApplicable(row, loc.id)
-                ? zone
-                  ? { style: { backgroundColor: zone.bg } }
-                  : {}
-                : { colSpan: 4, style: { background: '#fafafa', textAlign: 'center' } },
-            render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              if (!cmpApplicable(row, loc.id)) {
-                return <Typography.Text type="secondary">—</Typography.Text>;
-              }
-              const qty =
-                row.latestNegotiation?.deliveryFeeTargets.find(
-                  (f) => f.deliveryLocationId === loc.id,
-                )?.quantity ??
-                row.latestNegotiation?.supplierResponse?.deliveryFeeTargets.find(
-                  (f) => f.deliveryLocationId === loc.id,
-                )?.quantity ??
-                cmpAllocQtyByLoc(row).get(loc.id) ??
-                null;
-              return qty != null ? formatIntQty(qty) : '—';
+                {loc.name ? (
+                  <span
+                    style={{
+                      display: "block",
+                      fontWeight: 400,
+                      fontSize: 11,
+                      maxWidth: 280,
+                      textAlign: "center",
+                      margin: "0 auto",
+                      whiteSpace: "normal",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    {loc.name}
+                  </span>
+                ) : null}
+              </span>
+            </Tooltip>
+          ),
+          key: `cmp-loc-${loc.id}`,
+          align: "center",
+          onHeaderCell: () =>
+            zone
+              ? { style: { backgroundColor: zone.bg, color: zone.text } }
+              : {},
+          children: [
+            {
+              title: t("pr.field.deliveryQty"),
+              key: `cmp-qty-${loc.id}`,
+              width: 150,
+              align: "right",
+              onCell: (row: SupplierQuotationLineDetail) =>
+                cmpApplicable(row, loc.id)
+                  ? zone
+                    ? { style: { backgroundColor: zone.bg } }
+                    : {}
+                  : {
+                      colSpan: 4,
+                      style: { background: "#fafafa", textAlign: "center" },
+                    },
+              render: (_: unknown, row: SupplierQuotationLineDetail) => {
+                if (!cmpApplicable(row, loc.id)) {
+                  return <Typography.Text type="secondary">—</Typography.Text>;
+                }
+                const qty =
+                  row.latestNegotiation?.deliveryFeeTargets.find(
+                    (f) => f.deliveryLocationId === loc.id,
+                  )?.quantity ??
+                  row.latestNegotiation?.supplierResponse?.deliveryFeeTargets.find(
+                    (f) => f.deliveryLocationId === loc.id,
+                  )?.quantity ??
+                  cmpAllocQtyByLoc(row).get(loc.id) ??
+                  null;
+                return qty != null ? formatIntQty(qty) : "—";
+              },
             },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.feeBefore'),
-            key: `cmp-fee-prev-${loc.id}`,
-            width: 205,
-            align: 'right',
-            onCell: (row: SupplierQuotationLineDetail) =>
-              cmpApplicable(row, loc.id)
-                ? zone
-                  ? { style: { backgroundColor: zone.bg } }
-                  : {}
-                : { colSpan: 0 },
-            render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              if (!cmpApplicable(row, loc.id)) {
-                return <Typography.Text type="secondary">—</Typography.Text>;
-              }
-              return (
-                <Typography.Text type="secondary">
-                  {moneyOrDash(cmpPreviousFee(row, loc.id, cmpCurrentFeeByLoc(row)))}
-                </Typography.Text>
-              );
+            {
+              title: t("sourcingDetail.supplierQuotes.feeBefore"),
+              key: `cmp-fee-prev-${loc.id}`,
+              width: 205,
+              align: "right",
+              onCell: (row: SupplierQuotationLineDetail) =>
+                cmpApplicable(row, loc.id)
+                  ? zone
+                    ? { style: { backgroundColor: zone.bg } }
+                    : {}
+                  : { colSpan: 0 },
+              render: (_: unknown, row: SupplierQuotationLineDetail) => {
+                if (!cmpApplicable(row, loc.id)) {
+                  return <Typography.Text type="secondary">—</Typography.Text>;
+                }
+                return (
+                  <Typography.Text type="secondary">
+                    {moneyOrDash(
+                      cmpPreviousFee(row, loc.id, cmpCurrentFeeByLoc(row)),
+                    )}
+                  </Typography.Text>
+                );
+              },
             },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.cmpNegotiatedFee'),
-            key: `cmp-fee-neg-${loc.id}`,
-            width: 215,
-            align: 'right',
-            onCell: (row: SupplierQuotationLineDetail) =>
-              cmpApplicable(row, loc.id)
-                ? zone
-                  ? { style: { backgroundColor: zone.bg } }
-                  : {}
-                : { colSpan: 0 },
-            render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              if (!cmpApplicable(row, loc.id)) {
-                return <Typography.Text type="secondary">—</Typography.Text>;
-              }
-              const v = cmpNegotiatedFee(
-                row,
-                loc.id,
-                buyerDecision,
-                cmpCurrentFeeByLoc(row),
-              );
-              return v != null ? (
-                <Typography.Text strong>{moneyOrDash(v)}</Typography.Text>
-              ) : (
-                '—'
-              );
+            {
+              title: t("sourcingDetail.supplierQuotes.cmpNegotiatedFee"),
+              key: `cmp-fee-neg-${loc.id}`,
+              width: 215,
+              align: "right",
+              onCell: (row: SupplierQuotationLineDetail) =>
+                cmpApplicable(row, loc.id)
+                  ? zone
+                    ? { style: { backgroundColor: zone.bg } }
+                    : {}
+                  : { colSpan: 0 },
+              render: (_: unknown, row: SupplierQuotationLineDetail) => {
+                if (!cmpApplicable(row, loc.id)) {
+                  return <Typography.Text type="secondary">—</Typography.Text>;
+                }
+                const v = cmpNegotiatedFee(
+                  row,
+                  loc.id,
+                  buyerDecision,
+                  cmpCurrentFeeByLoc(row),
+                );
+                return v != null ? (
+                  <Typography.Text strong>{moneyOrDash(v)}</Typography.Text>
+                ) : (
+                  "—"
+                );
+              },
             },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.variance'),
-            key: `cmp-fee-diff-${loc.id}`,
-            width: 195,
-            align: 'right',
-            onCell: (row: SupplierQuotationLineDetail) =>
-              cmpApplicable(row, loc.id)
-                ? zone
-                  ? { style: { backgroundColor: zone.bg } }
-                  : {}
-                : { colSpan: 0 },
-            render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              if (!cmpApplicable(row, loc.id)) {
-                return <Typography.Text type="secondary">—</Typography.Text>;
-              }
-              const currentByLoc = cmpCurrentFeeByLoc(row);
-              return renderCmpVariance(
-                cmpPreviousFee(row, loc.id, currentByLoc),
-                cmpNegotiatedFee(row, loc.id, buyerDecision, currentByLoc),
-                currency,
-              );
+            {
+              title: t("sourcingDetail.supplierQuotes.variance"),
+              key: `cmp-fee-diff-${loc.id}`,
+              width: 195,
+              align: "right",
+              onCell: (row: SupplierQuotationLineDetail) =>
+                cmpApplicable(row, loc.id)
+                  ? zone
+                    ? { style: { backgroundColor: zone.bg } }
+                    : {}
+                  : { colSpan: 0 },
+              render: (_: unknown, row: SupplierQuotationLineDetail) => {
+                if (!cmpApplicable(row, loc.id)) {
+                  return <Typography.Text type="secondary">—</Typography.Text>;
+                }
+                const currentByLoc = cmpCurrentFeeByLoc(row);
+                return renderCmpVariance(
+                  cmpPreviousFee(row, loc.id, currentByLoc),
+                  cmpNegotiatedFee(row, loc.id, buyerDecision, currentByLoc),
+                  currency,
+                );
+              },
             },
-          },
-        ],
-      };
+          ],
+        };
       });
 
     return [
       {
-        title: '#',
-        key: 'cmpIndex',
+        title: "#",
+        key: "cmpIndex",
         width: 64,
-        fixed: 'left',
-        align: 'center',
+        fixed: "left",
+        align: "center",
         render: (_: unknown, row: SupplierQuotationLineDetail) =>
           (quote.lines ?? []).findIndex(
             (l) => l.sourcingEventLineId === row.sourcingEventLineId,
           ) + 1,
       },
       {
-        title: t('sourcingDetail.col.description'),
-        key: 'cmpDescription',
+        title: t("sourcingDetail.col.description"),
+        key: "cmpDescription",
         width: 520,
-        fixed: 'left',
+        fixed: "left",
         render: (_: unknown, row: SupplierQuotationLineDetail) => (
           <span>
             <strong>
               {row.itemCode
-                ? `${row.itemCode} — ${row.itemName ?? row.description ?? ''}`
-                : (row.itemName ?? row.description ?? '—')}
+                ? `${row.itemCode} — ${row.itemName ?? row.description ?? ""}`
+                : (row.itemName ?? row.description ?? "—")}
             </strong>
-            {row.itemName && row.description && row.description !== row.itemName ? (
-              <span style={{ display: 'block' }}>
+            {row.itemName &&
+            row.description &&
+            row.description !== row.itemName ? (
+              <span style={{ display: "block" }}>
                 <Typography.Text type="secondary">
                   {row.description}
                 </Typography.Text>
@@ -931,25 +1016,27 @@ export function SourcingSupplierQuotesPanel({
         ),
       },
       {
-        title: t('pr.field.quantity'),
-        key: 'cmpQuantity',
+        title: t("pr.field.quantity"),
+        key: "cmpQuantity",
         width: 130,
-        align: 'right',
+        align: "right",
         render: (_: unknown, row: SupplierQuotationLineDetail) =>
           formatIntQty(row.quantity),
       },
-      ...(viewMode !== 'shipping'
+      ...(viewMode !== "shipping"
         ? [
             {
-              title: t('sourcingDetail.supplierQuotes.groupItemPrice'),
-              key: 'cmpUnitGroup',
-              align: 'center' as const,
+              title: t("sourcingDetail.supplierQuotes.groupItemPrice"),
+              key: "cmpUnitGroup",
+              align: "center" as const,
               children: [
                 {
-                  title: t('sourcingDetail.supplierQuotes.cmpPreviousUnitPrice'),
-                  key: 'cmpPrevUnit',
+                  title: t(
+                    "sourcingDetail.supplierQuotes.cmpPreviousUnitPrice",
+                  ),
+                  key: "cmpPrevUnit",
                   width: 205,
-                  align: 'right' as const,
+                  align: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) => (
                     <Typography.Text type="secondary">
                       {moneyOrDash(cmpPreviousUnit(row))}
@@ -957,10 +1044,12 @@ export function SourcingSupplierQuotesPanel({
                   ),
                 },
                 {
-                  title: t('sourcingDetail.supplierQuotes.cmpNegotiatedUnitPrice'),
-                  key: 'cmpNegUnit',
+                  title: t(
+                    "sourcingDetail.supplierQuotes.cmpNegotiatedUnitPrice",
+                  ),
+                  key: "cmpNegUnit",
                   width: 205,
-                  align: 'right' as const,
+                  align: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) => (
                     <Typography.Text strong>
                       {moneyOrDash(cmpNegotiatedUnit(row, buyerDecision))}
@@ -968,10 +1057,10 @@ export function SourcingSupplierQuotesPanel({
                   ),
                 },
                 {
-                  title: t('sourcingDetail.supplierQuotes.variance'),
-                  key: 'cmpUnitDiff',
+                  title: t("sourcingDetail.supplierQuotes.variance"),
+                  key: "cmpUnitDiff",
                   width: 195,
-                  align: 'right' as const,
+                  align: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) =>
                     renderCmpVariance(
                       cmpPreviousUnit(row),
@@ -983,60 +1072,72 @@ export function SourcingSupplierQuotesPanel({
             },
           ]
         : []),
-      ...(viewMode !== 'unit' && locations.length
+      ...(viewMode !== "unit" && locations.length
         ? [
             {
-              title: t('sourcingDetail.supplierQuotes.groupShippingCost'),
-              key: 'cmpShippingGroup',
-              align: 'center' as const,
+              title: t("sourcingDetail.supplierQuotes.groupShippingCost"),
+              key: "cmpShippingGroup",
+              align: "center" as const,
               children: locationColumns,
             },
           ]
         : []),
-      ...(viewMode === 'all'
+      ...(viewMode === "all"
         ? [
             {
-              title: t('sourcingDetail.supplierQuotes.cmpGroupAmount'),
-              key: 'cmpAmountGroup',
-              align: 'center' as const,
+              title: t("sourcingDetail.supplierQuotes.cmpGroupAmount"),
+              key: "cmpAmountGroup",
+              align: "center" as const,
               children: [
                 {
-                  title: t('sourcingDetail.supplierQuotes.cmpPrevItemAmount'),
-                  key: 'cmpPrevAmount',
+                  title: t("sourcingDetail.supplierQuotes.cmpPrevItemAmount"),
+                  key: "cmpPrevAmount",
                   width: 215,
-                  align: 'right' as const,
+                  align: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) => (
                     <Typography.Text type="secondary">
                       {money(
-                        cmpItemAmounts(row, buyerDecision, allLocations).previous.toFixed(2),
+                        cmpItemAmounts(
+                          row,
+                          buyerDecision,
+                          allLocations,
+                        ).previous.toFixed(2),
                         currency,
                       )}
                     </Typography.Text>
                   ),
                 },
                 {
-                  title: t('sourcingDetail.supplierQuotes.cmpNegItemAmount'),
-                  key: 'cmpNegAmount',
+                  title: t("sourcingDetail.supplierQuotes.cmpNegItemAmount"),
+                  key: "cmpNegAmount",
                   width: 215,
-                  align: 'right' as const,
+                  align: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) => (
                     <Typography.Text strong>
                       {money(
-                        cmpItemAmounts(row, buyerDecision, allLocations).negotiated.toFixed(2),
+                        cmpItemAmounts(
+                          row,
+                          buyerDecision,
+                          allLocations,
+                        ).negotiated.toFixed(2),
                         currency,
                       )}
                     </Typography.Text>
                   ),
                 },
                 {
-                  title: t('sourcingDetail.supplierQuotes.cmpTotalDifference'),
-                  key: 'cmpTotalDiff',
+                  title: t("sourcingDetail.supplierQuotes.cmpTotalDifference"),
+                  key: "cmpTotalDiff",
                   width: 215,
-                  align: 'right' as const,
-                  fixed: 'right' as const,
+                  align: "right" as const,
+                  fixed: "right" as const,
                   render: (_: unknown, row: SupplierQuotationLineDetail) => {
                     const a = cmpItemAmounts(row, buyerDecision, allLocations);
-                    return renderCmpVariance(a.previous, a.negotiated, currency);
+                    return renderCmpVariance(
+                      a.previous,
+                      a.negotiated,
+                      currency,
+                    );
                   },
                 },
               ],
@@ -1047,11 +1148,17 @@ export function SourcingSupplierQuotesPanel({
   }
 
   const cmpColumnsByQuote = useMemo(() => {
-    const map = new Map<string, TableColumnsType<SupplierQuotationLineDetail>>();
+    const map = new Map<
+      string,
+      TableColumnsType<SupplierQuotationLineDetail>
+    >();
     for (const quote of quotes) {
-      const mode = cmpViewMode[quote.id] ?? 'all';
+      const mode = cmpViewMode[quote.id] ?? "all";
       const locFilter = cmpLocFilter[quote.id] ?? [];
-      map.set(quote.id, buildCmpColumns(quote, locFilter, mode, highlightLocations));
+      map.set(
+        quote.id,
+        buildCmpColumns(quote, locFilter, mode, highlightLocations),
+      );
     }
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1059,130 +1166,128 @@ export function SourcingSupplierQuotesPanel({
   const columns: TableColumnsType<SupplierQuotationDetail> = useMemo(
     () => [
       {
-        title: t('sourcingDetail.col.quote'),
-        dataIndex: 'documentNumber',
+        title: t("sourcingDetail.col.quote"),
+        dataIndex: "documentNumber",
         width: 150,
         render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
       },
       {
-        title: t('sourcingDetail.col.supplier'),
-        key: 'supplier',
+        title: t("sourcingDetail.col.supplier"),
+        key: "supplier",
         width: 200,
         render: (_, quote) => supplierDisplayLabel(quote.supplierTenantId),
       },
       {
-        title: t('common.status'),
-        key: 'status',
+        title: t("common.status"),
+        key: "status",
         width: 130,
         render: (_, quote) => (
           <StatusTag
             status={
-              quote.negotiationStatus === 'negotiating'
-                ? 'negotiating'
-                : quote.negotiationStatus === 'negotiated'
-                  ? 'negotiated'
+              quote.negotiationStatus === "negotiating"
+                ? "negotiating"
+                : quote.negotiationStatus === "negotiated"
+                  ? "negotiated"
                   : quote.status
             }
           />
         ),
       },
       {
-        title: t('sourcingDetail.supplierQuotes.col.decision'),
-        key: 'buyerDecision',
+        title: t("sourcingDetail.supplierQuotes.col.decision"),
+        key: "buyerDecision",
         width: 150,
         render: (_, quote) => {
-          if (quote.buyerDecision === 'accepted') {
+          if (quote.buyerDecision === "accepted") {
             return (
               <SemanticTag tone="success" size="compact">
-                {t('sourcingDetail.supplierQuotes.decisionAccepted')}
+                {t("sourcingDetail.supplierQuotes.decisionAccepted")}
               </SemanticTag>
             );
           }
-          if (quote.buyerDecision === 'rejected') {
+          if (quote.buyerDecision === "rejected") {
             return (
               <SemanticTag tone="danger" size="compact">
-                {t('sourcingDetail.supplierQuotes.decisionRejected')}
+                {t("sourcingDetail.supplierQuotes.decisionRejected")}
               </SemanticTag>
             );
           }
           return (
             <SemanticTag tone="neutral" size="compact">
-              {t('sourcingDetail.supplierQuotes.decisionPending')}
+              {t("sourcingDetail.supplierQuotes.decisionPending")}
             </SemanticTag>
           );
         },
       },
       {
-        title: t('sourcingDetail.supplierQuotes.col.decisionAt'),
-        key: 'buyerDecisionAt',
+        title: t("sourcingDetail.supplierQuotes.col.decisionAt"),
+        key: "buyerDecisionAt",
         width: 170,
         render: (_, quote) =>
           quote.buyerDecisionAt
             ? formatDate(quote.buyerDecisionAt, locale, true)
-            : '—',
+            : "—",
       },
       {
-        title: t('common.total'),
-        dataIndex: 'totalAmount',
+        title: t("common.total"),
+        dataIndex: "totalAmount",
         width: 180,
-        align: 'right',
+        align: "right",
         render: (v: string, quote) => (
           <Typography.Text strong>{money(v, quote.currency)}</Typography.Text>
         ),
       },
       {
-        title: t('sourcingDetail.col.revision'),
-        dataIndex: 'revisionNumber',
+        title: t("sourcingDetail.col.revision"),
+        dataIndex: "revisionNumber",
         width: 100,
-        align: 'center',
+        align: "center",
         render: (v: number) => `v${v}`,
       },
       {
-        title: t('status.submitted'),
-        key: 'submittedAt',
+        title: t("status.submitted"),
+        key: "submittedAt",
         width: 170,
         render: (_, quote) =>
-          quote.submittedAt
-            ? formatDate(quote.submittedAt, locale, true)
-            : '—',
+          quote.submittedAt ? formatDate(quote.submittedAt, locale, true) : "—",
       },
       {
-        title: t('sourcingDetail.supplierQuotes.col.actions'),
-        key: 'actions',
+        title: t("sourcingDetail.supplierQuotes.col.actions"),
+        key: "actions",
         width: 320,
         render: (_, quote) => {
           // Once the buyer has decided (accepted or rejected) or
           // the supplier withdrew, ALL deal actions disappear —
           // the decision is final for this quotation document.
-          if (quote.status !== 'submitted' || quote.buyerDecision) {
-            return '—';
+          if (quote.status !== "submitted" || quote.buyerDecision) {
+            return "—";
           }
           return (
             <Space>
               <Button
                 size="small"
                 type="primary"
-                onClick={() => openDecision(quote, 'accepted')}
+                onClick={() => openDecision(quote, "accepted")}
               >
-                {t('sourcingDetail.supplierQuotes.accept')}
+                {t("sourcingDetail.supplierQuotes.accept")}
               </Button>
               <Button
                 size="small"
                 danger
-                onClick={() => openDecision(quote, 'rejected')}
+                onClick={() => openDecision(quote, "rejected")}
               >
-                {t('sourcingDetail.supplierQuotes.reject')}
+                {t("sourcingDetail.supplierQuotes.reject")}
               </Button>
-              {quote.negotiationStatus !== 'negotiating' &&
-                !(
-                  quote.negotiationStatus === 'negotiated' &&
-                  quote.latestNegotiationAt &&
-                  quote.submittedAt &&
-                  new Date(quote.latestNegotiationAt).getTime() >
+              {quote.negotiationStatus !== "negotiating" &&
+              !(
+                quote.negotiationStatus === "negotiated" &&
+                quote.latestNegotiationAt &&
+                quote.submittedAt &&
+                new Date(quote.latestNegotiationAt).getTime() >
                   new Date(quote.submittedAt).getTime()
-                ) ? (
+              ) ? (
                 <Button size="small" onClick={() => openNegotiate(quote)}>
-                  {t('sourcingDetail.supplierQuotes.negotiate')}
+                  {t("sourcingDetail.supplierQuotes.negotiate")}
                 </Button>
               ) : null}
             </Space>
@@ -1202,7 +1307,7 @@ export function SourcingSupplierQuotesPanel({
     negQuote.lines.every((l) => negChecked.includes(l.sourcingEventLineId));
   const someNegChecked = negChecked.length > 0 && !allNegChecked;
 
-  const negCurrency = negQuote?.currency ?? 'VND';
+  const negCurrency = negQuote?.currency ?? "VND";
   const negSupplierName = supplierDisplayLabel(negQuote?.supplierTenantId);
 
   const closeNegotiation = () => {
@@ -1213,19 +1318,22 @@ export function SourcingSupplierQuotesPanel({
   // Unique delivery points across the whole quotation, in first-seen
   // order — drives the dynamic grouped shipping-fee columns.
   const negLocations = useMemo(() => {
-    const map = new Map<string, { id: string; code: string; label: string; address: string }>();
+    const map = new Map<
+      string,
+      { id: string; code: string; label: string; address: string }
+    >();
     for (const line of negQuote?.lines ?? []) {
       for (const alloc of allocationsOfNegLine(line)) {
         if (!map.has(alloc.id)) {
           const code =
             alloc.code?.trim() ||
-            alloc.label.split(' · ')[0]?.trim() ||
+            alloc.label.split(" · ")[0]?.trim() ||
             alloc.id.slice(0, 8);
           map.set(alloc.id, {
             id: alloc.id,
             code,
             label: alloc.label || code,
-            address: alloc.address ?? '',
+            address: alloc.address ?? "",
           });
         }
       }
@@ -1236,17 +1344,19 @@ export function SourcingSupplierQuotesPanel({
 
   const currentPaymentTermLabel = (() => {
     const resp = negQuote?.paymentTermsResponse;
-    const agreed = (resp?.agreedValue ?? resp?.proposedValue ?? resp?.requestedValue) as unknown;
-    if (agreed && typeof agreed === 'object') {
+    const agreed = (resp?.agreedValue ??
+      resp?.proposedValue ??
+      resp?.requestedValue) as unknown;
+    if (agreed && typeof agreed === "object") {
       const o = agreed as Record<string, unknown>;
-      const code = typeof o.code === 'string' ? o.code : '';
-      const name = typeof o.name === 'string' ? o.name : '';
-      if (code || name) return [code, name].filter(Boolean).join(' — ');
+      const code = typeof o.code === "string" ? o.code : "";
+      const name = typeof o.name === "string" ? o.name : "";
+      if (code || name) return [code, name].filter(Boolean).join(" — ");
     }
-    if (typeof agreed === 'string' && agreed) return agreed;
+    if (typeof agreed === "string" && agreed) return agreed;
     const opts = paymentOptionsOf(negQuote?.paymentTerms);
     const only = opts[0];
-    return opts.length === 1 && only ? `${only.code} — ${only.name}` : '—';
+    return opts.length === 1 && only ? `${only.code} — ${only.name}` : "—";
   })();
 
   // Estimated savings over the SELECTED scope only. A blank target
@@ -1279,24 +1389,26 @@ export function SourcingSupplierQuotesPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [negQuote, negChecked, negUnitPrices, negFees]);
 
-  const negSavingsType: 'success' | 'danger' | undefined =
+  const negSavingsType: "success" | "danger" | undefined =
     negSummary.savings > 0.005
-      ? 'success'
+      ? "success"
       : negSummary.savings < -0.005
-        ? 'danger'
+        ? "danger"
         : undefined;
 
   const negPayloadLines = buildNegotiationLines();
   const negCanSend =
     !!negQuote &&
-    negQuote.status === 'submitted' &&
+    negQuote.status === "submitted" &&
     !negQuote.buyerDecision &&
     negPayloadLines.length > 0 &&
     !negBusy;
 
-  const negColumns = useMemo<TableColumnsType<SupplierQuotationLineDetail>>(() => {
+  const negColumns = useMemo<
+    TableColumnsType<SupplierQuotationLineDetail>
+  >(() => {
     const rawValue = (raw?: string): number | undefined => {
-      if (raw == null || raw === '') return undefined;
+      if (raw == null || raw === "") return undefined;
       const n = Number(raw);
       return Number.isFinite(n) ? n : undefined;
     };
@@ -1306,40 +1418,55 @@ export function SourcingSupplierQuotesPanel({
           <Tooltip
             title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
           >
-            <span style={{ fontWeight: 600, cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>{loc.code}</span>
+            <span
+              style={{
+                fontWeight: 600,
+                cursor: "help",
+                display: "block",
+                textAlign: "center",
+                width: "100%",
+              }}
+            >
+              {loc.code}
+            </span>
           </Tooltip>
         ),
         key: `loc-${loc.id}`,
-        align: 'center',
+        align: "center",
         children: [
           {
-            title: t('sourcingDetail.supplierQuotes.negotiateColCurrentFee'),
+            title: t("sourcingDetail.supplierQuotes.negotiateColCurrentFee"),
             key: `fee-current-${loc.id}`,
             width: 140,
-            align: 'right',
+            align: "right",
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              const alloc = allocationsOfNegLine(row).find((a) => a.id === loc.id);
-              if (!alloc) return <Typography.Text type="secondary">—</Typography.Text>;
+              const alloc = allocationsOfNegLine(row).find(
+                (a) => a.id === loc.id,
+              );
+              if (!alloc)
+                return <Typography.Text type="secondary">—</Typography.Text>;
               return (
                 <Typography.Text type="secondary">
                   {alloc.currentFeeAmount != null
                     ? money(alloc.currentFeeAmount, negCurrency)
-                    : '—'}
+                    : "—"}
                 </Typography.Text>
               );
             },
           },
           {
-            title: t('sourcingDetail.supplierQuotes.negotiateColTargetFee'),
+            title: t("sourcingDetail.supplierQuotes.negotiateColTargetFee"),
             key: `fee-target-${loc.id}`,
             width: 160,
-            align: 'right',
+            align: "right",
             onCell: (row: SupplierQuotationLineDetail) =>
               allocationsOfNegLine(row).some((a) => a.id === loc.id)
                 ? {}
-                : { style: { background: '#fafafa' } },
+                : { style: { background: "#fafafa" } },
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
-              const alloc = allocationsOfNegLine(row).find((a) => a.id === loc.id);
+              const alloc = allocationsOfNegLine(row).find(
+                (a) => a.id === loc.id,
+              );
               if (!alloc) {
                 return <Typography.Text type="secondary">—</Typography.Text>;
               }
@@ -1350,7 +1477,7 @@ export function SourcingSupplierQuotesPanel({
                   step={0.01}
                   formatter={(v) => moneyInputFormatter(v, locale)}
                   parser={(v) => moneyInputParser(v, locale)}
-                  style={{ width: '100%', height: 32 }}
+                  style={{ width: "100%", height: 32 }}
                   placeholder="—"
                   disabled={!negChecked.includes(row.sourcingEventLineId)}
                   value={rawValue(negFees[row.sourcingEventLineId]?.[loc.id])}
@@ -1359,11 +1486,11 @@ export function SourcingSupplierQuotesPanel({
                       ...prev,
                       [row.sourcingEventLineId]: {
                         ...(prev[row.sourcingEventLineId] ?? {}),
-                        [loc.id]: v?.toString() ?? '',
+                        [loc.id]: v?.toString() ?? "",
                       },
                     }))
                   }
-                  aria-label={`${t('sourcingDetail.supplierQuotes.negotiateColTargetFee')} ${loc.label}`}
+                  aria-label={`${t("sourcingDetail.supplierQuotes.negotiateColTargetFee")} ${loc.label}`}
                 />
               );
             },
@@ -1378,55 +1505,60 @@ export function SourcingSupplierQuotesPanel({
             checked={allNegChecked}
             indeterminate={someNegChecked}
             onChange={(e) => toggleAllNegLines(e.target.checked)}
-            aria-label={t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
+            aria-label={t("sourcingDetail.supplierQuotes.negotiateSelectAll")}
           />
         ),
-        key: 'select',
+        key: "select",
         width: 48,
-        fixed: 'left',
-        align: 'center',
+        fixed: "left",
+        align: "center",
         render: (_: unknown, row: SupplierQuotationLineDetail) => (
           <Checkbox
             checked={negChecked.includes(row.sourcingEventLineId)}
-            onChange={(e) => toggleNegLine(row.sourcingEventLineId, e.target.checked)}
+            onChange={(e) =>
+              toggleNegLine(row.sourcingEventLineId, e.target.checked)
+            }
           />
         ),
       },
       {
-        title: '#',
-        key: 'index',
+        title: "#",
+        key: "index",
         width: 48,
-        fixed: 'left',
-        align: 'center',
-        render: (_: unknown, __: SupplierQuotationLineDetail, index: number) => index + 1,
+        fixed: "left",
+        align: "center",
+        render: (_: unknown, __: SupplierQuotationLineDetail, index: number) =>
+          index + 1,
       },
       {
-        title: t('rfq.col.item'),
-        key: 'item',
+        title: t("rfq.col.item"),
+        key: "item",
         width: 300,
-        fixed: 'left',
+        fixed: "left",
         render: (_: unknown, row: SupplierQuotationLineDetail) => (
-          <strong>{row.description || '—'}</strong>
+          <strong>{row.description || "—"}</strong>
         ),
       },
       {
-        title: t('rfq.col.qty'),
-        key: 'quantity',
+        title: t("rfq.col.qty"),
+        key: "quantity",
         width: 110,
-        align: 'right',
+        align: "right",
         render: (_: unknown, row: SupplierQuotationLineDetail) =>
           formatIntQty(row.quantity),
       },
       {
-        title: t('sourcingDetail.supplierQuotes.negotiateColUnitPrice'),
-        key: 'unitPriceGroup',
-        align: 'center',
+        title: t("sourcingDetail.supplierQuotes.negotiateColUnitPrice"),
+        key: "unitPriceGroup",
+        align: "center",
         children: [
           {
-            title: t('sourcingDetail.supplierQuotes.negotiateColCurrentUnitPrice'),
-            key: 'currentUnitPrice',
+            title: t(
+              "sourcingDetail.supplierQuotes.negotiateColCurrentUnitPrice",
+            ),
+            key: "currentUnitPrice",
             width: 150,
-            align: 'right',
+            align: "right",
             render: (_: unknown, row: SupplierQuotationLineDetail) => (
               <Typography.Text type="secondary">
                 {money(row.unitPrice, negCurrency)}
@@ -1434,10 +1566,12 @@ export function SourcingSupplierQuotesPanel({
             ),
           },
           {
-            title: t('sourcingDetail.supplierQuotes.negotiateColTargetUnitPrice'),
-            key: 'targetUnitPrice',
+            title: t(
+              "sourcingDetail.supplierQuotes.negotiateColTargetUnitPrice",
+            ),
+            key: "targetUnitPrice",
             width: 170,
-            align: 'right',
+            align: "right",
             render: (_: unknown, row: SupplierQuotationLineDetail) => (
               <InputNumber
                 min={0}
@@ -1445,35 +1579,37 @@ export function SourcingSupplierQuotesPanel({
                 step={0.01}
                 formatter={(v) => moneyInputFormatter(v, locale)}
                 parser={(v) => moneyInputParser(v, locale)}
-                style={{ width: '100%', height: 32 }}
+                style={{ width: "100%", height: 32 }}
                 placeholder="—"
                 disabled={!negChecked.includes(row.sourcingEventLineId)}
                 value={rawValue(negUnitPrices[row.sourcingEventLineId])}
                 onChange={(v) =>
                   setNegUnitPrices((prev) => ({
                     ...prev,
-                    [row.sourcingEventLineId]: v?.toString() ?? '',
+                    [row.sourcingEventLineId]: v?.toString() ?? "",
                   }))
                 }
-                aria-label={`${t('sourcingDetail.supplierQuotes.negotiateColTargetUnitPrice')} ${row.description ?? row.sourcingEventLineId}`}
+                aria-label={`${t("sourcingDetail.supplierQuotes.negotiateColTargetUnitPrice")} ${row.description ?? row.sourcingEventLineId}`}
               />
             ),
           },
           {
-            title: t('sourcingDetail.supplierQuotes.negotiateColDifference'),
-            key: 'unitDifference',
+            title: t("sourcingDetail.supplierQuotes.negotiateColDifference"),
+            key: "unitDifference",
             width: 110,
-            align: 'right',
+            align: "right",
             render: (_: unknown, row: SupplierQuotationLineDetail) => {
               const raw = negUnitPrices[row.sourcingEventLineId];
-              if (!raw) return '—';
+              if (!raw) return "—";
               const cur = Number(row.unitPrice) || 0;
               const tgt = Number(raw) || 0;
-              if (!cur) return '—';
+              if (!cur) return "—";
               const pct = ((tgt - cur) / cur) * 100;
               return (
-                <Typography.Text type={pct < 0 ? 'success' : pct > 0 ? 'danger' : undefined}>
-                  {pct > 0 ? '+' : ''}
+                <Typography.Text
+                  type={pct < 0 ? "success" : pct > 0 ? "danger" : undefined}
+                >
+                  {pct > 0 ? "+" : ""}
                   {pct.toFixed(1)}%
                 </Typography.Text>
               );
@@ -1484,24 +1620,38 @@ export function SourcingSupplierQuotesPanel({
       ...(negLocations.length
         ? [
             {
-              title: t('sourcingDetail.supplierQuotes.negotiateColShippingFee'),
-              key: 'shippingFees',
-              align: 'center' as const,
+              title: t("sourcingDetail.supplierQuotes.negotiateColShippingFee"),
+              key: "shippingFees",
+              align: "center" as const,
               children: locationColumns,
             },
           ]
         : []),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allNegChecked, someNegChecked, locale, money, negChecked, negCurrency, negFees, negLocations, negUnitPrices, negQuote, t]);
-
+  }, [
+    allNegChecked,
+    someNegChecked,
+    locale,
+    money,
+    negChecked,
+    negCurrency,
+    negFees,
+    negLocations,
+    negUnitPrices,
+    negQuote,
+    t,
+  ]);
 
   return (
     <>
       <Card variant="borderless">
         {showNotOpened ? (
-          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: drafts.length ? 12 : 0 }}>
-            {t('sourcingDetail.quotesNotOpened')}
+          <Typography.Text
+            type="secondary"
+            style={{ display: "block", marginBottom: drafts.length ? 12 : 0 }}
+          >
+            {t("sourcingDetail.quotesNotOpened")}
           </Typography.Text>
         ) : null}
         {drafts.length ? (
@@ -1511,40 +1661,40 @@ export function SourcingSupplierQuotesPanel({
               size="small"
               pagination={false}
               loading={loading}
-              scroll={{ x: 'max-content' }}
+              scroll={{ x: "max-content" }}
               dataSource={drafts}
               columns={[
                 {
-                  title: t('sourcingDetail.documentNumber'),
-                  dataIndex: 'documentNumber',
-                  key: 'documentNumber',
+                  title: t("sourcingDetail.documentNumber"),
+                  dataIndex: "documentNumber",
+                  key: "documentNumber",
                   render: (v: string) => <strong>{v}</strong>,
                 },
                 {
-                  title: t('po.col.supplier'),
-                  key: 'supplier',
+                  title: t("po.col.supplier"),
+                  key: "supplier",
                   render: (_: unknown, row: SupplierQuotationDetail) =>
                     supplierDisplayLabel(row.supplierTenantId),
                 },
                 {
-                  title: t('common.total'),
-                  dataIndex: 'totalAmount',
-                  key: 'totalAmount',
-                  align: 'right',
+                  title: t("common.total"),
+                  dataIndex: "totalAmount",
+                  key: "totalAmount",
+                  align: "right",
                   render: (v: string, row: SupplierQuotationDetail) =>
                     money(v, row.currency),
                 },
                 {
-                  title: t('common.status'),
-                  key: 'status',
+                  title: t("common.status"),
+                  key: "status",
                   render: (_: unknown, row: SupplierQuotationDetail) => (
                     <StatusTag status={row.status} />
                   ),
                 },
                 {
-                  title: t('common.updated'),
-                  dataIndex: 'updatedAt',
-                  key: 'updatedAt',
+                  title: t("common.updated"),
+                  dataIndex: "updatedAt",
+                  key: "updatedAt",
                   render: (v: string) => formatDate(v, locale, true),
                 },
               ]}
@@ -1553,308 +1703,383 @@ export function SourcingSupplierQuotesPanel({
         ) : null}
         {quotes.length === 0 && !loading && openedAt ? (
           <Typography.Text type="secondary">
-            {t('sourcingDetail.supplierQuotes.empty')}
+            {t("sourcingDetail.supplierQuotes.empty")}
           </Typography.Text>
         ) : (
           <>
-          <Flex wrap gap="small" align="center" style={{ marginBottom: 12 }}>
-            <Space wrap>
-              <Button
-                type="primary"
-                disabled={selectedQuoteIds.length === 0 || bulkBusy}
-                onClick={() => openBulk('accepted')}
-              >
-                {t('sourcingDetail.supplierQuotes.bulkAccept')} (
-                {selectedQuoteIds.length})
-              </Button>
-              <Button
-                danger
-                disabled={selectedQuoteIds.length === 0 || bulkBusy}
-                onClick={() => openBulk('rejected')}
-              >
-                {t('sourcingDetail.supplierQuotes.bulkReject')} (
-                {selectedQuoteIds.length})
-              </Button>
-              {selectedQuoteIds.length > 0 ? (
+            <Flex wrap gap="small" align="center" style={{ marginBottom: 12 }}>
+              <Space wrap>
                 <Button
-                  type="text"
-                  disabled={bulkBusy}
-                  onClick={() => setSelectedQuoteIds([])}
+                  type="primary"
+                  disabled={selectedQuoteIds.length === 0 || bulkBusy}
+                  onClick={() => openBulk("accepted")}
                 >
-                  {t('sourcingDetail.supplierQuotes.bulkClear')}
+                  {t("sourcingDetail.supplierQuotes.bulkAccept")} (
+                  {selectedQuoteIds.length})
                 </Button>
-              ) : null}
-            </Space>
-            <Typography.Text type="secondary">
-              {selectedQuoteIds.length}{' '}
-              {t('sourcingDetail.supplierQuotes.bulkSelected')} ·{' '}
-              {t('sourcingDetail.supplierQuotes.bulkHint')}
-            </Typography.Text>
-          </Flex>
-          <Table<SupplierQuotationDetail>
-            rowKey="id"
-            size="middle"
-            pagination={false}
-            loading={loading}
-            columns={columns}
-            dataSource={quotes}
-            rowSelection={{
-              selectedRowKeys: selectedQuoteIds,
-              onChange: (keys) =>
-                setSelectedQuoteIds(keys.map(String)),
-              getCheckboxProps: (quote) => ({
-                disabled:
-                  quote.status !== 'submitted' || Boolean(quote.buyerDecision),
-                title: t('sourcingDetail.supplierQuotes.bulkHint'),
-              }),
-            }}
-            scroll={{ x: 'max-content' }}
-            expandable={{
-              expandedRowRender: (quote) => (
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '6px 32px',
-                      padding: '2px 0 10px',
-                    }}
+                <Button
+                  danger
+                  disabled={selectedQuoteIds.length === 0 || bulkBusy}
+                  onClick={() => openBulk("rejected")}
+                >
+                  {t("sourcingDetail.supplierQuotes.bulkReject")} (
+                  {selectedQuoteIds.length})
+                </Button>
+                {selectedQuoteIds.length > 0 ? (
+                  <Button
+                    type="text"
+                    disabled={bulkBusy}
+                    onClick={() => setSelectedQuoteIds([])}
                   >
-                    <span>
-                      <Typography.Text type="secondary">
-                        {t('infoSurvey.field.currency')}:{' '}
-                      </Typography.Text>
-                      <Typography.Text strong>{quote.currency}</Typography.Text>
-                    </span>
-                    <span>
-                      <Typography.Text type="secondary">
-                        {t('supplier.quote.validityDate')}:{' '}
-                      </Typography.Text>
-                      <Typography.Text strong>
-                        {formatDate(quote.validityDate, locale)}
-                      </Typography.Text>
-                    </span>
-                    <span>
-                      <Typography.Text type="secondary">
-                        {t('terms.field.leadTime')}:{' '}
-                      </Typography.Text>
-                      <Typography.Text strong>
-                        {quote.leadTimeDays != null
-                          ? `${quote.leadTimeDays} ${t('terms.leadUnit.day')}`
-                          : '—'}
-                      </Typography.Text>
-                    </span>
-                    <span>
-                      <Typography.Text type="secondary">
-                        {t('common.total')}:{' '}
-                      </Typography.Text>
-                      <Typography.Text strong>
-                        {money(quote.totalAmount, quote.currency)}
-                      </Typography.Text>
-                    </span>
-                  </div>
-                  {quote.buyerDecisionNote ? (
-                    <div style={{ paddingBottom: 10 }}>
-                      <Typography.Text strong>
-                        {t('sourcingDetail.supplierQuotes.noteLabel')}:{' '}
-                      </Typography.Text>
-                      {quote.buyerDecisionNote}
+                    {t("sourcingDetail.supplierQuotes.bulkClear")}
+                  </Button>
+                ) : null}
+              </Space>
+              <Typography.Text type="secondary">
+                {selectedQuoteIds.length}{" "}
+                {t("sourcingDetail.supplierQuotes.bulkSelected")} ·{" "}
+                {t("sourcingDetail.supplierQuotes.bulkHint")}
+              </Typography.Text>
+            </Flex>
+            <Table<SupplierQuotationDetail>
+              rowKey="id"
+              size="middle"
+              pagination={false}
+              loading={loading}
+              columns={columns}
+              dataSource={quotes}
+              rowSelection={{
+                selectedRowKeys: selectedQuoteIds,
+                onChange: (keys) => setSelectedQuoteIds(keys.map(String)),
+                getCheckboxProps: (quote) => ({
+                  disabled:
+                    quote.status !== "submitted" ||
+                    Boolean(quote.buyerDecision),
+                  title: t("sourcingDetail.supplierQuotes.bulkHint"),
+                }),
+              }}
+              scroll={{ x: "max-content" }}
+              expandable={{
+                expandedRowRender: (quote) => (
+                  <Space
+                    direction="vertical"
+                    size="middle"
+                    style={{ width: "100%" }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "6px 32px",
+                        padding: "2px 0 10px",
+                      }}
+                    >
+                      <span>
+                        <Typography.Text type="secondary">
+                          {t("infoSurvey.field.currency")}:{" "}
+                        </Typography.Text>
+                        <Typography.Text strong>
+                          {quote.currency}
+                        </Typography.Text>
+                      </span>
+                      <span>
+                        <Typography.Text type="secondary">
+                          {t("supplier.quote.validityDate")}:{" "}
+                        </Typography.Text>
+                        <Typography.Text strong>
+                          {formatDate(quote.validityDate, locale)}
+                        </Typography.Text>
+                      </span>
+                      <span>
+                        <Typography.Text type="secondary">
+                          {t("terms.field.leadTime")}:{" "}
+                        </Typography.Text>
+                        <Typography.Text strong>
+                          {quote.leadTimeDays != null
+                            ? `${quote.leadTimeDays} ${t("terms.leadUnit.day")}`
+                            : "—"}
+                        </Typography.Text>
+                      </span>
+                      <span>
+                        <Typography.Text type="secondary">
+                          {t("common.total")}:{" "}
+                        </Typography.Text>
+                        <Typography.Text strong>
+                          {money(quote.totalAmount, quote.currency)}
+                        </Typography.Text>
+                      </span>
                     </div>
-                  ) : null}
-                  <Flex justify="flex-start" align="center" wrap gap="middle">
-                    <Space wrap>
-                      <Select
-                        allowClear
-                        showSearch
-                        optionFilterProp="label"
-                        placeholder={t('sourcingDetail.supplierQuotes.cmpSelectItem')}
-                        style={{ minWidth: 300, maxWidth: 460 }}
-                        value={cmpItemFilter[quote.id]}
-                        onChange={(v) =>
-                          setCmpItemFilter((prev) => ({ ...prev, [quote.id]: v }))
-                        }
-                        options={(quote.lines ?? []).map((l) => ({
-                          value: l.sourcingEventLineId,
-                          label: l.itemCode
-                            ? `${l.itemCode} — ${l.itemName ?? l.description ?? ''}`
-                            : (l.itemName ??
-                              l.description ??
-                              l.sourcingEventLineId),
-                        }))}
-                      />
-                      <Select
-                        mode="multiple"
-                        allowClear
-                        placeholder={t('sourcingDetail.supplierQuotes.cmpFilterLocation')}
-                        style={{ minWidth: 240, maxWidth: 380 }}
-                        value={cmpLocFilter[quote.id] ?? []}
-                        onChange={(v) =>
-                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: v }))
-                        }
-                        options={cmpLocationsOf(quote).map((l) => ({
-                          value: l.id,
-                          label: l.name ? `${l.code} · ${l.name}` : l.code,
-                        }))}
-                      />
-                      <Button
-                        onClick={() => {
-                          setCmpItemFilter((prev) => ({ ...prev, [quote.id]: undefined }));
-                          setCmpLocFilter((prev) => ({ ...prev, [quote.id]: [] }));
-                          setCmpViewMode((prev) => ({ ...prev, [quote.id]: 'all' }));
-                        }}
-                      >
-                        {t('common.reset')}
-                      </Button>
-                    </Space>
-                    <Divider type="vertical" />
-                    <Space align="center" wrap>
-                      <Typography.Text>
-                        {t('sourcingDetail.supplierQuotes.cmpHighlightLocations')}
-                      </Typography.Text>
-                      <Switch
-                        checked={highlightLocations}
-                        onChange={setHighlightLocations}
-                        aria-label={t(
-                          'sourcingDetail.supplierQuotes.cmpHighlightLocations',
-                        )}
-                      />
-                    <Segmented
-                      value={cmpViewMode[quote.id] ?? 'all'}
-                      onChange={(v) =>
-                        setCmpViewMode((prev) => ({
-                          ...prev,
-                          [quote.id]: v as 'all' | 'unit' | 'shipping',
-                        }))
-                      }
-                      options={[
-                        { label: t('common.all'), value: 'all' },
-                        {
-                          label: t('sourcingDetail.supplierQuotes.cmpViewUnitOnly'),
-                          value: 'unit',
-                        },
-                        {
-                          label: t('sourcingDetail.supplierQuotes.cmpViewShippingOnly'),
-                          value: 'shipping',
-                        },
-                      ]}
-                    />
-                    </Space>
-                  </Flex>
-                  {(() => {
-                    const sum = cmpSummaryOf(quote);
-                    return (
-                      <div
-                        style={{
-                          border: '1px solid #f0f0f0',
-                          background: '#fafafa',
-                          borderRadius: 8,
-                          padding: '10px 12px',
-                        }}
-                      >
-                        <Flex wrap gap={24} align="center">
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpPreviousQuotationAmount')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text strong>
-                              {money(sum.previous.toFixed(2), quote.currency)}
-                            </Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpNegotiatedQuotationAmount')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text strong>
-                              {money(sum.negotiated.toFixed(2), quote.currency)}
-                            </Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpTotalDifference')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text
-                              type={sum.diff < 0 ? 'success' : sum.diff > 0 ? 'danger' : undefined}
-                              strong
-                            >
-                              {money(sum.diff.toFixed(2), quote.currency)}
-                            </Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpReductionPct')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text
-                              type={sum.reductionPct > 0 ? 'success' : sum.reductionPct < 0 ? 'danger' : undefined}
-                              strong
-                            >
-                              {sum.reductionPct > 0 ? '+' : ''}
-                              {sum.reductionPct.toFixed(1)}%
-                            </Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpTotalItems')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text strong>{sum.totalItems}</Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpTotalLocations')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text strong>{sum.totalLocations}</Typography.Text>
-                          </span>
-                          <span>
-                            <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.cmpNegotiatedScope')}:{' '}
-                            </Typography.Text>
-                            <Typography.Text strong>
-                              {sum.negotiatedScopeCount}/{sum.totalItems}
-                            </Typography.Text>
-                          </span>
-                        </Flex>
+                    {quote.buyerDecisionNote ? (
+                      <div style={{ paddingBottom: 10 }}>
+                        <Typography.Text strong>
+                          {t("sourcingDetail.supplierQuotes.noteLabel")}:{" "}
+                        </Typography.Text>
+                        {quote.buyerDecisionNote}
                       </div>
-                    );
-                  })()}
+                    ) : null}
+                    <Flex justify="flex-start" align="center" wrap gap="middle">
+                      <Space wrap>
+                        <Select
+                          allowClear
+                          showSearch
+                          optionFilterProp="label"
+                          placeholder={t(
+                            "sourcingDetail.supplierQuotes.cmpSelectItem",
+                          )}
+                          style={{ minWidth: 300, maxWidth: 460 }}
+                          value={cmpItemFilter[quote.id]}
+                          onChange={(v) =>
+                            setCmpItemFilter((prev) => ({
+                              ...prev,
+                              [quote.id]: v,
+                            }))
+                          }
+                          options={(quote.lines ?? []).map((l) => ({
+                            value: l.sourcingEventLineId,
+                            label: l.itemCode
+                              ? `${l.itemCode} — ${l.itemName ?? l.description ?? ""}`
+                              : (l.itemName ??
+                                l.description ??
+                                l.sourcingEventLineId),
+                          }))}
+                        />
+                        <Select
+                          mode="multiple"
+                          allowClear
+                          placeholder={t(
+                            "sourcingDetail.supplierQuotes.cmpFilterLocation",
+                          )}
+                          style={{ minWidth: 240, maxWidth: 380 }}
+                          value={cmpLocFilter[quote.id] ?? []}
+                          onChange={(v) =>
+                            setCmpLocFilter((prev) => ({
+                              ...prev,
+                              [quote.id]: v,
+                            }))
+                          }
+                          options={cmpLocationsOf(quote).map((l) => ({
+                            value: l.id,
+                            label: l.name ? `${l.code} · ${l.name}` : l.code,
+                          }))}
+                        />
+                        <Button
+                          onClick={() => {
+                            setCmpItemFilter((prev) => ({
+                              ...prev,
+                              [quote.id]: undefined,
+                            }));
+                            setCmpLocFilter((prev) => ({
+                              ...prev,
+                              [quote.id]: [],
+                            }));
+                            setCmpViewMode((prev) => ({
+                              ...prev,
+                              [quote.id]: "all",
+                            }));
+                          }}
+                        >
+                          {t("common.reset")}
+                        </Button>
+                      </Space>
+                      <Divider type="vertical" />
+                      <Space align="center" wrap>
+                        <Typography.Text>
+                          {t(
+                            "sourcingDetail.supplierQuotes.cmpHighlightLocations",
+                          )}
+                        </Typography.Text>
+                        <Switch
+                          checked={highlightLocations}
+                          onChange={setHighlightLocations}
+                          aria-label={t(
+                            "sourcingDetail.supplierQuotes.cmpHighlightLocations",
+                          )}
+                        />
+                        <Segmented
+                          value={cmpViewMode[quote.id] ?? "all"}
+                          onChange={(v) =>
+                            setCmpViewMode((prev) => ({
+                              ...prev,
+                              [quote.id]: v as "all" | "unit" | "shipping",
+                            }))
+                          }
+                          options={[
+                            { label: t("common.all"), value: "all" },
+                            {
+                              label: t(
+                                "sourcingDetail.supplierQuotes.cmpViewUnitOnly",
+                              ),
+                              value: "unit",
+                            },
+                            {
+                              label: t(
+                                "sourcingDetail.supplierQuotes.cmpViewShippingOnly",
+                              ),
+                              value: "shipping",
+                            },
+                          ]}
+                        />
+                      </Space>
+                    </Flex>
+                    {(() => {
+                      const sum = cmpSummaryOf(quote);
+                      return (
+                        <div
+                          style={{
+                            border: "1px solid #f0f0f0",
+                            background: "#fafafa",
+                            borderRadius: 8,
+                            padding: "10px 12px",
+                          }}
+                        >
+                          <Flex wrap gap={24} align="center">
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpPreviousQuotationAmount",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text strong>
+                                {money(sum.previous.toFixed(2), quote.currency)}
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpNegotiatedQuotationAmount",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text strong>
+                                {money(
+                                  sum.negotiated.toFixed(2),
+                                  quote.currency,
+                                )}
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpTotalDifference",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text
+                                type={
+                                  sum.diff < 0
+                                    ? "success"
+                                    : sum.diff > 0
+                                      ? "danger"
+                                      : undefined
+                                }
+                                strong
+                              >
+                                {money(sum.diff.toFixed(2), quote.currency)}
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpReductionPct",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text
+                                type={
+                                  sum.reductionPct > 0
+                                    ? "success"
+                                    : sum.reductionPct < 0
+                                      ? "danger"
+                                      : undefined
+                                }
+                                strong
+                              >
+                                {sum.reductionPct > 0 ? "+" : ""}
+                                {sum.reductionPct.toFixed(1)}%
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpTotalItems",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text strong>
+                                {sum.totalItems}
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpTotalLocations",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text strong>
+                                {sum.totalLocations}
+                              </Typography.Text>
+                            </span>
+                            <span>
+                              <Typography.Text type="secondary">
+                                {t(
+                                  "sourcingDetail.supplierQuotes.cmpNegotiatedScope",
+                                )}
+                                :{" "}
+                              </Typography.Text>
+                              <Typography.Text strong>
+                                {sum.negotiatedScopeCount}/{sum.totalItems}
+                              </Typography.Text>
+                            </span>
+                          </Flex>
+                        </div>
+                      );
+                    })()}
 
-                  {highlightLocations && cmpLocationsOf(quote).length ? (
-                    <Flex wrap gap={4}>
-                      {cmpLocationsOf(quote).map((l, i) => {
-                        const z = zoneColor(i);
+                    {highlightLocations && cmpLocationsOf(quote).length ? (
+                      <Flex wrap gap={4}>
+                        {cmpLocationsOf(quote).map((l, i) => {
+                          const z = zoneColor(i);
+                          return (
+                            <Tag
+                              key={l.id}
+                              style={{
+                                backgroundColor: z.bg,
+                                color: z.text,
+                                borderColor: z.border,
+                              }}
+                            >
+                              {l.code}
+                            </Tag>
+                          );
+                        })}
+                      </Flex>
+                    ) : null}
+                    <Table<SupplierQuotationLineDetail>
+                      bordered
+                      className="cmp-matrix-table"
+                      rowKey="sourcingEventLineId"
+                      size="small"
+                      pagination={false}
+                      columns={cmpColumnsByQuote.get(quote.id) ?? []}
+                      dataSource={(quote.lines ?? []).filter((line) => {
+                        const selectedItem = cmpItemFilter[quote.id];
                         return (
-                          <Tag
-                            key={l.id}
-                            style={{
-                              backgroundColor: z.bg,
-                              color: z.text,
-                              borderColor: z.border,
-                            }}
-                          >
-                            {l.code}
-                          </Tag>
+                          !selectedItem ||
+                          line.sourcingEventLineId === selectedItem
                         );
                       })}
-                    </Flex>
-                  ) : null}
-                  <Table<SupplierQuotationLineDetail>
-                    bordered
-                    className="cmp-matrix-table"
-                    rowKey="sourcingEventLineId"
-                    size="small"
-                    pagination={false}
-                    columns={cmpColumnsByQuote.get(quote.id) ?? []}
-                    dataSource={(quote.lines ?? []).filter((line) => {
-                      const selectedItem = cmpItemFilter[quote.id];
-                      return (
-                        !selectedItem ||
-                        line.sourcingEventLineId === selectedItem
-                      );
-                    })}
-                    scroll={{ x: columnsScrollX(cmpColumnsByQuote.get(quote.id) ?? []) }}
-                  />
-                </Space>
-              ),
-            }}
-          />
+                      scroll={{
+                        x: columnsScrollX(
+                          cmpColumnsByQuote.get(quote.id) ?? [],
+                        ),
+                      }}
+                    />
+                  </Space>
+                ),
+              }}
+            />
           </>
         )}
       </Card>
@@ -1864,35 +2089,35 @@ export function SourcingSupplierQuotesPanel({
         title={
           target
             ? `${t(
-              target.decision === 'accepted'
-                ? 'sourcingDetail.supplierQuotes.confirmAccept'
-                : 'sourcingDetail.supplierQuotes.confirmReject',
-            )} — ${targetQuote?.documentNumber ?? ''}`
+                target.decision === "accepted"
+                  ? "sourcingDetail.supplierQuotes.confirmAccept"
+                  : "sourcingDetail.supplierQuotes.confirmReject",
+              )} — ${targetQuote?.documentNumber ?? ""}`
             : undefined
         }
         onOk={() => void confirmDecision()}
         onCancel={() => setTarget(null)}
         confirmLoading={busy}
         okText={
-          target?.decision === 'accepted'
-            ? t('sourcingDetail.supplierQuotes.accept')
-            : t('sourcingDetail.supplierQuotes.reject')
+          target?.decision === "accepted"
+            ? t("sourcingDetail.supplierQuotes.accept")
+            : t("sourcingDetail.supplierQuotes.reject")
         }
         okButtonProps={
-          target?.decision === 'rejected' ? { danger: true } : undefined
+          target?.decision === "rejected" ? { danger: true } : undefined
         }
         destroyOnHidden
       >
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           {targetQuote ? (
             <Descriptions size="small" column={2} bordered>
-              <Descriptions.Item label={t('sourcingDetail.col.quote')}>
+              <Descriptions.Item label={t("sourcingDetail.col.quote")}>
                 {targetQuote.documentNumber}
               </Descriptions.Item>
-              <Descriptions.Item label={t('sourcingDetail.col.supplier')}>
+              <Descriptions.Item label={t("sourcingDetail.col.supplier")}>
                 {supplierDisplayLabel(targetQuote.supplierTenantId)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('common.total')} span={2}>
+              <Descriptions.Item label={t("common.total")} span={2}>
                 <Typography.Text strong>
                   {money(targetQuote.totalAmount, targetQuote.currency)}
                 </Typography.Text>
@@ -1901,12 +2126,12 @@ export function SourcingSupplierQuotesPanel({
           ) : null}
           <div>
             <Typography.Text strong>
-              {t('sourcingDetail.supplierQuotes.noteLabel')}
+              {t("sourcingDetail.supplierQuotes.noteLabel")}
             </Typography.Text>
             <Input.TextArea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+              placeholder={t("sourcingDetail.supplierQuotes.notePlaceholder")}
               rows={3}
               maxLength={1000}
               style={{ marginTop: 8 }}
@@ -1918,42 +2143,42 @@ export function SourcingSupplierQuotesPanel({
       <Modal
         open={bulkDecision != null}
         title={
-          bulkDecision === 'accepted'
-            ? t('sourcingDetail.supplierQuotes.bulkTitleAccept')
-            : bulkDecision === 'rejected'
-              ? t('sourcingDetail.supplierQuotes.bulkTitleReject')
-              : ''
+          bulkDecision === "accepted"
+            ? t("sourcingDetail.supplierQuotes.bulkTitleAccept")
+            : bulkDecision === "rejected"
+              ? t("sourcingDetail.supplierQuotes.bulkTitleReject")
+              : ""
         }
         onOk={() => void confirmBulk()}
         onCancel={() => {
           if (!bulkBusy) {
             setBulkDecision(null);
-            setBulkNote('');
+            setBulkNote("");
           }
         }}
         confirmLoading={bulkBusy}
         closable={!bulkBusy}
         maskClosable={!bulkBusy}
         okText={
-          bulkDecision === 'accepted'
-            ? `${t('sourcingDetail.supplierQuotes.bulkAccept')} (${selectedQuoteIds.length})`
-            : bulkDecision === 'rejected'
-              ? `${t('sourcingDetail.supplierQuotes.bulkReject')} (${selectedQuoteIds.length})`
-              : ''
+          bulkDecision === "accepted"
+            ? `${t("sourcingDetail.supplierQuotes.bulkAccept")} (${selectedQuoteIds.length})`
+            : bulkDecision === "rejected"
+              ? `${t("sourcingDetail.supplierQuotes.bulkReject")} (${selectedQuoteIds.length})`
+              : ""
         }
         okButtonProps={
-          bulkDecision === 'rejected' ? { danger: true } : undefined
+          bulkDecision === "rejected" ? { danger: true } : undefined
         }
         destroyOnHidden
       >
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <div
             style={{
               maxHeight: 180,
-              overflowY: 'auto',
-              border: '1px solid var(--color-border)',
+              overflowY: "auto",
+              border: "1px solid var(--color-border)",
               borderRadius: 6,
-              padding: '8px 12px',
+              padding: "8px 12px",
             }}
           >
             <Space direction="vertical" size={2}>
@@ -1961,11 +2186,9 @@ export function SourcingSupplierQuotesPanel({
                 const q = quotes.find((x) => x.id === qid);
                 return (
                   <Typography.Text key={qid}>
-                    {q?.documentNumber ?? qid.slice(0, 8)} ·{' '}
+                    {q?.documentNumber ?? qid.slice(0, 8)} ·{" "}
                     {supplierDisplayLabel(q?.supplierTenantId)}
-                    {q
-                      ? ` · ${money(q.totalAmount, q.currency)}`
-                      : ''}
+                    {q ? ` · ${money(q.totalAmount, q.currency)}` : ""}
                   </Typography.Text>
                 );
               })}
@@ -1973,12 +2196,12 @@ export function SourcingSupplierQuotesPanel({
           </div>
           <div>
             <Typography.Text strong>
-              {t('sourcingDetail.supplierQuotes.noteLabel')}
+              {t("sourcingDetail.supplierQuotes.noteLabel")}
             </Typography.Text>
             <Input.TextArea
               value={bulkNote}
               onChange={(e) => setBulkNote(e.target.value)}
-              placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+              placeholder={t("sourcingDetail.supplierQuotes.notePlaceholder")}
               rows={3}
               maxLength={1000}
               style={{ marginTop: 8 }}
@@ -1989,109 +2212,125 @@ export function SourcingSupplierQuotesPanel({
 
       <Modal
         open={negQuote != null}
-        title={`${t('sourcingDetail.supplierQuotes.negotiateTitle')} — ${negQuote?.documentNumber ?? ''}`}
+        title={`${t("sourcingDetail.supplierQuotes.negotiateTitle")} — ${negQuote?.documentNumber ?? ""}`}
         onCancel={closeNegotiation}
         width="96vw"
         centered
         destroyOnHidden
         styles={{
-          body: { maxHeight: 'calc(90vh - 120px)', overflowY: 'auto', paddingRight: 4 },
+          body: {
+            maxHeight: "calc(90vh - 120px)",
+            overflowY: "auto",
+            paddingRight: 4,
+          },
         }}
         footer={
           <Flex justify="space-between" align="center" wrap gap="small">
             <Space wrap>
               <Typography.Text type="secondary">
-                {t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}:{' '}
+                {t("sourcingDetail.supplierQuotes.negotiateSelectedItems")}:{" "}
                 <Typography.Text strong>{negChecked.length}</Typography.Text>
               </Typography.Text>
               <Typography.Text type="secondary">
-                {t('sourcingDetail.supplierQuotes.negotiateEstimatedSavings')}:{' '}
+                {t("sourcingDetail.supplierQuotes.negotiateEstimatedSavings")}:{" "}
                 <Typography.Text type={negSavingsType} strong>
                   {money(negSummary.savings.toFixed(2), negCurrency)} (
-                  {negSummary.savings > 0 ? '+' : ''}
+                  {negSummary.savings > 0 ? "+" : ""}
                   {negSummary.pct.toFixed(1)}%)
                 </Typography.Text>
               </Typography.Text>
               {negChecked.length > 0 && !negPayloadLines.length ? (
                 <Typography.Text type="warning">
-                  {t('sourcingDetail.supplierQuotes.negotiateEmpty')}
+                  {t("sourcingDetail.supplierQuotes.negotiateEmpty")}
                 </Typography.Text>
               ) : null}
             </Space>
             <Space>
-              <Button onClick={closeNegotiation}>{t('common.cancel')}</Button>
+              <Button onClick={closeNegotiation}>{t("common.cancel")}</Button>
               <Button
                 type="primary"
                 disabled={
                   !negCanSend ||
-                  negQuote?.status !== 'submitted' ||
+                  negQuote?.status !== "submitted" ||
                   !!negQuote?.buyerDecision
                 }
                 loading={negBusy}
                 onClick={() => setConfirmNegOpen(true)}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateSend')}
+                {t("sourcingDetail.supplierQuotes.negotiateSend")}
               </Button>
             </Space>
           </Flex>
         }
       >
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <div
             style={{
-              background: '#fafafa',
-              border: '1px solid #f0f0f0',
+              background: "#fafafa",
+              border: "1px solid #f0f0f0",
               borderRadius: 8,
-              padding: '10px 12px',
+              padding: "10px 12px",
             }}
           >
             <Flex wrap gap={24}>
               <span>
                 <Typography.Text type="secondary">RFQ: </Typography.Text>
-                <Typography.Text strong>{eventDocumentNumber ?? '—'}</Typography.Text>
-              </span>
-              <span>
-                <Typography.Text type="secondary">
-                  {t('sourcingDetail.col.quote')}:{' '}
+                <Typography.Text strong>
+                  {eventDocumentNumber ?? "—"}
                 </Typography.Text>
-                <Typography.Text strong>{negQuote?.documentNumber ?? '—'}</Typography.Text>
               </span>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.col.supplier')}:{' '}
+                  {t("sourcingDetail.col.quote")}:{" "}
+                </Typography.Text>
+                <Typography.Text strong>
+                  {negQuote?.documentNumber ?? "—"}
+                </Typography.Text>
+              </span>
+              <span>
+                <Typography.Text type="secondary">
+                  {t("sourcingDetail.col.supplier")}:{" "}
                 </Typography.Text>
                 <Typography.Text strong>{negSupplierName}</Typography.Text>
               </span>
               <span>
-                <Typography.Text type="secondary">{t('infoSurvey.field.currency')}: </Typography.Text>
+                <Typography.Text type="secondary">
+                  {t("infoSurvey.field.currency")}:{" "}
+                </Typography.Text>
                 <Typography.Text strong>{negCurrency}</Typography.Text>
               </span>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateQuotationRevision')}:{' '}
+                  {t(
+                    "sourcingDetail.supplierQuotes.negotiateQuotationRevision",
+                  )}
+                  :{" "}
                 </Typography.Text>
                 <Typography.Text strong>
-                  {negQuote ? `v${negQuote.revisionNumber}` : '—'}
+                  {negQuote ? `v${negQuote.revisionNumber}` : "—"}
                 </Typography.Text>
               </span>
               <span>
-                <Typography.Text type="secondary">{t('common.status')}: </Typography.Text>
-                {negQuote ? <StatusTag status={negQuote.status} /> : '—'}
+                <Typography.Text type="secondary">
+                  {t("common.status")}:{" "}
+                </Typography.Text>
+                {negQuote ? <StatusTag status={negQuote.status} /> : "—"}
               </span>
             </Flex>
           </div>
 
           <div
             style={{
-              border: '1px solid #f0f0f0',
+              border: "1px solid #f0f0f0",
               borderRadius: 8,
-              padding: '10px 12px',
+              padding: "10px 12px",
             }}
           >
             <Flex wrap gap={32}>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateCurrentAmount')}:{' '}
+                  {t("sourcingDetail.supplierQuotes.negotiateCurrentAmount")}
+                  :{" "}
                 </Typography.Text>
                 <Typography.Text strong>
                   {money(negSummary.current.toFixed(2), negCurrency)}
@@ -2099,7 +2338,8 @@ export function SourcingSupplierQuotesPanel({
               </span>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateTargetAmount')}:{' '}
+                  {t("sourcingDetail.supplierQuotes.negotiateTargetAmount")}
+                  :{" "}
                 </Typography.Text>
                 <Typography.Text strong>
                   {money(negSummary.target.toFixed(2), negCurrency)}
@@ -2107,25 +2347,30 @@ export function SourcingSupplierQuotesPanel({
               </span>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateEstimatedSavings')}:{' '}
+                  {t("sourcingDetail.supplierQuotes.negotiateEstimatedSavings")}
+                  :{" "}
                 </Typography.Text>
                 <Typography.Text type={negSavingsType} strong>
                   {money(negSummary.savings.toFixed(2), negCurrency)} (
-                  {negSummary.savings > 0 ? '+' : ''}
+                  {negSummary.savings > 0 ? "+" : ""}
                   {negSummary.pct.toFixed(1)}%)
                 </Typography.Text>
               </span>
               <span>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateScopeSelected')}:{' '}
+                  {t("sourcingDetail.supplierQuotes.negotiateScopeSelected")}
+                  :{" "}
                 </Typography.Text>
                 <Typography.Text strong>
                   {negChecked.length}/{negQuote?.lines?.length ?? 0}
                 </Typography.Text>
               </span>
             </Flex>
-            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6 }}>
-              {t('sourcingDetail.supplierQuotes.negotiateSavingsNote')}
+            <Typography.Text
+              type="secondary"
+              style={{ display: "block", marginTop: 6 }}
+            >
+              {t("sourcingDetail.supplierQuotes.negotiateSavingsNote")}
             </Typography.Text>
           </div>
 
@@ -2136,26 +2381,26 @@ export function SourcingSupplierQuotesPanel({
                 disabled={allNegChecked}
                 onClick={() => toggleAllNegLines(true)}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
+                {t("sourcingDetail.supplierQuotes.negotiateSelectAll")}
               </Button>
               <Button
                 size="small"
                 disabled={!negChecked.length}
                 onClick={() => toggleAllNegLines(false)}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateClearSelection')}
+                {t("sourcingDetail.supplierQuotes.negotiateClearSelection")}
               </Button>
               <Button
                 size="small"
                 disabled={!negChecked.length}
                 onClick={resetNegTargets}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateResetTargets')}
+                {t("sourcingDetail.supplierQuotes.negotiateResetTargets")}
               </Button>
             </Space>
             <Space wrap align="center">
               <Typography.Text type="secondary">
-                {t('sourcingDetail.supplierQuotes.negotiateUnitDiscount')}
+                {t("sourcingDetail.supplierQuotes.negotiateUnitDiscount")}
               </Typography.Text>
               <InputNumber
                 min={0}
@@ -2165,12 +2410,14 @@ export function SourcingSupplierQuotesPanel({
                 style={{ width: 90, height: 32 }}
                 placeholder="%"
                 value={
-                  negDiscount !== '' && Number.isFinite(Number(negDiscount))
+                  negDiscount !== "" && Number.isFinite(Number(negDiscount))
                     ? Number(negDiscount)
                     : undefined
                 }
-                onChange={(v) => setNegDiscount(v?.toString() ?? '')}
-                aria-label={t('sourcingDetail.supplierQuotes.negotiateUnitDiscount')}
+                onChange={(v) => setNegDiscount(v?.toString() ?? "")}
+                aria-label={t(
+                  "sourcingDetail.supplierQuotes.negotiateUnitDiscount",
+                )}
               />
               <Button
                 size="small"
@@ -2181,10 +2428,10 @@ export function SourcingSupplierQuotesPanel({
                 }
                 onClick={applyUnitDiscount}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateApplyDiscount')}
+                {t("sourcingDetail.supplierQuotes.negotiateApplyDiscount")}
               </Button>
               <Typography.Text type="secondary">
-                {t('sourcingDetail.supplierQuotes.negotiateShipDiscount')}
+                {t("sourcingDetail.supplierQuotes.negotiateShipDiscount")}
               </Typography.Text>
               <InputNumber
                 min={0}
@@ -2194,12 +2441,15 @@ export function SourcingSupplierQuotesPanel({
                 style={{ width: 90, height: 32 }}
                 placeholder="%"
                 value={
-                  negShipDiscount !== '' && Number.isFinite(Number(negShipDiscount))
+                  negShipDiscount !== "" &&
+                  Number.isFinite(Number(negShipDiscount))
                     ? Number(negShipDiscount)
                     : undefined
                 }
-                onChange={(v) => setNegShipDiscount(v?.toString() ?? '')}
-                aria-label={t('sourcingDetail.supplierQuotes.negotiateShipDiscount')}
+                onChange={(v) => setNegShipDiscount(v?.toString() ?? "")}
+                aria-label={t(
+                  "sourcingDetail.supplierQuotes.negotiateShipDiscount",
+                )}
               />
               <Button
                 size="small"
@@ -2210,7 +2460,7 @@ export function SourcingSupplierQuotesPanel({
                 }
                 onClick={applyShipDiscount}
               >
-                {t('sourcingDetail.supplierQuotes.negotiateApplyDiscount')}
+                {t("sourcingDetail.supplierQuotes.negotiateApplyDiscount")}
               </Button>
             </Space>
           </Flex>
@@ -2223,23 +2473,27 @@ export function SourcingSupplierQuotesPanel({
             pagination={false}
             columns={negColumns}
             dataSource={negQuote?.lines ?? []}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
           />
 
           <div>
-            <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
+            <Typography.Text strong>
+              {t("terms.negotiationSection")}
+            </Typography.Text>
             <Flex wrap gap={16} style={{ marginTop: 8 }}>
-              <div style={{ flex: '1 1 300px', minWidth: 260 }}>
+              <div style={{ flex: "1 1 300px", minWidth: 260 }}>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateCurrentPaymentTerm')}:{' '}
-                  {currentPaymentTermLabel}
+                  {t(
+                    "sourcingDetail.supplierQuotes.negotiateCurrentPaymentTerm",
+                  )}
+                  : {currentPaymentTermLabel}
                 </Typography.Text>
                 <Select
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  style={{ width: '100%', marginTop: 6 }}
-                  placeholder={t('terms.paymentTerm')}
+                  style={{ width: "100%", marginTop: 6 }}
+                  placeholder={t("terms.paymentTerm")}
                   value={negPaymentTermId}
                   onChange={(v) => setNegPaymentTermId(v)}
                   options={activePaymentTerms.map((x) => ({
@@ -2248,20 +2502,20 @@ export function SourcingSupplierQuotesPanel({
                   }))}
                 />
               </div>
-              <div style={{ flex: '1 1 220px', minWidth: 200 }}>
+              <div style={{ flex: "1 1 220px", minWidth: 200 }}>
                 <Typography.Text type="secondary">
-                  {t('sourcingDetail.supplierQuotes.negotiateCurrentLeadTime')}:{' '}
+                  {t("sourcingDetail.supplierQuotes.negotiateCurrentLeadTime")}:{" "}
                   {negQuote?.leadTimeDays != null
-                    ? `${negQuote.leadTimeDays} ${t('terms.leadUnit.day')}`
-                    : '—'}
+                    ? `${negQuote.leadTimeDays} ${t("terms.leadUnit.day")}`
+                    : "—"}
                 </Typography.Text>
                 <InputNumber
                   min={0}
                   precision={0}
-                  placeholder={t('terms.field.leadTime')}
+                  placeholder={t("terms.field.leadTime")}
                   value={negLeadDays}
                   onChange={(v) => setNegLeadDays(v ?? undefined)}
-                  style={{ width: '100%', marginTop: 6 }}
+                  style={{ width: "100%", marginTop: 6 }}
                 />
               </div>
             </Flex>
@@ -2269,12 +2523,12 @@ export function SourcingSupplierQuotesPanel({
 
           <div>
             <Typography.Text strong>
-              {t('sourcingDetail.supplierQuotes.noteLabel')}
+              {t("sourcingDetail.supplierQuotes.noteLabel")}
             </Typography.Text>
             <Input.TextArea
               value={negNote}
               onChange={(e) => setNegNote(e.target.value)}
-              placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+              placeholder={t("sourcingDetail.supplierQuotes.notePlaceholder")}
               rows={3}
               maxLength={1000}
               showCount
@@ -2286,72 +2540,79 @@ export function SourcingSupplierQuotesPanel({
 
       <Modal
         open={confirmNegOpen && negQuote != null}
-        title={t('sourcingDetail.supplierQuotes.negotiateConfirmTitle')}
+        title={t("sourcingDetail.supplierQuotes.negotiateConfirmTitle")}
         onOk={() => void confirmNegotiate()}
         onCancel={() => setConfirmNegOpen(false)}
         confirmLoading={negBusy}
         okButtonProps={{ disabled: negBusy || !negPayloadLines.length }}
-        okText={t('sourcingDetail.supplierQuotes.negotiateSend')}
-        cancelText={t('common.cancel')}
+        okText={t("sourcingDetail.supplierQuotes.negotiateSend")}
+        cancelText={t("common.cancel")}
         width={640}
         centered
         destroyOnHidden
       >
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <Descriptions size="small" column={2} bordered>
-            <Descriptions.Item label={t('sourcingDetail.col.supplier')} span={2}>
+            <Descriptions.Item
+              label={t("sourcingDetail.col.supplier")}
+              span={2}
+            >
               {negSupplierName}
             </Descriptions.Item>
-            <Descriptions.Item label={t('sourcingDetail.col.quote')} span={2}>
-              {negQuote?.documentNumber ?? '—'}
+            <Descriptions.Item label={t("sourcingDetail.col.quote")} span={2}>
+              {negQuote?.documentNumber ?? "—"}
             </Descriptions.Item>
             <Descriptions.Item
-              label={t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}
+              label={t("sourcingDetail.supplierQuotes.negotiateSelectedItems")}
             >
               {negPayloadLines.length}
             </Descriptions.Item>
             <Descriptions.Item
-              label={t('sourcingDetail.supplierQuotes.negotiateTermsSummary')}
+              label={t("sourcingDetail.supplierQuotes.negotiateTermsSummary")}
             >
               {[
                 ...(negPaymentTermId
                   ? [
-                      `${t('terms.paymentTerm')}: ${
-                        activePaymentTerms.find((x) => x.id === negPaymentTermId)
-                          ?.code ?? negPaymentTermId
+                      `${t("terms.paymentTerm")}: ${
+                        activePaymentTerms.find(
+                          (x) => x.id === negPaymentTermId,
+                        )?.code ?? negPaymentTermId
                       }`,
                     ]
                   : []),
                 ...(negLeadDays !== undefined
                   ? [
-                      `${t('terms.field.leadTime')}: ${negLeadDays} ${t('terms.leadUnit.day')}`,
+                      `${t("terms.field.leadTime")}: ${negLeadDays} ${t("terms.leadUnit.day")}`,
                     ]
                   : []),
-              ].join(' · ') || t('sourcingDetail.supplierQuotes.negotiateTermsNone')}
+              ].join(" · ") ||
+                t("sourcingDetail.supplierQuotes.negotiateTermsNone")}
             </Descriptions.Item>
             <Descriptions.Item
-              label={t('sourcingDetail.supplierQuotes.negotiateCurrentAmount')}
+              label={t("sourcingDetail.supplierQuotes.negotiateCurrentAmount")}
             >
               {money(negSummary.current.toFixed(2), negCurrency)}
             </Descriptions.Item>
             <Descriptions.Item
-              label={t('sourcingDetail.supplierQuotes.negotiateTargetAmount')}
+              label={t("sourcingDetail.supplierQuotes.negotiateTargetAmount")}
             >
               {money(negSummary.target.toFixed(2), negCurrency)}
             </Descriptions.Item>
             <Descriptions.Item
-              label={t('sourcingDetail.supplierQuotes.negotiateEstimatedSavings')}
+              label={t(
+                "sourcingDetail.supplierQuotes.negotiateEstimatedSavings",
+              )}
               span={2}
             >
               <Typography.Text type={negSavingsType} strong>
                 {money(negSummary.savings.toFixed(2), negCurrency)} (
-                {negSummary.savings > 0 ? '+' : ''}
+                {negSummary.savings > 0 ? "+" : ""}
                 {negSummary.pct.toFixed(1)}%)
               </Typography.Text>
             </Descriptions.Item>
           </Descriptions>
           <Typography.Text type="secondary">
-            {t('sourcingDetail.supplierQuotes.negotiateSavingsNote')}
+            {t("sourcingDetail.supplierQuotes.negotiateSavingsNote")}
           </Typography.Text>
         </Space>
       </Modal>

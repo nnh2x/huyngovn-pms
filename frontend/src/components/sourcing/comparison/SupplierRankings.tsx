@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Button, Typography } from 'antd';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import { formatMoney } from '../../../utils/format';
-import type { CompareRow } from '../../../utils/negotiationTrend';
+import { useState } from "react";
+import { Button, Typography } from "antd";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import { formatMoney } from "../../../utils/format";
+import type { CompareRow } from "../../../utils/negotiationTrend";
 
 type Props = {
   rows: CompareRow[];
@@ -28,18 +28,18 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
     get: (r: CompareRow) => number | null;
   }[] = [
     {
-      key: 'unit',
-      title: t('sourcingDetail.trend.kpiLowestUnit'),
+      key: "unit",
+      title: t("sourcingDetail.trend.kpiLowestUnit"),
       get: (r) => r.latestUnit,
     },
     {
-      key: 'shipping',
-      title: t('sourcingDetail.trend.kpiLowestShipping'),
+      key: "shipping",
+      title: t("sourcingDetail.trend.kpiLowestShipping"),
       get: (r) => r.shippingCost,
     },
     {
-      key: 'total',
-      title: t('sourcingDetail.trend.kpiLowestTotal'),
+      key: "total",
+      title: t("sourcingDetail.trend.kpiLowestTotal"),
       get: (r) => r.totalCost,
     },
   ];
@@ -47,8 +47,8 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
         gap: 12,
       }}
     >
@@ -62,10 +62,10 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
           <div
             key={panel.key}
             style={{
-              background: 'var(--color-bg-elevated, #fff)',
-              border: '1px solid var(--color-border, #d9d9d9)',
+              background: "var(--color-bg-elevated, #fff)",
+              border: "1px solid var(--color-border, #d9d9d9)",
               borderRadius: 8,
-              padding: '10px 12px',
+              padding: "10px 12px",
               minWidth: 0,
             }}
           >
@@ -73,9 +73,9 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
               strong
               style={{
                 fontSize: 12,
-                textTransform: 'uppercase',
+                textTransform: "uppercase",
                 letterSpacing: 0.4,
-                display: 'block',
+                display: "block",
                 marginBottom: 8,
               }}
             >
@@ -86,7 +86,7 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
                 —
               </Typography.Text>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {shown.map((row, i) => {
                   const v = panel.get(row);
                   const delta =
@@ -99,27 +99,30 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
                       type="button"
                       onClick={() => onOpen(row.series.quotationId)}
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
+                        display: "flex",
+                        alignItems: "center",
                         gap: 8,
-                        width: '100%',
-                        textAlign: 'left',
-                        background: 'transparent',
-                        border: 'none',
+                        width: "100%",
+                        textAlign: "left",
+                        background: "transparent",
+                        border: "none",
                         borderRadius: 6,
-                        padding: '5px 6px',
-                        cursor: 'pointer',
-                        color: 'inherit',
-                        font: 'inherit',
+                        padding: "5px 6px",
+                        cursor: "pointer",
+                        color: "inherit",
+                        font: "inherit",
                       }}
                     >
                       <span
                         style={{
                           width: 22,
-                          textAlign: 'center',
+                          textAlign: "center",
                           fontWeight: i === 0 ? 700 : 500,
-                          color: i === 0 ? '#237804' : 'var(--color-text-secondary, #595959)',
-                          flex: '0 0 auto',
+                          color:
+                            i === 0
+                              ? "#237804"
+                              : "var(--color-text-secondary, #595959)",
+                          flex: "0 0 auto",
                         }}
                       >
                         {i + 1}
@@ -127,12 +130,12 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
                       <span style={{ minWidth: 0, flex: 1 }}>
                         <span
                           style={{
-                            display: 'block',
+                            display: "block",
                             fontSize: 12,
                             fontWeight: 600,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
                           }}
                           title={getSupplierLabel(row.series.supplierTenantId)}
                         >
@@ -140,17 +143,25 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
                         </span>
                         <span
                           style={{
-                            display: 'block',
+                            display: "block",
                             fontSize: 11,
-                            color: 'var(--color-text-secondary, #595959)',
+                            color: "var(--color-text-secondary, #595959)",
                           }}
                         >
                           {row.series.documentNumber}
-                          {delta != null ? ` · +${delta.toFixed(1)}%` : ''}
+                          {delta != null ? ` · +${delta.toFixed(1)}%` : ""}
                         </span>
                       </span>
-                      <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        {v == null ? '—' : formatMoney(v, row.series.currency, locale)}
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {v == null
+                          ? "—"
+                          : formatMoney(v, row.series.currency, locale)}
                       </span>
                     </button>
                   );
@@ -158,11 +169,15 @@ export function SupplierRankings({ rows, getSupplierLabel, onOpen }: Props) {
               </div>
             )}
             {ranked.length > TOP_N ? (
-              <div style={{ marginTop: 6, textAlign: 'right' }}>
-                <Button size="small" type="text" onClick={() => setExpanded((v) => !v)}>
+              <div style={{ marginTop: 6, textAlign: "right" }}>
+                <Button
+                  size="small"
+                  type="text"
+                  onClick={() => setExpanded((v) => !v)}
+                >
                   {expanded
-                    ? t('sourcingDetail.trend.showLessSuppliers')
-                    : `${t('sourcingDetail.trend.showAllSuppliers')} (${ranked.length})`}
+                    ? t("sourcingDetail.trend.showLessSuppliers")
+                    : `${t("sourcingDetail.trend.showAllSuppliers")} (${ranked.length})`}
                 </Button>
               </div>
             ) : null}

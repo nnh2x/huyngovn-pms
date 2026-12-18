@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
-import { Button, Popover } from 'antd';
-import { FilterOutlined } from '@ant-design/icons';
+import type { ReactNode } from "react";
+import { Button, Popover } from "antd";
+import { FilterOutlined } from "@ant-design/icons";
 
 export function AdvancedFilter({
   children,
-  label = 'Filters',
+  label = "Filters",
 }: {
   children: ReactNode;
   label?: string;

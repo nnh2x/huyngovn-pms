@@ -1,25 +1,25 @@
-import type { BuyerSupplierLink } from '../api/buyer-suppliers';
-import type { MessageKey } from '../i18n/messages';
+import type { BuyerSupplierLink } from "../api/buyer-suppliers";
+import type { MessageKey } from "../i18n/messages";
 
-export type LocaleCode = 'vi' | 'en';
+export type LocaleCode = "vi" | "en";
 
 function intlLocale(locale: LocaleCode): string {
-  return locale === 'en' ? 'en-US' : 'vi-VN';
+  return locale === "en" ? "en-US" : "vi-VN";
 }
 
 export function formatMoney(
   value: string | number | null | undefined,
-  currency = 'VND',
-  locale: LocaleCode = 'vi',
+  currency = "VND",
+  locale: LocaleCode = "vi",
 ): string {
-  if (value == null || value === '') return '—';
+  if (value == null || value === "") return "—";
   const num = Number(value);
   if (!Number.isFinite(num)) return String(value);
-  const code = currency || 'VND';
-  const fractionDigits = code.toUpperCase() === 'VND' ? 0 : 2;
+  const code = currency || "VND";
+  const fractionDigits = code.toUpperCase() === "VND" ? 0 : 2;
   try {
     return new Intl.NumberFormat(intlLocale(locale), {
-      style: 'currency',
+      style: "currency",
       currency: code,
       maximumFractionDigits: fractionDigits,
     }).format(num);
@@ -30,16 +30,16 @@ export function formatMoney(
 
 export function formatDate(
   iso: string | null | undefined,
-  locale: LocaleCode = 'vi',
+  locale: LocaleCode = "vi",
   withTime = false,
 ): string {
-  if (!iso) return '—';
+  if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   try {
     return new Intl.DateTimeFormat(intlLocale(locale), {
-      dateStyle: 'medium',
-      ...(withTime ? { timeStyle: 'short' as const } : {}),
+      dateStyle: "medium",
+      ...(withTime ? { timeStyle: "short" as const } : {}),
     }).format(date);
   } catch {
     return iso;
@@ -53,9 +53,9 @@ export function formatDate(
  */
 export function formatQuantity(
   value: string | number | null | undefined,
-  locale: LocaleCode = 'vi',
+  locale: LocaleCode = "vi",
 ): string {
-  if (value == null || value === '') return '—';
+  if (value == null || value === "") return "—";
   const num = Number(value);
   if (!Number.isFinite(num)) return String(value);
   try {
@@ -78,11 +78,11 @@ export function formatRelativeTime(
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const diffMs = Date.now() - date.getTime();
-  if (diffMs < 60_000) return t('notify.timeJustNow');
+  if (diffMs < 60_000) return t("notify.timeJustNow");
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 60) return `${minutes} ${t('notify.timeMinutes')}`;
+  if (minutes < 60) return `${minutes} ${t("notify.timeMinutes")}`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ${t('notify.timeHours')}`;
+  if (hours < 24) return `${hours} ${t("notify.timeHours")}`;
   return formatDate(iso, locale);
 }
 
@@ -92,7 +92,7 @@ export function moneyInputFormatter(
   value: string | number | undefined,
   locale: LocaleCode,
 ): string {
-  if (value == null || value === '') return '';
+  if (value == null || value === "") return "";
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   return new Intl.NumberFormat(intlLocale(locale), {
@@ -106,9 +106,11 @@ export function moneyInputParser(
   locale: LocaleCode,
 ): number {
   const cleaned =
-    locale === 'vi'
-      ? String(value ?? '').replace(/\./g, '').replace(',', '.')
-      : String(value ?? '').replace(/,/g, '');
+    locale === "vi"
+      ? String(value ?? "")
+          .replace(/\./g, "")
+          .replace(",", ".")
+      : String(value ?? "").replace(/,/g, "");
   const parsed = parseFloat(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -122,9 +124,9 @@ export function formatSupplierName(
       supplier.legalName?.trim() ||
       supplier.supplierTenantName?.trim() ||
       supplier.supplierTenantSlug?.trim() ||
-      (supplier.taxId ? `MST ${supplier.taxId}` : '');
+      (supplier.taxId ? `MST ${supplier.taxId}` : "");
     if (label) return label;
   }
   if (fallbackId) return `#${fallbackId.slice(0, 8)}`;
-  return '—';
+  return "—";
 }

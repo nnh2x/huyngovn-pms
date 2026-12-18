@@ -7,8 +7,14 @@ import {
   useMemo,
   useRef,
   useState,
-} from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+} from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   Alert,
   Avatar,
@@ -23,39 +29,49 @@ import {
   Tabs,
   Typography,
   message,
-} from 'antd';
-import type { TableColumnsType, TabsProps } from 'antd';
-import { DownOutlined, RightOutlined } from '@ant-design/icons';
-import type { ReactNode } from 'react';
-import { SupplierNegotiationDrawer } from '../../components/sourcing/comparison/SupplierNegotiationDrawer';
-import { AiAssistantDrawer } from '../../components/ai/AiAssistantDrawer';
+} from "antd";
+import type { TableColumnsType, TabsProps } from "antd";
+import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import type { ReactNode } from "react";
+import { SupplierNegotiationDrawer } from "../../components/sourcing/comparison/SupplierNegotiationDrawer";
+import { AiAssistantDrawer } from "../../components/ai/AiAssistantDrawer";
+import { useSourcingEventsApi } from "../../api/sourcing-events";
+import { usePurchaseRequisitionsApi } from "../../api/purchase-requisitions";
 import {
-  useSourcingEventsApi,
-} from '../../api/sourcing-events';
-import { usePurchaseRequisitionsApi } from '../../api/purchase-requisitions';
-import { useBudgetAccountsApi, type BudgetAccount } from '../../api/budget-accounts';
-import { useItemsApi } from '../../api/items';
-import { useDeliveryLocationsApi, type DeliveryLocationListItem } from '../../api/delivery-locations';
-import { useBuyerSuppliersApi } from '../../api/buyer-suppliers';
-import { useBuyerSupplierDirectoryApi } from '../../api/buyer-supplier-directory';
-import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { RobotOutlined, SendOutlined, StopOutlined, UnlockOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import { useAuth } from '../../context/AuthContext';
-import { NegotiationHistoryPanel } from '../../components/sourcing/NegotiationHistoryPanel';
+  useBudgetAccountsApi,
+  type BudgetAccount,
+} from "../../api/budget-accounts";
+import { useItemsApi } from "../../api/items";
+import {
+  useDeliveryLocationsApi,
+  type DeliveryLocationListItem,
+} from "../../api/delivery-locations";
+import { useBuyerSuppliersApi } from "../../api/buyer-suppliers";
+import { useBuyerSupplierDirectoryApi } from "../../api/buyer-supplier-directory";
+import { useSourcingInvitationsApi } from "../../api/sourcing-invitations";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import {
+  RobotOutlined,
+  SendOutlined,
+  StopOutlined,
+  UnlockOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
+import { useAuth } from "../../context/AuthContext";
+import { NegotiationHistoryPanel } from "../../components/sourcing/NegotiationHistoryPanel";
 import {
   CategoryTag,
   SemanticTag,
   StatusTag,
-} from '../../components/layout/StatusTag';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { CancelSourcingEventDialog } from '../../components/sourcing/CancelSourcingEventDialog';
-import { en, type MessageKey } from '../../i18n/messages';
-import { DevQuotationDumpButton } from '../../components/sourcing/DevQuotationDump';
-import type { ItemMaster } from '../../types/item';
-import type { PurchaseOrderListItem } from '../../types/purchase-order';
-import type { PurchaseRequisitionDetail } from '../../types/purchase-requisition';
+} from "../../components/layout/StatusTag";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { CancelSourcingEventDialog } from "../../components/sourcing/CancelSourcingEventDialog";
+import { en, type MessageKey } from "../../i18n/messages";
+import { DevQuotationDumpButton } from "../../components/sourcing/DevQuotationDump";
+import type { ItemMaster } from "../../types/item";
+import type { PurchaseOrderListItem } from "../../types/purchase-order";
+import type { PurchaseRequisitionDetail } from "../../types/purchase-requisition";
 import type {
   PriceTrend,
   QuotationComparison,
@@ -63,21 +79,21 @@ import type {
   SupplierQuotationDetail,
   SourcingEvaluationResult,
   SourcingEventDetail,
-} from '../../types/sourcing';
-import { useSupplierLookup } from '../../hooks/useSupplierLookup';
-import { DynamicFormRenderer } from '../../components/information-survey/DynamicFormRenderer';
-import { flattenFields } from '../../utils/dynamic-form';
-import { useInformationSurveyApi } from '../../api/information-survey';
-import type { RfqLineRequirementEntry } from '../../types/information-survey';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { formatDate, formatMoney } from '../../utils/format';
-import { markInteractionStart, measureAfterPaint } from '../../utils/perf';
+} from "../../types/sourcing";
+import { useSupplierLookup } from "../../hooks/useSupplierLookup";
+import { DynamicFormRenderer } from "../../components/information-survey/DynamicFormRenderer";
+import { flattenFields } from "../../utils/dynamic-form";
+import { useInformationSurveyApi } from "../../api/information-survey";
+import type { RfqLineRequirementEntry } from "../../types/information-survey";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { formatDate, formatMoney } from "../../utils/format";
+import { markInteractionStart, measureAfterPaint } from "../../utils/perf";
 import {
   deliveryOptionsOf,
   paymentOptionsOf,
-} from '../../types/procurement-terms';
+} from "../../types/procurement-terms";
 
-import { SourcingEventTab } from '../../types/enums';
+import { SourcingEventTab } from "../../types/enums";
 
 type TabKey = SourcingEventTab;
 
@@ -96,16 +112,16 @@ function CollapsibleCell({
         size="small"
         icon={open ? <DownOutlined /> : <RightOutlined />}
         onClick={() => setOpen((v) => !v)}
-        style={{ paddingInline: 4, maxWidth: '100%' }}
+        style={{ paddingInline: 4, maxWidth: "100%" }}
       >
         <span
           style={{
-            display: 'inline-block',
+            display: "inline-block",
             maxWidth: 520,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            verticalAlign: 'bottom',
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            verticalAlign: "bottom",
           }}
         >
           {summary}
@@ -119,37 +135,37 @@ function CollapsibleCell({
 // Heavy tab panels load on first activation instead of inflating
 // the RFQ detail chunk parsed at route entry.
 const SourcingSuppliersPanel = lazy(() =>
-  import('../../components/sourcing/SourcingSuppliersPanel').then((m) => ({
+  import("../../components/sourcing/SourcingSuppliersPanel").then((m) => ({
     default: m.SourcingSuppliersPanel,
   })),
 );
 const SourcingSupplierQuotesPanel = lazy(() =>
-  import('../../components/sourcing/SourcingSupplierQuotesPanel').then((m) => ({
+  import("../../components/sourcing/SourcingSupplierQuotesPanel").then((m) => ({
     default: m.SourcingSupplierQuotesPanel,
   })),
 );
 const QuotationComparisonWorkspace = lazy(() =>
-  import('../../components/sourcing/comparison/QuotationComparisonWorkspace').then(
+  import("../../components/sourcing/comparison/QuotationComparisonWorkspace").then(
     (m) => ({ default: m.QuotationComparisonWorkspace }),
   ),
 );
 const SourcingAwardPanel = lazy(() =>
-  import('../../components/sourcing/SourcingAwardPanel').then((m) => ({
+  import("../../components/sourcing/SourcingAwardPanel").then((m) => ({
     default: m.SourcingAwardPanel,
   })),
 );
 const SourcingEvaluationPanel = lazy(() =>
-  import('../../components/sourcing/SourcingEvaluationPanel').then((m) => ({
+  import("../../components/sourcing/SourcingEvaluationPanel").then((m) => ({
     default: m.SourcingEvaluationPanel,
   })),
 );
 const SourcingProgressStepper = lazy(() =>
-  import('../../components/sourcing/SourcingProgressStepper').then((m) => ({
+  import("../../components/sourcing/SourcingProgressStepper").then((m) => ({
     default: m.SourcingProgressStepper,
   })),
 );
 const RfqBuyerRequirementsPanel = lazy(() =>
-  import('../../components/information-survey/RfqBuyerRequirementsPanel').then(
+  import("../../components/information-survey/RfqBuyerRequirementsPanel").then(
     (m) => ({ default: m.RfqBuyerRequirementsPanel }),
   ),
 );
@@ -162,13 +178,22 @@ function cancelReasonLabel(
   code: string | null | undefined,
   t: (key: MessageKey) => string,
 ): string {
-  if (!code) return '—';
+  if (!code) return "—";
   const key = `cancel.reason.${code}`;
-  return key in en ? t(key as MessageKey) : code.replaceAll('_', ' ');
+  return key in en ? t(key as MessageKey) : code.replaceAll("_", " ");
 }
 
 export function BuyerSourcingEventDetailPage() {
-  const { getSourcingEvent, getQuotationComparison, getPriceTrend, getEvaluationResults, getSourcingAward, openSourcingQuotations, closeSourcingEvent, listPurchaseOrdersForSourcingEvent } = useSourcingEventsApi();
+  const {
+    getSourcingEvent,
+    getQuotationComparison,
+    getPriceTrend,
+    getEvaluationResults,
+    getSourcingAward,
+    openSourcingQuotations,
+    closeSourcingEvent,
+    listPurchaseOrdersForSourcingEvent,
+  } = useSourcingEventsApi();
   const infoApi = useInformationSurveyApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
@@ -176,19 +201,22 @@ export function BuyerSourcingEventDetailPage() {
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
   const { listBuyerSuppliers } = useBuyerSuppliersApi();
   const { listBuyerSupplierDirectory } = useBuyerSupplierDirectoryApi();
-  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } = useSourcingInvitationsApi();
+  const { listSourcingEventInvitations, inviteSuppliersToSourcingEvent } =
+    useSourcingInvitationsApi();
   const { listSupplierQuotationsByEvent } = useSupplierQuotationsApi();
 
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = (searchParams.get('tab') as TabKey) || SourcingEventTab.Overview;
+  const tab = (searchParams.get("tab") as TabKey) || SourcingEventTab.Overview;
   const { session } = useAuth();
   const { t, locale } = useI18n();
   const { getSupplierLabel } = useSupplierLookup();
   const [event, setEvent] = useState<SourcingEventDetail | null>(null);
-  const [comparison, setComparison] = useState<QuotationComparison | null>(null);
+  const [comparison, setComparison] = useState<QuotationComparison | null>(
+    null,
+  );
   const [results, setResults] = useState<SourcingEvaluationResult[]>([]);
   const [award, setAward] = useState<SourcingAward | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -208,7 +236,9 @@ export function BuyerSourcingEventDetailPage() {
   } | null>(null);
   const [drawerQuoteId, setDrawerQuoteId] = useState<string | null>(null);
   const [drawerFocusRound, setDrawerFocusRound] = useState<number | null>(null);
-  const [supplierQuotes, setSupplierQuotes] = useState<SupplierQuotationDetail[]>([]);
+  const [supplierQuotes, setSupplierQuotes] = useState<
+    SupplierQuotationDetail[]
+  >([]);
   const pageRootRef = useRef<HTMLDivElement>(null);
 
   // Keep the tab bar pinned under the sticky PageHeader while the
@@ -217,11 +247,11 @@ export function BuyerSourcingEventDetailPage() {
   // inherited by .rfq-detail-tabs).
   useEffect(() => {
     const root = pageRootRef.current;
-    const header = root?.querySelector('.page-header');
+    const header = root?.querySelector(".page-header");
     if (!root || !header) return;
     const apply = () => {
       root.style.setProperty(
-        '--rfq-tabs-top',
+        "--rfq-tabs-top",
         `${header.getBoundingClientRect().height}px`,
       );
     };
@@ -233,8 +263,12 @@ export function BuyerSourcingEventDetailPage() {
     // the skeleton state).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event?.id, loading]);
-  const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<string | null>(null);
-  const [previewReq, setPreviewReq] = useState<RfqLineRequirementEntry | null>(null);
+  const [supplierQuotesOpenedAt, setSupplierQuotesOpenedAt] = useState<
+    string | null
+  >(null);
+  const [previewReq, setPreviewReq] = useState<RfqLineRequirementEntry | null>(
+    null,
+  );
   const [reqByRfqLine, setReqByRfqLine] = useState<
     Record<string, RfqLineRequirementEntry[]>
   >({});
@@ -243,10 +277,16 @@ export function BuyerSourcingEventDetailPage() {
   >({});
   /** Linked PR details + lookup tables used to enrich the Overview tab
    * (source PR, budget account, item name per line). */
-  const [prDetails, setPrDetails] = useState<Record<string, PurchaseRequisitionDetail>>({});
-  const [budgetById, setBudgetById] = useState<Record<string, BudgetAccount>>({});
+  const [prDetails, setPrDetails] = useState<
+    Record<string, PurchaseRequisitionDetail>
+  >({});
+  const [budgetById, setBudgetById] = useState<Record<string, BudgetAccount>>(
+    {},
+  );
   const [itemById, setItemById] = useState<Record<string, ItemMaster>>({});
-  const [deliveryLocationById, setDeliveryLocationById] = useState<Record<string, DeliveryLocationListItem>>({});
+  const [deliveryLocationById, setDeliveryLocationById] = useState<
+    Record<string, DeliveryLocationListItem>
+  >({});
 
   const tabExtrasLoadedRef = useRef<Set<string>>(new Set());
 
@@ -268,97 +308,116 @@ export function BuyerSourcingEventDetailPage() {
     } catch {
       tabExtrasLoadedRef.current.delete(id);
     }
-  }, [session?.token, id, getQuotationComparison, getEvaluationResults, getSourcingAward]);
+  }, [
+    session?.token,
+    id,
+    getQuotationComparison,
+    getEvaluationResults,
+    getSourcingAward,
+  ]);
 
-  const load = useCallback(async (withExtras = true) => {
-    if (!session?.token || !id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const ev = await getSourcingEvent(id);
-      setEvent(ev);
-      if (withExtras) {
-        const [cmp, rank, aw] = await Promise.all([
-          getQuotationComparison(id).catch(() => null),
-          getEvaluationResults(id).catch(() => []),
-          getSourcingAward(id),
+  const load = useCallback(
+    async (withExtras = true) => {
+      if (!session?.token || !id) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const ev = await getSourcingEvent(id);
+        setEvent(ev);
+        if (withExtras) {
+          const [cmp, rank, aw] = await Promise.all([
+            getQuotationComparison(id).catch(() => null),
+            getEvaluationResults(id).catch(() => []),
+            getSourcingAward(id),
+          ]);
+          setComparison(cmp);
+          setResults(rank);
+          setAward(aw);
+          tabExtrasLoadedRef.current.add(id);
+        }
+        const [trend, pos, sq] = await Promise.all([
+          getPriceTrend(id).catch(() => null),
+          listPurchaseOrdersForSourcingEvent(id).catch(() => []),
+          listSupplierQuotationsByEvent(id).catch(() => null),
         ]);
-        setComparison(cmp);
-        setResults(rank);
-        setAward(aw);
-        tabExtrasLoadedRef.current.add(id);
-      }
-      const [trend, pos, sq] = await Promise.all([
-        getPriceTrend(id).catch(() => null),
-        listPurchaseOrdersForSourcingEvent(id).catch(() => []),
-        listSupplierQuotationsByEvent(id).catch(() => null),
-      ]);
-      setTrendData(trend);
-      if (trend?.sourcingEventLineId) {
-        setTrendLineId(trend.sourcingEventLineId);
-      }
-      setEventPos(pos);
-      setSupplierQuotes(sq?.quotations ?? []);
-      setSupplierQuotesOpenedAt(sq?.quotationsOpenedAt ?? null);
+        setTrendData(trend);
+        if (trend?.sourcingEventLineId) {
+          setTrendLineId(trend.sourcingEventLineId);
+        }
+        setEventPos(pos);
+        setSupplierQuotes(sq?.quotations ?? []);
+        setSupplierQuotesOpenedAt(sq?.quotationsOpenedAt ?? null);
 
-      // Enrichment fetches (best-effort): distinct linked PRs, budget
-      // account directory and item catalog for line-level display.
-      const prIds = [
-        ...new Set(
-          ev.lines
-            .map((l) => l.purchaseRequisitionId)
-            .filter((v): v is string => Boolean(v)),
-        ),
-      ];
-      const [prList, budgets, items, deliveryLocations, eventReqs, reqTemplates] =
-        await Promise.all([
-        Promise.all(
-          prIds.map((prId) =>
-            getPurchaseRequisition(prId)
-              .then((detail) => [prId, detail] as const)
-              .catch(() => null),
+        // Enrichment fetches (best-effort): distinct linked PRs, budget
+        // account directory and item catalog for line-level display.
+        const prIds = [
+          ...new Set(
+            ev.lines
+              .map((l) => l.purchaseRequisitionId)
+              .filter((v): v is string => Boolean(v)),
           ),
-        ),
-        listBudgetAccounts().catch(() => []),
-        listItems().catch(() => []),
-        listActiveDeliveryLocations().catch(() => []),
-        infoApi.listEventRfqRequirements(id).catch(() => []),
-        infoApi
-          .listTemplates({
-            templateType: 'rfq_pr_item_requirement',
-            page: 1,
-            limit: 100,
-          })
-          .catch(() => null),
-      ]);
-      setReqByRfqLine(
-        Object.fromEntries(eventReqs.map((l) => [l.rfqLineId, l.requirements])),
-      );
-      if (reqTemplates) {
-        setReqTemplateNameById(
-          Object.fromEntries(reqTemplates.data.map((x) => [x.id, x.name])),
+        ];
+        const [
+          prList,
+          budgets,
+          items,
+          deliveryLocations,
+          eventReqs,
+          reqTemplates,
+        ] = await Promise.all([
+          Promise.all(
+            prIds.map((prId) =>
+              getPurchaseRequisition(prId)
+                .then((detail) => [prId, detail] as const)
+                .catch(() => null),
+            ),
+          ),
+          listBudgetAccounts().catch(() => []),
+          listItems().catch(() => []),
+          listActiveDeliveryLocations().catch(() => []),
+          infoApi.listEventRfqRequirements(id).catch(() => []),
+          infoApi
+            .listTemplates({
+              templateType: "rfq_pr_item_requirement",
+              page: 1,
+              limit: 100,
+            })
+            .catch(() => null),
+        ]);
+        setReqByRfqLine(
+          Object.fromEntries(
+            eventReqs.map((l) => [l.rfqLineId, l.requirements]),
+          ),
         );
+        if (reqTemplates) {
+          setReqTemplateNameById(
+            Object.fromEntries(reqTemplates.data.map((x) => [x.id, x.name])),
+          );
+        }
+        setPrDetails(
+          Object.fromEntries(prList.filter(Boolean).map((e) => [e![0], e![1]])),
+        );
+        setBudgetById(Object.fromEntries(budgets.map((b) => [b.id, b])));
+        setItemById(Object.fromEntries(items.map((i) => [i.id, i])));
+        setDeliveryLocationById(
+          Object.fromEntries(deliveryLocations.map((l) => [l.id, l])),
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Load failed");
+        setEvent(null);
+      } finally {
+        setLoading(false);
       }
-      setPrDetails(
-        Object.fromEntries(prList.filter(Boolean).map((e) => [e![0], e![1]])),
-      );
-      setBudgetById(Object.fromEntries(budgets.map((b) => [b.id, b])));
-      setItemById(Object.fromEntries(items.map((i) => [i.id, i])));
-      setDeliveryLocationById(Object.fromEntries(deliveryLocations.map((l) => [l.id, l])));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
-      setEvent(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.token, id]);
+    },
+    [session?.token, id],
+  );
 
   useEffect(() => {
     void load(false);
   }, [load]);
 
   useEffect(() => {
-    measureAfterPaint('rfq-tab-switch');
+    measureAfterPaint("rfq-tab-switch");
   }, [tab]);
 
   useEffect(() => {
@@ -384,7 +443,13 @@ export function BuyerSourcingEventDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [trendLineId, trendData?.sourcingEventLineId, session?.token, id, getPriceTrend]);
+  }, [
+    trendLineId,
+    trendData?.sourcingEventLineId,
+    session?.token,
+    id,
+    getPriceTrend,
+  ]);
 
   useEffect(() => {
     if (!event) return;
@@ -407,7 +472,7 @@ export function BuyerSourcingEventDetailPage() {
         listSourcingEventInvitations(id),
         listBuyerSupplierDirectory().catch(() => []),
       ]);
-      const activeLinks = supplierLinks.filter((l) => l.status === 'active');
+      const activeLinks = supplierLinks.filter((l) => l.status === "active");
       const linkedProfileIds = new Set(
         activeLinks.map((l) => l.supplierProfileId).filter(Boolean),
       );
@@ -417,7 +482,10 @@ export function BuyerSourcingEventDetailPage() {
       );
       const invitedProfileIds = new Set(
         eventInvites
-          .map((i) => linkById.get(i.buyerSupplierRelationshipId)?.supplierProfileId)
+          .map(
+            (i) =>
+              linkById.get(i.buyerSupplierRelationshipId)?.supplierProfileId,
+          )
           .filter(Boolean) as string[],
       );
       const linkIds = activeLinks
@@ -426,20 +494,20 @@ export function BuyerSourcingEventDetailPage() {
       const profileIds = directory
         .filter(
           (entry) =>
-            entry.status === 'approved' &&
+            entry.status === "approved" &&
             !linkedProfileIds.has(entry.id) &&
             !invitedProfileIds.has(entry.id),
         )
         .map((entry) => entry.id);
       if (linkIds.length + profileIds.length === 0) {
-        setError(t('sourcingDetail.allSuppliersInvited'));
+        setError(t("sourcingDetail.allSuppliersInvited"));
         return;
       }
       await inviteSuppliersToSourcingEvent(id, linkIds, profileIds);
       await load();
       setSearchParams({ tab: SourcingEventTab.Suppliers });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Send failed');
+      setError(err instanceof Error ? err.message : "Send failed");
     } finally {
       setSendBusy(false);
     }
@@ -451,10 +519,10 @@ export function BuyerSourcingEventDetailPage() {
     setError(null);
     try {
       await closeSourcingEvent(id);
-      message.success(t('awardWs.closed'));
+      message.success(t("awardWs.closed"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Close RFQ failed');
+      setError(err instanceof Error ? err.message : "Close RFQ failed");
     } finally {
       setCloseBusy(false);
     }
@@ -468,14 +536,14 @@ export function BuyerSourcingEventDetailPage() {
       await openSourcingQuotations(id);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Open quotations failed');
+      setError(err instanceof Error ? err.message : "Open quotations failed");
     } finally {
       setOpenBusy(false);
     }
   }
 
   const prLineById = useMemo(() => {
-    const map = new Map<string, PurchaseRequisitionDetail['lines'][number]>();
+    const map = new Map<string, PurchaseRequisitionDetail["lines"][number]>();
     for (const detail of Object.values(prDetails)) {
       for (const line of detail.lines) map.set(line.id, line);
     }
@@ -488,20 +556,28 @@ export function BuyerSourcingEventDetailPage() {
       const prLine = line.purchaseRequisitionLineId
         ? prLineById.get(line.purchaseRequisitionLineId)
         : undefined;
-      const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
+      const item = prLine?.itemMasterId
+        ? itemById[prLine.itemMasterId]
+        : undefined;
       labels[line.id] = item
         ? `${item.itemCode} \u2014 ${item.name}`
-        : prLine?.description ??
-          (prLine?.lineNumber != null ? `#${prLine.lineNumber}` : line.id.slice(0, 8));
+        : (prLine?.description ??
+          (prLine?.lineNumber != null
+            ? `#${prLine.lineNumber}`
+            : line.id.slice(0, 8)));
     }
     return labels;
   }, [event, prLineById, itemById]);
 
   const linkedPrs = useMemo(
     () =>
-      [...new Set(event?.lines.map((l) => l.purchaseRequisitionId).filter(Boolean) as string[])].map(
-        (prId) => ({ id: prId, detail: prDetails[prId] }),
-      ),
+      [
+        ...new Set(
+          event?.lines
+            .map((l) => l.purchaseRequisitionId)
+            .filter(Boolean) as string[],
+        ),
+      ].map((prId) => ({ id: prId, detail: prDetails[prId] })),
     [event, prDetails],
   );
 
@@ -514,11 +590,11 @@ export function BuyerSourcingEventDetailPage() {
     const existing = new Set(
       event.lines.map((l) => l.purchaseRequisitionLineId).filter(Boolean),
     );
-    const extra: SourcingEventDetail['lines'] = [];
+    const extra: SourcingEventDetail["lines"] = [];
     for (const { id: prId, detail } of linkedPrs) {
       if (!detail) continue;
       for (const line of detail.lines) {
-        if (line.lineType !== 'delivery' || existing.has(line.id)) continue;
+        if (line.lineType !== "delivery" || existing.has(line.id)) continue;
         extra.push({
           id: line.id,
           purchaseRequisitionId: prId,
@@ -540,175 +616,213 @@ export function BuyerSourcingEventDetailPage() {
   );
 
   const money = (v: string | null | undefined) =>
-    v == null ? '—' : formatMoney(v, 'VND', locale);
+    v == null ? "—" : formatMoney(v, "VND", locale);
 
-  const eventLineColumns: TableColumnsType<SourcingEventDetail['lines'][number]> =
-    useMemo(
-      () => [
-        {
-          title: '#',
-          key: 'index',
-          width: 48,
-          align: 'center',
-          render: (_, __, index) => index + 1,
+  const eventLineColumns: TableColumnsType<
+    SourcingEventDetail["lines"][number]
+  > = useMemo(
+    () => [
+      {
+        title: "#",
+        key: "index",
+        width: 48,
+        align: "center",
+        render: (_, __, index) => index + 1,
+      },
+      {
+        title: t("sourcingDetail.col.pr"),
+        key: "pr",
+        width: 150,
+        render: (_, record) => {
+          const pr = record.purchaseRequisitionId
+            ? prDetails[record.purchaseRequisitionId]
+            : undefined;
+          if (!record.purchaseRequisitionId) return "—";
+          return pr ? (
+            <Link to={`/buyer/purchase-requisitions/${pr.id}`}>
+              {pr.documentNumber}
+            </Link>
+          ) : (
+            <Typography.Text type="secondary">
+              {record.purchaseRequisitionId.slice(0, 8)}…
+            </Typography.Text>
+          );
         },
-        {
-          title: t('sourcingDetail.col.pr'),
-          key: 'pr',
-          width: 150,
-          render: (_, record) => {
-            const pr = record.purchaseRequisitionId
-              ? prDetails[record.purchaseRequisitionId]
-              : undefined;
-            if (!record.purchaseRequisitionId) return '—';
-            return pr ? (
-              <Link to={`/buyer/purchase-requisitions/${pr.id}`}>{pr.documentNumber}</Link>
-            ) : (
-              <Typography.Text type="secondary">
-                {record.purchaseRequisitionId.slice(0, 8)}…
-              </Typography.Text>
-            );
-          },
-        },
-        {
-          title: t('sourcingDetail.col.description'),
-          key: 'description',
-          width: 240,
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            const base = prLine?.description || record.description || '—';
-            if (prLine?.lineType === 'delivery' && prLine.deliveryLocationId) {
-              const loc = deliveryLocationById[prLine.deliveryLocationId];
-              const address = prLine.deliveryAddress || (loc
-                ? [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+      },
+      {
+        title: t("sourcingDetail.col.description"),
+        key: "description",
+        width: 240,
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          const base = prLine?.description || record.description || "—";
+          if (prLine?.lineType === "delivery" && prLine.deliveryLocationId) {
+            const loc = deliveryLocationById[prLine.deliveryLocationId];
+            const address =
+              prLine.deliveryAddress ||
+              (loc
+                ? [
+                    loc.addressLine1,
+                    loc.addressLine2,
+                    loc.city,
+                    loc.postalCode,
+                    loc.country,
+                  ]
                     .filter(Boolean)
-                    .join(', ')
-                : '');
-              return address ? `${base} — ${address}` : base;
-            }
-            return base;
-          },
+                    .join(", ")
+                : "");
+            return address ? `${base} — ${address}` : base;
+          }
+          return base;
         },
-        {
-          title: t('sourcingDetail.col.item'),
-          key: 'item',
-          width: 190,
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            if (prLine?.lineType === 'delivery') {
-              return <CategoryTag>{t('pr.field.deliveryCharge')}</CategoryTag>;
-            }
-            const item = prLine?.itemMasterId ? itemById[prLine.itemMasterId] : undefined;
-            return item ? `${item.itemCode} · ${item.name}` : '—';
-          },
+      },
+      {
+        title: t("sourcingDetail.col.item"),
+        key: "item",
+        width: 190,
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          if (prLine?.lineType === "delivery") {
+            return <CategoryTag>{t("pr.field.deliveryCharge")}</CategoryTag>;
+          }
+          const item = prLine?.itemMasterId
+            ? itemById[prLine.itemMasterId]
+            : undefined;
+          return item ? `${item.itemCode} · ${item.name}` : "—";
         },
-        {
-          title: t('sourcingDetail.col.qty'),
-          key: 'quantity',
-          width: 100,
-          align: 'right',
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            return prLine?.quantity ?? '—';
-          },
+      },
+      {
+        title: t("sourcingDetail.col.qty"),
+        key: "quantity",
+        width: 100,
+        align: "right",
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          return prLine?.quantity ?? "—";
         },
-        {
-          title: t('sourcingDetail.col.unitPrice'),
-          key: 'unitPrice',
-          width: 140,
-          align: 'right',
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            return money(prLine?.unitPrice);
-          },
+      },
+      {
+        title: t("sourcingDetail.col.unitPrice"),
+        key: "unitPrice",
+        width: 140,
+        align: "right",
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          return money(prLine?.unitPrice);
         },
-        {
-          title: t('sourcingDetail.col.budget'),
-          key: 'budget',
-          width: 200,
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            const budget = prLine?.budgetAccountId
-              ? budgetById[prLine.budgetAccountId]
-              : undefined;
-            if (budget) return `${budget.code} · ${budget.name}`;
-            return prLine?.budgetAccountId
-              ? `${prLine.budgetAccountId.slice(0, 8)}…`
-              : '—';
-          },
+      },
+      {
+        title: t("sourcingDetail.col.budget"),
+        key: "budget",
+        width: 200,
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          const budget = prLine?.budgetAccountId
+            ? budgetById[prLine.budgetAccountId]
+            : undefined;
+          if (budget) return `${budget.code} · ${budget.name}`;
+          return prLine?.budgetAccountId
+            ? `${prLine.budgetAccountId.slice(0, 8)}…`
+            : "—";
         },
-        {
-          title: t('sourcingDetail.col.neededBy'),
-          key: 'neededBy',
-          width: 130,
-          render: (_, record) => {
-            const prLine = record.purchaseRequisitionLineId
-              ? prLineById.get(record.purchaseRequisitionLineId)
-              : undefined;
-            return prLine?.neededByDate ? formatDate(prLine.neededByDate, locale) : '—';
-          },
+      },
+      {
+        title: t("sourcingDetail.col.neededBy"),
+        key: "neededBy",
+        width: 130,
+        render: (_, record) => {
+          const prLine = record.purchaseRequisitionLineId
+            ? prLineById.get(record.purchaseRequisitionLineId)
+            : undefined;
+          return prLine?.neededByDate
+            ? formatDate(prLine.neededByDate, locale)
+            : "—";
         },
-        {
-          title: t('infoSurvey.rfq.column'),
-          key: 'rfqInfoTemplates',
-          width: 260,
-          render: (_, record) => {
-            const reqs = reqByRfqLine[record.id] ?? [];
-            if (!reqs.length) return '—';
-            return (
-              <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                {reqs.map((r) => (
-                  <div key={r.id}>
-                    <SemanticTag
-                      tone={r.requirementLevel === 'required' ? 'danger' : 'neutral'}
-                      variant={r.requirementLevel === 'required' ? 'soft' : 'outline'}
-                      size="compact"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => setPreviewReq(r)}
+      },
+      {
+        title: t("infoSurvey.rfq.column"),
+        key: "rfqInfoTemplates",
+        width: 260,
+        render: (_, record) => {
+          const reqs = reqByRfqLine[record.id] ?? [];
+          if (!reqs.length) return "—";
+          return (
+            <Space direction="vertical" size={4} style={{ width: "100%" }}>
+              {reqs.map((r) => (
+                <div key={r.id}>
+                  <SemanticTag
+                    tone={
+                      r.requirementLevel === "required" ? "danger" : "neutral"
+                    }
+                    variant={
+                      r.requirementLevel === "required" ? "soft" : "outline"
+                    }
+                    size="compact"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => setPreviewReq(r)}
+                  >
+                    {reqTemplateNameById[r.templateId] ??
+                      r.templateId.slice(0, 8)}
+                  </SemanticTag>
+                  {r.buyerInstructions ? (
+                    <Typography.Text
+                      type="secondary"
+                      style={{ display: "block", fontSize: 12 }}
                     >
-                      {reqTemplateNameById[r.templateId] ?? r.templateId.slice(0, 8)}
-                    </SemanticTag>
-                    {r.buyerInstructions ? (
-                      <Typography.Text
-                        type="secondary"
-                        style={{ display: 'block', fontSize: 12 }}
-                      >
-                        {r.buyerInstructions}
-                      </Typography.Text>
-                    ) : null}
-                  </div>
-                ))}
-              </Space>
-            );
-          },
+                      {r.buyerInstructions}
+                    </Typography.Text>
+                  ) : null}
+                </div>
+              ))}
+            </Space>
+          );
         },
-        {
-          title: t('sourcingDetail.col.amount'),
-          dataIndex: 'amount',
-          width: 150,
-          align: 'right',
-          render: (v: string) => (
-            <Typography.Text strong>{money(v)}</Typography.Text>
-          ),
-        },
-      ],
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [prDetails, prLineById, budgetById, itemById, deliveryLocationById, t, locale, reqByRfqLine, reqTemplateNameById],
-    );
+      },
+      {
+        title: t("sourcingDetail.col.amount"),
+        dataIndex: "amount",
+        width: 150,
+        align: "right",
+        render: (v: string) => (
+          <Typography.Text strong>{money(v)}</Typography.Text>
+        ),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      prDetails,
+      prLineById,
+      budgetById,
+      itemById,
+      deliveryLocationById,
+      t,
+      locale,
+      reqByRfqLine,
+      reqTemplateNameById,
+    ],
+  );
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} tabs={7} summaryItems={4} tableRows={4} tableColumns={4} sections={1} />
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        tabs={7}
+        summaryItems={4}
+        tableRows={4}
+        tableColumns={4}
+        sections={1}
+      />
     );
   }
 
@@ -716,21 +830,24 @@ export function BuyerSourcingEventDetailPage() {
     return (
       <Result
         status="error"
-        title={t('sourcingDetail.loadFailed')}
-        subTitle={error ?? 'Not found'}
+        title={t("sourcingDetail.loadFailed")}
+        subTitle={error ?? "Not found"}
         extra={
           <Link to="/buyer/rfq">
-            <Button type="primary">{t('sourcing.backRfq')}</Button>
+            <Button type="primary">{t("sourcing.backRfq")}</Button>
           </Link>
         }
       />
     );
   }
 
-  const linkedPrColumns: TableColumnsType<{ id: string; detail?: PurchaseRequisitionDetail }> = [
+  const linkedPrColumns: TableColumnsType<{
+    id: string;
+    detail?: PurchaseRequisitionDetail;
+  }> = [
     {
-      title: t('sourcingDetail.documentNumber'),
-      key: 'documentNumber',
+      title: t("sourcingDetail.documentNumber"),
+      key: "documentNumber",
       width: 160,
       render: (_, record) =>
         record.detail ? (
@@ -738,144 +855,164 @@ export function BuyerSourcingEventDetailPage() {
             {record.detail.documentNumber}
           </Link>
         ) : (
-          <Typography.Text type="secondary">{record.id.slice(0, 8)}…</Typography.Text>
+          <Typography.Text type="secondary">
+            {record.id.slice(0, 8)}…
+          </Typography.Text>
         ),
     },
     {
-      title: t('pr.field.title'),
-      key: 'title',
-      render: (_, record) => record.detail?.title || '—',
+      title: t("pr.field.title"),
+      key: "title",
+      render: (_, record) => record.detail?.title || "—",
     },
     {
-      title: t('common.status'),
-      key: 'status',
+      title: t("common.status"),
+      key: "status",
       width: 150,
       render: (_, record) =>
-        record.detail ? <StatusTag status={record.detail.status} /> : '—',
+        record.detail ? <StatusTag status={record.detail.status} /> : "—",
     },
     {
-      title: t('sourcingDetail.col.revision'),
-      key: 'revision',
+      title: t("sourcingDetail.col.revision"),
+      key: "revision",
       width: 110,
-      align: 'center',
+      align: "center",
       render: (_, record) =>
-        record.detail ? `v${record.detail.revisionNumber}` : '—',
+        record.detail ? `v${record.detail.revisionNumber}` : "—",
     },
     {
-      title: t('common.total'),
-      key: 'total',
+      title: t("common.total"),
+      key: "total",
       width: 170,
-      align: 'right',
+      align: "right",
       render: (_, record) =>
         record.detail
           ? money(
-            record.detail.lines
-              .reduce((sum, l) => sum + Number(l.amount || 0), 0)
-              .toFixed(2),
-          )
-          : '—',
+              record.detail.lines
+                .reduce((sum, l) => sum + Number(l.amount || 0), 0)
+                .toFixed(2),
+            )
+          : "—",
     },
     {
-      title: t('common.created'),
-      key: 'createdAt',
+      title: t("common.created"),
+      key: "createdAt",
       width: 180,
       render: (_, record) =>
-        record.detail?.createdAt ? formatDate(record.detail.createdAt, locale, true) : '—',
+        record.detail?.createdAt
+          ? formatDate(record.detail.createdAt, locale, true)
+          : "—",
     },
   ];
 
   const overviewPanel = (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Card title={t('sourcingDetail.summary')} size="small" variant="borderless">
+    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      <Card
+        title={t("sourcingDetail.summary")}
+        size="small"
+        variant="borderless"
+      >
         <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small" bordered>
-          <Descriptions.Item label={t('sourcingDetail.documentNumber')}>
+          <Descriptions.Item label={t("sourcingDetail.documentNumber")}>
             {event.documentNumber}
           </Descriptions.Item>
-          <Descriptions.Item label={t('sourcingDetail.type')}>
+          <Descriptions.Item label={t("sourcingDetail.type")}>
             {event.eventType.toUpperCase()}
           </Descriptions.Item>
-          <Descriptions.Item label={t('common.status')}>
+          <Descriptions.Item label={t("common.status")}>
             <StatusTag status={event.status} />
           </Descriptions.Item>
-          <Descriptions.Item label={t('pr.field.title')}>
-            {event.title || '—'}
+          <Descriptions.Item label={t("pr.field.title")}>
+            {event.title || "—"}
           </Descriptions.Item>
           {event.responseStartAt ? (
-            <Descriptions.Item label={t('rfq.field.responseStart')}>
+            <Descriptions.Item label={t("rfq.field.responseStart")}>
               {formatDate(event.responseStartAt, locale, true)}
             </Descriptions.Item>
           ) : null}
-          <Descriptions.Item label={t('rfq.field.deadline')}>
+          <Descriptions.Item label={t("rfq.field.deadline")}>
             {formatDate(event.responseDeadline, locale, true)}
           </Descriptions.Item>
           {event.paymentTermsSnapshot ? (
-            <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
+            <Descriptions.Item label={t("terms.paymentTerm")} span={2}>
               <CollapsibleCell
                 summary={paymentOptionsOf(event.paymentTermsSnapshot)
                   .map((o) => o.code)
-                  .join(', ')}
+                  .join(", ")}
               >
-                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                <Space direction="vertical" size={4} style={{ width: "100%" }}>
                   {paymentOptionsOf(event.paymentTermsSnapshot).map((o) => (
                     <div key={o.termId}>
                       <CategoryTag>{o.code}</CategoryTag>
                     </div>
                   ))}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {t('terms.isRequired')}: {event.paymentTermsSnapshot.isRequired ? '✓' : '—'}
-                    {' · '}
-                    {t('terms.isNegotiable')}: {event.paymentTermsSnapshot.isNegotiable ? '✓' : '—'}
-                    {' · '}
-                    {t('terms.allowDeviation')}: {event.paymentTermsSnapshot.allowDeviation ? '✓' : '✗'}
+                    {t("terms.isRequired")}:{" "}
+                    {event.paymentTermsSnapshot.isRequired ? "✓" : "—"}
+                    {" · "}
+                    {t("terms.isNegotiable")}:{" "}
+                    {event.paymentTermsSnapshot.isNegotiable ? "✓" : "—"}
+                    {" · "}
+                    {t("terms.allowDeviation")}:{" "}
+                    {event.paymentTermsSnapshot.allowDeviation ? "✓" : "✗"}
                   </Typography.Text>
                 </Space>
               </CollapsibleCell>
             </Descriptions.Item>
           ) : null}
           {event.deliveryTermsSnapshot ? (
-            <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
+            <Descriptions.Item label={t("terms.deliveryTerm")} span={2}>
               <CollapsibleCell
                 summary={deliveryOptionsOf(event.deliveryTermsSnapshot)
                   .map((o) => o.code)
-                  .join(', ')}
+                  .join(", ")}
               >
-                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                <Space direction="vertical" size={4} style={{ width: "100%" }}>
                   {deliveryOptionsOf(event.deliveryTermsSnapshot).map((o) => (
                     <div key={o.termId}>
                       <CategoryTag>{o.code}</CategoryTag>
                     </div>
                   ))}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {t('terms.isRequired')}: {event.deliveryTermsSnapshot.isRequired ? '✓' : '—'}
-                    {' · '}
-                    {t('terms.isNegotiable')}: {event.deliveryTermsSnapshot.isNegotiable ? '✓' : '—'}
-                    {' · '}
-                    {t('terms.allowDeviation')}: {event.deliveryTermsSnapshot.allowDeviation ? '✓' : '✗'}
+                    {t("terms.isRequired")}:{" "}
+                    {event.deliveryTermsSnapshot.isRequired ? "✓" : "—"}
+                    {" · "}
+                    {t("terms.isNegotiable")}:{" "}
+                    {event.deliveryTermsSnapshot.isNegotiable ? "✓" : "—"}
+                    {" · "}
+                    {t("terms.allowDeviation")}:{" "}
+                    {event.deliveryTermsSnapshot.allowDeviation ? "✓" : "✗"}
                   </Typography.Text>
                 </Space>
               </CollapsibleCell>
             </Descriptions.Item>
           ) : null}
-          <Descriptions.Item label={t('sourcingDetail.openedAt')}>
+          <Descriptions.Item label={t("sourcingDetail.openedAt")}>
             {event.quotationsOpenedAt
               ? formatDate(event.quotationsOpenedAt, locale, true)
-              : '—'}
+              : "—"}
           </Descriptions.Item>
-          <Descriptions.Item label={t('common.total')}>
-            <Typography.Text strong>{money((Number(event.totalAmount || 0) + extraDeliveryTotal).toFixed(2))}</Typography.Text>
+          <Descriptions.Item label={t("common.total")}>
+            <Typography.Text strong>
+              {money(
+                (Number(event.totalAmount || 0) + extraDeliveryTotal).toFixed(
+                  2,
+                ),
+              )}
+            </Typography.Text>
           </Descriptions.Item>
-          <Descriptions.Item label={t('common.created')}>
+          <Descriptions.Item label={t("common.created")}>
             {formatDate(event.createdAt, locale, true)}
           </Descriptions.Item>
-          <Descriptions.Item label={t('common.updated')}>
+          <Descriptions.Item label={t("common.updated")}>
             {formatDate(event.updatedAt, locale, true)}
           </Descriptions.Item>
-          <Descriptions.Item label={t('sourcingDetail.createdBy')} span={3}>
+          <Descriptions.Item label={t("sourcingDetail.createdBy")} span={3}>
             {event.createdBy ? (
               <Space size="small">
                 <Avatar
                   size="small"
-                  style={{ background: 'var(--color-primary)' }}
+                  style={{ background: "var(--color-primary)" }}
                 >
                   {(event.createdBy.name ?? event.createdBy.email)
                     .slice(0, 1)
@@ -887,13 +1024,13 @@ export function BuyerSourcingEventDetailPage() {
                   </Typography.Text>
                   {event.createdBy.name ? (
                     <Typography.Text type="secondary">
-                      {' '}
+                      {" "}
                       · {event.createdBy.email}
                     </Typography.Text>
                   ) : null}
                   {event.createdBy.jobTitle ? (
                     <Typography.Text type="secondary">
-                      {' '}
+                      {" "}
                       · {event.createdBy.jobTitle}
                     </Typography.Text>
                   ) : null}
@@ -907,22 +1044,26 @@ export function BuyerSourcingEventDetailPage() {
                 {event.createdByUserId.slice(0, 8)}…
               </Typography.Text>
             ) : (
-              '—'
+              "—"
             )}
           </Descriptions.Item>
           {event.sourcingCriteria ? (
             <Descriptions.Item
-              label={t('sourcingDetail.sourcingCriteria')}
+              label={t("sourcingDetail.sourcingCriteria")}
               span={3}
             >
-              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-line" }}
+              >
                 {event.sourcingCriteria}
               </Typography.Paragraph>
             </Descriptions.Item>
           ) : null}
           {event.evaluationCriteria ? (
-            <Descriptions.Item label={t('rfq.field.criteria')} span={3}>
-              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>
+            <Descriptions.Item label={t("rfq.field.criteria")} span={3}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-line" }}
+              >
                 {event.evaluationCriteria}
               </Typography.Paragraph>
             </Descriptions.Item>
@@ -931,69 +1072,75 @@ export function BuyerSourcingEventDetailPage() {
       </Card>
 
       {linkedPrs.length > 0 ? (
-        <Card title={t('sourcingDetail.linkedPrs')} variant="borderless">
+        <Card title={t("sourcingDetail.linkedPrs")} variant="borderless">
           <Table
             rowKey="id"
             size="small"
             pagination={false}
             columns={linkedPrColumns}
             dataSource={linkedPrs}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
           />
         </Card>
       ) : null}
 
-      <Card title={t('sourcingDetail.lines')} variant="borderless">
+      <Card title={t("sourcingDetail.lines")} variant="borderless">
         <Table
           rowKey="id"
           size="middle"
           pagination={false}
           columns={eventLineColumns}
           dataSource={displayEventLines}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
           summary={() => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={8} align="right">
-                <Typography.Text strong>{t('common.total')}</Typography.Text>
+                <Typography.Text strong>{t("common.total")}</Typography.Text>
               </Table.Summary.Cell>
               <Table.Summary.Cell index={1} align="right">
-                <Typography.Text strong>{money((Number(event.totalAmount || 0) + extraDeliveryTotal).toFixed(2))}</Typography.Text>
+                <Typography.Text strong>
+                  {money(
+                    (
+                      Number(event.totalAmount || 0) + extraDeliveryTotal
+                    ).toFixed(2),
+                  )}
+                </Typography.Text>
               </Table.Summary.Cell>
             </Table.Summary.Row>
           )}
         />
       </Card>
       {eventPos.length > 0 ? (
-        <Card title={t('sourcingDetail.posFromEvent')} variant="borderless">
+        <Card title={t("sourcingDetail.posFromEvent")} variant="borderless">
           <Table
             rowKey="id"
             size="small"
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
             columns={[
               {
-                title: t('po.col.number'),
-                dataIndex: 'documentNumber',
+                title: t("po.col.number"),
+                dataIndex: "documentNumber",
                 render: (v: string, po: PurchaseOrderListItem) => (
                   <Link to={`/buyer/purchase-orders/${po.id}`}>{v}</Link>
                 ),
               },
               {
-                title: t('common.status'),
-                dataIndex: 'status',
+                title: t("common.status"),
+                dataIndex: "status",
                 width: 160,
                 render: (v: string) => <StatusTag status={v} />,
               },
               {
-                title: t('common.total'),
-                dataIndex: 'totalAmount',
+                title: t("common.total"),
+                dataIndex: "totalAmount",
                 width: 180,
-                align: 'right',
+                align: "right",
                 render: (v: string) => money(v),
               },
               {
-                title: t('po.col.ack'),
-                dataIndex: 'supplierConfirmationStatus',
+                title: t("po.col.ack"),
+                dataIndex: "supplierConfirmationStatus",
                 width: 180,
                 render: (v: string) => <StatusTag status={v} />,
               },
@@ -1010,19 +1157,19 @@ export function BuyerSourcingEventDetailPage() {
   const selectedTrendItemLabel = (() => {
     const lineId = trendData?.sourcingEventLineId;
     const idx = event.lines.findIndex((l) => l.id === lineId);
-    if (idx < 0) return '';
+    if (idx < 0) return "";
     const desc = event.lines[idx]?.purchaseRequisitionLineId
       ? prLineById.get(event.lines[idx].purchaseRequisitionLineId)?.description
       : undefined;
-    return `#${idx + 1} ${desc ?? ''}`;
+    return `#${idx + 1} ${desc ?? ""}`;
   })();
   const statusByQuote: Record<string, string> = Object.fromEntries(
     supplierQuotes.map((q) => [
       q.id,
-      q.negotiationStatus === 'negotiating'
-        ? 'negotiating'
-        : q.negotiationStatus === 'negotiated'
-          ? 'negotiated'
+      q.negotiationStatus === "negotiating"
+        ? "negotiating"
+        : q.negotiationStatus === "negotiated"
+          ? "negotiated"
           : q.status,
     ]),
   );
@@ -1035,14 +1182,18 @@ export function BuyerSourcingEventDetailPage() {
         label: `#${idx + 1} ${
           (l.purchaseRequisitionLineId
             ? prLineById.get(l.purchaseRequisitionLineId)
-            : undefined)?.description ?? ''
+            : undefined
+          )?.description ?? ""
         }`,
       }))}
       style={{ minWidth: 280 }}
     />
   );
 
-  const openSupplierDrawer = (quotationId: string, focusRound?: number | null) => {
+  const openSupplierDrawer = (
+    quotationId: string,
+    focusRound?: number | null,
+  ) => {
     setDrawerQuoteId(quotationId);
     setDrawerFocusRound(focusRound ?? null);
   };
@@ -1051,28 +1202,26 @@ export function BuyerSourcingEventDetailPage() {
     <>
       {!comparison?.quotationsOpenedAt ? (
         <Typography.Text type="secondary">
-          {t('sourcingDetail.quotesNotOpened')}
+          {t("sourcingDetail.quotesNotOpened")}
         </Typography.Text>
       ) : (
         <Suspense fallback={<TabPanelFallback />}>
-        <QuotationComparisonWorkspace
-          trend={trendData}
-          qty={trendQty}
-          itemLabel={selectedTrendItemLabel}
-          statusByQuote={statusByQuote}
-          getSupplierLabel={getSupplierLabel}
-          onOpenSupplier={openSupplierDrawer}
-          onContextChange={setAiWsContext}
-          itemSelect={trendItemSelect}
-        />
+          <QuotationComparisonWorkspace
+            trend={trendData}
+            qty={trendQty}
+            itemLabel={selectedTrendItemLabel}
+            statusByQuote={statusByQuote}
+            getSupplierLabel={getSupplierLabel}
+            onOpenSupplier={openSupplierDrawer}
+            onContextChange={setAiWsContext}
+            itemSelect={trendItemSelect}
+          />
         </Suspense>
       )}
       <SupplierNegotiationDrawer
         open={drawerQuoteId != null}
         onClose={() => setDrawerQuoteId(null)}
-        quoteDetail={
-          supplierQuotes.find((q) => q.id === drawerQuoteId) ?? null
-        }
+        quoteDetail={supplierQuotes.find((q) => q.id === drawerQuoteId) ?? null}
         series={trendData?.series.find((s) => s.quotationId === drawerQuoteId)}
         lineId={trendData?.sourcingEventLineId ?? null}
         qty={trendQty}
@@ -1091,9 +1240,7 @@ export function BuyerSourcingEventDetailPage() {
         getSupplierLabel={getSupplierLabel}
         onChanged={() => void load()}
         onError={setError}
-        onGoAward={() =>
-          setSearchParams({ tab: SourcingEventTab.Award })
-        }
+        onGoAward={() => setSearchParams({ tab: SourcingEventTab.Award })}
         lineLabels={rfqLineLabels}
       />
     </Suspense>
@@ -1108,74 +1255,91 @@ export function BuyerSourcingEventDetailPage() {
       onReload={() => void load()}
     />
   );
-  const tabItems: TabsProps['items'] = [
-    { key: SourcingEventTab.Overview, label: t('dash.tab.overview'), children: overviewPanel },
+  const tabItems: TabsProps["items"] = [
+    {
+      key: SourcingEventTab.Overview,
+      label: t("dash.tab.overview"),
+      children: overviewPanel,
+    },
     {
       key: SourcingEventTab.Suppliers,
-      label: t('sourcingDetail.tab.suppliers'),
+      label: t("sourcingDetail.tab.suppliers"),
       children:
         session?.token != null ? (
           <Suspense fallback={<TabPanelFallback />}>
-          <SourcingSuppliersPanel
-            token={session.token}
-            eventId={event.id}
-            onError={setError}
-          
-            onViewQuotation={() => setSearchParams({ tab: SourcingEventTab.SupplierQuotes })}
-          />
+            <SourcingSuppliersPanel
+              token={session.token}
+              eventId={event.id}
+              onError={setError}
+
+              onViewQuotation={() =>
+                setSearchParams({ tab: SourcingEventTab.SupplierQuotes })
+              }
+            />
           </Suspense>
         ) : null,
     },
     {
       key: SourcingEventTab.SupplierQuotes,
-      label: t('sourcingDetail.tab.supplierQuotes'),
+      label: t("sourcingDetail.tab.supplierQuotes"),
       children: (
         <Suspense fallback={<TabPanelFallback />}>
-        <SourcingSupplierQuotesPanel
-          eventId={event.id}
-          eventDocumentNumber={event.documentNumber}
-          quotationsOpenedAt={event.quotationsOpenedAt}
-          onError={setError}
-          onChanged={() => void load()}
-        />
+          <SourcingSupplierQuotesPanel
+            eventId={event.id}
+            eventDocumentNumber={event.documentNumber}
+            quotationsOpenedAt={event.quotationsOpenedAt}
+            onError={setError}
+            onChanged={() => void load()}
+          />
         </Suspense>
       ),
     },
     {
       key: SourcingEventTab.BuyerRequirements,
-      label: t('infoSurvey.rfq.buyerTab'),
+      label: t("infoSurvey.rfq.buyerTab"),
       children: (
         <Suspense fallback={<TabPanelFallback />}>
-          <RfqBuyerRequirementsPanel eventId={event.id} lineLabels={rfqLineLabels} />
+          <RfqBuyerRequirementsPanel
+            eventId={event.id}
+            lineLabels={rfqLineLabels}
+          />
         </Suspense>
       ),
     },
     {
       key: SourcingEventTab.NegotiationHistory,
-      label: t('sourcingDetail.tab.negotiationHistory'),
+      label: t("sourcingDetail.tab.negotiationHistory"),
       children: negotiationHistoryPanel,
     },
-    { key: SourcingEventTab.Quotes, label: t('sourcingDetail.tab.quotes'), children: quotesPanel },
-    { key: SourcingEventTab.Evaluation, label: t('sourcingDetail.tab.evaluation'), children: evaluationPanel },
+    {
+      key: SourcingEventTab.Quotes,
+      label: t("sourcingDetail.tab.quotes"),
+      children: quotesPanel,
+    },
+    {
+      key: SourcingEventTab.Evaluation,
+      label: t("sourcingDetail.tab.evaluation"),
+      children: evaluationPanel,
+    },
     {
       key: SourcingEventTab.Award,
-      label: t('sourcingDetail.tab.award'),
+      label: t("sourcingDetail.tab.award"),
       children:
         session?.token != null ? (
           <Suspense fallback={<TabPanelFallback />}>
-          <SourcingAwardPanel
-            token={session.token}
-            event={event}
-            comparison={comparison}
-            award={award}
-            onUpdated={setAward}
-            onError={setError}
-            onPurchaseOrdersCreated={() => void load()}
-            getSupplierLabel={getSupplierLabel}
-            onClosed={() => void load()}
-            eventPosCount={eventPos.length}
-            lineLabels={rfqLineLabels}
-          />
+            <SourcingAwardPanel
+              token={session.token}
+              event={event}
+              comparison={comparison}
+              award={award}
+              onUpdated={setAward}
+              onError={setError}
+              onPurchaseOrdersCreated={() => void load()}
+              getSupplierLabel={getSupplierLabel}
+              onClosed={() => void load()}
+              eventPosCount={eventPos.length}
+              lineLabels={rfqLineLabels}
+            />
           </Suspense>
         ) : null,
     },
@@ -1184,24 +1348,24 @@ export function BuyerSourcingEventDetailPage() {
   return (
     <div className="ws-list" ref={pageRootRef}>
       <PageHeader
-        kicker={event.eventType === 'rfp' ? t('kicker.rfp') : t('kicker.rfq')}
+        kicker={event.eventType === "rfp" ? t("kicker.rfp") : t("kicker.rfq")}
         title={event.documentNumber}
         description={event.title}
         status={
           <Space>
             <StatusTag status={event.status} />
-            {event.cancellationApprovalStatus === 'pending' ? (
+            {event.cancellationApprovalStatus === "pending" ? (
               <SemanticTag tone="warning" size="compact">
-              {t('cancel.pendingTag')}
-            </SemanticTag>
+                {t("cancel.pendingTag")}
+              </SemanticTag>
             ) : null}
           </Space>
         }
         actions={
           <Space wrap>
-            {event.status !== 'cancelled' &&
-            event.status !== 'closed' &&
-            event.cancellationApprovalStatus !== 'pending' ? (
+            {event.status !== "cancelled" &&
+            event.status !== "closed" &&
+            event.cancellationApprovalStatus !== "pending" ? (
               <DevQuotationDumpButton
                 eventId={event.id}
                 quotationsOpened={Boolean(event.quotationsOpenedAt)}
@@ -1209,35 +1373,47 @@ export function BuyerSourcingEventDetailPage() {
               />
             ) : null}
             <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>
-              {t('ai.open')}
+              {t("ai.open")}
             </Button>
-            {event.status === 'draft' ? (
-              <Button icon={<SendOutlined />} loading={sendBusy} disabled={sendBusy} onClick={() => void sendToSuppliers()}>
-                {t('sourcingDetail.sendToSuppliers')}
+            {event.status === "draft" ? (
+              <Button
+                icon={<SendOutlined />}
+                loading={sendBusy}
+                disabled={sendBusy}
+                onClick={() => void sendToSuppliers()}
+              >
+                {t("sourcingDetail.sendToSuppliers")}
               </Button>
             ) : null}
             {!event.quotationsOpenedAt &&
-            event.status !== 'cancelled' &&
-            event.status !== 'closed' &&
-            event.cancellationApprovalStatus !== 'pending' ? (
-              <Button type="primary" icon={<UnlockOutlined />} loading={openBusy} onClick={() => void openQuotations()}>
-                {t('sourcingDetail.openQuotations')}
+            event.status !== "cancelled" &&
+            event.status !== "closed" &&
+            event.cancellationApprovalStatus !== "pending" ? (
+              <Button
+                type="primary"
+                icon={<UnlockOutlined />}
+                loading={openBusy}
+                onClick={() => void openQuotations()}
+              >
+                {t("sourcingDetail.openQuotations")}
               </Button>
             ) : null}
-            {event.status !== 'cancelled' &&
-            event.status !== 'closed' &&
-            event.cancellationApprovalStatus !== 'pending' ? (
+            {event.status !== "cancelled" &&
+            event.status !== "closed" &&
+            event.cancellationApprovalStatus !== "pending" ? (
               <Button
                 danger
                 icon={<StopOutlined aria-hidden="true" />}
                 onClick={() => setCancelOpen(true)}
               >
-                {t('sourcingDetail.cancelRfq')}
+                {t("sourcingDetail.cancelRfq")}
               </Button>
             ) : null}
             <Link to={`/buyer/${event.eventType}`}>
               <Button icon={<UnorderedListOutlined />}>
-                {event.eventType === 'rfp' ? t('sourcing.backRfp') : t('sourcing.backRfq')}
+                {event.eventType === "rfp"
+                  ? t("sourcing.backRfp")
+                  : t("sourcing.backRfq")}
               </Button>
             </Link>
           </Space>
@@ -1245,44 +1421,49 @@ export function BuyerSourcingEventDetailPage() {
       />
 
       {error ? (
-        <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />
-      ) : null}
-
-      {event.cancellationApprovalStatus === 'pending' ? (
         <Alert
-          type="warning"
+          type="error"
+          message={error}
           showIcon
-          message={t('cancel.pendingTag')}
-          description={t('cancel.pendingBody')}
           style={{ marginBottom: 16 }}
         />
       ) : null}
 
-      {event.status === 'cancelled' ? (
+      {event.cancellationApprovalStatus === "pending" ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("cancel.pendingTag")}
+          description={t("cancel.pendingBody")}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
+
+      {event.status === "cancelled" ? (
         <Alert
           type="info"
           showIcon
-          message={t('cancel.cancelledInfoTitle')}
+          message={t("cancel.cancelledInfoTitle")}
           style={{ marginBottom: 16 }}
           description={
             <Space direction="vertical" size={2}>
               <span>
-                <strong>{t('cancel.cancelledReason')}:</strong>{' '}
+                <strong>{t("cancel.cancelledReason")}:</strong>{" "}
                 {cancelReasonLabel(event.cancellationReasonCode, t)}
               </span>
               <span>
-                <strong>{t('cancel.cancelledAt')}:</strong>{' '}
+                <strong>{t("cancel.cancelledAt")}:</strong>{" "}
                 {event.cancelledAt
                   ? formatDate(event.cancelledAt, locale, true)
-                  : '—'}
+                  : "—"}
               </span>
               <span>
-                <strong>{t('cancel.cancelledBy')}:</strong>{' '}
-                {event.cancelledBy?.name ?? event.cancelledBy?.email ?? '—'}
+                <strong>{t("cancel.cancelledBy")}:</strong>{" "}
+                {event.cancelledBy?.name ?? event.cancelledBy?.email ?? "—"}
               </span>
               {event.cancellationInternalRemark ? (
                 <span>
-                  <strong>{t('cancel.internalRemark')}:</strong>{' '}
+                  <strong>{t("cancel.internalRemark")}:</strong>{" "}
                   {event.cancellationInternalRemark}
                 </span>
               ) : null}
@@ -1291,17 +1472,19 @@ export function BuyerSourcingEventDetailPage() {
         />
       ) : null}
 
-      {event.status === 'closed' ? (
+      {event.status === "closed" ? (
         <Alert
           type="success"
           showIcon
-          message={t('sourcingDetail.closedInfoTitle')}
+          message={t("sourcingDetail.closedInfoTitle")}
           description={
             <Space direction="vertical" size={2}>
-              <span>{t('sourcingDetail.closedInfoBody')}</span>
+              <span>{t("sourcingDetail.closedInfoBody")}</span>
               <span>
-                <strong>{t('cancel.cancelledAt')}:</strong>{' '}
-                {event.closedAt ? formatDate(event.closedAt, locale, true) : '—'}
+                <strong>{t("cancel.cancelledAt")}:</strong>{" "}
+                {event.closedAt
+                  ? formatDate(event.closedAt, locale, true)
+                  : "—"}
               </span>
             </Space>
           }
@@ -1316,9 +1499,9 @@ export function BuyerSourcingEventDetailPage() {
         onSuccess={(result) => {
           setCancelOpen(false);
           message.success(
-            result.cancellationStatus === 'pending_approval'
-              ? t('cancel.successPending')
-              : t('cancel.successCancelled'),
+            result.cancellationStatus === "pending_approval"
+              ? t("cancel.successPending")
+              : t("cancel.successCancelled"),
           );
           void load();
         }}
@@ -1342,7 +1525,7 @@ export function BuyerSourcingEventDetailPage() {
         title={
           previewReq
             ? `${reqTemplateNameById[previewReq.templateId] ?? previewReq.templateId.slice(0, 8)}`
-            : ''
+            : ""
         }
         open={previewReq != null}
         onClose={() => setPreviewReq(null)}
@@ -1350,32 +1533,44 @@ export function BuyerSourcingEventDetailPage() {
         destroyOnHidden
       >
         {previewReq ? (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space direction="vertical" size="middle" style={{ width: "100%" }}>
             <Space wrap>
               <SemanticTag
-                tone={previewReq.requirementLevel === 'required' ? 'danger' : 'neutral'}
-                variant={previewReq.requirementLevel === 'required' ? 'soft' : 'outline'}
+                tone={
+                  previewReq.requirementLevel === "required"
+                    ? "danger"
+                    : "neutral"
+                }
+                variant={
+                  previewReq.requirementLevel === "required"
+                    ? "soft"
+                    : "outline"
+                }
                 size="compact"
               >
-                {previewReq.requirementLevel === 'required'
-                  ? t('infoSurvey.rfq.requiredLevel')
-                  : t('infoSurvey.rfq.optionalLevel')}
+                {previewReq.requirementLevel === "required"
+                  ? t("infoSurvey.rfq.requiredLevel")
+                  : t("infoSurvey.rfq.optionalLevel")}
               </SemanticTag>
               {previewReq.conflict ? (
                 <SemanticTag tone="warning" size="compact">
-                  {t('infoSurvey.rfq.conflict')}
+                  {t("infoSurvey.rfq.conflict")}
                 </SemanticTag>
               ) : null}
             </Space>
             {previewReq.buyerInstructions ? (
-              <Alert type="info" showIcon message={previewReq.buyerInstructions} />
+              <Alert
+                type="info"
+                showIcon
+                message={previewReq.buyerInstructions}
+              />
             ) : null}
             <DynamicFormRenderer
               schema={(() => {
                 const schema = structuredClone(previewReq.schemaSnapshot);
                 for (const { field } of flattenFields(schema)) {
                   const override = previewReq.fieldOverrides?.[field.key];
-                  if (override && typeof override.required === 'boolean') {
+                  if (override && typeof override.required === "boolean") {
                     field.required = override.required;
                   }
                 }
@@ -1394,7 +1589,7 @@ export function BuyerSourcingEventDetailPage() {
           awardStatus={award?.status ?? null}
           resultsCount={results.length}
           submittedCount={
-            supplierQuotes.filter((q) => q.status === 'submitted').length
+            supplierQuotes.filter((q) => q.status === "submitted").length
           }
           eventPosCount={eventPos.length}
           openBusy={openBusy}
@@ -1409,7 +1604,7 @@ export function BuyerSourcingEventDetailPage() {
         className="rfq-detail-tabs"
         activeKey={tab}
         onChange={(next) => {
-          markInteractionStart('rfq-tab-switch');
+          markInteractionStart("rfq-tab-switch");
           startTransition(() => setSearchParams({ tab: next }));
         }}
         items={tabItems}

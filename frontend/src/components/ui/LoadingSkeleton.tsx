@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { useI18n } from '../../i18n/LocaleProvider';
-import './loading-skeleton.css';
+import type { CSSProperties, ReactNode } from "react";
+import { useI18n } from "../../i18n/LocaleProvider";
+import "./loading-skeleton.css";
 
 /**
  * Per-screen loading skeleton.
@@ -23,14 +23,14 @@ import './loading-skeleton.css';
  * - `login`     login hero + card proportions
  */
 export type LoadingSkeletonVariant =
-  | 'page'
-  | 'list'
-  | 'detail'
-  | 'form'
-  | 'dashboard'
-  | 'table'
-  | 'panel'
-  | 'login';
+  | "page"
+  | "list"
+  | "detail"
+  | "form"
+  | "dashboard"
+  | "table"
+  | "panel"
+  | "login";
 
 export interface LoadingSkeletonProps {
   variant?: LoadingSkeletonVariant;
@@ -54,15 +54,15 @@ export interface LoadingSkeletonProps {
   showHeader?: boolean;
   showActions?: boolean;
   showPagination?: boolean;
-  size?: 'small' | 'middle';
+  size?: "small" | "middle";
   className?: string;
 }
 
-const CELL_WIDTHS = ['46%', '68%', '34%', '56%', '40%', '62%', '30%', '50%'];
+const CELL_WIDTHS = ["46%", "68%", "34%", "56%", "40%", "62%", "30%", "50%"];
 
 function Bar({
   w,
-  className = '',
+  className = "",
   delay = 0,
   style,
 }: {
@@ -78,7 +78,7 @@ function Bar({
       className={`skel__bar ${className}`}
       style={{
         ...(w ? { width: w } : null),
-        animationDelay: `${delay % 5 * 70}ms`,
+        animationDelay: `${(delay % 5) * 70}ms`,
         ...style,
       }}
     />
@@ -109,12 +109,12 @@ function HeaderBlock({ back, actions }: { back?: boolean; actions?: boolean }) {
 export function TableSkeleton({
   rows = 8,
   columns = 5,
-  size = 'middle',
+  size = "middle",
   pagination = false,
 }: {
   rows?: number;
   columns?: number;
-  size?: 'small' | 'middle';
+  size?: "small" | "middle";
   pagination?: boolean;
 }) {
   return (
@@ -127,7 +127,10 @@ export function TableSkeleton({
         <div className="skel__tr skel__tr--head">
           {range(columns).map((c) => (
             <span className="skel__cell" key={c}>
-              <Bar w={CELL_WIDTHS[c % CELL_WIDTHS.length]} className="skel__bar--th" />
+              <Bar
+                w={CELL_WIDTHS[c % CELL_WIDTHS.length]}
+                className="skel__bar--th"
+              />
             </span>
           ))}
         </div>
@@ -135,7 +138,10 @@ export function TableSkeleton({
           <div className="skel__tr" key={r}>
             {range(columns).map((c) => (
               <span className="skel__cell" key={c}>
-                <Bar w={CELL_WIDTHS[(r * 2 + c * 3) % CELL_WIDTHS.length]} delay={r} />
+                <Bar
+                  w={CELL_WIDTHS[(r * 2 + c * 3) % CELL_WIDTHS.length]}
+                  delay={r}
+                />
               </span>
             ))}
           </div>
@@ -158,7 +164,7 @@ export function TableSkeleton({
 function CardBlock({
   children,
   title = true,
-  className = '',
+  className = "",
 }: {
   children: ReactNode;
   title?: boolean;
@@ -178,7 +184,7 @@ function StatsBlock({ count }: { count: number }) {
     <div
       className="skel__stats"
       aria-hidden
-      style={{ '--skel-stats': count } as CSSProperties}
+      style={{ "--skel-stats": count } as CSSProperties}
     >
       {range(count).map((i) => (
         <div className="skel__stat" key={i}>
@@ -196,7 +202,11 @@ function TabsBlock({ count }: { count: number }) {
   return (
     <div className="skel__tabs" aria-hidden>
       {range(count).map((i) => (
-        <Bar key={i} className="skel__bar--tab" w={`${5.5 + (i % 3) * 1.4}rem`} />
+        <Bar
+          key={i}
+          className="skel__bar--tab"
+          w={`${5.5 + (i % 3) * 1.4}rem`}
+        />
       ))}
     </div>
   );
@@ -223,8 +233,8 @@ function FiltersBlock({ count }: { count: number }) {
       {range(count).map((i) => (
         <Bar
           key={i}
-          className={i === 0 ? 'skel__bar--filter-search' : 'skel__bar--filter'}
-          w={i === 0 ? '17rem' : '10.5rem'}
+          className={i === 0 ? "skel__bar--filter-search" : "skel__bar--filter"}
+          w={i === 0 ? "17rem" : "10.5rem"}
         />
       ))}
       <Bar className="skel__bar--filter-btn" />
@@ -259,7 +269,7 @@ function FormBlock({
       <div
         className="skel__form-grid"
         aria-hidden
-        style={{ '--skel-form-cols': columns } as CSSProperties}
+        style={{ "--skel-form-cols": columns } as CSSProperties}
       >
         {range(fields).map((i) => (
           <div className="skel__field" key={i}>
@@ -290,8 +300,14 @@ function LoginBlock() {
           <Bar w="34%" className="skel__bar--on-dark skel__bar--login-kicker" />
           <Bar w="88%" className="skel__bar--on-dark skel__bar--login-title" />
           <Bar w="72%" className="skel__bar--on-dark skel__bar--login-title" />
-          <Bar w="64%" className="skel__bar--on-dark skel__bar--login-copy-line" />
-          <Bar w="52%" className="skel__bar--on-dark skel__bar--login-copy-line" />
+          <Bar
+            w="64%"
+            className="skel__bar--on-dark skel__bar--login-copy-line"
+          />
+          <Bar
+            w="52%"
+            className="skel__bar--on-dark skel__bar--login-copy-line"
+          />
         </div>
         <div className="skel__login-note">
           <span className="skel__login-dot" />
@@ -315,7 +331,7 @@ function LoginBlock() {
 }
 
 export function LoadingSkeleton({
-  variant = 'page',
+  variant = "page",
   rows,
   tableRows,
   tableColumns = 5,
@@ -331,27 +347,31 @@ export function LoadingSkeleton({
   showHeader,
   showActions,
   showPagination,
-  size = 'middle',
-  className = '',
+  size = "middle",
+  className = "",
 }: LoadingSkeletonProps) {
   const { t } = useI18n();
-  const label = t('common.loading');
+  const label = t("common.loading");
 
   const resolvedRows =
-    tableRows ?? rows ?? (variant === 'detail' ? 5 : variant === 'table' ? 8 : 8);
+    tableRows ??
+    rows ??
+    (variant === "detail" ? 5 : variant === "table" ? 8 : 8);
   const withHeader =
-    showHeader ?? (variant !== 'table' && variant !== 'panel' && variant !== 'login');
+    showHeader ??
+    (variant !== "table" && variant !== "panel" && variant !== "login");
   const actions = showActions ?? withHeader;
-  const showBack = back ?? variant === 'detail';
-  const pagination = showPagination ?? (variant === 'list' || variant === 'page');
+  const showBack = back ?? variant === "detail";
+  const pagination =
+    showPagination ?? (variant === "list" || variant === "page");
 
   let content: ReactNode = null;
 
   switch (variant) {
-    case 'login':
+    case "login":
       content = <LoginBlock />;
       break;
-    case 'table':
+    case "table":
       content = (
         <TableSkeleton
           rows={resolvedRows}
@@ -361,20 +381,24 @@ export function LoadingSkeleton({
         />
       );
       break;
-    case 'panel':
+    case "panel":
       content = (
         <div className="skel__card">
           <Bar w="30%" className="skel__bar--card-title" />
-          <TableSkeleton rows={resolvedRows} columns={tableColumns} size={size} />
+          <TableSkeleton
+            rows={resolvedRows}
+            columns={tableColumns}
+            size={size}
+          />
           <div className="skel__panel-lines" aria-hidden>
             {range(3).map((i) => (
-              <Bar key={i} w={i === 2 ? '46%' : '72%'} delay={i} />
+              <Bar key={i} w={i === 2 ? "46%" : "72%"} delay={i} />
             ))}
           </div>
         </div>
       );
       break;
-    case 'dashboard': {
+    case "dashboard": {
       const stats = statCards ?? 4;
       const tabCount = tabs ?? 0;
       content = (
@@ -389,8 +413,16 @@ export function LoadingSkeleton({
                 <div className="skel__metrics">
                   {range(3).map((i) => (
                     <div className="skel__metric" key={i}>
-                      <Bar w="46%" className="skel__bar--desc-label" delay={i} />
-                      <Bar w="58%" className="skel__bar--stat-value" delay={i} />
+                      <Bar
+                        w="46%"
+                        className="skel__bar--desc-label"
+                        delay={i}
+                      />
+                      <Bar
+                        w="58%"
+                        className="skel__bar--stat-value"
+                        delay={i}
+                      />
                     </div>
                   ))}
                 </div>
@@ -412,7 +444,7 @@ export function LoadingSkeleton({
       );
       break;
     }
-    case 'detail': {
+    case "detail": {
       const descItems = summaryItems ?? 6;
       content = (
         <>
@@ -422,13 +454,21 @@ export function LoadingSkeleton({
             <Bar w="7.5rem" className="skel__bar--back" />
           ) : null}
           <TabsBlock count={tabs ?? 0} />
-          <div className={aside ? 'skel__detail-grid has-aside' : 'skel__detail-grid'}>
+          <div
+            className={
+              aside ? "skel__detail-grid has-aside" : "skel__detail-grid"
+            }
+          >
             <div className="skel__detail-main">
               <CardBlock>
                 <DescBlock items={descItems} />
               </CardBlock>
               <CardBlock>
-                <TableSkeleton rows={resolvedRows} columns={tableColumns} size={size} />
+                <TableSkeleton
+                  rows={resolvedRows}
+                  columns={tableColumns}
+                  size={size}
+                />
               </CardBlock>
               {range(sections).map((s) => (
                 <CardBlock key={s}>
@@ -445,7 +485,10 @@ export function LoadingSkeleton({
                 <Bar w="44%" className="skel__bar--card-title" />
                 <Bar w="92%" />
                 <Bar w="78%" />
-                <Bar w="9rem" className="skel__bar--action skel__bar--action-primary" />
+                <Bar
+                  w="9rem"
+                  className="skel__bar--action skel__bar--action-primary"
+                />
               </div>
             ) : null}
           </div>
@@ -453,7 +496,7 @@ export function LoadingSkeleton({
       );
       break;
     }
-    case 'form':
+    case "form":
       content = (
         <>
           {withHeader ? <HeaderBlock actions={actions} /> : null}
@@ -465,15 +508,19 @@ export function LoadingSkeleton({
             />
             {sections > 0 ? (
               <div className="skel__form-lines">
-                <TableSkeleton rows={resolvedRows} columns={tableColumns} size={size} />
+                <TableSkeleton
+                  rows={resolvedRows}
+                  columns={tableColumns}
+                  size={size}
+                />
               </div>
             ) : null}
           </div>
         </>
       );
       break;
-    case 'list':
-    case 'page':
+    case "list":
+    case "page":
     default:
       content = (
         <>
@@ -496,18 +543,18 @@ export function LoadingSkeleton({
   }
 
   const isPageLevel =
-    variant === 'page' ||
-    variant === 'list' ||
-    variant === 'detail' ||
-    variant === 'form' ||
-    variant === 'dashboard';
+    variant === "page" ||
+    variant === "list" ||
+    variant === "detail" ||
+    variant === "form" ||
+    variant === "dashboard";
 
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label={label}
-      className={`skel skel--${variant}${isPageLevel ? ' skel--page' : ''} ${className}`.trim()}
+      className={`skel skel--${variant}${isPageLevel ? " skel--page" : ""} ${className}`.trim()}
     >
       <span className="sr-only">{label}</span>
       {content}

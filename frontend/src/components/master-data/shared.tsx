@@ -1,18 +1,26 @@
-import { useAuth } from '../../context/AuthContext';
-import { type FormEvent, type ReactNode } from 'react';
-import { Button, Card, Flex, Form, Space, Tooltip, Typography, type ButtonProps } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import type { TableColumnsType, TablePaginationConfig } from 'antd';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { EnterpriseTable } from '../ui/EnterpriseTable';
-import { RefreshButton } from '../ui/TableToolbar';
-import { ErrorState } from '../ui/ErrorState';
+import { useAuth } from "../../context/AuthContext";
+import { type FormEvent, type ReactNode } from "react";
+import {
+  Button,
+  Card,
+  Flex,
+  Form,
+  Space,
+  Tooltip,
+  Typography,
+  type ButtonProps,
+} from "antd";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import type { TableColumnsType, TablePaginationConfig } from "antd";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { EnterpriseTable } from "../ui/EnterpriseTable";
+import { RefreshButton } from "../ui/TableToolbar";
+import { ErrorState } from "../ui/ErrorState";
 
 export function useToken() {
   const { session } = useAuth();
   return session?.token;
 }
-
 
 export function MasterPanel({
   title,
@@ -53,7 +61,7 @@ export function DataTable({
 }) {
   const { t } = useI18n();
   const columns: TableColumnsType<DataTableRow> = headers.map((h, j) => ({
-    title: h || ' ',
+    title: h || " ",
     key: h || `col-${j}`,
     dataIndex: `c${j}`,
     render: (_, record) => record[`c${j}`],
@@ -71,10 +79,14 @@ export function DataTable({
       loading={loading}
       columns={columns}
       dataSource={dataSource}
-      pagination={pagination ?? (dataSource.length > 20 ? { pageSize: 20 } : false)}
-      onChange={(page) => onPageChange?.(page.current ?? 1, page.pageSize ?? 20)}
+      pagination={
+        pagination ?? (dataSource.length > 20 ? { pageSize: 20 } : false)
+      }
+      onChange={(page) =>
+        onPageChange?.(page.current ?? 1, page.pageSize ?? 20)
+      }
       size="small"
-      emptyText={t('master.empty')}
+      emptyText={t("master.empty")}
     />
   );
 }
@@ -116,8 +128,8 @@ export function IconActionButton({
   label: string;
   icon: ReactNode;
   onClick?: () => void;
-  size?: ButtonProps['size'];
-  type?: ButtonProps['type'];
+  size?: ButtonProps["size"];
+  type?: ButtonProps["type"];
   danger?: boolean;
   disabled?: boolean;
   loading?: boolean;
@@ -169,13 +181,20 @@ export function MasterToolbar({
       style={{ marginBottom: 16 }}
     >
       <Typography.Text type="secondary">
-        {count != null ? `${count} ${t('common.records')}` : ''}
+        {count != null ? `${count} ${t("common.records")}` : ""}
       </Typography.Text>
       <Space wrap>
         {extra}
-        {onRefresh ? <RefreshButton onRefresh={onRefresh} loading={refreshLoading} /> : null}
+        {onRefresh ? (
+          <RefreshButton onRefresh={onRefresh} loading={refreshLoading} />
+        ) : null}
         {onCreate && createLabel ? (
-          <IconActionButton type="primary" icon={<PlusOutlined />} label={createLabel} onClick={onCreate} />
+          <IconActionButton
+            type="primary"
+            icon={<PlusOutlined />}
+            label={createLabel}
+            onClick={onCreate}
+          />
         ) : null}
       </Space>
     </Flex>
@@ -200,10 +219,21 @@ export function RowActions({
   return (
     <Space size="small" wrap>
       {onEdit ? (
-        <IconActionButton size="small" icon={<EditOutlined />} label={editLabel ?? t('common.edit')} onClick={onEdit} />
+        <IconActionButton
+          size="small"
+          icon={<EditOutlined />}
+          label={editLabel ?? t("common.edit")}
+          onClick={onEdit}
+        />
       ) : null}
       {onDelete ? (
-        <IconActionButton size="small" danger icon={<DeleteOutlined />} label={deleteLabel ?? t('suppliers.delete')} onClick={onDelete} />
+        <IconActionButton
+          size="small"
+          danger
+          icon={<DeleteOutlined />}
+          label={deleteLabel ?? t("suppliers.delete")}
+          onClick={onDelete}
+        />
       ) : null}
       {children}
     </Space>

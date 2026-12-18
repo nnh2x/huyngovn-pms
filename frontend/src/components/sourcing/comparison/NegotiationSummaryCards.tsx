@@ -1,10 +1,7 @@
-import { Typography } from 'antd';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import { formatMoney } from '../../../utils/format';
-import {
-  computeKpis,
-  type CompareRow,
-} from '../../../utils/negotiationTrend';
+import { Typography } from "antd";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import { formatMoney } from "../../../utils/format";
+import { computeKpis, type CompareRow } from "../../../utils/negotiationTrend";
 
 type Props = {
   rows: CompareRow[];
@@ -30,24 +27,21 @@ export function NegotiationSummaryCards({
   ) => (
     <div
       style={{
-        background: 'var(--color-bg-elevated, #fff)',
-        border: '1px solid var(--color-border, #d9d9d9)',
+        background: "var(--color-bg-elevated, #fff)",
+        border: "1px solid var(--color-border, #d9d9d9)",
         borderRadius: 8,
-        padding: '10px 14px',
+        padding: "10px 14px",
       }}
     >
       <Typography.Text
         type="secondary"
-        style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4 }}
+        style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 0.4 }}
       >
         {label}
       </Typography.Text>
       <div>
-        <Typography.Text
-          strong
-          style={{ fontSize: 18, color: valueColor }}
-        >
-          {value ?? '—'}
+        <Typography.Text strong style={{ fontSize: 18, color: valueColor }}>
+          {value ?? "—"}
         </Typography.Text>
       </div>
       {sub ? (
@@ -69,43 +63,43 @@ export function NegotiationSummaryCards({
 
   const savingPctText =
     kpis.bestSaving?.pct != null
-      ? `${kpis.bestSaving.pct >= 0 ? '↓' : '↑'} ${Math.abs(kpis.bestSaving.pct).toFixed(1)}%`
+      ? `${kpis.bestSaving.pct >= 0 ? "↓" : "↑"} ${Math.abs(kpis.bestSaving.pct).toFixed(1)}%`
       : null;
 
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
         gap: 12,
       }}
     >
       {card(
-        t('sourcingDetail.trend.kpiLowestUnit'),
+        t("sourcingDetail.trend.kpiLowestUnit"),
         moneyOf(kpis.lowestUnit?.row, kpis.lowestUnit?.value ?? null),
         subOf(kpis.lowestUnit?.row),
       )}
       {card(
-        t('sourcingDetail.trend.kpiLowestShipping'),
+        t("sourcingDetail.trend.kpiLowestShipping"),
         moneyOf(kpis.lowestShipping?.row, kpis.lowestShipping?.value ?? null),
         subOf(kpis.lowestShipping?.row),
       )}
       {card(
-        t('sourcingDetail.trend.kpiLowestTotal'),
+        t("sourcingDetail.trend.kpiLowestTotal"),
         moneyOf(kpis.lowestTotal?.row, kpis.lowestTotal?.value ?? null),
         kpis.lowestTotal?.row
-          ? `${subOf(kpis.lowestTotal.row)} · Qty ${qty != null ? Math.trunc(qty) : '—'}`
+          ? `${subOf(kpis.lowestTotal.row)} · Qty ${qty != null ? Math.trunc(qty) : "—"}`
           : null,
       )}
       {card(
-        t('sourcingDetail.trend.kpiSaving'),
+        t("sourcingDetail.trend.kpiSaving"),
         moneyOf(kpis.bestSaving?.row, kpis.bestSaving?.value ?? null),
         kpis.bestSaving?.row
           ? `${subOf(kpis.bestSaving.row)} · ${itemLabel}${
-              savingPctText ? ` · ${savingPctText}` : ''
+              savingPctText ? ` · ${savingPctText}` : ""
             }`
           : null,
-        kpis.bestSaving && kpis.bestSaving.value < 0 ? '#cf1322' : '#237804',
+        kpis.bestSaving && kpis.bestSaving.value < 0 ? "#cf1322" : "#237804",
       )}
     </div>
   );

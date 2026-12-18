@@ -1,14 +1,14 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import type { Paginated } from '../types/purchase-requisition';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import type { Paginated } from "../types/purchase-requisition";
+import { useAppDispatch } from "../store/hooks";
 
 export type ApprovalWorkflowRow = {
   id: string;
   documentType: string;
   name: string;
   version: number;
-  status: 'draft' | 'active' | 'retired';
+  status: "draft" | "active" | "retired";
   orgUnitId: string | null;
   costCenterId: string | null;
   minAmount: string | null;
@@ -18,14 +18,18 @@ export type ApprovalWorkflowRow = {
 import {
   APPROVAL_DOCUMENT_TYPE_VALUES,
   type ApprovalDocumentType,
-} from '../types/enums';
+} from "../types/enums";
 
 export type { ApprovalDocumentType };
 
 const DOC_TYPES = APPROVAL_DOCUMENT_TYPE_VALUES;
 
 export type ApprovalWorkflowDetail = ApprovalWorkflowRow & {
-  steps: { stepIndex: number; approverRole: string; approverUserId?: string | null }[];
+  steps: {
+    stepIndex: number;
+    approverRole: string;
+    approverUserId?: string | null;
+  }[];
 };
 
 type CreateApprovalWorkflowBody = {
@@ -45,7 +49,11 @@ type UpdateApprovalWorkflowBody = {
   costCenterId?: string | null;
   minAmount?: string | null;
   maxAmount?: string | null;
-  steps?: { stepIndex: number; approverRole: string; approverUserId?: string }[];
+  steps?: {
+    stepIndex: number;
+    approverRole: string;
+    approverUserId?: string;
+  }[];
 };
 
 type MatchApprovalWorkflowBody = {
@@ -58,43 +66,43 @@ type MatchApprovalWorkflowBody = {
 const approvalWorkflowsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listApprovalWorkflows: build.query<ApprovalWorkflowRow[], void>({
-      query: () => ({ url: '/approval-workflows' }),
-      providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+      query: () => ({ url: "/approval-workflows" }),
+      providesTags: [{ type: "ApprovalWorkflow", id: "LIST" }],
     }),
     listApprovalWorkflowsPaged: build.query<
       Paginated<ApprovalWorkflowRow>,
       { page: number; limit: number; status?: string; search?: string }
     >({
-      query: (params) => ({ url: '/approval-workflows', params }),
-      providesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+      query: (params) => ({ url: "/approval-workflows", params }),
+      providesTags: [{ type: "ApprovalWorkflow", id: "LIST" }],
     }),
     getApprovalWorkflow: build.query<ApprovalWorkflowDetail, string>({
       query: (id) => ({ url: `/approval-workflows/${id}` }),
-      providesTags: (_result, _error, id) => [{ type: 'ApprovalWorkflow', id }],
+      providesTags: (_result, _error, id) => [{ type: "ApprovalWorkflow", id }],
     }),
     createApprovalWorkflow: build.mutation<
       ApprovalWorkflowRow,
       CreateApprovalWorkflowBody
     >({
-      query: (body) => ({ url: '/approval-workflows', method: 'POST', body }),
-      invalidatesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+      query: (body) => ({ url: "/approval-workflows", method: "POST", body }),
+      invalidatesTags: [{ type: "ApprovalWorkflow", id: "LIST" }],
     }),
     activateApprovalWorkflow: build.mutation<ApprovalWorkflowRow, string>({
       query: (id) => ({
         url: `/approval-workflows/${id}/activate`,
-        method: 'POST',
+        method: "POST",
       }),
       invalidatesTags: (_result, _error, id) => [
-        { type: 'ApprovalWorkflow', id: 'LIST' },
-        { type: 'ApprovalWorkflow', id },
+        { type: "ApprovalWorkflow", id: "LIST" },
+        { type: "ApprovalWorkflow", id },
       ],
     }),
     newVersionApprovalWorkflow: build.mutation<ApprovalWorkflowDetail, string>({
       query: (id) => ({
         url: `/approval-workflows/${id}/new-version`,
-        method: 'POST',
+        method: "POST",
       }),
-      invalidatesTags: [{ type: 'ApprovalWorkflow', id: 'LIST' }],
+      invalidatesTags: [{ type: "ApprovalWorkflow", id: "LIST" }],
     }),
     updateApprovalWorkflow: build.mutation<
       ApprovalWorkflowDetail,
@@ -102,12 +110,12 @@ const approvalWorkflowsApi = baseApi.injectEndpoints({
     >({
       query: ({ id, body }) => ({
         url: `/approval-workflows/${id}`,
-        method: 'PATCH',
+        method: "PATCH",
         body,
       }),
       invalidatesTags: (_result, _error, { id }) => [
-        { type: 'ApprovalWorkflow', id: 'LIST' },
-        { type: 'ApprovalWorkflow', id },
+        { type: "ApprovalWorkflow", id: "LIST" },
+        { type: "ApprovalWorkflow", id },
       ],
     }),
     matchApprovalWorkflow: build.mutation<
@@ -115,8 +123,8 @@ const approvalWorkflowsApi = baseApi.injectEndpoints({
       MatchApprovalWorkflowBody
     >({
       query: (body) => ({
-        url: '/approval-workflows/match',
-        method: 'POST',
+        url: "/approval-workflows/match",
+        method: "POST",
         body,
       }),
     }),
@@ -151,13 +159,17 @@ export function useApprovalWorkflowsApi() {
       createApprovalWorkflow: (body: CreateApprovalWorkflowBody) =>
         settle(
           dispatch(
-            approvalWorkflowsApi.endpoints.createApprovalWorkflow.initiate(body),
+            approvalWorkflowsApi.endpoints.createApprovalWorkflow.initiate(
+              body,
+            ),
           ),
         ),
       activateApprovalWorkflow: (id: string) =>
         settle(
           dispatch(
-            approvalWorkflowsApi.endpoints.activateApprovalWorkflow.initiate(id),
+            approvalWorkflowsApi.endpoints.activateApprovalWorkflow.initiate(
+              id,
+            ),
           ),
         ),
       getApprovalWorkflow: (id: string) =>
@@ -169,13 +181,18 @@ export function useApprovalWorkflowsApi() {
       newVersionApprovalWorkflow: (id: string) =>
         settle(
           dispatch(
-            approvalWorkflowsApi.endpoints.newVersionApprovalWorkflow.initiate(id),
+            approvalWorkflowsApi.endpoints.newVersionApprovalWorkflow.initiate(
+              id,
+            ),
           ),
         ),
       updateApprovalWorkflow: (id: string, body: UpdateApprovalWorkflowBody) =>
         settle(
           dispatch(
-            approvalWorkflowsApi.endpoints.updateApprovalWorkflow.initiate({ id, body }),
+            approvalWorkflowsApi.endpoints.updateApprovalWorkflow.initiate({
+              id,
+              body,
+            }),
           ),
         ),
       matchApprovalWorkflow: (body: MatchApprovalWorkflowBody) =>

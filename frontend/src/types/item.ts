@@ -1,4 +1,4 @@
-import type { ItemType } from './enums';
+import type { ItemType } from "./enums";
 
 export type ItemMaster = {
   id: string;
@@ -11,7 +11,7 @@ export type ItemMaster = {
   defaultTaxRate: string | null;
   technicalSpecs?: Record<string, unknown> | null;
   nonCatalogRequest: boolean;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
   createdAt: string;
   updatedAt: string;
 };
@@ -21,7 +21,7 @@ export type ItemCategory = {
   code: string;
   name: string;
   parentId: string | null;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
   createdAt: string;
   updatedAt: string;
 };

@@ -4,9 +4,9 @@
  * block only matters for first paint before React mounts.
  */
 :root,
-[data-theme='light'],
-[data-theme='harbor'],
-[data-theme='forest'] {
+[data-theme="light"],
+[data-theme="harbor"],
+[data-theme="forest"] {
   --color-primary: #176b5b;
   --color-primary-hover: #125447;
   --sidebar-bg: #172421;
@@ -17,7 +17,7 @@
 :root {
   color-scheme: light;
 
-  --font-ui: 'IBM Plex Sans', Inter, system-ui, sans-serif;
+  --font-ui: "IBM Plex Sans", Inter, system-ui, sans-serif;
 
   --color-ink: #182522;
   --color-ink-muted: #586862;
@@ -74,7 +74,8 @@
   --sidebar-width: 248px;
   --topbar-height: 56px;
   --content-max: 72rem;
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  --focus-ring: 0 0 0 3px
+    color-mix(in srgb, var(--color-primary) 35%, transparent);
 
   --sidebar-text: #e9f2ec;
   --sidebar-text-muted: #a9bdb0;
@@ -110,8 +111,8 @@
 /* Dark overrides must come AFTER the light base above: equal-specificity
    selectors mean the later block wins, and `:root` (light base) would
    otherwise override these tokens in dark mode. */
-[data-theme='dark'],
-[data-theme='ink'] {
+[data-theme="dark"],
+[data-theme="ink"] {
   --color-primary: #69b99a;
   --color-primary-hover: #8cc5a8;
   --sidebar-bg: #101a17;

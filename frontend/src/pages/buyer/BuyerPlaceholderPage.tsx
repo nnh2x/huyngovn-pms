@@ -1,5 +1,5 @@
-import { Card, Empty, Typography } from 'antd';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { Card, Empty, Typography } from "antd";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export function BuyerPlaceholderPage({
   title,

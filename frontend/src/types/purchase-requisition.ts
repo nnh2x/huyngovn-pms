@@ -1,10 +1,10 @@
-export type PrListBudgetStatus = 'none' | 'reserved' | 'released';
+export type PrListBudgetStatus = "none" | "reserved" | "released";
 
 export type PurchaseRequisitionListItem = {
   id: string;
   documentNumber: string;
   status: string;
-  requisitionType: 'goods' | 'service' | 'mixed';
+  requisitionType: "goods" | "service" | "mixed";
   fiscalPeriodId: string;
   orgUnitId?: string | null;
   requestedByUserId?: string | null;
@@ -26,12 +26,21 @@ export type Paginated<T> = {
 export type PurchaseRequisitionLine = {
   id: string;
   lineNumber: number;
-  lineType?: 'goods' | 'service' | 'delivery';
+  lineType?: "goods" | "service" | "delivery";
   deliveryLocationId?: string | null;
   deliveryLocationCode?: string | null;
   deliveryLocationName?: string | null;
   deliveryAddress?: string | null;
-  deliveryAllocations?: { deliveryLocationId: string; quantity: string; deliveryFeeAmount?: string; deliveryLocationCode?: string | null; deliveryLocationName?: string | null; deliveryAddress?: string | null }[] | null;
+  deliveryAllocations?:
+    | {
+        deliveryLocationId: string;
+        quantity: string;
+        deliveryFeeAmount?: string;
+        deliveryLocationCode?: string | null;
+        deliveryLocationName?: string | null;
+        deliveryAddress?: string | null;
+      }[]
+    | null;
   amount: string;
   quantity: string | null;
   unitPrice: string | null;
@@ -72,7 +81,7 @@ export type PurchaseRequisitionDetail = {
   id: string;
   documentNumber: string;
   status: string;
-  requisitionType: 'goods' | 'service' | 'mixed';
+  requisitionType: "goods" | "service" | "mixed";
   createdByUserId: string;
   requestedByUserId?: string | null;
   currency: string;
@@ -102,7 +111,12 @@ export type PurchaseRequisitionDetail = {
   cancelledAt?: string | null;
   lifecycleStatus?: string;
   procurementStatus?: string;
-  fiscalPeriod?: { id: string; code: string; startsOn: string; endsOn: string } | null;
+  fiscalPeriod?: {
+    id: string;
+    code: string;
+    startsOn: string;
+    endsOn: string;
+  } | null;
   summary?: {
     originalAmount: string;
     cancelledAmount: string;
@@ -116,7 +130,11 @@ export type PurchaseRequisitionDetail = {
     allocationProgressPercent: number;
     currency: string;
   };
-  availableActions?: Array<{ action: string; enabled: boolean; reason?: string }>;
+  availableActions?: Array<{
+    action: string;
+    enabled: boolean;
+    reason?: string;
+  }>;
   reservations?: Array<Record<string, unknown>>;
   attachments?: Array<Record<string, unknown>>;
 };
@@ -131,7 +149,7 @@ export type PrCancellationImpact = {
   blockingReasons: string[];
   warnings: string[];
   requiredActions: Array<Record<string, unknown>>;
-  scope: 'full' | 'partial';
+  scope: "full" | "partial";
   items: Array<{
     lineId: string;
     lineNumber: number;
@@ -210,7 +228,7 @@ export type CancelPurchaseRequisitionBody = {
   reasonCode: string;
   remark?: string;
   supplierMessage?: string;
-  scope?: 'full' | 'partial';
+  scope?: "full" | "partial";
   items?: Array<{ lineId: string; quantity?: string }>;
   idempotencyKey?: string;
 };
@@ -218,7 +236,7 @@ export type CancelPurchaseRequisitionBody = {
 export type CancelPurchaseRequisitionResult = {
   purchaseRequisitionId: string;
   status: string;
-  cancellationStatus: 'cancelled' | 'pending_approval';
+  cancellationStatus: "cancelled" | "pending_approval";
   scope: string | null;
   cancellationRequestId: string | null;
   approvalInstanceId?: string | null;
@@ -229,30 +247,30 @@ export type CancelPurchaseRequisitionResult = {
 };
 
 export type PrLifecycleStatus =
-  | 'active'
-  | 'pending_cancellation'
-  | 'partially_cancelled'
-  | 'fully_cancelled'
-  | 'closed';
+  | "active"
+  | "pending_cancellation"
+  | "partially_cancelled"
+  | "fully_cancelled"
+  | "closed";
 
 export type PrProcurementStatus =
-  | 'not_allocated'
-  | 'partially_allocated'
-  | 'fully_allocated'
-  | 'partially_ordered'
-  | 'fully_ordered'
-  | 'completed';
+  | "not_allocated"
+  | "partially_allocated"
+  | "fully_allocated"
+  | "partially_ordered"
+  | "fully_ordered"
+  | "completed";
 
 export type PrWorkspaceActionKey =
-  | 'submit'
-  | 'withdraw_approval'
-  | 'revise'
-  | 'create_rfq'
-  | 'view_related_rfqs'
-  | 'cancel_pr'
-  | 'cancel_remaining'
-  | 'export'
-  | 'view_activity_history';
+  | "submit"
+  | "withdraw_approval"
+  | "revise"
+  | "create_rfq"
+  | "view_related_rfqs"
+  | "cancel_pr"
+  | "cancel_remaining"
+  | "export"
+  | "view_activity_history";
 
 export type PrWorkspaceAction = {
   action: PrWorkspaceActionKey;
@@ -299,7 +317,7 @@ export type PrWorkspaceSummary = {
 /** GET /purchase-requisitions/:id/workspace — header + tracked lines + derived statuses. */
 export type PurchaseRequisitionWorkspace = Omit<
   PurchaseRequisitionDetail,
-  'lines'
+  "lines"
 > & {
   lines: PrWorkspaceLine[];
   lifecycleStatus: PrLifecycleStatus;
@@ -313,7 +331,10 @@ export type PurchaseRequisitionWorkspace = Omit<
   summary: PrWorkspaceSummary;
   availableActions: PrWorkspaceAction[];
   cancellationApprovalInstanceId?: string | null;
-  cancellationSelections?: Array<{ lineId: string; quantity: string | null }> | null;
+  cancellationSelections?: Array<{
+    lineId: string;
+    quantity: string | null;
+  }> | null;
 };
 
 export type PrBudgetReservationRow = {

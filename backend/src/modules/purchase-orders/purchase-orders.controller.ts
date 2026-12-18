@@ -39,6 +39,7 @@ import { PoAmendmentsService } from './po-amendments.service';
 import { PurchaseOrderCancellationService } from './purchase-order-cancellation.service';
 import { PoChangeHistoryService } from './po-change-history.service';
 import { ListPurchaseOrdersQueryDto } from './dto/list-purchase-orders-query.dto';
+import { CreatePurchaseOrderFromPrDto } from './dto/create-purchase-order-from-pr.dto';
 
 @ApiTags('purchase-orders')
 @ApiBearerAuth()
@@ -78,6 +79,16 @@ export class PurchaseOrdersController {
     );
   }
 
+  @Post('from-pr/:id')
+  @Roles('buyer', 'platform_admin')
+  createFromPr(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreatePurchaseOrderFromPrDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createFromPr(id, dto, user);
+  }
+
   @Get(':id')
   @Roles('buyer', 'platform_admin', 'supplier')
   get(
@@ -85,6 +96,24 @@ export class PurchaseOrdersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.get(id, user);
+  }
+
+  @Get(':id/source-documents')
+  @Roles('buyer', 'platform_admin')
+  sourceDocuments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.listSourceDocuments(id, user);
+  }
+
+  @Get(':id/delivery-schedules')
+  @Roles('buyer', 'platform_admin', 'supplier')
+  deliverySchedules(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.listDeliverySchedules(id, user);
   }
 
   @Post(':id/commit-budget')

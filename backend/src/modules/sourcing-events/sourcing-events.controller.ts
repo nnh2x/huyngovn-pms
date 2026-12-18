@@ -267,6 +267,15 @@ export class SourcingEventsController {
     return this.purchaseOrders.createFromAward(id, dto, user);
   }
 
+  @Get(':id/purchase-order-generation-preview')
+  @Roles('buyer', 'platform_admin')
+  purchaseOrderGenerationPreview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.purchaseOrders.generationPreview(id, user);
+  }
+
   @Get(':id/purchase-orders')
   @Roles('buyer', 'platform_admin')
   listPurchaseOrdersForEvent(

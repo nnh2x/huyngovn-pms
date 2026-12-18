@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useUserPreferencesApi } from '../api/user-preferences';
-import { useAppDispatch } from '../store/hooks';
-import { setPreferences } from '../store/preferencesSlice';
+import { useEffect, useRef } from "react";
+import { useAuth } from "../context/AuthContext";
+import { useUserPreferencesApi } from "../api/user-preferences";
+import { useAppDispatch } from "../store/hooks";
+import { setPreferences } from "../store/preferencesSlice";
 import {
   normalizeTableAppearance,
   type TableAppearance,
-} from './tableAppearance';
+} from "./tableAppearance";
 
 /**
  * Loads the signed-in user's saved table appearance from the
@@ -25,7 +25,7 @@ export function UserPreferencesSync() {
     const identity = `${session.tenantId}:${session.email}:${session.portal}`;
     if (loadedForRef.current === identity) return;
     loadedForRef.current = identity;
-    getUserPreference('tableAppearance')
+    getUserPreference("tableAppearance")
       .then((data) => {
         if (data?.value) {
           dispatch(

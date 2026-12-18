@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo } from "react";
 import type {
   CancelPurchaseRequisitionBody,
   CancelPurchaseRequisitionResult,
@@ -11,9 +11,9 @@ import type {
   PurchaseRequisitionDetail,
   PurchaseRequisitionListItem,
   PurchaseRequisitionWorkspace,
-} from '../types/purchase-requisition';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+} from "../types/purchase-requisition";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type ListPrParams = {
   tenantId?: string;
@@ -31,7 +31,7 @@ export type ListPrParams = {
 export type CreatePurchaseRequisitionBody = {
   fiscalPeriodId: string;
   currency?: string;
-  requisitionType: 'goods' | 'service' | 'mixed';
+  requisitionType: "goods" | "service" | "mixed";
   orgUnitId: string;
   requestedByUserId?: string;
   quotationCurrencies?: string[];
@@ -43,9 +43,13 @@ export type CreatePurchaseRequisitionBody = {
   notes?: string;
   lines: {
     lineNumber: number;
-    lineType?: 'goods' | 'service' | 'delivery';
+    lineType?: "goods" | "service" | "delivery";
     deliveryLocationId?: string;
-    deliveryAllocations?: { deliveryLocationId: string; quantity: number; deliveryFeeAmount?: number }[];
+    deliveryAllocations?: {
+      deliveryLocationId: string;
+      quantity: number;
+      deliveryFeeAmount?: number;
+    }[];
     budgetAccountId: string;
     amount: number;
     quantity?: number;
@@ -63,36 +67,44 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
       ListPrParams
     >({
       query: (params) => ({
-        url: withQuery('/purchase-requisitions', params),
+        url: withQuery("/purchase-requisitions", params),
       }),
-      providesTags: [{ type: 'PurchaseRequisition', id: 'LIST' }],
+      providesTags: [{ type: "PurchaseRequisition", id: "LIST" }],
     }),
     getPurchaseRequisition: build.query<PurchaseRequisitionDetail, string>({
       query: (id) => ({ url: `/purchase-requisitions/${id}` }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id },
       ],
     }),
     createPurchaseRequisition: build.mutation<
       PurchaseRequisitionDetail,
       CreatePurchaseRequisitionBody
     >({
-      query: (body) => ({ url: '/purchase-requisitions', method: 'POST', body }),
+      query: (body) => ({
+        url: "/purchase-requisitions",
+        method: "POST",
+        body,
+      }),
       invalidatesTags: [
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "ProcurementDashboard", id: "CURRENT" },
       ],
     }),
     getPrCancellationImpact: build.query<PrCancellationImpact, string>({
-      query: (id) => ({ url: `/purchase-requisitions/${id}/cancellation-impact` }),
+      query: (id) => ({
+        url: `/purchase-requisitions/${id}/cancellation-impact`,
+      }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id },
       ],
     }),
     getPrCancellationHistory: build.query<PrCancellationHistory, string>({
-      query: (id) => ({ url: `/purchase-requisitions/${id}/cancellation-history` }),
+      query: (id) => ({
+        url: `/purchase-requisitions/${id}/cancellation-history`,
+      }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id },
       ],
     }),
     cancelPurchaseRequisition: build.mutation<
@@ -101,20 +113,20 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
     >({
       query: ({ id, body }) => ({
         url: `/purchase-requisitions/${id}/cancel`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, arg) => [
-        { type: 'PurchaseRequisition', id: arg.id },
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
-        { type: 'ApprovalInstance', id: 'INBOX' },
+        { type: "PurchaseRequisition", id: arg.id },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "ProcurementDashboard", id: "CURRENT" },
+        { type: "ApprovalInstance", id: "INBOX" },
       ],
     }),
     getPrWorkspace: build.query<PurchaseRequisitionWorkspace, string>({
       query: (id) => ({ url: `/purchase-requisitions/${id}/workspace` }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id },
       ],
     }),
     getPrBudget: build.query<
@@ -125,13 +137,15 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
         url: withQuery(`/purchase-requisitions/${id}/budget`, { page, limit }),
       }),
       providesTags: (_result, _error, arg) => [
-        { type: 'PurchaseRequisition', id: arg.id },
+        { type: "PurchaseRequisition", id: arg.id },
       ],
     }),
     getPrRelatedDocuments: build.query<PrRelatedDocuments, string>({
-      query: (id) => ({ url: `/purchase-requisitions/${id}/related-documents` }),
+      query: (id) => ({
+        url: `/purchase-requisitions/${id}/related-documents`,
+      }),
       providesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id },
       ],
     }),
     getPrLineDetail: build.query<PrLineDetail, { id: string; lineId: string }>({
@@ -139,7 +153,7 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
         url: `/purchase-requisitions/${id}/lines/${lineId}`,
       }),
       providesTags: (_result, _error, arg) => [
-        { type: 'PurchaseRequisition', id: arg.id },
+        { type: "PurchaseRequisition", id: arg.id },
       ],
     }),
     copyPurchaseRequisition: build.mutation<
@@ -148,49 +162,58 @@ const purchaseRequisitionsApi = baseApi.injectEndpoints({
     >({
       query: ({ id, title }) => ({
         url: `/purchase-requisitions/${id}/copy`,
-        method: 'POST',
+        method: "POST",
         body: title ? { title } : {},
       }),
       invalidatesTags: [
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "ProcurementDashboard", id: "CURRENT" },
       ],
     }),
-    recallPurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
+    recallPurchaseRequisition: build.mutation<
+      PurchaseRequisitionDetail,
+      string
+    >({
       query: (id) => ({
         url: `/purchase-requisitions/${id}/recall`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey: crypto.randomUUID() },
       }),
       invalidatesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'PurchaseRequisition', id },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
-        { type: 'ApprovalInstance', id: 'INBOX' },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "PurchaseRequisition", id },
+        { type: "ProcurementDashboard", id: "CURRENT" },
+        { type: "ApprovalInstance", id: "INBOX" },
       ],
     }),
-    revisePurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
+    revisePurchaseRequisition: build.mutation<
+      PurchaseRequisitionDetail,
+      string
+    >({
       query: (id) => ({
         url: `/purchase-requisitions/${id}/revise`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey: crypto.randomUUID() },
       }),
       invalidatesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'PurchaseRequisition', id },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "PurchaseRequisition", id },
       ],
     }),
-    submitPurchaseRequisition: build.mutation<PurchaseRequisitionDetail, string>({
+    submitPurchaseRequisition: build.mutation<
+      PurchaseRequisitionDetail,
+      string
+    >({
       query: (id) => ({
         url: `/purchase-requisitions/${id}/submit`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey: crypto.randomUUID() },
       }),
       invalidatesTags: (_result, _error, id) => [
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'PurchaseRequisition', id },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
-        { type: 'ApprovalInstance', id: 'INBOX' },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "PurchaseRequisition", id },
+        { type: "ProcurementDashboard", id: "CURRENT" },
+        { type: "ApprovalInstance", id: "INBOX" },
       ],
     }),
   }),
@@ -211,7 +234,9 @@ export function usePurchaseRequisitionsApi() {
       getPurchaseRequisition: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPurchaseRequisition.initiate(id),
+            purchaseRequisitionsApi.endpoints.getPurchaseRequisition.initiate(
+              id,
+            ),
           ),
         ),
       createPurchaseRequisition: (body: CreatePurchaseRequisitionBody) =>
@@ -225,13 +250,17 @@ export function usePurchaseRequisitionsApi() {
       getPrCancellationImpact: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPrCancellationImpact.initiate(id),
+            purchaseRequisitionsApi.endpoints.getPrCancellationImpact.initiate(
+              id,
+            ),
           ),
         ),
       getPrCancellationHistory: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPrCancellationHistory.initiate(id),
+            purchaseRequisitionsApi.endpoints.getPrCancellationHistory.initiate(
+              id,
+            ),
           ),
         ),
       cancelPurchaseRequisition: (
@@ -240,10 +269,12 @@ export function usePurchaseRequisitionsApi() {
       ) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.cancelPurchaseRequisition.initiate({
-              id,
-              body,
-            }),
+            purchaseRequisitionsApi.endpoints.cancelPurchaseRequisition.initiate(
+              {
+                id,
+                body,
+              },
+            ),
           ),
         ),
       getPrWorkspace: (id: string) =>
@@ -255,39 +286,53 @@ export function usePurchaseRequisitionsApi() {
       getPrBudget: (id: string, page?: number, limit?: number) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPrBudget.initiate({ id, page, limit }),
+            purchaseRequisitionsApi.endpoints.getPrBudget.initiate({
+              id,
+              page,
+              limit,
+            }),
           ),
         ),
       getPrRelatedDocuments: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPrRelatedDocuments.initiate(id),
+            purchaseRequisitionsApi.endpoints.getPrRelatedDocuments.initiate(
+              id,
+            ),
           ),
         ),
       getPrLineDetail: (id: string, lineId: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.getPrLineDetail.initiate({ id, lineId }),
+            purchaseRequisitionsApi.endpoints.getPrLineDetail.initiate({
+              id,
+              lineId,
+            }),
           ),
         ),
       copyPurchaseRequisition: (id: string, title?: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.copyPurchaseRequisition.initiate(
-              { id, title },
-            ),
+            purchaseRequisitionsApi.endpoints.copyPurchaseRequisition.initiate({
+              id,
+              title,
+            }),
           ),
         ),
       recallPurchaseRequisition: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.recallPurchaseRequisition.initiate(id),
+            purchaseRequisitionsApi.endpoints.recallPurchaseRequisition.initiate(
+              id,
+            ),
           ),
         ),
       revisePurchaseRequisition: (id: string) =>
         settle(
           dispatch(
-            purchaseRequisitionsApi.endpoints.revisePurchaseRequisition.initiate(id),
+            purchaseRequisitionsApi.endpoints.revisePurchaseRequisition.initiate(
+              id,
+            ),
           ),
         ),
       submitPurchaseRequisition: (id: string) =>

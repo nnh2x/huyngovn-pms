@@ -39,6 +39,7 @@ import { ApprovalInstanceTask } from '../../database/entities/approval-instance-
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SourcingEventLine } from '../../database/entities/sourcing-event-line.entity';
 import { SourcingEventAward } from '../../database/entities/sourcing-event-award.entity';
+import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
 import { SourcingEventSupplierInvitation } from '../../database/entities/sourcing-event-supplier-invitation.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
 import { Tenant } from '../../database/entities/tenant.entity';
@@ -1160,6 +1161,22 @@ export class PurchaseRequisitionsService {
           asMoney(parseMoney(row.total ?? '0')),
         );
       }
+    }
+
+    const eventLines = lineIds.length ? await manager.find(SourcingEventLine, { where: { tenantId, purchaseRequisitionLineId: In(lineIds) } }) : [];
+    const approvedAwards = eventLines.length ? await manager.find(SourcingEventAward, { where: { tenantId, status: 'approved', sourcingEventId: In(eventLines.map((row) => row.sourcingEventId)) } }) : [];
+    const awardLines = approvedAwards.length ? await manager.find(SourcingEventAwardLine, { where: { tenantId, awardId: In(approvedAwards.map((row) => row.id)) } }) : [];
+    const awardPoLines = awardLines.length ? await manager.find(PurchaseOrderLine, { where: { tenantId, sourcingEventAwardLineId: In(awardLines.map((row) => row.id)) } }) : [];
+    const awardPoIds = [...new Set(awardPoLines.map((row) => row.purchaseOrderId))];
+    const awardPos = awardPoIds.length ? await manager.find(PurchaseOrder, { where: { tenantId, id: In(awardPoIds) } }) : [];
+    const liveAwardPoIds = new Set(awardPos.filter((row) => row.status !== 'cancelled').map((row) => row.id));
+    for (const allocation of awardLines) {
+      const source = lineById.get(allocation.purchaseRequisitionLineId);
+      if (!source?.quantity || !allocation.awardedQuantity) continue;
+      const converted = awardPoLines.filter((row) => row.sourcingEventAwardLineId === allocation.id && liveAwardPoIds.has(row.purchaseOrderId)).reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+      const remaining = Math.max(0, Number(allocation.awardedQuantity) - converted);
+      const heldAmount = Number(source.amount) * remaining / Number(source.quantity);
+      sourcedByLine.set(source.id, asMoney(Number(sourcedByLine.get(source.id) ?? 0) + heldAmount));
     }
 
     const sourcingLines = lineIds.length
@@ -2455,6 +2472,23 @@ export class PurchaseRequisitionsService {
           asMoney(parseMoney(row.total ?? '0')),
         );
       }
+    }
+
+    const eventLines = lineIds.length ? await manager.find(SourcingEventLine, { where: { tenantId, purchaseRequisitionLineId: In(lineIds) } }) : [];
+    const approvedAwards = eventLines.length ? await manager.find(SourcingEventAward, { where: { tenantId, status: 'approved', sourcingEventId: In(eventLines.map((row) => row.sourcingEventId)) } }) : [];
+    const awardLines = approvedAwards.length ? await manager.find(SourcingEventAwardLine, { where: { tenantId, awardId: In(approvedAwards.map((row) => row.id)) } }) : [];
+    const awardPoLines = awardLines.length ? await manager.find(PurchaseOrderLine, { where: { tenantId, sourcingEventAwardLineId: In(awardLines.map((row) => row.id)) } }) : [];
+    const awardPoIds = [...new Set(awardPoLines.map((row) => row.purchaseOrderId))];
+    const awardPos = awardPoIds.length ? await manager.find(PurchaseOrder, { where: { tenantId, id: In(awardPoIds) } }) : [];
+    const liveAwardPoIds = new Set(awardPos.filter((row) => row.status !== 'cancelled').map((row) => row.id));
+    const sourceLineById = new Map(rawLines.map((line) => [line.id, line]));
+    for (const allocation of awardLines) {
+      const source = sourceLineById.get(allocation.purchaseRequisitionLineId);
+      if (!source?.quantity || !allocation.awardedQuantity) continue;
+      const converted = awardPoLines.filter((row) => row.sourcingEventAwardLineId === allocation.id && liveAwardPoIds.has(row.purchaseOrderId)).reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+      const remaining = Math.max(0, Number(allocation.awardedQuantity) - converted);
+      const heldAmount = Number(source.amount) * remaining / Number(source.quantity);
+      sourcedByLine.set(source.id, asMoney(Number(sourcedByLine.get(source.id) ?? 0) + heldAmount));
     }
 
     const poLines = lineIds.length

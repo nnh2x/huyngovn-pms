@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { PortalRole } from '../../types/enums';
-import { AuthBrandPanel } from './AuthBrandPanel';
-import { AuthLanguageSwitcher } from './AuthLanguageSwitcher';
-import './auth.css';
+import type { ReactNode } from "react";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { PortalRole } from "../../types/enums";
+import { AuthBrandPanel } from "./AuthBrandPanel";
+import { AuthLanguageSwitcher } from "./AuthLanguageSwitcher";
+import "./auth.css";
 
 /**
  * Shared authentication shell for every auth screen (buyer and supplier,
@@ -30,7 +30,7 @@ export function AuthLayout({
           <div className="auth-topbar">
             <span className="auth-mobile-brand" aria-hidden="true">
               <span className="auth-brand-mark auth-brand-mark--mobile">P</span>
-              <span>{t('login.brand')}</span>
+              <span>{t("login.brand")}</span>
             </span>
             <AuthLanguageSwitcher />
           </div>

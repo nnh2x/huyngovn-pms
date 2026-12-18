@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeliveryLocation } from '../../database/entities/delivery-location.entity';
 import { PurchaseOrderGeneration } from '../../database/entities/purchase-order-generation.entity';
+import { PurchaseOrderDeliverySchedule } from '../../database/entities/purchase-order-delivery-schedule.entity';
 import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import { SourcingEventAwardLine } from '../../database/entities/sourcing-event-award-line.entity';
@@ -49,6 +50,10 @@ import { BudgetRelease } from '../../database/entities/budget-release.entity';
 import { PoBudgetCommitment } from '../../database/entities/po-budget-commitment.entity';
 import { Currency } from '../../database/entities/currency.entity';
 import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-rate.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { BuyerSupplierRelationship } from '../../database/entities/buyer-supplier-relationship.entity';
+import { PurchaseRequisitionLineDeliveryAllocation } from '../../database/entities/purchase-requisition-line-delivery-allocation.entity';
 
 @Module({
   imports: [
@@ -56,6 +61,7 @@ import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-
       PurchaseOrder,
       PurchaseOrderLine,
       PurchaseOrderGeneration,
+      PurchaseOrderDeliverySchedule,
       SourcingEvent,
       SourcingEventAward,
       SourcingEventAwardLine,
@@ -83,6 +89,10 @@ import { CurrencyExchangeRate } from '../../database/entities/currency-exchange-
       BudgetRelease,
       Currency,
       CurrencyExchangeRate,
+      PurchaseRequisition,
+      PurchaseRequisitionLine,
+      BuyerSupplierRelationship,
+      PurchaseRequisitionLineDeliveryAllocation,
     ]),
     CommonServicesModule,
     PoBudgetCommitmentsModule,

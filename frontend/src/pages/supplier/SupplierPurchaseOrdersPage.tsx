@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Card } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { PurchaseOrderListItem } from '../../types/purchase-order';
-import { formatDate, formatMoney } from '../../utils/format';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Card } from "antd";
+import type { TableColumnsType } from "antd";
+import { usePurchaseOrdersApi } from "../../api/purchase-orders";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { PurchaseOrderListItem } from "../../types/purchase-order";
+import { formatDate, formatMoney } from "../../utils/format";
 
 export function SupplierPurchaseOrdersPage() {
   const { listMyPurchaseOrders } = usePurchaseOrdersApi();
@@ -22,8 +22,8 @@ export function SupplierPurchaseOrdersPage() {
   const [rows, setRows] = useState<PurchaseOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -36,8 +36,8 @@ export function SupplierPurchaseOrdersPage() {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
   }
 
   const load = useCallback(async () => {
@@ -47,7 +47,7 @@ export function SupplierPurchaseOrdersPage() {
     try {
       setRows(await listMyPurchaseOrders());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load');
+      setError(err instanceof Error ? err.message : "Failed to load");
       setRows([]);
     } finally {
       setLoading(false);
@@ -60,9 +60,9 @@ export function SupplierPurchaseOrdersPage() {
 
   const columns: TableColumnsType<PurchaseOrderListItem> = [
     {
-      title: t('po.col.number'),
-      dataIndex: 'documentNumber',
-      key: 'documentNumber',
+      title: t("po.col.number"),
+      dataIndex: "documentNumber",
+      key: "documentNumber",
       render: (num, row) => (
         <Link to={`/supplier/purchase-orders/${row.id}`}>
           <strong>{num}</strong>
@@ -70,21 +70,21 @@ export function SupplierPurchaseOrdersPage() {
       ),
     },
     {
-      title: t('common.total'),
-      key: 'total',
-      align: 'right',
+      title: t("common.total"),
+      key: "total",
+      align: "right",
       render: (_, row) => formatMoney(row.totalAmount, row.currency, locale),
     },
     {
-      title: t('supplier.po.col.ack'),
-      dataIndex: 'supplierConfirmationStatus',
-      key: 'ack',
+      title: t("supplier.po.col.ack"),
+      dataIndex: "supplierConfirmationStatus",
+      key: "ack",
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: t('supplier.po.col.issued'),
-      dataIndex: 'issuedAt',
-      key: 'issued',
+      title: t("supplier.po.col.issued"),
+      dataIndex: "issuedAt",
+      key: "issued",
       render: (iso: string | null) => formatDate(iso, locale),
     },
   ];
@@ -92,9 +92,9 @@ export function SupplierPurchaseOrdersPage() {
   return (
     <div className="ws-list ws-list--fill">
       <PageHeader
-        kicker={t('kicker.supplierFulfillment')}
-        title={t('supplierPo.title')}
-        description={t('supplierPo.desc')}
+        kicker={t("kicker.supplierFulfillment")}
+        title={t("supplierPo.title")}
+        description={t("supplierPo.desc")}
       />
 
       <KeywordSearchPanel
@@ -106,10 +106,7 @@ export function SupplierPurchaseOrdersPage() {
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
 
         {error ? (
           <ErrorState
@@ -124,7 +121,7 @@ export function SupplierPurchaseOrdersPage() {
           loading={loading}
           columns={columns}
           dataSource={filteredRows}
-          emptyText={t('supplier.po.empty')}
+          emptyText={t("supplier.po.empty")}
         />
       </Card>
     </div>

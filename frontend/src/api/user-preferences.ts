@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type UserPreferenceResponse = {
   id: string;
@@ -21,12 +21,15 @@ const userPreferencesApi = baseApi.injectEndpoints({
     >({
       query: ({ key, value }) => ({
         url: `/user-preferences/${key}`,
-        method: 'PUT',
+        method: "PUT",
         body: { value },
       }),
     }),
-    deleteUserPreference: build.mutation<{ key: string; deleted: boolean }, string>({
-      query: (key) => ({ url: `/user-preferences/${key}`, method: 'DELETE' }),
+    deleteUserPreference: build.mutation<
+      { key: string; deleted: boolean },
+      string
+    >({
+      query: (key) => ({ url: `/user-preferences/${key}`, method: "DELETE" }),
     }),
   }),
 });
@@ -37,17 +40,24 @@ export function useUserPreferencesApi() {
     () => ({
       getUserPreference: (key: string) =>
         settle(
-          dispatch(userPreferencesApi.endpoints.getUserPreference.initiate(key)),
+          dispatch(
+            userPreferencesApi.endpoints.getUserPreference.initiate(key),
+          ),
         ),
       putUserPreference: (key: string, value: Record<string, unknown>) =>
         settle(
           dispatch(
-            userPreferencesApi.endpoints.putUserPreference.initiate({ key, value }),
+            userPreferencesApi.endpoints.putUserPreference.initiate({
+              key,
+              value,
+            }),
           ),
         ),
       deleteUserPreference: (key: string) =>
         settle(
-          dispatch(userPreferencesApi.endpoints.deleteUserPreference.initiate(key)),
+          dispatch(
+            userPreferencesApi.endpoints.deleteUserPreference.initiate(key),
+          ),
         ),
     }),
     [dispatch],

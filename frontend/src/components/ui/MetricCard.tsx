@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react';
-import { Card, Statistic, Typography } from 'antd';
+import type { ReactNode } from "react";
+import { Card, Statistic, Typography } from "antd";
 
-export type MetricCardTone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
+export type MetricCardTone =
+  "primary" | "success" | "warning" | "danger" | "neutral";
 
 export function MetricCard({
   label,
   value,
   hint,
   icon,
-  tone = 'primary',
+  tone = "primary",
 }: {
   label: string;
   value: string;
@@ -21,7 +22,11 @@ export function MetricCard({
     <Card className="ui-stat" variant="borderless" size="small">
       <div className="metric-card__layout">
         {icon ? (
-          <span className="metric-card__icon" data-tone={tone} aria-hidden="true">
+          <span
+            className="metric-card__icon"
+            data-tone={tone}
+            aria-hidden="true"
+          >
             {icon}
           </span>
         ) : null}

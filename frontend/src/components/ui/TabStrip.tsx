@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Segmented } from 'antd';
+import type { ReactNode } from "react";
+import { Segmented } from "antd";
 
 export type TabItem = {
   id: string;

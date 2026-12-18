@@ -123,25 +123,49 @@
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
-.notify-domain--approval { --domain: #7c3aed; }
-.notify-domain--sourcing { --domain: #2563eb; }
-.notify-domain--purchase_order { --domain: #176b5b; }
-.notify-domain--finance { --domain: #b45309; }
-.notify-domain--information { --domain: #0e7490; }
-.notify-domain--system { --domain: #64748b; }
+.notify-domain--approval {
+  --domain: #7c3aed;
+}
+.notify-domain--sourcing {
+  --domain: #2563eb;
+}
+.notify-domain--purchase_order {
+  --domain: #176b5b;
+}
+.notify-domain--finance {
+  --domain: #b45309;
+}
+.notify-domain--information {
+  --domain: #0e7490;
+}
+.notify-domain--system {
+  --domain: #64748b;
+}
 
-[data-theme='dark'] .notify-domain--approval,
-[data-theme='ink'] .notify-domain--approval { --domain: #a78bfa; }
-[data-theme='dark'] .notify-domain--sourcing,
-[data-theme='ink'] .notify-domain--sourcing { --domain: #60a5fa; }
-[data-theme='dark'] .notify-domain--purchase_order,
-[data-theme='ink'] .notify-domain--purchase_order { --domain: #69b99a; }
-[data-theme='dark'] .notify-domain--finance,
-[data-theme='ink'] .notify-domain--finance { --domain: #f59e0b; }
-[data-theme='dark'] .notify-domain--information,
-[data-theme='ink'] .notify-domain--information { --domain: #22d3ee; }
-[data-theme='dark'] .notify-domain--system,
-[data-theme='ink'] .notify-domain--system { --domain: #94a3b8; }
+[data-theme="dark"] .notify-domain--approval,
+[data-theme="ink"] .notify-domain--approval {
+  --domain: #a78bfa;
+}
+[data-theme="dark"] .notify-domain--sourcing,
+[data-theme="ink"] .notify-domain--sourcing {
+  --domain: #60a5fa;
+}
+[data-theme="dark"] .notify-domain--purchase_order,
+[data-theme="ink"] .notify-domain--purchase_order {
+  --domain: #69b99a;
+}
+[data-theme="dark"] .notify-domain--finance,
+[data-theme="ink"] .notify-domain--finance {
+  --domain: #f59e0b;
+}
+[data-theme="dark"] .notify-domain--information,
+[data-theme="ink"] .notify-domain--information {
+  --domain: #22d3ee;
+}
+[data-theme="dark"] .notify-domain--system,
+[data-theme="ink"] .notify-domain--system {
+  --domain: #94a3b8;
+}
 
 .notify-item-icon {
   display: grid;

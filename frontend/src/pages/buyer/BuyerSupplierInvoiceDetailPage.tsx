@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
   App as AntApp,
   Button,
@@ -11,29 +11,37 @@ import {
   Space,
   Timeline,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { usePaymentRequestsApi, type PaymentRequest } from '../../api/payment-requests';
-import { useSupplierInvoicesApi } from '../../api/supplier-invoices';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { usePurchaseOrderLookup } from '../../hooks/usePurchaseOrderLookup';
-import { useI18n } from '../../i18n/LocaleProvider';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import {
+  usePaymentRequestsApi,
+  type PaymentRequest,
+} from "../../api/payment-requests";
+import { useSupplierInvoicesApi } from "../../api/supplier-invoices";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { usePurchaseOrderLookup } from "../../hooks/usePurchaseOrderLookup";
+import { useI18n } from "../../i18n/LocaleProvider";
 import type {
   InvoiceMatchRun,
   SupplierInvoiceDetail,
-} from '../../types/supplier-invoice';
-import { formatDate, formatMoney } from '../../utils/format';
+} from "../../types/supplier-invoice";
+import { formatDate, formatMoney } from "../../utils/format";
 
-type InvoiceLineRow = SupplierInvoiceDetail['lines'][number];
+type InvoiceLineRow = SupplierInvoiceDetail["lines"][number];
 
 export function BuyerSupplierInvoiceDetailPage() {
-  const { listInvoicePaymentRequests, createInvoicePaymentRequest, postPaymentRequest } = usePaymentRequestsApi();
-  const { getSupplierInvoice, listInvoiceMatchRuns, runInvoiceMatch } = useSupplierInvoicesApi();
+  const {
+    listInvoicePaymentRequests,
+    createInvoicePaymentRequest,
+    postPaymentRequest,
+  } = usePaymentRequestsApi();
+  const { getSupplierInvoice, listInvoiceMatchRuns, runInvoiceMatch } =
+    useSupplierInvoicesApi();
 
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
@@ -46,8 +54,8 @@ export function BuyerSupplierInvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [matchBusy, setMatchBusy] = useState(false);
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
-  const [paymentAmount, setPaymentAmount] = useState('');
-  const [paymentRef, setPaymentRef] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentRef, setPaymentRef] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -65,7 +73,7 @@ export function BuyerSupplierInvoiceDetailPage() {
       setPayments(payRows);
       setPaymentAmount((prev) => (prev ? prev : inv.totalAmount));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
       setInvoice(null);
     } finally {
       setLoading(false);
@@ -86,10 +94,10 @@ export function BuyerSupplierInvoiceDetailPage() {
         paymentAmount: paymentAmount.trim(),
         paymentReference: paymentRef.trim() || undefined,
       });
-      message.success(t('common.createdSuccess'));
+      message.success(t("common.createdSuccess"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Payment request failed');
+      setError(err instanceof Error ? err.message : "Payment request failed");
     } finally {
       setPaymentBusy(false);
     }
@@ -100,13 +108,11 @@ export function BuyerSupplierInvoiceDetailPage() {
     setPaymentBusy(true);
     setError(null);
     try {
-      await postPaymentRequest(paymentRequestId,
-        crypto.randomUUID(),
-      );
-      message.success(t('common.saved'));
+      await postPaymentRequest(paymentRequestId, crypto.randomUUID());
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Post payment failed');
+      setError(err instanceof Error ? err.message : "Post payment failed");
     } finally {
       setPaymentBusy(false);
     }
@@ -114,18 +120,18 @@ export function BuyerSupplierInvoiceDetailPage() {
 
   async function runMatch(): Promise<void> {
     if (!session?.token || !id || !invoice) return;
-    if (invoice.status !== 'submitted') {
-      setError('Only submitted invoices can be matched.');
+    if (invoice.status !== "submitted") {
+      setError("Only submitted invoices can be matched.");
       return;
     }
     setMatchBusy(true);
     setError(null);
     try {
       await runInvoiceMatch(id, crypto.randomUUID());
-      message.success(t('common.saved'));
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Match failed');
+      setError(err instanceof Error ? err.message : "Match failed");
     } finally {
       setMatchBusy(false);
     }
@@ -133,12 +139,12 @@ export function BuyerSupplierInvoiceDetailPage() {
 
   const lineColumns: TableColumnsType<InvoiceLineRow> = useMemo(
     () => [
-      { title: '#', dataIndex: 'lineNumber', width: 56 },
+      { title: "#", dataIndex: "lineNumber", width: 56 },
       {
-        title: 'Line total',
-        dataIndex: 'lineTotal',
-        align: 'right',
-        render: (v) => formatMoney(v, invoice?.currency ?? 'VND', locale),
+        title: "Line total",
+        dataIndex: "lineTotal",
+        align: "right",
+        render: (v) => formatMoney(v, invoice?.currency ?? "VND", locale),
       },
     ],
     [invoice?.currency, locale],
@@ -147,25 +153,25 @@ export function BuyerSupplierInvoiceDetailPage() {
   const paymentColumns: TableColumnsType<PaymentRequest> = useMemo(
     () => [
       {
-        title: 'Amount',
-        dataIndex: 'paymentAmount',
-        render: (v) => formatMoney(v, invoice?.currency ?? 'VND', locale),
+        title: "Amount",
+        dataIndex: "paymentAmount",
+        render: (v) => formatMoney(v, invoice?.currency ?? "VND", locale),
       },
       {
-        title: 'Reference',
-        dataIndex: 'paymentReference',
-        render: (v) => v ?? '—',
+        title: "Reference",
+        dataIndex: "paymentReference",
+        render: (v) => v ?? "—",
       },
       {
-        title: 'Status',
-        dataIndex: 'status',
+        title: "Status",
+        dataIndex: "status",
         render: (status) => <StatusTag status={status} />,
       },
       {
-        title: '',
-        key: 'actions',
+        title: "",
+        key: "actions",
         render: (_, p) =>
-          p.status === 'draft' ? (
+          p.status === "draft" ? (
             <Button
               size="small"
               loading={paymentBusy}
@@ -181,7 +187,14 @@ export function BuyerSupplierInvoiceDetailPage() {
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} summaryItems={3} tableRows={4} tableColumns={5} sections={2} />
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        summaryItems={3}
+        tableRows={4}
+        tableColumns={5}
+        sections={2}
+      />
     );
   }
 
@@ -222,8 +235,12 @@ export function BuyerSupplierInvoiceDetailPage() {
         description="PO · GRN · invoice line comparison"
         actions={
           <Space wrap>
-            {invoice.status === 'submitted' ? (
-              <Button type="primary" loading={matchBusy} onClick={() => void runMatch()}>
+            {invoice.status === "submitted" ? (
+              <Button
+                type="primary"
+                loading={matchBusy}
+                onClick={() => void runMatch()}
+              >
                 Run 3-way match
               </Button>
             ) : null}
@@ -242,11 +259,11 @@ export function BuyerSupplierInvoiceDetailPage() {
         />
       ) : null}
 
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" style={{ width: "100%" }}>
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
             gap: 16,
           }}
         >
@@ -302,7 +319,9 @@ export function BuyerSupplierInvoiceDetailPage() {
             </Form.Item>
           </Form>
           {payments.length === 0 ? (
-            <Typography.Text type="secondary">No payment requests yet.</Typography.Text>
+            <Typography.Text type="secondary">
+              No payment requests yet.
+            </Typography.Text>
           ) : (
             <EnterpriseTable
               rowKey="id"
@@ -315,7 +334,9 @@ export function BuyerSupplierInvoiceDetailPage() {
 
         <Card title="Match runs" variant="borderless">
           {runs.length === 0 ? (
-            <Typography.Text type="secondary">No match runs yet.</Typography.Text>
+            <Typography.Text type="secondary">
+              No match runs yet.
+            </Typography.Text>
           ) : (
             <Timeline
               items={runs.map((run) => ({
@@ -324,7 +345,7 @@ export function BuyerSupplierInvoiceDetailPage() {
                   <Space>
                     <StatusTag status={run.status} />
                     <span>
-                      {run.lines.length} line{run.lines.length === 1 ? '' : 's'}
+                      {run.lines.length} line{run.lines.length === 1 ? "" : "s"}
                     </span>
                     <Typography.Text type="secondary">
                       {formatDate(run.createdAt, locale, true)}

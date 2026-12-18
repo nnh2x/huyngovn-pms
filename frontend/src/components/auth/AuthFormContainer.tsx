@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { BankOutlined, ShopOutlined } from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { PortalRole } from '../../types/enums';
-import { AuthFooter } from './AuthFooter';
-import { AuthPortalSwitcher, type AuthMode } from './AuthPortalSwitcher';
+import type { ReactNode } from "react";
+import { BankOutlined, ShopOutlined } from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { PortalRole } from "../../types/enums";
+import { AuthFooter } from "./AuthFooter";
+import { AuthPortalSwitcher, type AuthMode } from "./AuthPortalSwitcher";
 
 /**
  * Cardless form column: portal badge + heading, the page's form
@@ -29,21 +29,21 @@ export function AuthFormContainer({
   const { t } = useI18n();
   const isSupplier = portal === PortalRole.Supplier;
   const titleKey =
-    mode === 'register'
+    mode === "register"
       ? isSupplier
-        ? 'register.supplierHeading'
-        : 'register.heading'
+        ? "register.supplierHeading"
+        : "register.heading"
       : isSupplier
-        ? 'login.supplierHeading'
-        : 'login.heading';
+        ? "login.supplierHeading"
+        : "login.heading";
   const subKey =
-    mode === 'register'
+    mode === "register"
       ? isSupplier
-        ? 'register.supplierSub'
-        : 'register.sub'
+        ? "register.supplierSub"
+        : "register.sub"
       : isSupplier
-        ? 'login.supplierSub'
-        : 'login.sub';
+        ? "login.supplierSub"
+        : "login.sub";
 
   return (
     <div className="auth-form-container">
@@ -52,14 +52,23 @@ export function AuthFormContainer({
           className={`auth-portal-icon auth-portal-icon--${portal} auth-form-badge`}
           aria-hidden="true"
         >
-          {isSupplier ? <ShopOutlined aria-hidden="true" /> : <BankOutlined aria-hidden="true" />}
+          {isSupplier ? (
+            <ShopOutlined aria-hidden="true" />
+          ) : (
+            <BankOutlined aria-hidden="true" />
+          )}
         </span>
         <h2>{t(titleKey)}</h2>
         <p>{t(subKey)}</p>
       </div>
       {children}
       {footer}
-      <AuthPortalSwitcher portal={portal} mode={mode} tenantId={tenantId} disabled={disabled} />
+      <AuthPortalSwitcher
+        portal={portal}
+        mode={mode}
+        tenantId={tenantId}
+        disabled={disabled}
+      />
       <AuthFooter />
     </div>
   );

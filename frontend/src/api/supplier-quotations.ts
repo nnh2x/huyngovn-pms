@@ -1,12 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo } from "react";
 import type {
   SupplierQuotationDetail,
   SupplierQuotationListItem,
   SupplierQuotationsByEvent,
-} from '../types/sourcing';
-import type { TermResponseInput } from '../types/procurement-terms';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+} from "../types/sourcing";
+import type { TermResponseInput } from "../types/procurement-terms";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type QuotationLineInput = {
   sourcingEventLineId: string;
@@ -39,19 +39,22 @@ type UpdateQuotationBody = {
 const supplierQuotationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listMySupplierQuotations: build.query<SupplierQuotationListItem[], void>({
-      query: () => ({ url: '/supplier-quotations/mine' }),
-      providesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+      query: () => ({ url: "/supplier-quotations/mine" }),
+      providesTags: [{ type: "SupplierQuotation", id: "MINE" }],
     }),
     getSupplierQuotation: build.query<SupplierQuotationDetail, string>({
       query: (quotationId) => ({ url: `/supplier-quotations/${quotationId}` }),
       providesTags: (_result, _error, quotationId) => [
-        { type: 'SupplierQuotation', id: quotationId },
+        { type: "SupplierQuotation", id: quotationId },
       ],
     }),
-    listSupplierQuotationsByEvent: build.query<SupplierQuotationsByEvent, string>({
+    listSupplierQuotationsByEvent: build.query<
+      SupplierQuotationsByEvent,
+      string
+    >({
       query: (eventId) => ({ url: `/supplier-quotations/by-event/${eventId}` }),
       providesTags: (_result, _error, eventId) => [
-        { type: 'SupplierQuotation', id: `EVENT:${eventId}` },
+        { type: "SupplierQuotation", id: `EVENT:${eventId}` },
       ],
     }),
     buyerDecisionQuotation: build.mutation<
@@ -59,30 +62,40 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
       {
         quotationId: string;
         eventId?: string;
-        decision: 'accepted' | 'rejected';
+        decision: "accepted" | "rejected";
         note?: string;
       }
     >({
       query: ({ quotationId, decision, note }) => ({
         url: `/supplier-quotations/${quotationId}/buyer-decision`,
-        method: 'POST',
+        method: "POST",
         body: { decision, note: note?.trim() ? note.trim() : undefined },
       }),
       invalidatesTags: (_result, _error, { quotationId, eventId }) => [
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
         ...(eventId
-          ? [{ type: 'SupplierQuotation' as const, id: `EVENT:${eventId}` }]
+          ? [{ type: "SupplierQuotation" as const, id: `EVENT:${eventId}` }]
           : []),
       ],
     }),
-    createSupplierQuotation: build.mutation<SupplierQuotationDetail, CreateQuotationBody>({
-      query: (body) => ({ url: '/supplier-quotations', method: 'POST', body }),
-      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+    createSupplierQuotation: build.mutation<
+      SupplierQuotationDetail,
+      CreateQuotationBody
+    >({
+      query: (body) => ({ url: "/supplier-quotations", method: "POST", body }),
+      invalidatesTags: [{ type: "SupplierQuotation", id: "MINE" }],
     }),
-    createQuotationOnBehalf: build.mutation<SupplierQuotationDetail, CreateQuotationBody>({
-      query: (body) => ({ url: '/supplier-quotations/on-behalf', method: 'POST', body }),
-      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+    createQuotationOnBehalf: build.mutation<
+      SupplierQuotationDetail,
+      CreateQuotationBody
+    >({
+      query: (body) => ({
+        url: "/supplier-quotations/on-behalf",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [{ type: "SupplierQuotation", id: "MINE" }],
     }),
     updateQuotationOnBehalf: build.mutation<
       SupplierQuotationDetail,
@@ -90,10 +103,10 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
     >({
       query: ({ quotationId, body }) => ({
         url: `/supplier-quotations/${quotationId}/on-behalf`,
-        method: 'PATCH',
+        method: "PATCH",
         body,
       }),
-      invalidatesTags: [{ type: 'SupplierQuotation', id: 'MINE' }],
+      invalidatesTags: [{ type: "SupplierQuotation", id: "MINE" }],
     }),
     updateSupplierQuotationDraft: build.mutation<
       SupplierQuotationDetail,
@@ -101,12 +114,12 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
     >({
       query: ({ quotationId, body }) => ({
         url: `/supplier-quotations/${quotationId}`,
-        method: 'PATCH',
+        method: "PATCH",
         body,
       }),
       invalidatesTags: (_result, _error, { quotationId }) => [
-        { type: 'SupplierQuotation', id: 'MINE' },
-        { type: 'SupplierQuotation', id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
+        { type: "SupplierQuotation", id: quotationId },
       ],
     }),
     negotiateSupplierQuotation: build.mutation<
@@ -123,12 +136,17 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           }[];
         }[];
         note?: string;
-        terms?: Array<{ termType: string; fieldKey: string; proposedValue: unknown; remark?: string }>;
+        terms?: Array<{
+          termType: string;
+          fieldKey: string;
+          proposedValue: unknown;
+          remark?: string;
+        }>;
       }
     >({
       query: ({ quotationId, lines, note, terms }) => ({
         url: `/supplier-quotations/${quotationId}/negotiate`,
-        method: 'POST',
+        method: "POST",
         body: {
           lines: lines.map((line) => ({
             sourcingEventLineId: line.sourcingEventLineId,
@@ -142,10 +160,10 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
         },
       }),
       invalidatesTags: (_result, _error, { quotationId, eventId }) => [
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
         ...(eventId
-          ? [{ type: 'SupplierQuotation' as const, id: `EVENT:${eventId}` }]
+          ? [{ type: "SupplierQuotation" as const, id: `EVENT:${eventId}` }]
           : []),
       ],
     }),
@@ -163,13 +181,17 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           }[];
         }[];
         note?: string;
-        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
+        termDecisions?: Array<{
+          revisionId: string;
+          accepted: boolean;
+          counterValue?: unknown;
+        }>;
         terms?: unknown;
       }
     >({
       query: ({ quotationId, lines, note, termDecisions }) => ({
         url: `/supplier-quotations/${quotationId}/negotiation-response`,
-        method: 'POST',
+        method: "POST",
         body: {
           lines,
           termDecisions,
@@ -177,19 +199,19 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
         },
       }),
       invalidatesTags: (_result, _error, { quotationId }) => [
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
       ],
     }),
     reviseSupplierQuotation: build.mutation<unknown, string>({
       query: (quotationId) => ({
         url: `/supplier-quotations/${quotationId}/revise`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
       invalidatesTags: (_result, _error, quotationId) => [
-        { type: 'SupplierQuotation', id: 'MINE' },
-        { type: 'SupplierQuotation', id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
+        { type: "SupplierQuotation", id: quotationId },
       ],
     }),
     submitQuotationOnBehalf: build.mutation<
@@ -198,13 +220,13 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
     >({
       query: ({ quotationId, idempotencyKey }) => ({
         url: `/supplier-quotations/${quotationId}/on-behalf/submit`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey },
       }),
       invalidatesTags: (_result, _error, { quotationId }) => [
-        { type: 'SupplierQuotation', id: 'MINE' },
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SourcingEvent', id: 'LIST' },
+        { type: "SupplierQuotation", id: "MINE" },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SourcingEvent", id: "LIST" },
       ],
     }),
     respondNegotiationOnBehalf: build.mutation<
@@ -221,12 +243,16 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
           }[];
         }[];
         note?: string;
-        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
+        termDecisions?: Array<{
+          revisionId: string;
+          accepted: boolean;
+          counterValue?: unknown;
+        }>;
       }
     >({
       query: ({ quotationId, lines, note, termDecisions }) => ({
         url: `/supplier-quotations/${quotationId}/on-behalf/negotiation-response`,
-        method: 'POST',
+        method: "POST",
         body: {
           lines,
           termDecisions,
@@ -234,31 +260,31 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
         },
       }),
       invalidatesTags: (_result, _error, { quotationId }) => [
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SupplierQuotation', id: 'MINE' },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
       ],
     }),
     reviseQuotationOnBehalf: build.mutation<unknown, string>({
       query: (quotationId) => ({
         url: `/supplier-quotations/${quotationId}/on-behalf/revise`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
       invalidatesTags: (_result, _error, quotationId) => [
-        { type: 'SupplierQuotation', id: 'MINE' },
-        { type: 'SupplierQuotation', id: quotationId },
+        { type: "SupplierQuotation", id: "MINE" },
+        { type: "SupplierQuotation", id: quotationId },
       ],
     }),
     submitSupplierQuotation: build.mutation<unknown, string>({
       query: (quotationId) => ({
         url: `/supplier-quotations/${quotationId}/submit`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey: `fe-submit-${quotationId}-${Date.now()}` },
       }),
       invalidatesTags: (_result, _error, quotationId) => [
-        { type: 'SupplierQuotation', id: 'MINE' },
-        { type: 'SupplierQuotation', id: quotationId },
-        { type: 'SourcingEvent', id: 'LIST' },
+        { type: "SupplierQuotation", id: "MINE" },
+        { type: "SupplierQuotation", id: quotationId },
+        { type: "SourcingEvent", id: "LIST" },
       ],
     }),
   }),
@@ -285,13 +311,17 @@ export function useSupplierQuotationsApi() {
       createSupplierQuotation: (body: CreateQuotationBody) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.createSupplierQuotation.initiate(body),
+            supplierQuotationsApi.endpoints.createSupplierQuotation.initiate(
+              body,
+            ),
           ),
         ),
       createQuotationOnBehalf: (body: CreateQuotationBody) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.createQuotationOnBehalf.initiate(body),
+            supplierQuotationsApi.endpoints.createQuotationOnBehalf.initiate(
+              body,
+            ),
           ),
         ),
       updateQuotationOnBehalf: (
@@ -312,10 +342,12 @@ export function useSupplierQuotationsApi() {
       ) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.updateSupplierQuotationDraft.initiate({
-              quotationId,
-              body,
-            }),
+            supplierQuotationsApi.endpoints.updateSupplierQuotationDraft.initiate(
+              {
+                quotationId,
+                body,
+              },
+            ),
           ),
         ),
       negotiateSupplierQuotation: (args: {
@@ -330,7 +362,12 @@ export function useSupplierQuotationsApi() {
           }[];
         }[];
         note?: string;
-        terms?: Array<{ termType: string; fieldKey: string; proposedValue: unknown; remark?: string }>;
+        terms?: Array<{
+          termType: string;
+          fieldKey: string;
+          proposedValue: unknown;
+          remark?: string;
+        }>;
       }) =>
         settle(
           dispatch(
@@ -351,7 +388,11 @@ export function useSupplierQuotationsApi() {
           }[];
         }[];
         note?: string;
-        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
+        termDecisions?: Array<{
+          revisionId: string;
+          accepted: boolean;
+          counterValue?: unknown;
+        }>;
       }) =>
         settle(
           dispatch(
@@ -379,12 +420,14 @@ export function useSupplierQuotationsApi() {
       buyerDecisionQuotation: (args: {
         quotationId: string;
         eventId?: string;
-        decision: 'accepted' | 'rejected';
+        decision: "accepted" | "rejected";
         note?: string;
       }) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.buyerDecisionQuotation.initiate(args),
+            supplierQuotationsApi.endpoints.buyerDecisionQuotation.initiate(
+              args,
+            ),
           ),
         ),
       submitQuotationOnBehalf: (args: {
@@ -393,7 +436,9 @@ export function useSupplierQuotationsApi() {
       }) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.submitQuotationOnBehalf.initiate(args),
+            supplierQuotationsApi.endpoints.submitQuotationOnBehalf.initiate(
+              args,
+            ),
           ),
         ),
       respondNegotiationOnBehalf: (args: {
@@ -408,17 +453,25 @@ export function useSupplierQuotationsApi() {
           }[];
         }[];
         note?: string;
-        termDecisions?: Array<{ revisionId: string; accepted: boolean; counterValue?: unknown }>;
+        termDecisions?: Array<{
+          revisionId: string;
+          accepted: boolean;
+          counterValue?: unknown;
+        }>;
       }) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.respondNegotiationOnBehalf.initiate(args),
+            supplierQuotationsApi.endpoints.respondNegotiationOnBehalf.initiate(
+              args,
+            ),
           ),
         ),
       reviseQuotationOnBehalf: (quotationId: string) =>
         settle(
           dispatch(
-            supplierQuotationsApi.endpoints.reviseQuotationOnBehalf.initiate(quotationId),
+            supplierQuotationsApi.endpoints.reviseQuotationOnBehalf.initiate(
+              quotationId,
+            ),
           ),
         ),
       submitSupplierQuotation: (quotationId: string) =>

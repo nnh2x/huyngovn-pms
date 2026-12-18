@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button, Card } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useSourcingEventsApi } from '../../api/sourcing-events';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { SourcingEventListItem } from '../../types/sourcing';
-import type { SourcingEventTab } from '../../types/enums';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button, Card } from "antd";
+import type { TableColumnsType } from "antd";
+import { useSourcingEventsApi } from "../../api/sourcing-events";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { SourcingEventListItem } from "../../types/sourcing";
+import type { SourcingEventTab } from "../../types/enums";
 
 type Props = {
   kicker: string;
@@ -37,8 +37,8 @@ export function BuyerSourcingHubPage({
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -52,9 +52,10 @@ export function BuyerSourcingHubPage({
       });
       setRows(res.data);
       setTotal(res.meta.total);
-      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1)
+        setPage(page - 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load');
+      setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setLoading(false);
     }
@@ -66,8 +67,8 @@ export function BuyerSourcingHubPage({
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
     setPage(1);
   }
 
@@ -77,9 +78,9 @@ export function BuyerSourcingHubPage({
 
   const columns: TableColumnsType<SourcingEventListItem> = [
     {
-      title: t('supplier.inv.col.event'),
-      dataIndex: 'documentNumber',
-      key: 'event',
+      title: t("supplier.inv.col.event"),
+      dataIndex: "documentNumber",
+      key: "event",
       render: (num: string, row) => (
         <Link to={`/buyer/${row.eventType}/${row.id}?tab=${defaultTab}`}>
           <strong>{num}</strong>
@@ -87,23 +88,23 @@ export function BuyerSourcingHubPage({
       ),
     },
     {
-      title: t('rfq.field.title'),
-      dataIndex: 'title',
-      key: 'title',
+      title: t("rfq.field.title"),
+      dataIndex: "title",
+      key: "title",
     },
     {
-      title: t('common.status'),
-      dataIndex: 'status',
-      key: 'status',
+      title: t("common.status"),
+      dataIndex: "status",
+      key: "status",
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: '',
-      key: 'actions',
+      title: "",
+      key: "actions",
       render: (_, row) => (
         <Link to={`/buyer/${row.eventType}/${row.id}?tab=${defaultTab}`}>
           <Button type="link" size="small">
-            {t('common.open')}
+            {t("common.open")}
           </Button>
         </Link>
       ),
@@ -120,14 +121,11 @@ export function BuyerSourcingHubPage({
         onSearch={applySearch}
         onReset={resetSearch}
         loading={loading}
-        placeholder={t('pr.search')}
+        placeholder={t("pr.search")}
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
         {error ? (
           <ErrorState
             message={error}
@@ -141,7 +139,7 @@ export function BuyerSourcingHubPage({
           loading={loading}
           columns={columns}
           dataSource={rows}
-          emptyText={t('common.empty')}
+          emptyText={t("common.empty")}
           pagination={{
             current: page,
             pageSize,

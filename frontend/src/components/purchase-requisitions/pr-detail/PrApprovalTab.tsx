@@ -1,7 +1,7 @@
-import { Card, Empty, Space } from 'antd';
-import { ApprovalProgress } from '../../ApprovalProgress';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import type { PurchaseRequisitionWorkspace } from '../../../types/purchase-requisition';
+import { Card, Empty, Space } from "antd";
+import { ApprovalProgress } from "../../ApprovalProgress";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import type { PurchaseRequisitionWorkspace } from "../../../types/purchase-requisition";
 
 /**
  * Approval tab: the original PR approval and the cancellation
@@ -11,19 +11,28 @@ import type { PurchaseRequisitionWorkspace } from '../../../types/purchase-requi
 export function PrApprovalTab({ pr }: { pr: PurchaseRequisitionWorkspace }) {
   const { t } = useI18n();
   const hasCancellationApproval = Boolean(
-    pr.cancellationApprovalInstanceId || pr.cancellationApprovalStatus === 'pending',
+    pr.cancellationApprovalInstanceId ||
+    pr.cancellationApprovalStatus === "pending",
   );
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Card title={t('pr.ws.approval.original')} size="small" variant="borderless">
+    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Card
+        title={t("pr.ws.approval.original")}
+        size="small"
+        variant="borderless"
+      >
         <ApprovalProgress
           documentType="purchase_requisition"
           documentId={pr.id}
           defaultCollapsed={false}
         />
       </Card>
-      <Card title={t('pr.ws.approval.cancellation')} size="small" variant="borderless">
+      <Card
+        title={t("pr.ws.approval.cancellation")}
+        size="small"
+        variant="borderless"
+      >
         {hasCancellationApproval ? (
           <ApprovalProgress
             documentType="cancellation"
@@ -31,7 +40,7 @@ export function PrApprovalTab({ pr }: { pr: PurchaseRequisitionWorkspace }) {
             defaultCollapsed={false}
           />
         ) : (
-          <Empty description={t('pr.ws.approval.none')} />
+          <Empty description={t("pr.ws.approval.none")} />
         )}
       </Card>
     </Space>

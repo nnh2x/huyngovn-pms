@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { baseApi, settle, withQuery } from './baseApi';
-import type { Paginated } from '../types/purchase-requisition';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle, withQuery } from "./baseApi";
+import type { Paginated } from "../types/purchase-requisition";
+import { useAppDispatch } from "../store/hooks";
 
 export type BudgetAccount = {
   id: string;
@@ -15,7 +15,7 @@ export type BudgetAccount = {
   committedAmount?: string;
   consumedAmount?: string;
   approvalThresholdAmount?: string;
-  overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+  overspendPolicy?: "block" | "warn" | "allow_with_approval";
   status?: string;
   itemCategoryId?: string | null;
 };
@@ -25,7 +25,7 @@ type CreateBudgetAccountBody = {
   code: string;
   name: string;
   approvalThresholdAmount: string;
-  overspendPolicy: 'block' | 'warn' | 'allow_with_approval';
+  overspendPolicy: "block" | "warn" | "allow_with_approval";
   costCenterId?: string;
   orgUnitId?: string;
   itemCategoryId?: string;
@@ -35,23 +35,23 @@ const budgetAccountsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listBudgetAccounts: build.query<BudgetAccount[], string | undefined>({
       query: (fiscalPeriodId) => ({
-        url: withQuery('/budget-accounts', { fiscalPeriodId }),
+        url: withQuery("/budget-accounts", { fiscalPeriodId }),
       }),
-      providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+      providesTags: [{ type: "BudgetAccount", id: "LIST" }],
     }),
     listBudgetAccountsPaged: build.query<
       Paginated<BudgetAccount>,
       { fiscalPeriodId?: string; page: number; limit: number; search?: string }
     >({
       query: (params) => ({
-        url: withQuery('/budget-accounts', {
+        url: withQuery("/budget-accounts", {
           fiscalPeriodId: params.fiscalPeriodId,
           page: params.page,
           limit: params.limit,
           search: params.search,
         }),
       }),
-      providesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+      providesTags: [{ type: "BudgetAccount", id: "LIST" }],
     }),
     updateBudgetAccount: build.mutation<
       BudgetAccount,
@@ -61,18 +61,22 @@ const budgetAccountsApi = baseApi.injectEndpoints({
           code?: string;
           name?: string;
           approvalThresholdAmount?: string;
-          overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+          overspendPolicy?: "block" | "warn" | "allow_with_approval";
           orgUnitId?: string | null;
           costCenterId?: string | null;
         };
       }
     >({
-      query: ({ id, body }) => ({ url: `/budget-accounts/${id}`, method: 'PATCH', body }),
-      invalidatesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+      query: ({ id, body }) => ({
+        url: `/budget-accounts/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: [{ type: "BudgetAccount", id: "LIST" }],
     }),
     deleteBudgetAccount: build.mutation<unknown, string>({
-      query: (id) => ({ url: `/budget-accounts/${id}`, method: 'DELETE' }),
-      invalidatesTags: [{ type: 'BudgetAccount', id: 'LIST' }],
+      query: (id) => ({ url: `/budget-accounts/${id}`, method: "DELETE" }),
+      invalidatesTags: [{ type: "BudgetAccount", id: "LIST" }],
     }),
     allocateBudgetAccount: build.mutation<
       BudgetAccount,
@@ -80,21 +84,23 @@ const budgetAccountsApi = baseApi.injectEndpoints({
     >({
       query: ({ id, amount }) => ({
         url: `/budget-accounts/${id}/allocate`,
-        method: 'POST',
+        method: "POST",
         body: { amount },
       }),
       invalidatesTags: [
-        { type: 'BudgetAccount', id: 'LIST' },
-        { type: 'BudgetReport', id: 'SUMMARY' },
+        { type: "BudgetAccount", id: "LIST" },
+        { type: "BudgetReport", id: "SUMMARY" },
       ],
     }),
-    createBudgetAccount: build.mutation<BudgetAccount, CreateBudgetAccountBody>({
-      query: (body) => ({ url: '/budget-accounts', method: 'POST', body }),
-      invalidatesTags: [
-        { type: 'BudgetAccount', id: 'LIST' },
-        { type: 'BudgetReport', id: 'SUMMARY' },
-      ],
-    }),
+    createBudgetAccount: build.mutation<BudgetAccount, CreateBudgetAccountBody>(
+      {
+        query: (body) => ({ url: "/budget-accounts", method: "POST", body }),
+        invalidatesTags: [
+          { type: "BudgetAccount", id: "LIST" },
+          { type: "BudgetReport", id: "SUMMARY" },
+        ],
+      },
+    ),
   }),
 });
 
@@ -118,18 +124,25 @@ export function useBudgetAccountsApi() {
       }) =>
         settle(
           dispatch(
-            budgetAccountsApi.endpoints.listBudgetAccountsPaged.initiate(params),
+            budgetAccountsApi.endpoints.listBudgetAccountsPaged.initiate(
+              params,
+            ),
           ),
         ),
       allocateBudgetAccount: (id: string, amount: string) =>
         settle(
           dispatch(
-            budgetAccountsApi.endpoints.allocateBudgetAccount.initiate({ id, amount }),
+            budgetAccountsApi.endpoints.allocateBudgetAccount.initiate({
+              id,
+              amount,
+            }),
           ),
         ),
       createBudgetAccount: (body: CreateBudgetAccountBody) =>
         settle(
-          dispatch(budgetAccountsApi.endpoints.createBudgetAccount.initiate(body)),
+          dispatch(
+            budgetAccountsApi.endpoints.createBudgetAccount.initiate(body),
+          ),
         ),
       updateBudgetAccount: (
         id: string,
@@ -137,16 +150,25 @@ export function useBudgetAccountsApi() {
           code?: string;
           name?: string;
           approvalThresholdAmount?: string;
-          overspendPolicy?: 'block' | 'warn' | 'allow_with_approval';
+          overspendPolicy?: "block" | "warn" | "allow_with_approval";
           orgUnitId?: string | null;
           costCenterId?: string | null;
         },
       ) =>
         settle(
-          dispatch(budgetAccountsApi.endpoints.updateBudgetAccount.initiate({ id, body })),
+          dispatch(
+            budgetAccountsApi.endpoints.updateBudgetAccount.initiate({
+              id,
+              body,
+            }),
+          ),
         ),
       deleteBudgetAccount: (id: string) =>
-        settle(dispatch(budgetAccountsApi.endpoints.deleteBudgetAccount.initiate(id))),
+        settle(
+          dispatch(
+            budgetAccountsApi.endpoints.deleteBudgetAccount.initiate(id),
+          ),
+        ),
     }),
     [dispatch],
   );

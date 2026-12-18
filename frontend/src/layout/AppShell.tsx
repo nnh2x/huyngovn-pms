@@ -1,19 +1,32 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Badge, Breadcrumb, Button, FloatButton, Layout, Menu, Tooltip, Watermark } from 'antd';
-import type { MenuProps } from 'antd';
-import { MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined } from '@ant-design/icons';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../i18n/LocaleProvider';
-import type { MessageKey } from '../i18n/messages';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { API_TAG_TYPES, baseApi } from '../api/baseApi';
-import { setPreference } from '../store/preferencesSlice';
-import { useTheme } from '../theme/ThemeProvider';
-import { GlobalHeader } from './GlobalHeader';
-import { useGetCompanyProfileQuery } from '../api/company-profile';
-import { useInformationSurveyApi } from '../api/information-survey';
-import { LayoutTabbar } from './layout-tabbar/LayoutTabbar';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  FloatButton,
+  Layout,
+  Menu,
+  Tooltip,
+  Watermark,
+} from "antd";
+import type { MenuProps } from "antd";
+import {
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  RocketOutlined,
+} from "@ant-design/icons";
+import { useAuth } from "../context/AuthContext";
+import { useI18n } from "../i18n/LocaleProvider";
+import type { MessageKey } from "../i18n/messages";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { API_TAG_TYPES, baseApi } from "../api/baseApi";
+import { setPreference } from "../store/preferencesSlice";
+import { useTheme } from "../theme/ThemeProvider";
+import { GlobalHeader } from "./GlobalHeader";
+import { useGetCompanyProfileQuery } from "../api/company-profile";
+import { useInformationSurveyApi } from "../api/information-survey";
+import { LayoutTabbar } from "./layout-tabbar/LayoutTabbar";
 import {
   MASTER_NAV_ITEMS,
   groupKeyForPath,
@@ -23,16 +36,16 @@ import {
   searchableNavForPortal,
   type NavGroup,
   type NavItem,
-} from './nav-config';
-import { navIconForPath } from './nav-icons';
-import { ShellStatusProvider, type ShellStatus } from './ShellStatusContext';
-import './shell.css';
+} from "./nav-config";
+import { navIconForPath } from "./nav-icons";
+import { ShellStatusProvider, type ShellStatus } from "./ShellStatusContext";
+import "./shell.css";
 
 const { Sider } = Layout;
 const SIDER_COLLAPSED_FALLBACK = 60;
 const SIDER_MIN_WIDTH = 200;
 const SIDER_MAX_WIDTH = 320;
-const MASTER_MENU_KEY = '/buyer/master';
+const MASTER_MENU_KEY = "/buyer/master";
 
 function resolveSelectedKey(pathname: string, paths: string[]): string {
   const byLength = [...paths].sort((a, b) => b.length - a.length);
@@ -48,39 +61,47 @@ function Brand({
   brandName,
 }: {
   collapsed?: boolean;
-  portal: 'buyer' | 'supplier';
+  portal: "buyer" | "supplier";
   brandName: string;
 }) {
   return (
     <div className={`app-brand app-brand--antd app-brand--${portal}`}>
-      <span className="app-brand__mark" aria-hidden="true">P</span>
+      <span className="app-brand__mark" aria-hidden="true">
+        P
+      </span>
       {!collapsed ? (
         <div className="app-brand__text">
-          <span >{brandName}</span>
+          <span>{brandName}</span>
         </div>
       ) : null}
     </div>
   );
 }
 
-function BreadcrumbTrail({ portal }: { portal: 'buyer' | 'supplier' }) {
+function BreadcrumbTrail({ portal }: { portal: "buyer" | "supplier" }) {
   const { t } = useI18n();
   const location = useLocation();
-  const searchableItems = useMemo(() => searchableNavForPortal(portal), [portal]);
+  const searchableItems = useMemo(
+    () => searchableNavForPortal(portal),
+    [portal],
+  );
 
   const crumbs = useMemo(() => {
     const home = searchableItems[0];
     const match = matchNavItem(portal, location.pathname);
     const trail: { title: ReactNode }[] = [];
-    if (home) trail.push({ title: <Link to={home.to}>{t(home.labelKey)}</Link> });
-    if (match && match.to.startsWith('/buyer/master/')) {
-      trail.push({ title: <Link to="/buyer/master/items">{t('nav.group.master')}</Link> });
+    if (home)
+      trail.push({ title: <Link to={home.to}>{t(home.labelKey)}</Link> });
+    if (match && match.to.startsWith("/buyer/master/")) {
+      trail.push({
+        title: <Link to="/buyer/master/items">{t("nav.group.master")}</Link>,
+      });
     }
     if (match && match.to !== home?.to) {
       trail.push({ title: <Link to={match.to}>{t(match.labelKey)}</Link> });
     }
     if (match && location.pathname !== match.to) {
-      trail.push({ title: t('shell.detail') });
+      trail.push({ title: t("shell.detail") });
     }
     return trail;
   }, [searchableItems, location.pathname, t, portal]);
@@ -88,18 +109,30 @@ function BreadcrumbTrail({ portal }: { portal: 'buyer' | 'supplier' }) {
   return <Breadcrumb items={crumbs} />;
 }
 
-function navLabelWithBadge(item: NavItem, t: (key: MessageKey) => string, pendingAssignments: number) {
+function navLabelWithBadge(
+  item: NavItem,
+  t: (key: MessageKey) => string,
+  pendingAssignments: number,
+) {
   return (
     <Link to={item.to}>
       {t(item.labelKey)}
-      {item.badge === 'pendingAssignments' && pendingAssignments > 0 ? (
-        <Badge count={pendingAssignments} size="small" style={{ marginLeft: 6 }} />
+      {item.badge === "pendingAssignments" && pendingAssignments > 0 ? (
+        <Badge
+          count={pendingAssignments}
+          size="small"
+          style={{ marginLeft: 6 }}
+        />
       ) : null}
     </Link>
   );
 }
 
-function flatGroupItems(group: NavGroup, t: (key: MessageKey) => string, pendingAssignments = 0): MenuProps['items'] {
+function flatGroupItems(
+  group: NavGroup,
+  t: (key: MessageKey) => string,
+  pendingAssignments = 0,
+): MenuProps["items"] {
   return group.items.map((item) => ({
     key: item.to,
     icon: navIconForPath(item.to),
@@ -123,9 +156,9 @@ export function AppShell({
   const { session } = useAuth();
   const informationApi = useInformationSurveyApi();
   const [pendingAssignments, setPendingAssignments] = useState(0);
-  const portal = session?.portal ?? 'buyer';
+  const portal = session?.portal ?? "buyer";
   const { data: companyProfile } = useGetCompanyProfileQuery(undefined, {
-    skip: portal !== 'buyer' || !session?.token,
+    skip: portal !== "buyer" || !session?.token,
   });
   const { t } = useI18n();
   const location = useLocation();
@@ -135,9 +168,13 @@ export function AppShell({
     let cancelled = false;
     void informationApi
       .getMyAssignmentCounts()
-      .then((counts) => { if (!cancelled) setPendingAssignments(counts.totalPending ?? 0); })
+      .then((counts) => {
+        if (!cancelled) setPendingAssignments(counts.totalPending ?? 0);
+      })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token, location.pathname]);
   const prefs = useAppSelector((state) => state.preferences);
@@ -157,25 +194,30 @@ export function AppShell({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const shellRootClass = `app-shell-root app-shell-root--${portal}`;
-  const homePath = portal === 'buyer' ? '/buyer/dashboard' : '/supplier/dashboard';
-  const brandName = portal === 'buyer' ? companyProfile?.legalName || 'procura' : 'procura';
-  const workspaceTag = portal === 'buyer' ? t('shell.buyerWorkspace') : t('shell.supplierWorkspace');
+  const homePath =
+    portal === "buyer" ? "/buyer/dashboard" : "/supplier/dashboard";
+  const brandName =
+    portal === "buyer" ? companyProfile?.legalName || "procura" : "procura";
+  const workspaceTag =
+    portal === "buyer"
+      ? t("shell.buyerWorkspace")
+      : t("shell.supplierWorkspace");
   const shellStatus: ShellStatus = {
     health,
     meta: meta ? { name: meta.name, version: meta.version } : null,
   };
 
   const style = prefs.navigationStyle;
-  const isTop = style === 'top';
-  const isTwoColumn = style === 'two-column';
-  const isMixed = style === 'mixed';
+  const isTop = style === "top";
+  const isTwoColumn = style === "two-column";
+  const isMixed = style === "mixed";
   const hasSider = !isTop;
 
   const [collapsed, setCollapsed] = useState<boolean>(prefs.sidebarCollapsed);
   const [narrow, setNarrow] = useState(
     () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(max-width: 991px)').matches,
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 991px)").matches,
   );
   const [resizing, setResizing] = useState(false);
   const [openKeys, setOpenKeys] = useState<string[]>([]);
@@ -203,7 +245,10 @@ export function AppShell({
 
   const items = useMemo(() => navForPortal(portal), [portal]);
   const paths = useMemo(
-    () => [...items.map((item) => item.to), ...MASTER_NAV_ITEMS.map((item) => item.to)],
+    () => [
+      ...items.map((item) => item.to),
+      ...MASTER_NAV_ITEMS.map((item) => item.to),
+    ],
     [items],
   );
   const selectedKey = resolveSelectedKey(location.pathname, paths);
@@ -214,31 +259,31 @@ export function AppShell({
     const match = matchNavItem(portal, location.pathname);
     if (match) {
       const suffix =
-        location.pathname !== match.to ? ` · ${t('shell.detail')}` : '';
+        location.pathname !== match.to ? ` · ${t("shell.detail")}` : "";
       document.title = `${t(match.labelKey)}${suffix} · Procura`;
     }
   }, [prefs.enableDynamicTitle, portal, location.pathname, t]);
 
   /* Side-mode grouped menu (master data stays a submenu, as before). */
-  const sideMenuItems = useMemo((): MenuProps['items'] => {
-    const byGroup = new Map<MessageKey | '', NavItem[]>();
+  const sideMenuItems = useMemo((): MenuProps["items"] => {
+    const byGroup = new Map<MessageKey | "", NavItem[]>();
     for (const item of items) {
-      const group = item.groupKey ?? '';
+      const group = item.groupKey ?? "";
       if (!byGroup.has(group)) byGroup.set(group, []);
       byGroup.get(group)!.push(item);
     }
-    const result: MenuProps['items'] = [];
+    const result: MenuProps["items"] = [];
     for (const [group, groupItems] of byGroup) {
       const integrationItem = groupItems.find(
-        (item) => item.to === '/buyer/master/integration',
+        (item) => item.to === "/buyer/master/integration",
       );
       if (integrationItem) {
         result.push({
-          key: '/buyer/master/integration',
-          icon: navIconForPath('/buyer/master/integration'),
+          key: "/buyer/master/integration",
+          icon: navIconForPath("/buyer/master/integration"),
           label: t(integrationItem.labelKey),
           children: MASTER_NAV_ITEMS.filter(
-            (sub) => sub.sectionKey === 'nav.group.integration',
+            (sub) => sub.sectionKey === "nav.group.integration",
           ).map((sub) => ({
             key: sub.to,
             icon: navIconForPath(sub.to),
@@ -254,19 +299,17 @@ export function AppShell({
           icon: navIconForPath(MASTER_MENU_KEY),
           label: t(masterItem.labelKey),
           children: [
-            ...MASTER_NAV_ITEMS.filter((sub) => !sub.sectionKey).map(
-              (sub) => ({
-                key: sub.to,
-                icon: navIconForPath(sub.to),
-                label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
-              }),
-            ),
+            ...MASTER_NAV_ITEMS.filter((sub) => !sub.sectionKey).map((sub) => ({
+              key: sub.to,
+              icon: navIconForPath(sub.to),
+              label: <Link to={sub.to}>{t(sub.labelKey)}</Link>,
+            })),
             {
-              key: '/buyer/master/procurement-terms',
-              icon: navIconForPath('/buyer/master/payment-terms'),
-              label: t('nav.group.procurementTerms'),
+              key: "/buyer/master/procurement-terms",
+              icon: navIconForPath("/buyer/master/payment-terms"),
+              label: t("nav.group.procurementTerms"),
               children: MASTER_NAV_ITEMS.filter(
-                (sub) => sub.sectionKey === 'nav.group.procurementTerms',
+                (sub) => sub.sectionKey === "nav.group.procurementTerms",
               ).map((sub) => ({
                 key: sub.to,
                 icon: navIconForPath(sub.to),
@@ -282,7 +325,7 @@ export function AppShell({
         icon: navIconForPath(item.to),
         label: navLabelWithBadge(item, t, pendingAssignments),
       }));
-      if (group) result.push({ type: 'group', label: t(group), children });
+      if (group) result.push({ type: "group", label: t(group), children });
       else result.push(...children);
     }
     return result;
@@ -297,9 +340,9 @@ export function AppShell({
             location.pathname.startsWith(`${item.to}/`)),
       );
       const keysToAdd = section
-        ? section.sectionKey === 'nav.group.integration'
-          ? ['/buyer/master/integration']
-          : [MASTER_MENU_KEY, '/buyer/master/procurement-terms']
+        ? section.sectionKey === "nav.group.integration"
+          ? ["/buyer/master/integration"]
+          : [MASTER_MENU_KEY, "/buyer/master/procurement-terms"]
         : [MASTER_MENU_KEY];
       setOpenKeys((prev) => {
         const missing = keysToAdd.filter((key) => !prev.includes(key));
@@ -314,27 +357,39 @@ export function AppShell({
       return;
     }
     const latestOpen = keys.find((key) => !openKeys.includes(key));
-    setOpenKeys(latestOpen ? [latestOpen, ...keys.filter((key) => key !== latestOpen && key === MASTER_MENU_KEY)] : keys);
+    setOpenKeys(
+      latestOpen
+        ? [
+            latestOpen,
+            ...keys.filter(
+              (key) => key !== latestOpen && key === MASTER_MENU_KEY,
+            ),
+          ]
+        : keys,
+    );
   };
 
   const toggleCollapsed = (value: boolean) => {
     setCollapsed(value);
-    dispatch(setPreference({ key: 'sidebarCollapsed', value }));
+    dispatch(setPreference({ key: "sidebarCollapsed", value }));
   };
 
   /* Template behaviour: the sidebar follows a dark app theme; otherwise
      it uses the user's sidebar theme preference (light by default). */
   const { isDark } = useTheme();
-  const effectiveSidebarTheme = isDark ? 'dark' : prefs.sidebarTheme;
+  const effectiveSidebarTheme = isDark ? "dark" : prefs.sidebarTheme;
   const siderThemeClass = `app-shell-sider--${effectiveSidebarTheme}`;
-  const siderCollapsedWidth = narrow ? 0 : prefs.sideCollapsedWidth || SIDER_COLLAPSED_FALLBACK;
-  const headerDarkSurface = (isTop || isMixed) && effectiveSidebarTheme === 'dark';
+  const siderCollapsedWidth = narrow
+    ? 0
+    : prefs.sideCollapsedWidth || SIDER_COLLAPSED_FALLBACK;
+  const headerDarkSurface =
+    (isTop || isMixed) && effectiveSidebarTheme === "dark";
 
   const toggleButton = (
-    <Tooltip title={collapsed ? t('shell.expand') : t('shell.collapse')}>
+    <Tooltip title={collapsed ? t("shell.expand") : t("shell.collapse")}>
       <Button
         type="text"
-        aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
+        aria-label={collapsed ? t("shell.expand") : t("shell.collapse")}
         icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
         onClick={() => toggleCollapsed(!collapsed)}
       />
@@ -352,11 +407,11 @@ export function AppShell({
   const transitionClass =
     prefs.transitionEnable && pathnameChanged
       ? `page-transition page-transition--${prefs.transitionName}`
-      : '';
+      : "";
 
   const footerNode = prefs.enableFooter ? (
     <footer className="app-shell-footer">
-      <span>{t('footer.copyright')}</span>
+      <span>{t("footer.copyright")}</span>
       <span className="app-shell-footer__meta">
         {meta ? `${meta.name} ${meta.version}` : portal}
       </span>
@@ -384,42 +439,51 @@ export function AppShell({
       {prefs.enableBackTopButton ? (
         <FloatButton.BackTop
           icon={<RocketOutlined />}
-          target={() => document.getElementById('main-content') ?? scrollRef.current ?? document}
+          target={() =>
+            document.getElementById("main-content") ??
+            scrollRef.current ??
+            document
+          }
         />
       ) : null}
     </>
   );
 
-  const resizer = !collapsed && !narrow && style === 'side' ? (
-    <div
-      className="app-shell-resizer"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t('shell.resize')}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setResizing(true);
-        const sider = event.currentTarget.closest<HTMLElement>('.ant-layout-sider');
-        let lastWidth = prefs.sidebarWidth;
-        const onMove = (ev: PointerEvent) => {
-          lastWidth = Math.min(SIDER_MAX_WIDTH, Math.max(SIDER_MIN_WIDTH, ev.clientX));
-          if (sider) sider.style.width = `${lastWidth}px`;
-        };
-        const onUp = () => {
-          window.removeEventListener('pointermove', onMove);
-          dispatch(setPreference({ key: 'sidebarWidth', value: lastWidth }));
-          setResizing(false);
-        };
-        window.addEventListener('pointermove', onMove, { passive: true });
-        window.addEventListener('pointerup', onUp, { once: true });
-        window.addEventListener('pointercancel', onUp, { once: true });
-      }}
-    />
-  ) : null;
+  const resizer =
+    !collapsed && !narrow && style === "side" ? (
+      <div
+        className="app-shell-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("shell.resize")}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setResizing(true);
+          const sider =
+            event.currentTarget.closest<HTMLElement>(".ant-layout-sider");
+          let lastWidth = prefs.sidebarWidth;
+          const onMove = (ev: PointerEvent) => {
+            lastWidth = Math.min(
+              SIDER_MAX_WIDTH,
+              Math.max(SIDER_MIN_WIDTH, ev.clientX),
+            );
+            if (sider) sider.style.width = `${lastWidth}px`;
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            dispatch(setPreference({ key: "sidebarWidth", value: lastWidth }));
+            setResizing(false);
+          };
+          window.addEventListener("pointermove", onMove, { passive: true });
+          window.addEventListener("pointerup", onUp, { once: true });
+          window.addEventListener("pointercancel", onUp, { once: true });
+        }}
+      />
+    ) : null;
 
   const siderProps = {
     collapsible: true,
-    breakpoint: 'lg' as const,
+    breakpoint: "lg" as const,
     collapsed,
     onCollapse: toggleCollapsed,
     onBreakpoint: (broken: boolean) => {
@@ -441,22 +505,22 @@ export function AppShell({
     />
   );
 
-  const horizontalGroupMenu = (mode: 'top' | 'mixed') => (
+  const horizontalGroupMenu = (mode: "top" | "mixed") => (
     <Menu
       mode="horizontal"
-      theme={headerDarkSurface ? 'dark' : effectiveSidebarTheme}
-      selectedKeys={mode === 'mixed' ? [activeGroup?.key ?? ''] : [selectedKey]}
+      theme={headerDarkSurface ? "dark" : effectiveSidebarTheme}
+      selectedKeys={mode === "mixed" ? [activeGroup?.key ?? ""] : [selectedKey]}
       className="app-shell-top-menu"
       items={groups.map((group) => ({
         key: group.key,
         icon: navIconForPath(group.iconPath),
         label: t(group.labelKey),
-        ...(mode === 'top'
+        ...(mode === "top"
           ? { children: flatGroupItems(group, t, pendingAssignments) }
           : {}),
       }))}
       onClick={({ key }) => {
-        if (mode === 'mixed') setSelectedGroupKey(key);
+        if (mode === "mixed") setSelectedGroupKey(key);
       }}
     />
   );
@@ -476,7 +540,7 @@ export function AppShell({
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
               <Brand portal={portal} brandName={brandName} />
-              {horizontalGroupMenu('top')}
+              {horizontalGroupMenu("top")}
             </span>
           </GlobalHeader>
           {contentColumn}
@@ -485,7 +549,7 @@ export function AppShell({
     );
   } else if (isTwoColumn) {
     shell = (
-      <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
+      <Layout className={`${shellRootClass}${resizing ? " is-resizing" : ""}`}>
         <div className={`app-rail app-rail--${effectiveSidebarTheme}`}>
           <Brand collapsed portal={portal} brandName={brandName} />
           <nav className="app-rail__groups" aria-label={workspaceTag}>
@@ -493,18 +557,23 @@ export function AppShell({
               <button
                 key={group.key}
                 type="button"
-                className={`app-rail__item${group.key === activeGroup?.key ? ' is-active' : ''}`}
+                className={`app-rail__item${group.key === activeGroup?.key ? " is-active" : ""}`}
                 aria-pressed={group.key === activeGroup?.key}
                 onClick={() => setSelectedGroupKey(group.key)}
               >
-                <span className="app-rail__icon">{navIconForPath(group.iconPath)}</span>
+                <span className="app-rail__icon">
+                  {navIconForPath(group.iconPath)}
+                </span>
                 <span className="app-rail__label">{t(group.labelKey)}</span>
               </button>
             ))}
           </nav>
         </div>
         {hasSider ? (
-          <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass} app-shell-sider--second`}>
+          <Sider
+            {...siderProps}
+            className={`app-shell-sider ${siderThemeClass} app-shell-sider--second`}
+          >
             <div className="app-shell-sider__group-title">
               {activeGroup ? t(activeGroup.labelKey) : workspaceTag}
             </div>
@@ -529,11 +598,14 @@ export function AppShell({
           <GlobalHeader darkSurface={headerDarkSurface}>
             <span className="global-header__top-start">
               <Brand portal={portal} brandName={brandName} />
-              {horizontalGroupMenu('mixed')}
+              {horizontalGroupMenu("mixed")}
             </span>
           </GlobalHeader>
           <Layout className="app-shell-row">
-            <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
+            <Sider
+              {...siderProps}
+              className={`app-shell-sider ${siderThemeClass}`}
+            >
               <div className="app-shell-sider__group-title">
                 {activeGroup ? t(activeGroup.labelKey) : workspaceTag}
               </div>
@@ -548,7 +620,7 @@ export function AppShell({
   } else {
     /* side (default) */
     shell = (
-      <Layout className={`${shellRootClass}${resizing ? ' is-resizing' : ''}`}>
+      <Layout className={`${shellRootClass}${resizing ? " is-resizing" : ""}`}>
         <Sider {...siderProps} className={`app-shell-sider ${siderThemeClass}`}>
           <Brand collapsed={collapsed} portal={portal} brandName={brandName} />
           <Menu
@@ -578,10 +650,12 @@ export function AppShell({
   return (
     <ShellStatusProvider value={shellStatus}>
       <a className="skip-link" href="#main-content">
-        {t('shell.skipToContent')}
+        {t("shell.skipToContent")}
       </a>
       {prefs.watermark ? (
-        <Watermark content={prefs.watermarkContent || 'procura'}>{shell}</Watermark>
+        <Watermark content={prefs.watermarkContent || "procura"}>
+          {shell}
+        </Watermark>
       ) : (
         shell
       )}

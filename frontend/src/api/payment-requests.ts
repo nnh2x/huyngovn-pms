@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type PaymentRequest = {
   id: string;
@@ -23,7 +23,7 @@ const paymentRequestsApi = baseApi.injectEndpoints({
         url: `/supplier-invoices/${invoiceId}/payment-requests`,
       }),
       providesTags: (_result, _error, invoiceId) => [
-        { type: 'PaymentRequest', id: `INVOICE:${invoiceId}` },
+        { type: "PaymentRequest", id: `INVOICE:${invoiceId}` },
       ],
     }),
     createInvoicePaymentRequest: build.mutation<
@@ -32,12 +32,12 @@ const paymentRequestsApi = baseApi.injectEndpoints({
     >({
       query: ({ invoiceId, body }) => ({
         url: `/supplier-invoices/${invoiceId}/payment-requests`,
-        method: 'POST',
+        method: "POST",
         body,
       }),
       invalidatesTags: (_result, _error, { invoiceId }) => [
-        { type: 'PaymentRequest', id: `INVOICE:${invoiceId}` },
-        { type: 'SupplierInvoice', id: invoiceId },
+        { type: "PaymentRequest", id: `INVOICE:${invoiceId}` },
+        { type: "SupplierInvoice", id: invoiceId },
       ],
     }),
     postPaymentRequest: build.mutation<
@@ -46,10 +46,13 @@ const paymentRequestsApi = baseApi.injectEndpoints({
     >({
       query: ({ paymentRequestId, idempotencyKey }) => ({
         url: `/payment-requests/${paymentRequestId}/post`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey },
       }),
-      invalidatesTags: [{ type: 'PaymentRequest' }, { type: 'SupplierInvoice' }],
+      invalidatesTags: [
+        { type: "PaymentRequest" },
+        { type: "SupplierInvoice" },
+      ],
     }),
   }),
 });
@@ -66,7 +69,10 @@ export function usePaymentRequestsApi() {
             ),
           ),
         ),
-      createInvoicePaymentRequest: (invoiceId: string, body: CreatePaymentBody) =>
+      createInvoicePaymentRequest: (
+        invoiceId: string,
+        body: CreatePaymentBody,
+      ) =>
         settle(
           dispatch(
             paymentRequestsApi.endpoints.createInvoicePaymentRequest.initiate({

@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Input, Select, Space } from 'antd';
-import { Link } from 'react-router-dom';
-import { usePurchaseRequisitionsApi } from '../../../api/purchase-requisitions';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import type { MessageKey } from '../../../i18n/messages';
-import { StatusTag } from '../../layout/StatusTag';
-import { ErrorState } from '../../ui/ErrorState';
-import { EnterpriseTable, type EnterpriseColumnsType } from '../../ui/EnterpriseTable';
-import type { PrRelatedDocument } from '../../../types/purchase-requisition';
-import { formatDate, formatMoney, formatQuantity } from '../../../utils/format';
+import { useEffect, useMemo, useState } from "react";
+import { Input, Select, Space } from "antd";
+import { Link } from "react-router-dom";
+import { usePurchaseRequisitionsApi } from "../../../api/purchase-requisitions";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import type { MessageKey } from "../../../i18n/messages";
+import { StatusTag } from "../../layout/StatusTag";
+import { ErrorState } from "../../ui/ErrorState";
+import {
+  EnterpriseTable,
+  type EnterpriseColumnsType,
+} from "../../ui/EnterpriseTable";
+import type { PrRelatedDocument } from "../../../types/purchase-requisition";
+import { formatDate, formatMoney, formatQuantity } from "../../../utils/format";
 
 /**
  * Procurement traceability: every document linked to this PR
@@ -29,8 +32,10 @@ export function PrRelatedDocumentsTab({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined);
-  const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
-  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string | undefined>(
+    undefined,
+  );
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +46,7 @@ export function PrRelatedDocumentsTab({
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Load failed');
+          setError(err instanceof Error ? err.message : "Load failed");
         }
       })
       .finally(() => {
@@ -63,10 +68,15 @@ export function PrRelatedDocumentsTab({
   const statusOptions = useMemo(() => {
     const statuses = [
       ...new Set(
-        (documents ?? []).map((d) => d.status).filter((v): v is string => Boolean(v)),
+        (documents ?? [])
+          .map((d) => d.status)
+          .filter((v): v is string => Boolean(v)),
       ),
     ];
-    return statuses.map((value) => ({ value, label: value.replaceAll('_', ' ') }));
+    return statuses.map((value) => ({
+      value,
+      label: value.replaceAll("_", " "),
+    }));
   }, [documents]);
 
   const filtered = useMemo(() => {
@@ -81,10 +91,10 @@ export function PrRelatedDocumentsTab({
 
   const columns: EnterpriseColumnsType<PrRelatedDocument> = [
     {
-      title: t('pr.ws.related.col.document'),
-      key: 'document',
+      title: t("pr.ws.related.col.document"),
+      key: "document",
       width: 260,
-      searchKey: 'documentNumber',
+      searchKey: "documentNumber",
       render: (_, row) => (
         <Space size={6}>
           <span>{t(`pr.ws.docType.${row.documentType}` as MessageKey)}</span>
@@ -97,60 +107,62 @@ export function PrRelatedDocumentsTab({
       ),
     },
     {
-      title: t('common.status'),
-      key: 'status',
+      title: t("common.status"),
+      key: "status",
       width: 160,
       render: (_, row) => <StatusTag status={row.status} size="compact" />,
     },
     {
-      title: t('pr.ws.related.col.relatedItem'),
-      key: 'relatedItem',
+      title: t("pr.ws.related.col.relatedItem"),
+      key: "relatedItem",
       width: 280,
-      render: (_, row) => row.relatedItem ?? '—',
+      render: (_, row) => row.relatedItem ?? "—",
     },
     {
-      title: t('pr.ws.related.col.allocatedQty'),
-      key: 'allocatedQuantity',
+      title: t("pr.ws.related.col.allocatedQty"),
+      key: "allocatedQuantity",
       width: 150,
-      align: 'right',
+      align: "right",
       render: (_, row) => formatQuantity(row.allocatedQuantity, locale),
     },
     {
-      title: t('pr.ws.related.col.amount'),
-      key: 'documentAmount',
+      title: t("pr.ws.related.col.amount"),
+      key: "documentAmount",
       width: 170,
-      align: 'right',
+      align: "right",
       render: (_, row) => formatMoney(row.documentAmount, currency, locale),
     },
     {
-      title: t('pr.ws.related.col.created'),
-      key: 'createdAt',
+      title: t("pr.ws.related.col.created"),
+      key: "createdAt",
       width: 150,
-      render: (_, row) => (row.createdAt ? formatDate(row.createdAt, locale) : '—'),
+      render: (_, row) =>
+        row.createdAt ? formatDate(row.createdAt, locale) : "—",
     },
     {
-      title: t('pr.ws.related.col.updated'),
-      key: 'updatedAt',
+      title: t("pr.ws.related.col.updated"),
+      key: "updatedAt",
       width: 150,
-      render: (_, row) => (row.updatedAt ? formatDate(row.updatedAt, locale) : '—'),
+      render: (_, row) =>
+        row.updatedAt ? formatDate(row.updatedAt, locale) : "—",
     },
   ];
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} style={{ width: "100%" }}>
       {error ? <ErrorState message={error} /> : null}
       <Space wrap>
         <Input.Search
           allowClear
           style={{ width: 240 }}
-          placeholder={t('common.search')}
+          placeholder={t("common.search")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <Select
           allowClear
           style={{ width: 220 }}
-          placeholder={t('pr.ws.related.allTypes')}
+          placeholder={t("pr.ws.related.allTypes")}
           options={typeOptions}
           value={typeFilter}
           onChange={(v) => setTypeFilter(v)}
@@ -158,7 +170,7 @@ export function PrRelatedDocumentsTab({
         <Select
           allowClear
           style={{ width: 200 }}
-          placeholder={t('pr.ws.related.allStatuses')}
+          placeholder={t("pr.ws.related.allStatuses")}
           options={statusOptions}
           value={statusFilter}
           onChange={(v) => setStatusFilter(v)}
@@ -170,7 +182,7 @@ export function PrRelatedDocumentsTab({
         loading={loading}
         columns={columns}
         dataSource={filtered}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: "max-content" }}
       />
     </Space>
   );

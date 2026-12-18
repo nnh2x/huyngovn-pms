@@ -8,17 +8,18 @@
     <script>
       try {
         var mode = null;
-        var prefsRaw = localStorage.getItem('procura-preferences');
+        var prefsRaw = localStorage.getItem("procura-preferences");
         if (prefsRaw) mode = JSON.parse(prefsRaw).themeMode;
-        if (!mode) mode = localStorage.getItem('procura-theme');
+        if (!mode) mode = localStorage.getItem("procura-theme");
         var dark =
-          mode === 'dark' ||
-          mode === 'ink' ||
-          ((!mode || mode === 'auto') &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        var lang = localStorage.getItem('procura-locale');
-        if (lang === 'vi' || lang === 'en') document.documentElement.lang = lang;
+          mode === "dark" ||
+          mode === "ink" ||
+          ((!mode || mode === "auto") &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        var lang = localStorage.getItem("procura-locale");
+        if (lang === "vi" || lang === "en")
+          document.documentElement.lang = lang;
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

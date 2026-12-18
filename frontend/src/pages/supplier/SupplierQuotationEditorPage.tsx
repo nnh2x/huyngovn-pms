@@ -5,8 +5,13 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+} from "react";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   Alert,
   App as AntApp,
@@ -30,63 +35,75 @@ import {
   Tabs,
   Tooltip,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { CheckOutlined, LockOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
-import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { useProcurementTermsApi } from '../../api/procurement-terms';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import { CheckOutlined, LockOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
+import { useSourcingInvitationsApi } from "../../api/sourcing-invitations";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import { useProcurementTermsApi } from "../../api/procurement-terms";
 import type {
   DeliveryTerm,
   PaymentTerm,
   TermResponseStatus,
-} from '../../types/procurement-terms';
+} from "../../types/procurement-terms";
 import {
   deliveryOptionsOf,
   leadTimeSummary,
   paymentOptionsOf,
   paymentScheduleSummary,
-} from '../../types/procurement-terms';
+} from "../../types/procurement-terms";
 import {
   CategoryTag,
   SemanticTag,
   StatusTag,
   TrendIndicator,
-} from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { QuoteFormContext, SupplierQuotationDetail, DeliveryLocationRef, AllocationLocationRef, QuotationLatestNegotiation, QuotationNegotiationHistoryEntry } from '../../types/sourcing';
-import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
-import { payloadFromToken } from '../../utils/auth-token';
-import { QuotationDetailView } from '../../components/quotation-entry/QuotationDetailView';
-import { QuotationFinancialSummary } from '../../components/quotation-entry/QuotationFinancialSummary';
+} from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type {
+  QuoteFormContext,
+  SupplierQuotationDetail,
+  DeliveryLocationRef,
+  AllocationLocationRef,
+  QuotationLatestNegotiation,
+  QuotationNegotiationHistoryEntry,
+} from "../../types/sourcing";
+import {
+  formatDate,
+  formatMoney,
+  moneyInputFormatter,
+  moneyInputParser,
+} from "../../utils/format";
+import { payloadFromToken } from "../../utils/auth-token";
+import { QuotationDetailView } from "../../components/quotation-entry/QuotationDetailView";
+import { QuotationFinancialSummary } from "../../components/quotation-entry/QuotationFinancialSummary";
 import {
   QuotationViewSwitcher,
   useQuotationViewMode,
-} from '../../components/quotation-entry/QuotationViewSwitcher';
-import { summarizeQuotation } from '../../components/quotation-entry/calculations';
+} from "../../components/quotation-entry/QuotationViewSwitcher";
+import { summarizeQuotation } from "../../components/quotation-entry/calculations";
 import type {
   LinesUpdater,
   QuotationEntryLine,
-} from '../../components/quotation-entry/types';
-import { PortalRole } from '../../types/enums';
-import { useInformationSurveyApi } from '../../api/information-survey';
-import { QuotationRfqRequirementsDrawer } from '../../components/information-survey/QuotationRfqRequirementsDrawer';
+} from "../../components/quotation-entry/types";
+import { PortalRole } from "../../types/enums";
+import { useInformationSurveyApi } from "../../api/information-survey";
+import { QuotationRfqRequirementsDrawer } from "../../components/information-survey/QuotationRfqRequirementsDrawer";
 import {
   CompletionTag,
   completionProgressColor,
   completionProgressTextType,
   RequirementLevelTag,
-} from '../../components/information-survey/rfq-requirement-shared';
-import type { QuotationRequirementsContext } from '../../types/information-survey';
+} from "../../components/information-survey/rfq-requirement-shared";
+import type { QuotationRequirementsContext } from "../../types/information-survey";
 
 function formatIntQty(value?: string | null): string {
-  if (value == null) return '\u2014';
+  if (value == null) return "\u2014";
   const n = Number(value);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(value);
 }
@@ -95,11 +112,11 @@ function renderVariance(
   before: string | null | undefined,
   after: string | null | undefined,
   currency: string,
-  locale: 'vi' | 'en',
+  locale: "vi" | "en",
 ) {
-  if (before == null || after == null) return '—';
+  if (before == null || after == null) return "—";
   const diff = Number(after) - Number(before);
-  if (!Number.isFinite(diff)) return '—';
+  if (!Number.isFinite(diff)) return "—";
   if (diff === 0) {
     return (
       <Typography.Text type="secondary">
@@ -110,13 +127,12 @@ function renderVariance(
   return (
     <Typography.Text
       strong
-      style={{ color: diff < 0 ? '#389e0d' : '#cf1322', whiteSpace: 'nowrap' }}
+      style={{ color: diff < 0 ? "#389e0d" : "#cf1322", whiteSpace: "nowrap" }}
     >
       {formatMoney(diff, currency, locale)}
     </Typography.Text>
   );
 }
-
 
 /** Sum of leaf column widths — used as a numeric scroll.x so AntD
  * renders columns at their declared widths and scrolls horizontally
@@ -139,7 +155,7 @@ function columnsScrollX(
         )
       );
     }
-    return sum + (typeof col.width === 'number' ? col.width : 160);
+    return sum + (typeof col.width === "number" ? col.width : 160);
   }, 0);
 }
 
@@ -162,14 +178,22 @@ type LineInput = {
 };
 
 export function SupplierQuotationEditorPage() {
-  const { getSupplierQuotation, createSupplierQuotation, updateSupplierQuotationDraft, submitSupplierQuotation, reviseSupplierQuotation, respondNegotiationQuotation, listMySupplierQuotations } = useSupplierQuotationsApi();
+  const {
+    getSupplierQuotation,
+    createSupplierQuotation,
+    updateSupplierQuotationDraft,
+    submitSupplierQuotation,
+    reviseSupplierQuotation,
+    respondNegotiationQuotation,
+    listMySupplierQuotations,
+  } = useSupplierQuotationsApi();
   const { getInvitationQuoteForm } = useSourcingInvitationsApi();
   const infoApi = useInformationSurveyApi();
 
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const invitationId = searchParams.get('invitationId');
-  const isCreate = id === 'new';
+  const invitationId = searchParams.get("invitationId");
+  const isCreate = id === "new";
   const { session } = useAuth();
   const { t, locale } = useI18n();
   const { message } = AntApp.useApp();
@@ -178,8 +202,8 @@ export function SupplierQuotationEditorPage() {
 
   const [quote, setQuote] = useState<SupplierQuotationDetail | null>(null);
   const [formCtx, setFormCtx] = useState<QuoteFormContext | null>(null);
-  const [currency, setCurrency] = useState('VND');
-  const [validityDate, setValidityDate] = useState('2030-12-31');
+  const [currency, setCurrency] = useState("VND");
+  const [validityDate, setValidityDate] = useState("2030-12-31");
   const [leadTimeDays, setLeadTimeDays] = useState(14);
   const [lines, setLines] = useState<LineInput[]>([]);
 
@@ -192,20 +216,23 @@ export function SupplierQuotationEditorPage() {
       description: l.description ?? `#${l.lineNumber}`,
       quantity: l.quantity ?? null,
       unitPrice: l.unitPrice,
-      neededByDate: l.neededByDate ?? '',
-      expectedDeliveryDate: l.expectedDeliveryDate ?? '',
+      neededByDate: l.neededByDate ?? "",
+      expectedDeliveryDate: l.expectedDeliveryDate ?? "",
       fees: (l.deliveryLocations ?? []).map((loc, i) => ({
         deliveryLocationId: loc.id,
         code: loc.code,
         name: loc.name,
-        address: loc.address ?? '',
+        address: loc.address ?? "",
         quantity: loc.quantity ?? null,
-        feeAmount: l.deliveryFeeAmounts?.[i] ?? '',
+        feeAmount: l.deliveryFeeAmounts?.[i] ?? "",
       })),
     }));
 
   const entryLines = useMemo(() => toEntryLines(lines), [lines]);
-  const entrySummary = useMemo(() => summarizeQuotation(entryLines), [entryLines]);
+  const entrySummary = useMemo(
+    () => summarizeQuotation(entryLines),
+    [entryLines],
+  );
 
   const handleEntryLinesChange: LinesUpdater = (updater) => {
     setLines((prev) => {
@@ -221,7 +248,8 @@ export function SupplierQuotationEditorPage() {
           expectedDeliveryDate: e.expectedDeliveryDate || null,
           deliveryFeeAmounts: (l.deliveryLocations ?? []).map(
             (loc) =>
-              e.fees.find((f) => f.deliveryLocationId === loc.id)?.feeAmount ?? '',
+              e.fees.find((f) => f.deliveryLocationId === loc.id)?.feeAmount ??
+              "",
           ),
         };
       });
@@ -229,32 +257,44 @@ export function SupplierQuotationEditorPage() {
   };
 
   const entryUserId =
-    (payloadFromToken(session?.token ?? '') as { sub?: string } | null)?.sub ??
+    (payloadFromToken(session?.token ?? "") as { sub?: string } | null)?.sub ??
     session?.email ??
-    'anon';
+    "anon";
   const [quotationView, setQuotationView] = useQuotationViewMode(
     PortalRole.Supplier,
     entryUserId,
   );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'save' | 'submit' | 'revise' | null>(null);
+  const [busy, setBusy] = useState<"save" | "submit" | "revise" | null>(null);
   const [respSelected, setRespSelected] = useState<string[]>([]);
   const [respAccepted, setRespAccepted] = useState<Record<string, boolean>>({});
-  const [respCounterUnit, setRespCounterUnit] = useState<Record<string, string>>({});
-  const [respCounterFees, setRespCounterFees] = useState<Record<string, Record<string, string>>>({});
-  const [respNote, setRespNote] = useState('');
+  const [respCounterUnit, setRespCounterUnit] = useState<
+    Record<string, string>
+  >({});
+  const [respCounterFees, setRespCounterFees] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const [respNote, setRespNote] = useState("");
   const [respBusy, setRespBusy] = useState(false);
   const [showPriceComparison, setShowPriceComparison] = useState(false);
-  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>([]);
-  const [activeDeliveryTerms, setActiveDeliveryTerms] = useState<DeliveryTerm[]>([]);
-  const [payStatus, setPayStatus] = useState<TermResponseStatus>('accepted');
-  const [payProposedTermId, setPayProposedTermId] = useState<string | undefined>(undefined);
-  const [payRemark, setPayRemark] = useState('');
-  const [delStatus, setDelStatus] = useState<TermResponseStatus>('accepted');
-  const [delProposedTermId, setDelProposedTermId] = useState<string | undefined>(undefined);
+  const [activePaymentTerms, setActivePaymentTerms] = useState<PaymentTerm[]>(
+    [],
+  );
+  const [activeDeliveryTerms, setActiveDeliveryTerms] = useState<
+    DeliveryTerm[]
+  >([]);
+  const [payStatus, setPayStatus] = useState<TermResponseStatus>("accepted");
+  const [payProposedTermId, setPayProposedTermId] = useState<
+    string | undefined
+  >(undefined);
+  const [payRemark, setPayRemark] = useState("");
+  const [delStatus, setDelStatus] = useState<TermResponseStatus>("accepted");
+  const [delProposedTermId, setDelProposedTermId] = useState<
+    string | undefined
+  >(undefined);
   const [delLeadDays, setDelLeadDays] = useState<number | undefined>(undefined);
-  const [delRemark, setDelRemark] = useState('');
+  const [delRemark, setDelRemark] = useState("");
 
   useEffect(() => {
     if (!session?.token) return;
@@ -262,15 +302,22 @@ export function SupplierQuotationEditorPage() {
       termsApi.listActivePaymentTerms(),
       termsApi.listActiveDeliveryTerms(),
     ]).then(([pRes, dRes]) => {
-      if (pRes.status === 'fulfilled') setActivePaymentTerms(pRes.value);
-      if (dRes.status === 'fulfilled') setActiveDeliveryTerms(dRes.value);
+      if (pRes.status === "fulfilled") setActivePaymentTerms(pRes.value);
+      if (dRes.status === "fulfilled") setActiveDeliveryTerms(dRes.value);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token]);
-  const [reqCtx, setReqCtx] = useState<QuotationRequirementsContext | null>(null);
-  const [stageKey, setStageKey] = useState<'requirements' | 'commercial' | 'review'>('commercial');
+  const [reqCtx, setReqCtx] = useState<QuotationRequirementsContext | null>(
+    null,
+  );
+  const [stageKey, setStageKey] = useState<
+    "requirements" | "commercial" | "review"
+  >("commercial");
   const stageInitRef = useRef(false);
-  const [reqDrawer, setReqDrawer] = useState<{ open: boolean; reqId: string | null }>({
+  const [reqDrawer, setReqDrawer] = useState<{
+    open: boolean;
+    reqId: string | null;
+  }>({
     open: false,
     reqId: null,
   });
@@ -290,26 +337,30 @@ export function SupplierQuotationEditorPage() {
     [infoApi],
   );
 
-  const windowStart = formCtx?.responseStartAt ?? quote?.responseStartAt ?? null;
-  const windowEnd = formCtx?.responseDeadline ?? quote?.responseDeadline ?? null;
+  const windowStart =
+    formCtx?.responseStartAt ?? quote?.responseStartAt ?? null;
+  const windowEnd =
+    formCtx?.responseDeadline ?? quote?.responseDeadline ?? null;
   const nowMs = Date.now();
-  const beforeWindow = windowStart ? nowMs < new Date(windowStart).getTime() : false;
+  const beforeWindow = windowStart
+    ? nowMs < new Date(windowStart).getTime()
+    : false;
   const afterWindow = windowEnd ? nowMs > new Date(windowEnd).getTime() : false;
   const rfqCancelled =
-    formCtx?.eventStatus === 'cancelled' ||
-    quote?.status === 'cancelled' ||
-    quote?.sourcingEventStatus === 'cancelled';
+    formCtx?.eventStatus === "cancelled" ||
+    quote?.status === "cancelled" ||
+    quote?.sourcingEventStatus === "cancelled";
   const rfqCancellationPending = Boolean(
     formCtx?.cancellationPendingApproval ??
-      quote?.cancellationPendingApproval ??
-      false,
+    quote?.cancellationPendingApproval ??
+    false,
   );
   const rfqSupplierMessage =
     formCtx?.cancellationSupplierMessage ??
     quote?.cancellationSupplierMessage ??
     null;
   const editable =
-    (quote?.status === 'draft' || isCreate) &&
+    (quote?.status === "draft" || isCreate) &&
     !beforeWindow &&
     !afterWindow &&
     !rfqCancelled &&
@@ -318,30 +369,36 @@ export function SupplierQuotationEditorPage() {
   const deliveryReq = quote?.deliveryTerms ?? formCtx?.deliveryTerms ?? null;
   const paymentOptions = paymentOptionsOf(paymentReq);
   const deliveryOptions = deliveryOptionsOf(deliveryReq);
-  const paymentOptionIds = paymentOptions.map((o) => o.termId).join(',');
-  const deliveryOptionIds = deliveryOptions.map((o) => o.termId).join(',');
+  const paymentOptionIds = paymentOptions.map((o) => o.termId).join(",");
+  const deliveryOptionIds = deliveryOptions.map((o) => o.termId).join(",");
 
   const reqCtxByLine = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof reqCtx>['lines'][number]['requirements']>();
-    for (const l of reqCtx?.lines ?? []) map.set(l.sourcingEventLineId, l.requirements);
+    const map = new Map<
+      string,
+      NonNullable<typeof reqCtx>["lines"][number]["requirements"]
+    >();
+    for (const l of reqCtx?.lines ?? [])
+      map.set(l.sourcingEventLineId, l.requirements);
     return map;
   }, [reqCtx]);
   const hasReqs =
     (reqCtx?.lines.some((l) => l.requirements.length) ?? false) ||
     (formCtx?.lines.some((l) => l.requirements?.length) ?? false);
-  const stageKeys: Array<'requirements' | 'commercial' | 'review'> = hasReqs
-    ? ['requirements', 'commercial', 'review']
-    : ['commercial', 'review'];
+  const stageKeys: Array<"requirements" | "commercial" | "review"> = hasReqs
+    ? ["requirements", "commercial", "review"]
+    : ["commercial", "review"];
   const requiredIncompleteCount = reqCtx
     ? reqCtx.lines
-      .flatMap((l) => l.requirements)
-      .filter(
-        (r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed',
-      ).length
+        .flatMap((l) => l.requirements)
+        .filter(
+          (r) =>
+            r.requirementLevel === "required" &&
+            r.completionStatus !== "completed",
+        ).length
     : formCtx
       ? formCtx.lines
-        .flatMap((l) => l.requirements ?? [])
-        .filter((r) => r.requirementLevel === 'required').length
+          .flatMap((l) => l.requirements ?? [])
+          .filter((r) => r.requirementLevel === "required").length
       : 0;
   const commercialMissing =
     lines.length === 0 ||
@@ -350,31 +407,33 @@ export function SupplierQuotationEditorPage() {
     );
   const commercialComplete = !commercialMissing;
   const stageStatusOf = (k: (typeof stageKeys)[number]) => {
-    if (k === 'requirements') {
-      return requiredIncompleteCount === 0 ? 'finish' : 'process';
+    if (k === "requirements") {
+      return requiredIncompleteCount === 0 ? "finish" : "process";
     }
-    if (k === 'commercial') {
-      if (requiredIncompleteCount > 0) return 'wait';
-      return commercialComplete ? 'finish' : 'process';
+    if (k === "commercial") {
+      if (requiredIncompleteCount > 0) return "wait";
+      return commercialComplete ? "finish" : "process";
     }
-    return requiredIncompleteCount > 0 || !commercialComplete ? 'wait' : 'process';
+    return requiredIncompleteCount > 0 || !commercialComplete
+      ? "wait"
+      : "process";
   };
   const stepItems = stageKeys.map((k) => {
     const st = stageStatusOf(k);
     const locked =
-      (k === 'commercial' && requiredIncompleteCount > 0) ||
-      (k === 'review' && (requiredIncompleteCount > 0 || !commercialComplete));
+      (k === "commercial" && requiredIncompleteCount > 0) ||
+      (k === "review" && (requiredIncompleteCount > 0 || !commercialComplete));
     return {
       title: t(
-        k === 'requirements'
-          ? 'sourcing.suppliers.stageRequirements'
-          : k === 'commercial'
-            ? 'sourcing.suppliers.stageCommercial'
-            : 'sourcing.suppliers.stageReview',
+        k === "requirements"
+          ? "sourcing.suppliers.stageRequirements"
+          : k === "commercial"
+            ? "sourcing.suppliers.stageCommercial"
+            : "sourcing.suppliers.stageReview",
       ),
-      status: st as 'wait' | 'process' | 'finish',
+      status: st as "wait" | "process" | "finish",
       icon:
-        st === 'finish' ? (
+        st === "finish" ? (
           <CheckOutlined />
         ) : locked ? (
           <LockOutlined />
@@ -390,7 +449,7 @@ export function SupplierQuotationEditorPage() {
     if (isCreate) {
       if (!formCtx) return;
       stageInitRef.current = true;
-      setStageKey(requiredIncompleteCount > 0 ? 'requirements' : 'commercial');
+      setStageKey(requiredIncompleteCount > 0 ? "requirements" : "commercial");
       return;
     }
     if (!quote || !reqCtx) return;
@@ -398,77 +457,81 @@ export function SupplierQuotationEditorPage() {
     // A quotation under negotiation must open on the negotiation
     // panel (commercial stage), not auto-resume at Review; once the
     // supplier has responded, open the negotiation history tab.
-    if (quote.negotiationStatus === 'negotiating') {
-      setStageKey('commercial');
+    if (quote.negotiationStatus === "negotiating") {
+      setStageKey("commercial");
       return;
     }
-    if (quote.negotiationStatus === 'negotiated' && !searchParams.get('tab')) {
+    if (quote.negotiationStatus === "negotiated" && !searchParams.get("tab")) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          next.set('tab', 'history');
+          next.set("tab", "history");
           return next;
         },
         { replace: true },
       );
     }
-    if (requiredIncompleteCount > 0) setStageKey('requirements');
-    else if (commercialComplete) setStageKey('review');
-    else setStageKey('commercial');
+    if (requiredIncompleteCount > 0) setStageKey("requirements");
+    else if (commercialComplete) setStageKey("review");
+    else setStageKey("commercial");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quote?.id, formCtx && !isCreate ? null : formCtx, reqCtx]);
 
   const ctxReqOf = (reqId: string) =>
-    reqCtx?.lines.flatMap((l) => l.requirements).find((x) => x.rfqLineRequirementId === reqId);
+    reqCtx?.lines
+      .flatMap((l) => l.requirements)
+      .find((x) => x.rfqLineRequirementId === reqId);
 
   const reqRows = lines.map((line, index) => {
     const reqs =
       reqCtxByLine.get(line.sourcingEventLineId) ??
-      formCtx?.lines.find((l) => l.id === line.sourcingEventLineId)?.requirements ??
+      formCtx?.lines.find((l) => l.id === line.sourcingEventLineId)
+        ?.requirements ??
       [];
-    const requiredReqs = reqs.filter((r) => r.requirementLevel === 'required');
+    const requiredReqs = reqs.filter((r) => r.requirementLevel === "required");
     const progress = requiredReqs.length
       ? Math.round(
-        requiredReqs.reduce(
-          (acc, r) => acc + (ctxReqOf(r.rfqLineRequirementId)?.progress ?? 0),
-          0,
-        ) / requiredReqs.length,
-      )
+          requiredReqs.reduce(
+            (acc, r) => acc + (ctxReqOf(r.rfqLineRequirementId)?.progress ?? 0),
+            0,
+          ) / requiredReqs.length,
+        )
       : 100;
     const status =
       requiredReqs.length &&
-        requiredReqs.every(
-          (r) => ctxReqOf(r.rfqLineRequirementId)?.completionStatus === 'completed',
-        )
-        ? 'completed'
+      requiredReqs.every(
+        (r) =>
+          ctxReqOf(r.rfqLineRequirementId)?.completionStatus === "completed",
+      )
+        ? "completed"
         : reqs.some((r) => {
-          const st = ctxReqOf(r.rfqLineRequirementId)?.completionStatus;
-          return st && st !== 'not_started';
-        })
-          ? 'in_progress'
-          : 'not_started';
+              const st = ctxReqOf(r.rfqLineRequirementId)?.completionStatus;
+              return st && st !== "not_started";
+            })
+          ? "in_progress"
+          : "not_started";
     return { line, index, reqs, progress, status };
   });
 
   const reqStageColumnsEditor: TableColumnsType<(typeof reqRows)[number]> = [
     {
-      title: '#',
-      key: 'index',
+      title: "#",
+      key: "index",
       width: 48,
-      align: 'center',
+      align: "center",
       render: (_: unknown, row: (typeof reqRows)[number]) => row.index + 1,
     },
     {
-      title: t('rfq.col.item'),
-      key: 'item',
+      title: t("rfq.col.item"),
+      key: "item",
       width: 300,
       render: (_: unknown, row: (typeof reqRows)[number]) => (
-        <strong>{row.line.description || '—'}</strong>
+        <strong>{row.line.description || "—"}</strong>
       ),
     },
     {
-      title: t('sourcing.suppliers.colReqTemplates'),
-      key: 'templates',
+      title: t("sourcing.suppliers.colReqTemplates"),
+      key: "templates",
       width: 220,
       render: (_: unknown, row: (typeof reqRows)[number]) =>
         row.reqs.length ? (
@@ -480,34 +543,38 @@ export function SupplierQuotationEditorPage() {
             ))}
           </Space>
         ) : (
-          '—'
+          "—"
         ),
     },
     {
-      title: t('sourcing.suppliers.colRequiredReqs'),
-      key: 'requiredReqs',
+      title: t("sourcing.suppliers.colRequiredReqs"),
+      key: "requiredReqs",
       width: 200,
       render: (_: unknown, row: (typeof reqRows)[number]) => {
-        const reqd = row.reqs.filter((r) => r.requirementLevel === 'required');
+        const reqd = row.reqs.filter((r) => r.requirementLevel === "required");
         return reqd.length
-          ? reqd.map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8)).join(', ')
-          : '—';
+          ? reqd
+              .map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8))
+              .join(", ")
+          : "—";
       },
     },
     {
-      title: t('sourcing.suppliers.colOptionalReqs'),
-      key: 'optionalReqs',
+      title: t("sourcing.suppliers.colOptionalReqs"),
+      key: "optionalReqs",
       width: 200,
       render: (_: unknown, row: (typeof reqRows)[number]) => {
-        const opt = row.reqs.filter((r) => r.requirementLevel !== 'required');
+        const opt = row.reqs.filter((r) => r.requirementLevel !== "required");
         return opt.length
-          ? opt.map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8)).join(', ')
-          : '—';
+          ? opt
+              .map((r) => r.templateName ?? r.rfqLineRequirementId.slice(0, 8))
+              .join(", ")
+          : "—";
       },
     },
     {
-      title: t('infoSurvey.my.progress'),
-      key: 'progress',
+      title: t("infoSurvey.my.progress"),
+      key: "progress",
       width: 150,
       render: (_: unknown, row: (typeof reqRows)[number]) => (
         <Progress
@@ -518,27 +585,29 @@ export function SupplierQuotationEditorPage() {
       ),
     },
     {
-      title: t('common.status'),
-      key: 'status',
+      title: t("common.status"),
+      key: "status",
       width: 150,
       render: (_: unknown, row: (typeof reqRows)[number]) => (
         <CompletionTag status={row.status as never} />
       ),
     },
     {
-      title: '',
-      key: 'action',
+      title: "",
+      key: "action",
       width: 150,
       render: (_: unknown, row: (typeof reqRows)[number]) => {
         const target =
           row.reqs.find(
             (r) =>
-              r.requirementLevel === 'required' &&
-              ctxReqOf(r.rfqLineRequirementId)?.completionStatus !== 'completed',
+              r.requirementLevel === "required" &&
+              ctxReqOf(r.rfqLineRequirementId)?.completionStatus !==
+                "completed",
           ) ?? row.reqs[0];
-        if (!target) return '—';
+        if (!target) return "—";
         const completed =
-          ctxReqOf(target.rfqLineRequirementId)?.completionStatus === 'completed';
+          ctxReqOf(target.rfqLineRequirementId)?.completionStatus ===
+          "completed";
         return (
           <Button
             size="small"
@@ -551,23 +620,30 @@ export function SupplierQuotationEditorPage() {
             }}
           >
             {completed
-              ? t('infoSurvey.rfq.viewRequirements')
-              : t('infoSurvey.rfq.openRequirement')}
+              ? t("infoSurvey.rfq.viewRequirements")
+              : t("infoSurvey.rfq.openRequirement")}
           </Button>
         );
       },
     },
   ];
 
-
   useEffect(() => {
-    if (!payProposedTermId && paymentOptions.length === 1 && paymentOptions[0]) {
+    if (
+      !payProposedTermId &&
+      paymentOptions.length === 1 &&
+      paymentOptions[0]
+    ) {
       setPayProposedTermId(paymentOptions[0].termId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentOptionIds]);
   useEffect(() => {
-    if (!delProposedTermId && deliveryOptions.length === 1 && deliveryOptions[0]) {
+    if (
+      !delProposedTermId &&
+      deliveryOptions.length === 1 &&
+      deliveryOptions[0]
+    ) {
       setDelProposedTermId(deliveryOptions[0].termId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -577,8 +653,7 @@ export function SupplierQuotationEditorPage() {
     () =>
       lines.reduce((sum, l) => {
         const goods =
-          (parseFloat(l.unitPrice) || 0) *
-          (parseFloat(l.quantity || '1') || 1);
+          (parseFloat(l.unitPrice) || 0) * (parseFloat(l.quantity || "1") || 1);
         const fees = (l.deliveryFeeAmounts ?? []).reduce(
           (acc, f) => acc + (parseFloat(f) || 0),
           0,
@@ -595,13 +670,13 @@ export function SupplierQuotationEditorPage() {
     try {
       if (isCreate) {
         if (!invitationId) {
-          throw new Error('Missing invitationId query parameter.');
+          throw new Error("Missing invitationId query parameter.");
         }
         const mine = await listMySupplierQuotations().catch(() => []);
         const existingActive = mine.find(
           (q) =>
             q.sourcingEventSupplierInvitationId === invitationId &&
-            (q.status === 'draft' || q.status === 'submitted'),
+            (q.status === "draft" || q.status === "submitted"),
         );
         if (existingActive) {
           void navigate(`/supplier/quotations/${existingActive.id}`, {
@@ -617,14 +692,14 @@ export function SupplierQuotationEditorPage() {
             lineNumber: l.lineNumber,
             amount: l.amount,
             unitPrice: l.amount,
-            quantity: l.quantity ?? '1.0000',
+            quantity: l.quantity ?? "1.0000",
             description: l.description,
             neededByDate: l.neededByDate ?? null,
             expectedDeliveryDate: null,
             lineType: l.lineType,
             deliveryLocation: l.deliveryLocation,
             deliveryLocations: l.deliveryLocations,
-            deliveryFeeAmounts: (l.deliveryLocations ?? []).map(() => ''),
+            deliveryFeeAmounts: (l.deliveryLocations ?? []).map(() => ""),
           })),
         );
         setQuote(null);
@@ -634,30 +709,32 @@ export function SupplierQuotationEditorPage() {
         {
           const pr = detail.paymentTermsResponse;
           const termIdOf = (v: unknown) =>
-            v && typeof v === 'object'
+            v && typeof v === "object"
               ? (v as { termId?: string }).termId
               : undefined;
-          setPayStatus(pr?.status ?? 'accepted');
+          setPayStatus(pr?.status ?? "accepted");
           setPayProposedTermId(
             termIdOf(pr?.proposedValue) ??
               termIdOf(pr?.agreedValue) ??
               termIdOf(pr?.requestedValue),
           );
-          setPayRemark(pr?.remark ?? '');
+          setPayRemark(pr?.remark ?? "");
           const dr = detail.deliveryTermsResponse;
-          setDelStatus(dr?.status ?? 'accepted');
+          setDelStatus(dr?.status ?? "accepted");
           setDelProposedTermId(
             termIdOf(dr?.proposedValue) ??
               termIdOf(dr?.agreedValue) ??
               termIdOf(dr?.requestedValue),
           );
           setDelLeadDays(
-            (dr?.proposedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
-            (dr?.agreedValue as { leadTimeDays?: number } | null)?.leadTimeDays ??
-            detail.leadTimeDays ??
-            undefined,
+            (dr?.proposedValue as { leadTimeDays?: number } | null)
+              ?.leadTimeDays ??
+              (dr?.agreedValue as { leadTimeDays?: number } | null)
+                ?.leadTimeDays ??
+              detail.leadTimeDays ??
+              undefined,
           );
-          setDelRemark(dr?.remark ?? '');
+          setDelRemark(dr?.remark ?? "");
         }
         void refreshReqCtx(detail.id);
         setCurrency(detail.currency);
@@ -689,7 +766,7 @@ export function SupplierQuotationEditorPage() {
               }
               return l.unitPrice;
             })(),
-            quantity: l.quantity ?? '1.0000',
+            quantity: l.quantity ?? "1.0000",
             description: l.description,
             neededByDate: l.neededByDate ?? null,
             expectedDeliveryDate: l.expectedDeliveryDate ?? null,
@@ -703,13 +780,13 @@ export function SupplierQuotationEditorPage() {
               );
               return recorded && Number(recorded.feeAmount) > 0
                 ? recorded.feeAmount
-                : '';
+                : "";
             }),
           })),
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
     } finally {
       setLoading(false);
     }
@@ -719,9 +796,11 @@ export function SupplierQuotationEditorPage() {
     void load();
   }, [load]);
 
-  async function saveDraft(opts?: { requireTerms?: boolean }): Promise<boolean> {
+  async function saveDraft(opts?: {
+    requireTerms?: boolean;
+  }): Promise<boolean> {
     if (!session?.token) return false;
-    setBusy('save');
+    setBusy("save");
     setError(null);
     // Draft saves (including the auto-create when declaring item
     // requirements at Stage 1) may stay incomplete: a missing term
@@ -729,25 +808,25 @@ export function SupplierQuotationEditorPage() {
     const termSelectionError = !opts?.requireTerms
       ? null
       : paymentReq &&
-      payStatus === 'accepted' &&
-      paymentOptions.length > 1 &&
-      (!payProposedTermId ||
-        !paymentOptions.some((o) => o.termId === payProposedTermId))
-        ? t('supplier.quote.payTermRequired')
+          payStatus === "accepted" &&
+          paymentOptions.length > 1 &&
+          (!payProposedTermId ||
+            !paymentOptions.some((o) => o.termId === payProposedTermId))
+        ? t("supplier.quote.payTermRequired")
         : deliveryReq &&
-            delStatus === 'accepted' &&
+            delStatus === "accepted" &&
             deliveryOptions.length > 1 &&
             (!delProposedTermId ||
               !deliveryOptions.some((o) => o.termId === delProposedTermId))
-          ? t('supplier.quote.delTermRequired')
+          ? t("supplier.quote.delTermRequired")
           : (paymentReq &&
-                payStatus === 'deviation_proposed' &&
+                payStatus === "deviation_proposed" &&
                 !payProposedTermId) ||
               (deliveryReq &&
-                delStatus === 'deviation_proposed' &&
+                delStatus === "deviation_proposed" &&
                 !delProposedTermId &&
                 delLeadDays == null)
-            ? t('supplier.quote.deviationTermRequired')
+            ? t("supplier.quote.deviationTermRequired")
             : null;
     if (termSelectionError) {
       message.error(termSelectionError);
@@ -758,42 +837,42 @@ export function SupplierQuotationEditorPage() {
     try {
       const paySelectionMissing =
         !!paymentReq &&
-        ((payStatus === 'accepted' &&
+        ((payStatus === "accepted" &&
           paymentOptions.length > 1 &&
           (!payProposedTermId ||
             !paymentOptions.some((o) => o.termId === payProposedTermId))) ||
-          (payStatus === 'deviation_proposed' && !payProposedTermId));
+          (payStatus === "deviation_proposed" && !payProposedTermId));
       const delSelectionMissing =
         !!deliveryReq &&
-        ((delStatus === 'accepted' &&
+        ((delStatus === "accepted" &&
           deliveryOptions.length > 1 &&
           (!delProposedTermId ||
             !deliveryOptions.some((o) => o.termId === delProposedTermId))) ||
-          (delStatus === 'deviation_proposed' &&
+          (delStatus === "deviation_proposed" &&
             !delProposedTermId &&
             delLeadDays == null));
       const payload = {
         paymentTermsResponse: paySelectionMissing
           ? undefined
-          : paymentReq || payStatus !== 'accepted' || payProposedTermId
+          : paymentReq || payStatus !== "accepted" || payProposedTermId
             ? {
-              status: payStatus,
-              proposedTermId:
-                payStatus === 'rejected' ? undefined : payProposedTermId,
-              remark: payRemark.trim() || undefined,
-            }
+                status: payStatus,
+                proposedTermId:
+                  payStatus === "rejected" ? undefined : payProposedTermId,
+                remark: payRemark.trim() || undefined,
+              }
             : undefined,
         deliveryTermsResponse: delSelectionMissing
           ? undefined
-          : deliveryReq || delStatus !== 'accepted' || delProposedTermId
+          : deliveryReq || delStatus !== "accepted" || delProposedTermId
             ? {
-              status: delStatus,
-              proposedTermId:
-                delStatus === 'rejected' ? undefined : delProposedTermId,
-              proposedLeadTimeDays:
-                delStatus === 'deviation_proposed' ? delLeadDays : undefined,
-              remark: delRemark.trim() || undefined,
-            }
+                status: delStatus,
+                proposedTermId:
+                  delStatus === "rejected" ? undefined : delProposedTermId,
+                proposedLeadTimeDays:
+                  delStatus === "deviation_proposed" ? delLeadDays : undefined,
+                remark: delRemark.trim() || undefined,
+              }
             : undefined,
         currency,
         validityDate,
@@ -803,15 +882,15 @@ export function SupplierQuotationEditorPage() {
           neededByDate: l.neededByDate ?? undefined,
           expectedDeliveryDate: l.expectedDeliveryDate ?? undefined,
           unitPrice: l.unitPrice,
-          quantity: l.quantity || '1.0000',
+          quantity: l.quantity || "1.0000",
           lineTotal: (
             (Number(l.unitPrice) || 0) * (Number(l.quantity) || 1)
           ).toFixed(2),
           deliveryFees: l.deliveryLocations?.length
             ? l.deliveryLocations.map((loc, i) => ({
-              deliveryLocationId: loc.id,
-              feeAmount: l.deliveryFeeAmounts?.[i] || '0',
-            }))
+                deliveryLocationId: loc.id,
+                feeAmount: l.deliveryFeeAmounts?.[i] || "0",
+              }))
             : undefined,
         })),
       };
@@ -820,21 +899,19 @@ export function SupplierQuotationEditorPage() {
           sourcingEventSupplierInvitationId: invitationId,
           ...payload,
         });
-        message.success(t('common.createdSuccess'));
+        message.success(t("common.createdSuccess"));
         void navigate(`/supplier/quotations/${created.id}`, { replace: true });
         return true;
       } else if (id) {
-        const updated = await updateSupplierQuotationDraft(id,
-          payload,
-        );
+        const updated = await updateSupplierQuotationDraft(id, payload);
         setQuote(updated);
         void refreshReqCtx(updated.id);
-        message.success(t('common.saved'));
+        message.success(t("common.saved"));
         return true;
       }
       return false;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed');
+      setError(err instanceof Error ? err.message : "Save failed");
       return false;
     } finally {
       setBusy(null);
@@ -849,36 +926,41 @@ export function SupplierQuotationEditorPage() {
     // before submitting or the server still holds the old price.
     const saved = await saveDraft({ requireTerms: true });
     if (!saved) return;
-    setBusy('submit');
+    setBusy("submit");
     setError(null);
     try {
       await submitSupplierQuotation(quote.id);
-      message.success(t('common.submittedSuccess'));
+      message.success(t("common.submittedSuccess"));
       await load();
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : 'Submit failed';
-      const msg = rawMsg.includes('NEEDED_BY_DATE_REQUIRED')
-        ? t('supplier.quote.neededByRequired')
-        : rawMsg.includes('QUOTATION_WINDOW_NOT_STARTED')
-          ? t('supplier.quote.windowNotStarted')
-          : rawMsg.includes('Response deadline has passed')
-            ? t('supplier.quote.windowEnded')
-            : rawMsg.includes('PAYMENT_TERMS_RESPONSE_REQUIRED') ||
-                rawMsg.includes('PAYMENT_TERM_SELECTION_REQUIRED')
-              ? t('supplier.quote.payTermRequired')
-              : rawMsg.includes('DELIVERY_TERMS_RESPONSE_REQUIRED') ||
-                  rawMsg.includes('DELIVERY_TERM_SELECTION_REQUIRED')
-                ? t('supplier.quote.delTermRequired')
+      const rawMsg = err instanceof Error ? err.message : "Submit failed";
+      const msg = rawMsg.includes("NEEDED_BY_DATE_REQUIRED")
+        ? t("supplier.quote.neededByRequired")
+        : rawMsg.includes("QUOTATION_WINDOW_NOT_STARTED")
+          ? t("supplier.quote.windowNotStarted")
+          : rawMsg.includes("Response deadline has passed")
+            ? t("supplier.quote.windowEnded")
+            : rawMsg.includes("PAYMENT_TERMS_RESPONSE_REQUIRED") ||
+                rawMsg.includes("PAYMENT_TERM_SELECTION_REQUIRED")
+              ? t("supplier.quote.payTermRequired")
+              : rawMsg.includes("DELIVERY_TERMS_RESPONSE_REQUIRED") ||
+                  rawMsg.includes("DELIVERY_TERM_SELECTION_REQUIRED")
+                ? t("supplier.quote.delTermRequired")
                 : rawMsg;
       setError(msg);
       // Backend requirement gate: keep the entered quotation data intact and
       // open the first incomplete required item so the supplier can fix it.
-      if (msg.includes('RFQ_ITEM_REQUIREMENT_INCOMPLETE') && quote?.id) {
+      if (msg.includes("RFQ_ITEM_REQUIREMENT_INCOMPLETE") && quote?.id) {
         const ctx = await refreshReqCtx(quote.id);
         const first = ctx?.lines
           .flatMap((l) => l.requirements)
-          .find((r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed');
-        if (first) setReqDrawer({ open: true, reqId: first.rfqLineRequirementId });
+          .find(
+            (r) =>
+              r.requirementLevel === "required" &&
+              r.completionStatus !== "completed",
+          );
+        if (first)
+          setReqDrawer({ open: true, reqId: first.rfqLineRequirementId });
       }
     } finally {
       setBusy(null);
@@ -887,14 +969,14 @@ export function SupplierQuotationEditorPage() {
 
   async function reviseQuotation(): Promise<void> {
     if (!session?.token || !quote?.id) return;
-    setBusy('revise');
+    setBusy("revise");
     setError(null);
     try {
       await reviseSupplierQuotation(quote.id);
-      message.success(t('common.updatedSuccess'));
+      message.success(t("common.updatedSuccess"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Revise failed');
+      setError(err instanceof Error ? err.message : "Revise failed");
     } finally {
       setBusy(null);
     }
@@ -925,20 +1007,24 @@ export function SupplierQuotationEditorPage() {
         termDecisions: [{ revisionId, accepted }],
         note: respNote.trim() || undefined,
       });
-      message.success(t('common.updatedSuccess'));
+      message.success(t("common.updatedSuccess"));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Update failed');
+      message.error(err instanceof Error ? err.message : "Update failed");
     } finally {
       setRespBusy(false);
     }
   }
 
   function termValueLabel(v: unknown): string {
-    if (v == null) return '—';
+    if (v == null) return "—";
     if (Array.isArray(v)) return paymentScheduleSummary(v as never);
-    if (typeof v === 'object') {
-      const o = v as { code?: string; name?: string; leadTimeDays?: number | null };
+    if (typeof v === "object") {
+      const o = v as {
+        code?: string;
+        name?: string;
+        leadTimeDays?: number | null;
+      };
       if (o.code) return o.name ? `${o.code} — ${o.name}` : o.code;
       if (o.leadTimeDays != null) return leadTimeSummary(o as never);
       return JSON.stringify(v);
@@ -963,20 +1049,19 @@ export function SupplierQuotationEditorPage() {
               : undefined,
           deliveryFeeTargets: !accepted
             ? neg.deliveryFeeTargets
-              .map((f) => ({
-                deliveryLocationId: f.deliveryLocationId,
-                counterFeeAmount:
-                  respCounterFees[l.sourcingEventLineId]?.[
-                  f.deliveryLocationId
-                  ] || undefined,
-              }))
-              .filter(
-                (f) =>
-                  f.counterFeeAmount && Number(f.counterFeeAmount) > 0,
-              )
+                .map((f) => ({
+                  deliveryLocationId: f.deliveryLocationId,
+                  counterFeeAmount:
+                    respCounterFees[l.sourcingEventLineId]?.[
+                      f.deliveryLocationId
+                    ] || undefined,
+                }))
+                .filter(
+                  (f) => f.counterFeeAmount && Number(f.counterFeeAmount) > 0,
+                )
             : neg.deliveryFeeTargets.map((f) => ({
-              deliveryLocationId: f.deliveryLocationId,
-            })),
+                deliveryLocationId: f.deliveryLocationId,
+              })),
         };
       })
       .filter(
@@ -986,7 +1071,7 @@ export function SupplierQuotationEditorPage() {
           l.deliveryFeeTargets.length > 0,
       );
     if (!respLines.length) {
-      message.error(t('supplier.quote.respondEmpty'));
+      message.error(t("supplier.quote.respondEmpty"));
       return;
     }
     // Prices to apply into the editor once the quote is revised to draft.
@@ -1031,8 +1116,8 @@ export function SupplierQuotationEditorPage() {
         lines: respLines,
         note: respNote.trim() || undefined,
       });
-      message.success(t('supplier.quote.respondSent'));
-      if (quote.status === 'submitted') {
+      message.success(t("supplier.quote.respondSent"));
+      if (quote.status === "submitted") {
         await reviseSupplierQuotation(quote.id);
       }
       await load();
@@ -1044,14 +1129,14 @@ export function SupplierQuotationEditorPage() {
             ...l,
             unitPrice: ap.unitPrice,
             deliveryFeeAmounts: (l.deliveryLocations ?? []).map(
-              (loc, i) => ap.fees[loc.id] ?? l.deliveryFeeAmounts?.[i] ?? '',
+              (loc, i) => ap.fees[loc.id] ?? l.deliveryFeeAmounts?.[i] ?? "",
             ),
           };
         }),
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Negotiation response failed',
+        err instanceof Error ? err.message : "Negotiation response failed",
       );
     } finally {
       setRespBusy(false);
@@ -1076,12 +1161,12 @@ export function SupplierQuotationEditorPage() {
       address: string | null | undefined,
     ) => {
       if (!id || locationMap.has(id)) return;
-      const label = [code, name].filter(Boolean).join(' · ');
+      const label = [code, name].filter(Boolean).join(" · ");
       locationMap.set(id, {
         id,
-        code: code?.trim() || label.split(' · ')[0]?.trim() || id.slice(0, 8),
+        code: code?.trim() || label.split(" · ")[0]?.trim() || id.slice(0, 8),
         label: label || id.slice(0, 8),
-        address: address?.trim() || '',
+        address: address?.trim() || "",
       });
     };
     for (const line of lines) {
@@ -1099,7 +1184,8 @@ export function SupplierQuotationEditorPage() {
       for (const f of line.latestNegotiation?.deliveryFeeTargets ?? []) {
         addLocation(f.deliveryLocationId, f.code, f.name, f.address);
       }
-      for (const f of line.latestNegotiation?.supplierResponse?.deliveryFeeTargets ?? []) {
+      for (const f of line.latestNegotiation?.supplierResponse
+        ?.deliveryFeeTargets ?? []) {
         addLocation(f.deliveryLocationId, f.code, f.name, f.address);
       }
     }
@@ -1128,19 +1214,28 @@ export function SupplierQuotationEditorPage() {
           <Tooltip
             title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
           >
-            <span style={{ cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>
-              <span style={{ fontWeight: 600, display: 'block' }}>{loc.code}</span>
+            <span
+              style={{
+                cursor: "help",
+                display: "block",
+                textAlign: "center",
+                width: "100%",
+              }}
+            >
+              <span style={{ fontWeight: 600, display: "block" }}>
+                {loc.code}
+              </span>
               {loc.label !== loc.code ? (
                 <span
                   style={{
-                    display: 'block',
+                    display: "block",
                     fontWeight: 400,
                     fontSize: 11,
                     maxWidth: 280,
-                    textAlign: 'center',
-                    margin: '0 auto',
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
+                    textAlign: "center",
+                    margin: "0 auto",
+                    whiteSpace: "normal",
+                    wordBreak: "break-word",
                   }}
                 >
                   {loc.label}
@@ -1150,19 +1245,19 @@ export function SupplierQuotationEditorPage() {
           </Tooltip>
         ),
         key: `entry-loc-${loc.id}`,
-        align: 'center',
+        align: "center",
         children: [
           {
-            title: t('pr.field.deliveryQty'),
+            title: t("pr.field.deliveryQty"),
             key: `entry-qty-${loc.id}`,
             width: 150,
-            align: 'right',
+            align: "right",
             onCell: (row: LineInput) =>
               isApplicable(row, loc.id)
                 ? {}
                 : {
                     colSpan: showPriceComparison ? 5 : 2,
-                    style: { background: '#fafafa', textAlign: 'center' },
+                    style: { background: "#fafafa", textAlign: "center" },
                   },
             render: (_: unknown, row: LineInput) => {
               if (!isApplicable(row, loc.id)) return naCell;
@@ -1176,38 +1271,38 @@ export function SupplierQuotationEditorPage() {
               return qty != null ? (
                 <Typography.Text strong>{formatIntQty(qty)}</Typography.Text>
               ) : (
-                '—'
+                "—"
               );
             },
           },
           ...(showPriceComparison
             ? [
-          {
-            title: t('sourcingDetail.supplierQuotes.feeBefore'),
-            key: `entry-fee-prev-${loc.id}`,
-            width: 205,
-            align: 'right',
-            onCell: (row: LineInput) =>
-              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
-            render: (_: unknown, row: LineInput) => {
-              if (!isApplicable(row, loc.id)) return naCell;
-              const prev = negFeeOf(row, loc.id)?.currentFeeAmount;
-              return prev != null ? (
-                <Typography.Text type="secondary">
-                  {formatMoney(prev, currency, locale)}
-                </Typography.Text>
-              ) : (
-                '—'
-              );
-            },
-          },
-            ]
+                {
+                  title: t("sourcingDetail.supplierQuotes.feeBefore"),
+                  key: `entry-fee-prev-${loc.id}`,
+                  width: 205,
+                  align: "right",
+                  onCell: (row: LineInput) =>
+                    isApplicable(row, loc.id) ? {} : { colSpan: 0 },
+                  render: (_: unknown, row: LineInput) => {
+                    if (!isApplicable(row, loc.id)) return naCell;
+                    const prev = negFeeOf(row, loc.id)?.currentFeeAmount;
+                    return prev != null ? (
+                      <Typography.Text type="secondary">
+                        {formatMoney(prev, currency, locale)}
+                      </Typography.Text>
+                    ) : (
+                      "—"
+                    );
+                  },
+                },
+              ]
             : []),
           {
-            title: t('pr.field.deliveryCharge'),
+            title: t("pr.field.deliveryCharge"),
             key: `entry-fee-input-${loc.id}`,
             width: 230,
-            align: 'right',
+            align: "right",
             onCell: (row: LineInput) =>
               isApplicable(row, loc.id) ? {} : { colSpan: 0 },
             render: (_: unknown, row: LineInput) => {
@@ -1222,7 +1317,7 @@ export function SupplierQuotationEditorPage() {
                   formatter={(v) => moneyInputFormatter(v, locale)}
                   parser={(v) => moneyInputParser(v, locale)}
                   value={
-                    raw !== '' && raw != null && Number.isFinite(Number(raw))
+                    raw !== "" && raw != null && Number.isFinite(Number(raw))
                       ? Number(raw)
                       : undefined
                   }
@@ -1231,157 +1326,171 @@ export function SupplierQuotationEditorPage() {
                       prev.map((r) =>
                         r.sourcingEventLineId === row.sourcingEventLineId
                           ? {
-                            ...r,
-                            deliveryFeeAmounts: (
-                              r.deliveryLocations ?? []
-                            ).map((_l, li) =>
-                              li === idx
-                                ? (v?.toString() ?? '')
-                                : (r.deliveryFeeAmounts?.[li] ?? ''),
-                            ),
-                          }
+                              ...r,
+                              deliveryFeeAmounts: (
+                                r.deliveryLocations ?? []
+                              ).map((_l, li) =>
+                                li === idx
+                                  ? (v?.toString() ?? "")
+                                  : (r.deliveryFeeAmounts?.[li] ?? ""),
+                              ),
+                            }
                           : r,
                       ),
                     )
                   }
                   disabled={!editable}
                   placeholder="—"
-                  aria-label={`${t('pr.field.deliveryCharge')} ${loc.label}`}
-                  style={{ width: '100%', height: 32 }}
+                  aria-label={`${t("pr.field.deliveryCharge")} ${loc.label}`}
+                  style={{ width: "100%", height: 32 }}
                 />
               );
             },
           },
           ...(showPriceComparison
             ? [
-          {
-            title: t('sourcingDetail.supplierQuotes.cmpNegotiatedFee'),
-            key: `entry-fee-neg-${loc.id}`,
-            width: 205,
-            align: 'right',
-            onCell: (row: LineInput) =>
-              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
-            render: (_: unknown, row: LineInput) => {
-              if (!isApplicable(row, loc.id)) return naCell;
-              const negFee = negFeeOf(row, loc.id);
-              if (!negFee) return '—';
-              const agreed = respFeeOf(row, loc.id)?.counterFeeAmount ?? negFee.targetFeeAmount;
-              return (
-                <Typography.Text strong>
-                  {formatMoney(agreed, currency, locale)}
-                </Typography.Text>
-              );
-            },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.variance'),
-            key: `entry-fee-diff-${loc.id}`,
-            width: 195,
-            align: 'right',
-            onCell: (row: LineInput) =>
-              isApplicable(row, loc.id) ? {} : { colSpan: 0 },
-            render: (_: unknown, row: LineInput) => {
-              if (!isApplicable(row, loc.id)) return naCell;
-              const negFee = negFeeOf(row, loc.id);
-              if (!negFee) return '—';
-              const agreed = respFeeOf(row, loc.id)?.counterFeeAmount ?? negFee.targetFeeAmount;
-              return renderVariance(
-                negFee.currentFeeAmount,
-                agreed,
-                currency,
-                locale,
-              );
-            },
-          },
-            ] : []),
+                {
+                  title: t("sourcingDetail.supplierQuotes.cmpNegotiatedFee"),
+                  key: `entry-fee-neg-${loc.id}`,
+                  width: 205,
+                  align: "right",
+                  onCell: (row: LineInput) =>
+                    isApplicable(row, loc.id) ? {} : { colSpan: 0 },
+                  render: (_: unknown, row: LineInput) => {
+                    if (!isApplicable(row, loc.id)) return naCell;
+                    const negFee = negFeeOf(row, loc.id);
+                    if (!negFee) return "—";
+                    const agreed =
+                      respFeeOf(row, loc.id)?.counterFeeAmount ??
+                      negFee.targetFeeAmount;
+                    return (
+                      <Typography.Text strong>
+                        {formatMoney(agreed, currency, locale)}
+                      </Typography.Text>
+                    );
+                  },
+                },
+                {
+                  title: t("sourcingDetail.supplierQuotes.variance"),
+                  key: `entry-fee-diff-${loc.id}`,
+                  width: 195,
+                  align: "right",
+                  onCell: (row: LineInput) =>
+                    isApplicable(row, loc.id) ? {} : { colSpan: 0 },
+                  render: (_: unknown, row: LineInput) => {
+                    if (!isApplicable(row, loc.id)) return naCell;
+                    const negFee = negFeeOf(row, loc.id);
+                    if (!negFee) return "—";
+                    const agreed =
+                      respFeeOf(row, loc.id)?.counterFeeAmount ??
+                      negFee.targetFeeAmount;
+                    return renderVariance(
+                      negFee.currentFeeAmount,
+                      agreed,
+                      currency,
+                      locale,
+                    );
+                  },
+                },
+              ]
+            : []),
         ],
       }),
     );
 
     return [
       {
-        title: '#',
-        dataIndex: 'lineNumber',
-        key: 'lineNumber',
+        title: "#",
+        dataIndex: "lineNumber",
+        key: "lineNumber",
         width: 64,
-        fixed: 'left',
-        align: 'center',
+        fixed: "left",
+        align: "center",
       },
       {
-        title: t('sourcingDetail.col.description'),
-        key: 'description',
+        title: t("sourcingDetail.col.description"),
+        key: "description",
         width: 540,
-        fixed: 'left',
+        fixed: "left",
         render: (_: unknown, line: LineInput) => (
-          <strong>{line.description || '—'}</strong>
+          <strong>{line.description || "—"}</strong>
         ),
       },
       {
-        title: t('pr.field.quantity'),
-        key: 'quantity',
+        title: t("pr.field.quantity"),
+        key: "quantity",
         width: 130,
-        align: 'right',
+        align: "right",
         render: (_: unknown, line: LineInput) => formatIntQty(line.quantity),
       },
       {
-        title: editable ? `${t('sourcingDetail.col.neededBy')} *` : t('sourcingDetail.col.neededBy'),
-        key: 'neededByDate',
+        title: editable
+          ? `${t("sourcingDetail.col.neededBy")} *`
+          : t("sourcingDetail.col.neededBy"),
+        key: "neededByDate",
         width: 220,
         render: (_: unknown, line: LineInput) =>
           editable ? (
             <DatePicker
               format="YYYY-MM-DD"
-              style={{ width: '100%' }}
+              style={{ width: "100%" }}
               value={line.neededByDate ? dayjs(line.neededByDate) : null}
               onChange={(d) =>
                 setLines((prev) =>
                   prev.map((r) =>
                     r.sourcingEventLineId === line.sourcingEventLineId
-                      ? { ...r, neededByDate: d?.format('YYYY-MM-DD') ?? null }
+                      ? { ...r, neededByDate: d?.format("YYYY-MM-DD") ?? null }
                       : r,
                   ),
                 )
               }
-              aria-label={`${t('sourcingDetail.col.neededBy')} #${line.lineNumber}`}
+              aria-label={`${t("sourcingDetail.col.neededBy")} #${line.lineNumber}`}
             />
           ) : line.neededByDate ? (
             formatDate(line.neededByDate, locale)
           ) : (
-            '—'
+            "—"
           ),
       },
       {
-        title: t('sourcing.expectedDeliveryDate'),
-        key: 'expectedDeliveryDate',
+        title: t("sourcing.expectedDeliveryDate"),
+        key: "expectedDeliveryDate",
         width: 220,
         render: (_: unknown, line: LineInput) =>
           editable ? (
             <DatePicker
               format="YYYY-MM-DD"
-              style={{ width: '100%' }}
-              value={line.expectedDeliveryDate ? dayjs(line.expectedDeliveryDate) : null}
+              style={{ width: "100%" }}
+              value={
+                line.expectedDeliveryDate
+                  ? dayjs(line.expectedDeliveryDate)
+                  : null
+              }
               onChange={(d) =>
                 setLines((prev) =>
                   prev.map((r) =>
                     r.sourcingEventLineId === line.sourcingEventLineId
-                      ? { ...r, expectedDeliveryDate: d?.format('YYYY-MM-DD') ?? null }
+                      ? {
+                          ...r,
+                          expectedDeliveryDate: d?.format("YYYY-MM-DD") ?? null,
+                        }
                       : r,
                   ),
                 )
               }
-              aria-label={`${t('sourcing.expectedDeliveryDate')} #${line.lineNumber}`}
+              aria-label={`${t("sourcing.expectedDeliveryDate")} #${line.lineNumber}`}
             />
           ) : line.expectedDeliveryDate ? (
             formatDate(line.expectedDeliveryDate, locale)
           ) : (
-            '—'
+            "—"
           ),
       },
       {
-        title: t('sourcingDetail.col.unitPrice'),
-        key: 'unitPrice',
+        title: t("sourcingDetail.col.unitPrice"),
+        key: "unitPrice",
         width: 220,
-        align: 'right',
+        align: "right",
         render: (_: unknown, line: LineInput) => {
           const lockedAgreed = Boolean(
             line.latestNegotiation?.supplierResponse?.acceptedTarget &&
@@ -1396,9 +1505,9 @@ export function SupplierQuotationEditorPage() {
                 formatter={(v) => moneyInputFormatter(v, locale)}
                 parser={(v) => moneyInputParser(v, locale)}
                 value={
-                  line.unitPrice !== '' &&
-                    line.unitPrice != null &&
-                    Number.isFinite(Number(line.unitPrice))
+                  line.unitPrice !== "" &&
+                  line.unitPrice != null &&
+                  Number.isFinite(Number(line.unitPrice))
                     ? Number(line.unitPrice)
                     : undefined
                 }
@@ -1406,20 +1515,20 @@ export function SupplierQuotationEditorPage() {
                   setLines((prev) =>
                     prev.map((r) =>
                       r.sourcingEventLineId === line.sourcingEventLineId
-                        ? { ...r, unitPrice: v?.toString() ?? '' }
+                        ? { ...r, unitPrice: v?.toString() ?? "" }
                         : r,
                     ),
                   )
                 }
                 disabled={!editable || lockedAgreed}
                 placeholder="—"
-                aria-label={`${t('sourcingDetail.col.unitPrice')} #${line.lineNumber}`}
-                style={{ width: '100%', height: 32 }}
+                aria-label={`${t("sourcingDetail.col.unitPrice")} #${line.lineNumber}`}
+                style={{ width: "100%", height: 32 }}
               />
               {lockedAgreed ? (
-                <span style={{ display: 'block', marginTop: 2 }}>
+                <span style={{ display: "block", marginTop: 2 }}>
                   <Typography.Text type="secondary">
-                    {t('supplier.quote.priceAgreedLock')}
+                    {t("supplier.quote.priceAgreedLock")}
                   </Typography.Text>
                 </span>
               ) : null}
@@ -1429,98 +1538,98 @@ export function SupplierQuotationEditorPage() {
       },
       ...(showPriceComparison
         ? [
-      {
-        title: (
-          <div style={{ textAlign: 'center' }}>
-            {t('sourcingDetail.supplierQuotes.groupItemPrice')}
-          </div>
-        ),
-        children: [
-          {
-            title: t('supplier.quote.priceBefore'),
-            key: 'priceBefore',
-            width: 205,
-            align: 'right',
-            render: (_: unknown, line: LineInput) => {
-              const neg = line.latestNegotiation;
-              if (!neg) return '—';
-              return formatMoney(
-                neg.currentUnitPrice ?? line.unitPrice,
-                currency,
-                locale,
-              );
+            {
+              title: (
+                <div style={{ textAlign: "center" }}>
+                  {t("sourcingDetail.supplierQuotes.groupItemPrice")}
+                </div>
+              ),
+              children: [
+                {
+                  title: t("supplier.quote.priceBefore"),
+                  key: "priceBefore",
+                  width: 205,
+                  align: "right",
+                  render: (_: unknown, line: LineInput) => {
+                    const neg = line.latestNegotiation;
+                    if (!neg) return "—";
+                    return formatMoney(
+                      neg.currentUnitPrice ?? line.unitPrice,
+                      currency,
+                      locale,
+                    );
+                  },
+                },
+                {
+                  title: t("sourcingDetail.supplierQuotes.negotiationPrice"),
+                  key: "negotiationPrice",
+                  width: 205,
+                  align: "right",
+                  render: (_: unknown, line: LineInput) => {
+                    const neg = line.latestNegotiation;
+                    if (!neg) return "—";
+                    const resp = neg.supplierResponse;
+                    const agreed =
+                      quote?.buyerDecision === "accepted"
+                        ? line.unitPrice
+                        : resp
+                          ? resp.acceptedTarget
+                            ? neg.targetUnitPrice
+                            : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                          : neg.targetUnitPrice;
+                    return agreed != null
+                      ? formatMoney(agreed, currency, locale)
+                      : "—";
+                  },
+                },
+                {
+                  title: t("sourcingDetail.supplierQuotes.variance"),
+                  key: "priceVariance",
+                  width: 190,
+                  align: "right",
+                  render: (_: unknown, line: LineInput) => {
+                    const neg = line.latestNegotiation;
+                    if (!neg) return "—";
+                    const resp = neg.supplierResponse;
+                    const agreed =
+                      quote?.buyerDecision === "accepted"
+                        ? line.unitPrice
+                        : resp
+                          ? resp.acceptedTarget
+                            ? neg.targetUnitPrice
+                            : (resp.counterUnitPrice ?? neg.currentUnitPrice)
+                          : neg.targetUnitPrice;
+                    return renderVariance(
+                      neg.currentUnitPrice ?? line.unitPrice,
+                      agreed,
+                      currency,
+                      locale,
+                    );
+                  },
+                },
+              ],
             },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.negotiationPrice'),
-            key: 'negotiationPrice',
-            width: 205,
-            align: 'right',
-            render: (_: unknown, line: LineInput) => {
-              const neg = line.latestNegotiation;
-              if (!neg) return '—';
-              const resp = neg.supplierResponse;
-              const agreed =
-                quote?.buyerDecision === 'accepted'
-                  ? line.unitPrice
-                  : resp
-                    ? resp.acceptedTarget
-                      ? neg.targetUnitPrice
-                      : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                    : neg.targetUnitPrice;
-              return agreed != null
-                ? formatMoney(agreed, currency, locale)
-                : '—';
-            },
-          },
-          {
-            title: t('sourcingDetail.supplierQuotes.variance'),
-            key: 'priceVariance',
-            width: 190,
-            align: 'right',
-            render: (_: unknown, line: LineInput) => {
-              const neg = line.latestNegotiation;
-              if (!neg) return '—';
-              const resp = neg.supplierResponse;
-              const agreed =
-                quote?.buyerDecision === 'accepted'
-                  ? line.unitPrice
-                  : resp
-                    ? resp.acceptedTarget
-                      ? neg.targetUnitPrice
-                      : (resp.counterUnitPrice ?? neg.currentUnitPrice)
-                    : neg.targetUnitPrice;
-              return renderVariance(
-                neg.currentUnitPrice ?? line.unitPrice,
-                agreed,
-                currency,
-                locale,
-              );
-            },
-          },
-        ],
-      },
-        ]
+          ]
         : []),
       ...(entryLocations.length
         ? [
-          {
-            title: t('sourcingDetail.supplierQuotes.groupShippingCost'),
-            key: 'entryShippingFees',
-            align: 'center' as const,
-            children: locationColumns,
-          },
-        ]
+            {
+              title: t("sourcingDetail.supplierQuotes.groupShippingCost"),
+              key: "entryShippingFees",
+              align: "center" as const,
+              children: locationColumns,
+            },
+          ]
         : []),
       {
-        title: t('infoSurvey.rfq.column'),
-        key: 'buyerRequirements',
+        title: t("infoSurvey.rfq.column"),
+        key: "buyerRequirements",
         width: 380,
         render: (_: unknown, line: LineInput) => {
           if (isCreate) {
             return (
               <Typography.Text type="secondary">
-                {t('infoSurvey.rfq.createFirstHint')}
+                {t("infoSurvey.rfq.createFirstHint")}
               </Typography.Text>
             );
           }
@@ -1528,17 +1637,20 @@ export function SupplierQuotationEditorPage() {
             (l) => l.sourcingEventLineId === line.sourcingEventLineId,
           );
           if (!ctxLine?.requirements.length) {
-            return <Tag>{t('infoSurvey.rfq.noRequirement')}</Tag>;
+            return <Tag>{t("infoSurvey.rfq.noRequirement")}</Tag>;
           }
           return (
-            <Space direction="vertical" size={6} style={{ width: '100%' }}>
+            <Space direction="vertical" size={6} style={{ width: "100%" }}>
               {ctxLine.requirements.map((req) => (
                 <div key={req.rfqLineRequirementId}>
                   <Space wrap size={4}>
                     <RequirementLevelTag level={req.requirementLevel} />
                     <CompletionTag status={req.completionStatus} />
                     <Typography.Text
-                      type={completionProgressTextType(req.completionStatus, req.progress)}
+                      type={completionProgressTextType(
+                        req.completionStatus,
+                        req.progress,
+                      )}
                       strong={req.progress >= 100}
                     >
                       {req.progress}%
@@ -1546,12 +1658,15 @@ export function SupplierQuotationEditorPage() {
                     <Button
                       size="small"
                       onClick={() =>
-                        setReqDrawer({ open: true, reqId: req.rfqLineRequirementId })
+                        setReqDrawer({
+                          open: true,
+                          reqId: req.rfqLineRequirementId,
+                        })
                       }
                     >
-                      {req.completionStatus === 'completed'
-                        ? t('infoSurvey.rfq.viewRequirements')
-                        : t('infoSurvey.rfq.openRequirement')}
+                      {req.completionStatus === "completed"
+                        ? t("infoSurvey.rfq.viewRequirements")
+                        : t("infoSurvey.rfq.openRequirement")}
                     </Button>
                   </Space>
                   {/* <Progress
@@ -1567,7 +1682,17 @@ export function SupplierQuotationEditorPage() {
         },
       },
     ];
-  }, [editable, currency, locale, t, lines, quote?.buyerDecision, reqCtx, isCreate, showPriceComparison]);
+  }, [
+    editable,
+    currency,
+    locale,
+    t,
+    lines,
+    quote?.buyerDecision,
+    reqCtx,
+    isCreate,
+    showPriceComparison,
+  ]);
   function agreedUnitPrice(line: LineInput): string {
     const neg = line.latestNegotiation;
     if (!neg) return line.unitPrice;
@@ -1583,28 +1708,28 @@ export function SupplierQuotationEditorPage() {
   function renderPriceChange(before: string, after: string) {
     const cur = Number(before);
     const aft = Number(after);
-    if (!before || !after || cur === 0) return '—';
+    if (!before || !after || cur === 0) return "—";
     const pct = ((aft - cur) / cur) * 100;
     if (pct === 0) {
       return (
         <Typography.Text type="secondary">
-          {t('sourcingDetail.supplierQuotes.priceUnchanged')}
+          {t("sourcingDetail.supplierQuotes.priceUnchanged")}
         </Typography.Text>
       );
     }
-    const pctText = new Intl.NumberFormat(
-      locale === 'vi' ? 'vi-VN' : 'en-US',
-      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
-    ).format(Math.abs(pct));
+    const pctText = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(Math.abs(pct));
     return (
       <TrendIndicator
-        direction={pct < 0 ? 'decrease' : 'increase'}
-        impact={pct < 0 ? 'favorable' : 'unfavorable'}
+        direction={pct < 0 ? "decrease" : "increase"}
+        impact={pct < 0 ? "favorable" : "unfavorable"}
         secondary={formatMoney(Math.abs(aft - cur), currency, locale)}
       >
         {pct < 0
-          ? `${t('sourcingDetail.supplierQuotes.priceDown')} ${pctText}%`
-          : `${t('sourcingDetail.supplierQuotes.priceUp')} ${pctText}%`}
+          ? `${t("sourcingDetail.supplierQuotes.priceDown")} ${pctText}%`
+          : `${t("sourcingDetail.supplierQuotes.priceUp")} ${pctText}%`}
       </TrendIndicator>
     );
   }
@@ -1628,7 +1753,7 @@ export function SupplierQuotationEditorPage() {
   }
 
   const rawRespValue = (raw?: string): number | undefined => {
-    if (raw == null || raw === '') return undefined;
+    if (raw == null || raw === "") return undefined;
     const n = Number(raw);
     return Number.isFinite(n) ? n : undefined;
   };
@@ -1644,17 +1769,22 @@ export function SupplierQuotationEditorPage() {
       { id: string; code: string; label: string; address: string }
     >();
     const sourceLines = respSelected.length
-      ? negotiatedLines.filter((l) => respSelected.includes(l.sourcingEventLineId))
+      ? negotiatedLines.filter((l) =>
+          respSelected.includes(l.sourcingEventLineId),
+        )
       : negotiatedLines;
     for (const line of sourceLines) {
       for (const fee of line.latestNegotiation?.deliveryFeeTargets ?? []) {
         if (!map.has(fee.deliveryLocationId)) {
-          const label = [fee.code, fee.name].filter(Boolean).join(' · ');
+          const label = [fee.code, fee.name].filter(Boolean).join(" · ");
           map.set(fee.deliveryLocationId, {
             id: fee.deliveryLocationId,
-            code: fee.code?.trim() || label.split(' · ')[0]?.trim() || fee.deliveryLocationId.slice(0, 8),
+            code:
+              fee.code?.trim() ||
+              label.split(" · ")[0]?.trim() ||
+              fee.deliveryLocationId.slice(0, 8),
             label: label || fee.deliveryLocationId.slice(0, 8),
-            address: fee.address ?? '',
+            address: fee.address ?? "",
           });
         }
       }
@@ -1664,15 +1794,20 @@ export function SupplierQuotationEditorPage() {
 
   function agreedCounterFee(
     line: LineInput,
-    fee: NonNullable<LineInput['latestNegotiation']>['deliveryFeeTargets'][number],
+    fee: NonNullable<
+      LineInput["latestNegotiation"]
+    >["deliveryFeeTargets"][number],
   ): string {
     if (!respSelected.includes(line.sourcingEventLineId)) {
-      return fee.currentFeeAmount ?? '';
+      return fee.currentFeeAmount ?? "";
     }
     const accepted = respAccepted[line.sourcingEventLineId] ?? true;
     if (accepted) return fee.targetFeeAmount;
-    const counter = respCounterFees[line.sourcingEventLineId]?.[fee.deliveryLocationId];
-    return counter && Number(counter) > 0 ? counter : (fee.currentFeeAmount ?? '');
+    const counter =
+      respCounterFees[line.sourcingEventLineId]?.[fee.deliveryLocationId];
+    return counter && Number(counter) > 0
+      ? counter
+      : (fee.currentFeeAmount ?? "");
   }
 
   // Comparable amounts over the selected negotiated lines only:
@@ -1707,18 +1842,19 @@ export function SupplierQuotationEditorPage() {
     return { before, target, agreed, change, pct };
   })();
 
-  const negRespChangeType: 'success' | 'danger' | undefined =
+  const negRespChangeType: "success" | "danger" | undefined =
     negRespSummary.change < -0.005
-      ? 'success'
+      ? "success"
       : negRespSummary.change > 0.005
-        ? 'danger'
+        ? "danger"
         : undefined;
 
   const negRespSelectedCount = negotiatedLines.filter((l) =>
     respSelected.includes(l.sourcingEventLineId),
   ).length;
   const allRespSelected =
-    negotiatedLines.length > 0 && negRespSelectedCount === negotiatedLines.length;
+    negotiatedLines.length > 0 &&
+    negRespSelectedCount === negotiatedLines.length;
   const someRespSelected = negRespSelectedCount > 0 && !allRespSelected;
 
   // Mirrors the payload filter in submitNegotiationResponse.
@@ -1728,7 +1864,8 @@ export function SupplierQuotationEditorPage() {
     if (Number(respCounterUnit[line.sourcingEventLineId]) > 0) return true;
     const neg = line.latestNegotiation!;
     return neg.deliveryFeeTargets.some((f) => {
-      const c = respCounterFees[line.sourcingEventLineId]?.[f.deliveryLocationId];
+      const c =
+        respCounterFees[line.sourcingEventLineId]?.[f.deliveryLocationId];
       return Boolean(c) && Number(c) > 0;
     });
   });
@@ -1736,76 +1873,91 @@ export function SupplierQuotationEditorPage() {
   const negRespLocationColumns: TableColumnsType<LineInput> =
     negRespLocations.map((loc) => ({
       title: (
-        <Tooltip title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}>
-          <span style={{ fontWeight: 600, cursor: 'help', display: 'block', textAlign: 'center', width: '100%' }}>{loc.code}</span>
+        <Tooltip
+          title={loc.address ? `${loc.label} — ${loc.address}` : loc.label}
+        >
+          <span
+            style={{
+              fontWeight: 600,
+              cursor: "help",
+              display: "block",
+              textAlign: "center",
+              width: "100%",
+            }}
+          >
+            {loc.code}
+          </span>
         </Tooltip>
       ),
       key: `resp-loc-${loc.id}`,
-      align: 'center',
+      align: "center",
       children: [
         {
-          title: t('sourcingDetail.supplierQuotes.negotiateColCurrentFee'),
+          title: t("sourcingDetail.supplierQuotes.negotiateColCurrentFee"),
           key: `resp-fee-current-${loc.id}`,
           width: 205,
-          align: 'right',
+          align: "right",
           onCell: (row: LineInput) =>
-              row.latestNegotiation?.deliveryFeeTargets.some(
-                (f) => f.deliveryLocationId === loc.id,
-              )
-                ? {}
-                : {
-                    colSpan: 3,
-                    style: { background: '#fafafa', textAlign: 'center' },
-                  },
+            row.latestNegotiation?.deliveryFeeTargets.some(
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : {
+                  colSpan: 3,
+                  style: { background: "#fafafa", textAlign: "center" },
+                },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
             );
-            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            if (!fee)
+              return <Typography.Text type="secondary">—</Typography.Text>;
             return (
               <Typography.Text type="secondary">
                 {fee.currentFeeAmount != null
                   ? formatMoney(fee.currentFeeAmount, currency, locale)
-                  : '—'}
+                  : "—"}
               </Typography.Text>
             );
           },
         },
         {
-          title: t('sourcingDetail.supplierQuotes.negotiateColTargetFee'),
+          title: t("sourcingDetail.supplierQuotes.negotiateColTargetFee"),
           key: `resp-fee-target-${loc.id}`,
           width: 205,
-          align: 'right',
+          align: "right",
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
-                (f) => f.deliveryLocationId === loc.id,
-              )
-                ? {}
-                : { colSpan: 0 },
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : { colSpan: 0 },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
             );
-            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            if (!fee)
+              return <Typography.Text type="secondary">—</Typography.Text>;
             return formatMoney(fee.targetFeeAmount, currency, locale);
           },
         },
         {
-          title: t('supplier.quote.counterDeliveryFee'),
+          title: t("supplier.quote.counterDeliveryFee"),
           key: `resp-fee-counter-${loc.id}`,
           width: 235,
-          align: 'right',
+          align: "right",
           onCell: (row: LineInput) =>
             row.latestNegotiation?.deliveryFeeTargets.some(
-                (f) => f.deliveryLocationId === loc.id,
-              )
-                ? {}
-                : { colSpan: 0 },
+              (f) => f.deliveryLocationId === loc.id,
+            )
+              ? {}
+              : { colSpan: 0 },
           render: (_: unknown, row: LineInput) => {
             const fee = row.latestNegotiation?.deliveryFeeTargets.find(
               (f) => f.deliveryLocationId === loc.id,
             );
-            if (!fee) return <Typography.Text type="secondary">—</Typography.Text>;
+            if (!fee)
+              return <Typography.Text type="secondary">—</Typography.Text>;
             const lineId = row.sourcingEventLineId;
             const selected = respSelected.includes(lineId);
             const accepted = respAccepted[lineId] ?? true;
@@ -1817,7 +1969,7 @@ export function SupplierQuotationEditorPage() {
                     {formatMoney(fee.targetFeeAmount, currency, locale)}
                   </Typography.Text>
                   {fee.currentFeeAmount ? (
-                    <span style={{ display: 'block', marginTop: 4 }}>
+                    <span style={{ display: "block", marginTop: 4 }}>
                       {renderPriceChange(fee.currentFeeAmount, agreedFee)}
                     </span>
                   ) : null}
@@ -1832,7 +1984,7 @@ export function SupplierQuotationEditorPage() {
                   step={0.01}
                   formatter={(v) => moneyInputFormatter(v, locale)}
                   parser={(v) => moneyInputParser(v, locale)}
-                  style={{ width: '100%', height: 32 }}
+                  style={{ width: "100%", height: 32 }}
                   placeholder="—"
                   disabled={!selected || accepted}
                   value={rawRespValue(respCounterFees[lineId]?.[loc.id])}
@@ -1841,14 +1993,14 @@ export function SupplierQuotationEditorPage() {
                       ...prev,
                       [lineId]: {
                         ...(prev[lineId] ?? {}),
-                        [loc.id]: v?.toString() ?? '',
+                        [loc.id]: v?.toString() ?? "",
                       },
                     }))
                   }
-                  aria-label={`${t('supplier.quote.counterDeliveryFee')} ${loc.label}`}
+                  aria-label={`${t("supplier.quote.counterDeliveryFee")} ${loc.label}`}
                 />
                 {selected && agreedFee && fee.currentFeeAmount ? (
-                  <span style={{ display: 'block', marginTop: 4 }}>
+                  <span style={{ display: "block", marginTop: 4 }}>
                     {renderPriceChange(fee.currentFeeAmount, agreedFee)}
                   </span>
                 ) : null}
@@ -1868,57 +2020,57 @@ export function SupplierQuotationEditorPage() {
           onChange={(e) =>
             e.target.checked ? selectAllRespLines() : clearRespSelection()
           }
-          aria-label={t('supplier.quote.negotiationPanel')}
+          aria-label={t("supplier.quote.negotiationPanel")}
         />
       ),
-      key: 'respSelect',
+      key: "respSelect",
       width: 56,
-      fixed: 'left',
-      align: 'center',
+      fixed: "left",
+      align: "center",
       render: (_: unknown, line: LineInput) => (
         <Checkbox
           checked={respSelected.includes(line.sourcingEventLineId)}
           onChange={(e) =>
             toggleRespLine(line.sourcingEventLineId, e.target.checked)
           }
-          aria-label={line.description || ''}
+          aria-label={line.description || ""}
         />
       ),
     },
     {
-      title: '#',
-      key: 'negIndex',
+      title: "#",
+      key: "negIndex",
       width: 64,
-      fixed: 'left',
-      align: 'center',
+      fixed: "left",
+      align: "center",
       render: (_: unknown, __: LineInput, index: number) => index + 1,
     },
     {
-      title: t('sourcingDetail.supplierQuotes.negotiateItem'),
-      key: 'negItem',
+      title: t("sourcingDetail.supplierQuotes.negotiateItem"),
+      key: "negItem",
       width: 420,
-      fixed: 'left',
+      fixed: "left",
       render: (_: unknown, line: LineInput) => (
-        <strong>{`#${line.lineNumber} ${line.description || '—'}`}</strong>
+        <strong>{`#${line.lineNumber} ${line.description || "—"}`}</strong>
       ),
     },
     {
-      title: t('rfq.col.qty'),
-      key: 'negQty',
+      title: t("rfq.col.qty"),
+      key: "negQty",
       width: 120,
-      align: 'right',
+      align: "right",
       render: (_: unknown, line: LineInput) => formatIntQty(line.quantity),
     },
     {
-      title: t('sourcingDetail.supplierQuotes.negotiateColUnitPrice'),
-      key: 'respUnitPriceGroup',
-      align: 'center',
+      title: t("sourcingDetail.supplierQuotes.negotiateColUnitPrice"),
+      key: "respUnitPriceGroup",
+      align: "center",
       children: [
         {
-          title: t('supplier.quote.priceBefore'),
-          key: 'priceBefore',
+          title: t("supplier.quote.priceBefore"),
+          key: "priceBefore",
           width: 190,
-          align: 'right',
+          align: "right",
           render: (_: unknown, line: LineInput) => (
             <Typography.Text type="secondary">
               {formatMoney(
@@ -1930,20 +2082,24 @@ export function SupplierQuotationEditorPage() {
           ),
         },
         {
-          title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
-          key: 'targetUnitPrice',
+          title: t("sourcingDetail.supplierQuotes.targetUnitPrice"),
+          key: "targetUnitPrice",
           width: 190,
-          align: 'right',
+          align: "right",
           render: (_: unknown, line: LineInput) =>
             line.latestNegotiation?.targetUnitPrice != null
-              ? formatMoney(line.latestNegotiation.targetUnitPrice, currency, locale)
-              : '—',
+              ? formatMoney(
+                  line.latestNegotiation.targetUnitPrice,
+                  currency,
+                  locale,
+                )
+              : "—",
         },
         {
-          title: t('supplier.quote.negotiateAcceptTarget'),
-          key: 'respAccept',
+          title: t("supplier.quote.negotiateAcceptTarget"),
+          key: "respAccept",
           width: 125,
-          align: 'center',
+          align: "center",
           render: (_: unknown, line: LineInput) => (
             <Checkbox
               checked={respAccepted[line.sourcingEventLineId] ?? true}
@@ -1958,10 +2114,10 @@ export function SupplierQuotationEditorPage() {
           ),
         },
         {
-          title: t('supplier.quote.counterUnitPrice'),
-          key: 'counterUnitPrice',
+          title: t("supplier.quote.counterUnitPrice"),
+          key: "counterUnitPrice",
           width: 220,
-          align: 'right',
+          align: "right",
           render: (_: unknown, line: LineInput) => (
             <InputNumber
               min={0}
@@ -1973,7 +2129,7 @@ export function SupplierQuotationEditorPage() {
               onChange={(v) =>
                 setRespCounterUnit((prev) => ({
                   ...prev,
-                  [line.sourcingEventLineId]: v?.toString() ?? '',
+                  [line.sourcingEventLineId]: v?.toString() ?? "",
                 }))
               }
               disabled={
@@ -1981,16 +2137,16 @@ export function SupplierQuotationEditorPage() {
                 (respAccepted[line.sourcingEventLineId] ?? true)
               }
               placeholder="—"
-              style={{ width: '100%', height: 32 }}
-              aria-label={`${t('supplier.quote.counterUnitPrice')} #${line.lineNumber}`}
+              style={{ width: "100%", height: 32 }}
+              aria-label={`${t("supplier.quote.counterUnitPrice")} #${line.lineNumber}`}
             />
           ),
         },
         {
-          title: t('supplier.quote.priceAfter'),
-          key: 'priceAfter',
+          title: t("supplier.quote.priceAfter"),
+          key: "priceAfter",
           width: 190,
-          align: 'right',
+          align: "right",
           render: (_: unknown, line: LineInput) => (
             <Typography.Text strong>
               {formatMoney(agreedUnitPrice(line), currency, locale)}
@@ -1998,29 +2154,29 @@ export function SupplierQuotationEditorPage() {
           ),
         },
         {
-          title: t('sourcingDetail.supplierQuotes.priceChange'),
-          key: 'respPriceChange',
+          title: t("sourcingDetail.supplierQuotes.priceChange"),
+          key: "respPriceChange",
           width: 195,
-          align: 'right',
+          align: "right",
           render: (_: unknown, line: LineInput) =>
             respSelected.includes(line.sourcingEventLineId)
               ? renderPriceChange(
-                line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
-                agreedUnitPrice(line),
-              )
-              : '—',
+                  line.latestNegotiation?.currentUnitPrice ?? line.unitPrice,
+                  agreedUnitPrice(line),
+                )
+              : "—",
         },
       ],
     },
     ...(negRespLocations.length
       ? [
-        {
-          title: t('sourcingDetail.supplierQuotes.negotiateColShippingFee'),
-          key: 'respShippingFees',
-          align: 'center' as const,
-          children: negRespLocationColumns,
-        },
-      ]
+          {
+            title: t("sourcingDetail.supplierQuotes.negotiateColShippingFee"),
+            key: "respShippingFees",
+            align: "center" as const,
+            children: negRespLocationColumns,
+          },
+        ]
       : []),
   ];
   const historyBeforeOf = (h: QuotationNegotiationHistoryEntry) =>
@@ -2051,21 +2207,21 @@ export function SupplierQuotationEditorPage() {
   const negotiationHistoryColumns: TableColumnsType<QuotationNegotiationHistoryEntry> =
     [
       {
-        title: t('sourcingDetail.trend.roundAxis'),
-        key: 'round',
+        title: t("sourcingDetail.trend.roundAxis"),
+        key: "round",
         width: 80,
-        align: 'center',
-        render: (_, h) => roundByHistoryId.get(h.id) ?? '—',
+        align: "center",
+        render: (_, h) => roundByHistoryId.get(h.id) ?? "—",
       },
       {
-        title: t('sourcingDetail.negotiationHistory.col.time'),
-        key: 'time',
+        title: t("sourcingDetail.negotiationHistory.col.time"),
+        key: "time",
         width: 170,
         render: (_, h) => formatDate(h.createdAt, locale, true),
       },
       {
-        title: t('sourcingDetail.supplierQuotes.negotiateItem'),
-        key: 'item',
+        title: t("sourcingDetail.supplierQuotes.negotiateItem"),
+        key: "item",
         width: 220,
         render: (_, h) =>
           lines.find((l) => l.sourcingEventLineId === h.sourcingEventLineId)
@@ -2076,42 +2232,40 @@ export function SupplierQuotationEditorPage() {
           h.sourcingEventLineId.slice(0, 8),
       },
       {
-        title: t('supplier.quote.priceBefore'),
-        key: 'priceBefore',
+        title: t("supplier.quote.priceBefore"),
+        key: "priceBefore",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_, h) => {
           const before = historyBeforeOf(h);
-          return before != null
-            ? formatMoney(before, currency, locale)
-            : '—';
+          return before != null ? formatMoney(before, currency, locale) : "—";
         },
       },
       {
-        title: t('sourcingDetail.supplierQuotes.targetUnitPrice'),
-        key: 'targetUnitPrice',
+        title: t("sourcingDetail.supplierQuotes.targetUnitPrice"),
+        key: "targetUnitPrice",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_, h) =>
           h.targetUnitPrice != null
             ? formatMoney(h.targetUnitPrice, currency, locale)
-            : '—',
+            : "—",
       },
       {
-        title: t('sourcingDetail.negotiationHistory.col.targetChange'),
-        key: 'targetChange',
+        title: t("sourcingDetail.negotiationHistory.col.targetChange"),
+        key: "targetChange",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_, h) => {
           const before = historyBeforeOf(h);
           return before && h.targetUnitPrice
             ? renderPriceChange(before, h.targetUnitPrice)
-            : '—';
+            : "—";
         },
       },
       {
-        title: t('sourcingDetail.negotiationResponded'),
-        key: 'response',
+        title: t("sourcingDetail.negotiationResponded"),
+        key: "response",
         width: 220,
         render: (_, h) => {
           const resp = h.supplierResponse;
@@ -2121,7 +2275,7 @@ export function SupplierQuotationEditorPage() {
                 domain="negotiation"
                 status="pending"
                 size="compact"
-                label={t('sourcingDetail.negotiationPending')}
+                label={t("sourcingDetail.negotiationPending")}
               />
             );
           }
@@ -2132,17 +2286,17 @@ export function SupplierQuotationEditorPage() {
                   domain="negotiation"
                   status="accepted_target"
                   size="compact"
-                  label={t('sourcingDetail.negotiationAcceptedTarget')}
+                  label={t("sourcingDetail.negotiationAcceptedTarget")}
                 />
               ) : (
                 <span>
-                  {t('sourcingDetail.negotiationCountered')}
+                  {t("sourcingDetail.negotiationCountered")}
                   {resp.counterUnitPrice != null
                     ? `: ${formatMoney(resp.counterUnitPrice, currency, locale)}`
-                    : ''}
+                    : ""}
                 </span>
               )}
-              <span style={{ display: 'block' }}>
+              <span style={{ display: "block" }}>
                 <Typography.Text type="secondary">
                   {formatDate(resp.createdAt, locale, true)}
                 </Typography.Text>
@@ -2152,45 +2306,43 @@ export function SupplierQuotationEditorPage() {
         },
       },
       {
-        title: t('supplier.quote.priceAfter'),
-        key: 'priceAfter',
+        title: t("supplier.quote.priceAfter"),
+        key: "priceAfter",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_, h) => {
           const agreed = historyAgreedOf(h);
-          return agreed != null
-            ? formatMoney(agreed, currency, locale)
-            : '—';
+          return agreed != null ? formatMoney(agreed, currency, locale) : "—";
         },
       },
       {
-        title: t('sourcingDetail.negotiationHistory.col.afterChange'),
-        key: 'afterChange',
+        title: t("sourcingDetail.negotiationHistory.col.afterChange"),
+        key: "afterChange",
         width: 160,
-        align: 'right',
+        align: "right",
         render: (_, h) => {
           const before = historyBeforeOf(h);
           const agreed = historyAgreedOf(h);
           return h.supplierResponse && before && agreed
             ? renderPriceChange(before, agreed)
-            : '—';
+            : "—";
         },
       },
       {
-        title: t('sourcingDetail.supplierQuotes.noteLabel'),
-        key: 'note',
+        title: t("sourcingDetail.supplierQuotes.noteLabel"),
+        key: "note",
         width: 220,
         render: (_, h) => (
           <span>
-            {h.note ? <span style={{ display: 'block' }}>{h.note}</span> : null}
+            {h.note ? <span style={{ display: "block" }}>{h.note}</span> : null}
             {h.supplierResponse?.note ? (
-              <span style={{ display: 'block' }}>
+              <span style={{ display: "block" }}>
                 <Typography.Text type="secondary">
                   {h.supplierResponse.note}
                 </Typography.Text>
               </span>
             ) : null}
-            {!h.note && !h.supplierResponse?.note ? '—' : null}
+            {!h.note && !h.supplierResponse?.note ? "—" : null}
           </span>
         ),
       },
@@ -2235,18 +2387,32 @@ export function SupplierQuotationEditorPage() {
     );
   }
 
-  const title = quote?.documentNumber ?? formCtx?.documentNumber ?? 'New quotation';
+  const title =
+    quote?.documentNumber ?? formCtx?.documentNumber ?? "New quotation";
   const description =
     formCtx?.title ??
-    (quote ? `Event #${quote.sourcingEventId.slice(0, 8)}` : 'Compose quote lines before deadline');
+    (quote
+      ? `Event #${quote.sourcingEventId.slice(0, 8)}`
+      : "Compose quote lines before deadline");
 
   const incompleteRequired = (reqCtx?.lines ?? []).flatMap((l) =>
     l.requirements
-      .filter((r) => r.requirementLevel === 'required' && r.completionStatus !== 'completed')
-      .map((r) => ({ ...r, lineLabel: lines.find((x) => x.sourcingEventLineId === l.sourcingEventLineId)?.description ?? l.sourcingEventLineId.slice(0, 8) })),
+      .filter(
+        (r) =>
+          r.requirementLevel === "required" &&
+          r.completionStatus !== "completed",
+      )
+      .map((r) => ({
+        ...r,
+        lineLabel:
+          lines.find((x) => x.sourcingEventLineId === l.sourcingEventLineId)
+            ?.description ?? l.sourcingEventLineId.slice(0, 8),
+      })),
   );
-  const submitBlockedByReq = quote?.status === 'draft' && incompleteRequired.length > 0;
-  const missingNeededByLines = quote?.status === 'draft' ? lines.filter((l) => !l.neededByDate) : [];
+  const submitBlockedByReq =
+    quote?.status === "draft" && incompleteRequired.length > 0;
+  const missingNeededByLines =
+    quote?.status === "draft" ? lines.filter((l) => !l.neededByDate) : [];
   const submitBlockedByDate = missingNeededByLines.length > 0;
 
   return (
@@ -2260,42 +2426,46 @@ export function SupplierQuotationEditorPage() {
             <Link to="/supplier/quotations">
               <Button>Back to list</Button>
             </Link>
-            {quote?.status === 'draft' ? (
+            {quote?.status === "draft" ? (
               <Button
                 type="primary"
-                loading={busy === 'submit'}
+                loading={busy === "submit"}
                 disabled={
-                  busy !== null || submitBlockedByReq || submitBlockedByDate || beforeWindow || afterWindow
+                  busy !== null ||
+                  submitBlockedByReq ||
+                  submitBlockedByDate ||
+                  beforeWindow ||
+                  afterWindow
                 }
                 onClick={() => void submitQuotation()}
               >
                 Submit quotation
               </Button>
             ) : null}
-            {quote?.negotiationStatus === 'negotiating' ? (
+            {quote?.negotiationStatus === "negotiating" ? (
               <Button
                 type="primary"
                 onClick={() => {
-                  setStageKey('commercial');
+                  setStageKey("commercial");
                   window.setTimeout(() => {
                     document
-                      .getElementById('supplier-negotiation-panel')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      .getElementById("supplier-negotiation-panel")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }, 80);
                 }}
               >
-                {t('supplier.quote.performNegotiation')}
+                {t("supplier.quote.performNegotiation")}
               </Button>
             ) : null}
-            {quote?.status === 'submitted' &&
-              quote.negotiationStatus !== 'negotiating' &&
-              quote.buyerDecision !== 'accepted' ? (
+            {quote?.status === "submitted" &&
+            quote.negotiationStatus !== "negotiating" &&
+            quote.buyerDecision !== "accepted" ? (
               <Button
-                loading={busy === 'revise'}
+                loading={busy === "revise"}
                 disabled={busy !== null}
                 onClick={() => void reviseQuotation()}
               >
-                {t('supplier.quote.revise')}
+                {t("supplier.quote.revise")}
               </Button>
             ) : null}
           </Space>
@@ -2314,15 +2484,16 @@ export function SupplierQuotationEditorPage() {
         <Space style={{ marginBottom: 16 }}>
           <StatusTag
             status={
-              quote.negotiationStatus === 'negotiating'
-                ? 'negotiating'
-                : quote.negotiationStatus === 'negotiated'
-                  ? 'negotiated'
+              quote.negotiationStatus === "negotiating"
+                ? "negotiating"
+                : quote.negotiationStatus === "negotiated"
+                  ? "negotiated"
                   : quote.status
             }
           />
           <Typography.Text>
-            {t('common.total')}: {formatMoney(quote.totalAmount, quote.currency, locale)}
+            {t("common.total")}:{" "}
+            {formatMoney(quote.totalAmount, quote.currency, locale)}
           </Typography.Text>
         </Space>
       ) : null}
@@ -2332,9 +2503,9 @@ export function SupplierQuotationEditorPage() {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.rfqCancelledTitle')}
+          message={t("supplier.quote.rfqCancelledTitle")}
           description={
-            rfqSupplierMessage ?? t('supplier.quote.rfqCancelledBody')
+            rfqSupplierMessage ?? t("supplier.quote.rfqCancelledBody")
           }
         />
       ) : null}
@@ -2344,25 +2515,25 @@ export function SupplierQuotationEditorPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.rfqPendingTitle')}
-          description={t('supplier.quote.rfqPendingBody')}
+          message={t("supplier.quote.rfqPendingTitle")}
+          description={t("supplier.quote.rfqPendingBody")}
         />
       ) : null}
 
-      {quote?.status === 'closed' ? (
+      {quote?.status === "closed" ? (
         <Alert
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.closedTitle')}
-          description={t('supplier.quote.closedHint')}
+          message={t("supplier.quote.closedTitle")}
+          description={t("supplier.quote.closedHint")}
           action={
             quote.sourcingEventSupplierInvitationId ? (
               <Link
                 to={`/supplier/quotations/new?invitationId=${quote.sourcingEventSupplierInvitationId}`}
               >
                 <Button type="primary" size="small">
-                  {t('supplier.quote.createNew')}
+                  {t("supplier.quote.createNew")}
                 </Button>
               </Link>
             ) : undefined
@@ -2375,8 +2546,8 @@ export function SupplierQuotationEditorPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.windowNotStarted')}
-          description={windowStart ? formatDate(windowStart, locale, true) : ''}
+          message={t("supplier.quote.windowNotStarted")}
+          description={windowStart ? formatDate(windowStart, locale, true) : ""}
         />
       ) : null}
 
@@ -2385,8 +2556,8 @@ export function SupplierQuotationEditorPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.windowEnded')}
-          description={windowEnd ? formatDate(windowEnd, locale, true) : ''}
+          message={t("supplier.quote.windowEnded")}
+          description={windowEnd ? formatDate(windowEnd, locale, true) : ""}
         />
       ) : null}
 
@@ -2395,10 +2566,10 @@ export function SupplierQuotationEditorPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('supplier.quote.neededByRequired')}
+          message={t("supplier.quote.neededByRequired")}
           description={missingNeededByLines
-            .map((l) => `#${l.lineNumber} ${l.description || ''}`)
-            .join('; ')}
+            .map((l) => `#${l.lineNumber} ${l.description || ""}`)
+            .join("; ")}
         />
       ) : null}
 
@@ -2407,10 +2578,10 @@ export function SupplierQuotationEditorPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('infoSurvey.rfq.submitBlocked')}
+          message={t("infoSurvey.rfq.submitBlocked")}
           description={incompleteRequired
-            .map((r) => `${r.lineLabel} · ${r.templateName ?? ''}`)
-            .join('; ')}
+            .map((r) => `${r.lineLabel} · ${r.templateName ?? ""}`)
+            .join("; ")}
           action={
             <Button
               size="small"
@@ -2422,19 +2593,19 @@ export function SupplierQuotationEditorPage() {
                 })
               }
             >
-              {t('infoSurvey.rfq.openRequirement')}
+              {t("infoSurvey.rfq.openRequirement")}
             </Button>
           }
         />
       ) : null}
 
-      {quote?.negotiationStatus === 'negotiating' &&
-        lines.some((l) => l.latestNegotiation) ? (
+      {quote?.negotiationStatus === "negotiating" &&
+      lines.some((l) => l.latestNegotiation) ? (
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message={t('sourcingDetail.supplierQuotes.latestNegotiation')}
+          message={t("sourcingDetail.supplierQuotes.latestNegotiation")}
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {lines
@@ -2443,11 +2614,15 @@ export function SupplierQuotationEditorPage() {
                   const neg = line.latestNegotiation!;
                   return (
                     <li key={line.sourcingEventLineId}>
-                      <strong>{line.description || `#${line.lineNumber}`}</strong>
+                      <strong>
+                        {line.description || `#${line.lineNumber}`}
+                      </strong>
                       {neg.targetUnitPrice != null ? (
                         <>
-                          {' — '}
-                          {t('sourcingDetail.supplierQuotes.targetUnitPrice')}:{' '}
+                          {" — "}
+                          {t(
+                            "sourcingDetail.supplierQuotes.targetUnitPrice",
+                          )}:{" "}
                           <strong>
                             {formatMoney(neg.targetUnitPrice, currency, locale)}
                           </strong>
@@ -2455,15 +2630,17 @@ export function SupplierQuotationEditorPage() {
                       ) : null}
                       {neg.deliveryFeeTargets.map((fee) => (
                         <span key={fee.deliveryLocationId}>
-                          {' — '}
-                          {t('sourcingDetail.supplierQuotes.targetDeliveryFee')}{' '}
-                          {[fee.code, fee.name].filter(Boolean).join(' · ')}:{' '}
+                          {" — "}
+                          {t(
+                            "sourcingDetail.supplierQuotes.targetDeliveryFee",
+                          )}{" "}
+                          {[fee.code, fee.name].filter(Boolean).join(" · ")}:{" "}
                           <strong>
                             {formatMoney(fee.targetFeeAmount, currency, locale)}
                           </strong>
                           {fee.currentFeeAmount != null
-                            ? ` (${t('sourcingDetail.supplierQuotes.currentPrice')} ${formatMoney(fee.currentFeeAmount, currency, locale)})`
-                            : ''}
+                            ? ` (${t("sourcingDetail.supplierQuotes.currentPrice")} ${formatMoney(fee.currentFeeAmount, currency, locale)})`
+                            : ""}
                         </span>
                       ))}
                       {neg.note ? <span>{` — ${neg.note}`}</span> : null}
@@ -2476,43 +2653,55 @@ export function SupplierQuotationEditorPage() {
       ) : null}
 
       <Tabs
-        activeKey={searchParams.get('tab') === 'history' ? 'history' : 'quote'}
+        activeKey={searchParams.get("tab") === "history" ? "history" : "quote"}
         onChange={(key) => {
           setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
-            if (key === 'history') {
-              next.set('tab', 'history');
+            if (key === "history") {
+              next.set("tab", "history");
             } else {
-              next.delete('tab');
+              next.delete("tab");
             }
             return next;
           });
         }}
         items={[
           {
-            key: 'quote',
-            label: t('supplier.quote.tabDetail'),
+            key: "quote",
+            label: t("supplier.quote.tabDetail"),
             children: (
               <>
                 {showStageNav ? (
                   <div
                     style={{
-                      position: 'sticky',
+                      position: "sticky",
                       top: 0,
                       zIndex: 3,
-                      background: '#fff',
-                      padding: '4px 0 12px',
+                      background: "#fff",
+                      padding: "4px 0 12px",
                       marginBottom: 12,
                     }}
                   >
-                    <Steps size="small" current={currentStageIdx} items={stepItems} />
+                    <Steps
+                      size="small"
+                      current={currentStageIdx}
+                      items={stepItems}
+                    />
                   </div>
                 ) : null}
 
-                {stageKey === 'requirements' ? (
-                  <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
+                {stageKey === "requirements" ? (
+                  <Space
+                    direction="vertical"
+                    size="middle"
+                    style={{ width: "100%", marginBottom: 16 }}
+                  >
                     {requiredIncompleteCount ? (
-                      <Alert type="warning" showIcon message={t('sourcing.suppliers.priceReqWarning')} />
+                      <Alert
+                        type="warning"
+                        showIcon
+                        message={t("sourcing.suppliers.priceReqWarning")}
+                      />
                     ) : null}
                     <Table
                       size="small"
@@ -2520,20 +2709,35 @@ export function SupplierQuotationEditorPage() {
                       rowKey={(row) => row.line.sourcingEventLineId}
                       dataSource={reqRows.filter((r) => r.reqs.length)}
                       columns={reqStageColumnsEditor}
-                      scroll={{ x: 'max-content' }}
+                      scroll={{ x: "max-content" }}
                     />
                   </Space>
                 ) : null}
 
-                {stageKey === 'review' ? (
-                  <Space direction="vertical" size="middle" style={{ width: '100%', marginBottom: 16 }}>
-                    <Descriptions column={2} bordered size="small" title={t('sourcing.suppliers.reviewTitle')}>
-                      <Descriptions.Item label={t('terms.paymentTerm')} span={2}>
-                        {paymentOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+                {stageKey === "review" ? (
+                  <Space
+                    direction="vertical"
+                    size="middle"
+                    style={{ width: "100%", marginBottom: 16 }}
+                  >
+                    <Descriptions
+                      column={2}
+                      bordered
+                      size="small"
+                      title={t("sourcing.suppliers.reviewTitle")}
+                    >
+                      <Descriptions.Item
+                        label={t("terms.paymentTerm")}
+                        span={2}
+                      >
+                        {paymentOptions.map((o) => o.code).join(", ") || "—"} ·{" "}
                         {t(`terms.status.${payStatus}` as never)}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
-                        {deliveryOptions.map((o) => o.code).join(', ') || '—'} ·{' '}
+                      <Descriptions.Item
+                        label={t("terms.deliveryTerm")}
+                        span={2}
+                      >
+                        {deliveryOptions.map((o) => o.code).join(", ") || "—"} ·{" "}
                         {t(`terms.status.${delStatus}` as never)}
                       </Descriptions.Item>
                     </Descriptions>
@@ -2542,37 +2746,43 @@ export function SupplierQuotationEditorPage() {
                       pagination={false}
                       rowKey={(row) => row.line.sourcingEventLineId}
                       dataSource={reqRows.filter((r) => r.reqs.length)}
-                      scroll={{ x: 'max-content' }}
+                      scroll={{ x: "max-content" }}
                       columns={[
                         {
-                          title: t('rfq.col.item'),
-                          key: 'item',
+                          title: t("rfq.col.item"),
+                          key: "item",
                           width: 300,
-                          render: (_: unknown, row: (typeof reqRows)[number]) => (
-                            <strong>{row.line.description || '—'}</strong>
-                          ),
+                          render: (
+                            _: unknown,
+                            row: (typeof reqRows)[number],
+                          ) => <strong>{row.line.description || "—"}</strong>,
                         },
                         {
-                          title: t('sourcing.suppliers.colReqTemplates'),
-                          key: 'templates',
+                          title: t("sourcing.suppliers.colReqTemplates"),
+                          key: "templates",
                           width: 240,
-                          render: (_: unknown, row: (typeof reqRows)[number]) => (
+                          render: (
+                            _: unknown,
+                            row: (typeof reqRows)[number],
+                          ) => (
                             <Space size={4} wrap>
                               {row.reqs.map((r) => (
                                 <CategoryTag key={r.rfqLineRequirementId}>
-                                  {r.templateName ?? r.rfqLineRequirementId.slice(0, 8)}
+                                  {r.templateName ??
+                                    r.rfqLineRequirementId.slice(0, 8)}
                                 </CategoryTag>
                               ))}
                             </Space>
                           ),
                         },
                         {
-                          title: t('common.status'),
-                          key: 'status',
+                          title: t("common.status"),
+                          key: "status",
                           width: 150,
-                          render: (_: unknown, row: (typeof reqRows)[number]) => (
-                            <CompletionTag status={row.status as never} />
-                          ),
+                          render: (
+                            _: unknown,
+                            row: (typeof reqRows)[number],
+                          ) => <CompletionTag status={row.status as never} />,
                         },
                       ]}
                     />
@@ -2581,135 +2791,185 @@ export function SupplierQuotationEditorPage() {
                       pagination={false}
                       rowKey="sourcingEventLineId"
                       dataSource={lines}
-                      scroll={{ x: 'max-content' }}
+                      scroll={{ x: "max-content" }}
                       columns={[
                         {
-                          title: t('rfq.col.item'),
-                          key: 'item',
+                          title: t("rfq.col.item"),
+                          key: "item",
                           width: 280,
                           render: (_: unknown, row: LineInput) => (
-                            <strong>{row.description || '—'}</strong>
+                            <strong>{row.description || "—"}</strong>
                           ),
                         },
                         {
-                          title: t('rfq.col.qty'),
-                          key: 'quantity',
+                          title: t("rfq.col.qty"),
+                          key: "quantity",
                           width: 100,
-                          align: 'right',
-                          render: (_: unknown, row: LineInput) => formatIntQty(row.quantity),
+                          align: "right",
+                          render: (_: unknown, row: LineInput) =>
+                            formatIntQty(row.quantity),
                         },
                         {
-                          title: t('sourcingDetail.col.unitPrice'),
-                          key: 'unitPrice',
+                          title: t("sourcingDetail.col.unitPrice"),
+                          key: "unitPrice",
                           width: 160,
-                          align: 'right',
+                          align: "right",
                           render: (_: unknown, row: LineInput) =>
                             row.unitPrice
                               ? formatMoney(row.unitPrice, currency, locale)
-                              : '—',
+                              : "—",
                         },
                         {
-                          title: t('sourcingDetail.col.neededBy'),
-                          key: 'neededByDate',
+                          title: t("sourcingDetail.col.neededBy"),
+                          key: "neededByDate",
                           width: 150,
                           render: (_: unknown, row: LineInput) =>
-                            row.neededByDate ? formatDate(row.neededByDate, locale) : '—',
+                            row.neededByDate
+                              ? formatDate(row.neededByDate, locale)
+                              : "—",
                         },
                         {
-                          title: t('sourcing.expectedDeliveryDate'),
-                          key: 'expectedDeliveryDate',
+                          title: t("sourcing.expectedDeliveryDate"),
+                          key: "expectedDeliveryDate",
                           width: 170,
                           render: (_: unknown, row: LineInput) =>
-                            row.expectedDeliveryDate ? formatDate(row.expectedDeliveryDate, locale) : '—',
+                            row.expectedDeliveryDate
+                              ? formatDate(row.expectedDeliveryDate, locale)
+                              : "—",
                         },
                         {
-                          title: t('rfq.col.lineAmount'),
-                          key: 'lineTotal',
+                          title: t("rfq.col.lineAmount"),
+                          key: "lineTotal",
                           width: 170,
-                          align: 'right',
+                          align: "right",
                           render: (_: unknown, row: LineInput) =>
                             formatMoney(
-                              (((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)).toFixed(2)),
+                              (
+                                (Number(row.quantity) || 0) *
+                                (Number(row.unitPrice) || 0)
+                              ).toFixed(2),
                               currency,
                               locale,
                             ),
                         },
                       ]}
                     />
-                    <Flex wrap gap={24} style={{ borderTop: '1px solid #f0f0f0', paddingTop: 10 }}>
+                    <Flex
+                      wrap
+                      gap={24}
+                      style={{ borderTop: "1px solid #f0f0f0", paddingTop: 10 }}
+                    >
                       <span>
-                        {t('sourcing.suppliers.priceSummaryItems')}: <strong>{lines.length}</strong>
+                        {t("sourcing.suppliers.priceSummaryItems")}:{" "}
+                        <strong>{lines.length}</strong>
                       </span>
                       <span>
-                        {t('sourcing.suppliers.priceLocations')}: <strong>{shippingTotals.byLoc.size}</strong>
+                        {t("sourcing.suppliers.priceLocations")}:{" "}
+                        <strong>{shippingTotals.byLoc.size}</strong>
                       </span>
                       {[...shippingTotals.byLoc.entries()].map(([locId, v]) => (
                         <span key={locId}>
-                          {v.label}:{' '}
-                          <strong>{formatMoney((v.cents / 100).toFixed(2), currency, locale)}</strong>
+                          {v.label}:{" "}
+                          <strong>
+                            {formatMoney(
+                              (v.cents / 100).toFixed(2),
+                              currency,
+                              locale,
+                            )}
+                          </strong>
                         </span>
                       ))}
                       <span>
-                        {t('sourcing.suppliers.reviewGrandTotal')}:{' '}
-                        <strong>{formatMoney(reviewGrandTotal.toFixed(2), currency, locale)}</strong>
+                        {t("sourcing.suppliers.reviewGrandTotal")}:{" "}
+                        <strong>
+                          {formatMoney(
+                            reviewGrandTotal.toFixed(2),
+                            currency,
+                            locale,
+                          )}
+                        </strong>
                       </span>
                     </Flex>
                   </Space>
                 ) : null}
 
-                {stageKey === 'commercial' && quote?.negotiationStatus === 'negotiating' ? (
+                {stageKey === "commercial" &&
+                quote?.negotiationStatus === "negotiating" ? (
                   <Card
                     id="supplier-negotiation-panel"
-                    title={t('supplier.quote.negotiationPanel')}
+                    title={t("supplier.quote.negotiationPanel")}
                     variant="borderless"
                     style={{ marginBottom: 16 }}
                   >
-                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                    <Space
+                      direction="vertical"
+                      size="middle"
+                      style={{ width: "100%" }}
+                    >
                       <div
                         style={{
-                          border: '1px solid #f0f0f0',
+                          border: "1px solid #f0f0f0",
                           borderRadius: 8,
-                          padding: '10px 12px',
+                          padding: "10px 12px",
                         }}
                       >
                         <Flex wrap gap={32}>
                           <span>
                             <Typography.Text type="secondary">
-                              {t('supplier.quote.respBeforeAmount')}:{' '}
+                              {t("supplier.quote.respBeforeAmount")}:{" "}
                             </Typography.Text>
                             <Typography.Text strong>
-                              {formatMoney(negRespSummary.before.toFixed(2), currency, locale)}
+                              {formatMoney(
+                                negRespSummary.before.toFixed(2),
+                                currency,
+                                locale,
+                              )}
                             </Typography.Text>
                           </span>
                           <span>
                             <Typography.Text type="secondary">
-                              {t('supplier.quote.respBuyerTargetAmount')}:{' '}
+                              {t("supplier.quote.respBuyerTargetAmount")}:{" "}
                             </Typography.Text>
                             <Typography.Text strong>
-                              {formatMoney(negRespSummary.target.toFixed(2), currency, locale)}
+                              {formatMoney(
+                                negRespSummary.target.toFixed(2),
+                                currency,
+                                locale,
+                              )}
                             </Typography.Text>
                           </span>
                           <span>
                             <Typography.Text type="secondary">
-                              {t('supplier.quote.respAgreedAmount')}:{' '}
+                              {t("supplier.quote.respAgreedAmount")}:{" "}
                             </Typography.Text>
                             <Typography.Text strong>
-                              {formatMoney(negRespSummary.agreed.toFixed(2), currency, locale)}
+                              {formatMoney(
+                                negRespSummary.agreed.toFixed(2),
+                                currency,
+                                locale,
+                              )}
                             </Typography.Text>
                           </span>
                           <span>
                             <Typography.Text type="secondary">
-                              {t('supplier.quote.respChangeAmount')}:{' '}
+                              {t("supplier.quote.respChangeAmount")}:{" "}
                             </Typography.Text>
                             <Typography.Text type={negRespChangeType} strong>
-                              {formatMoney(negRespSummary.change.toFixed(2), currency, locale)} (
-                              {negRespSummary.change > 0 ? '+' : ''}
+                              {formatMoney(
+                                negRespSummary.change.toFixed(2),
+                                currency,
+                                locale,
+                              )}{" "}
+                              ({negRespSummary.change > 0 ? "+" : ""}
                               {negRespSummary.pct.toFixed(1)}%)
                             </Typography.Text>
                           </span>
                           <span>
                             <Typography.Text type="secondary">
-                              {t('sourcingDetail.supplierQuotes.negotiateScopeSelected')}:{' '}
+                              {t(
+                                "sourcingDetail.supplierQuotes.negotiateScopeSelected",
+                              )}
+                              :{" "}
                             </Typography.Text>
                             <Typography.Text strong>
                               {negRespSelectedCount}/{negotiatedLines.length}
@@ -2717,22 +2977,40 @@ export function SupplierQuotationEditorPage() {
                           </span>
                         </Flex>
                       </div>
-                      <Flex justify="space-between" align="center" wrap gap="small">
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        wrap
+                        gap="small"
+                      >
                         <Space wrap>
-                          <Button size="small" disabled={allRespSelected} onClick={selectAllRespLines}>
-                            {t('sourcingDetail.supplierQuotes.negotiateSelectAll')}
+                          <Button
+                            size="small"
+                            disabled={allRespSelected}
+                            onClick={selectAllRespLines}
+                          >
+                            {t(
+                              "sourcingDetail.supplierQuotes.negotiateSelectAll",
+                            )}
                           </Button>
                           <Button
                             size="small"
                             disabled={!negRespSelectedCount}
                             onClick={clearRespSelection}
                           >
-                            {t('sourcingDetail.supplierQuotes.negotiateClearSelection')}
+                            {t(
+                              "sourcingDetail.supplierQuotes.negotiateClearSelection",
+                            )}
                           </Button>
                         </Space>
                         <Typography.Text type="secondary">
-                          {t('sourcingDetail.supplierQuotes.negotiateSelectedItems')}:{' '}
-                          <Typography.Text strong>{negRespSelectedCount}</Typography.Text>
+                          {t(
+                            "sourcingDetail.supplierQuotes.negotiateSelectedItems",
+                          )}
+                          :{" "}
+                          <Typography.Text strong>
+                            {negRespSelectedCount}
+                          </Typography.Text>
                         </Typography.Text>
                       </Flex>
                       <Table
@@ -2745,34 +3023,47 @@ export function SupplierQuotationEditorPage() {
                         dataSource={negotiatedLines}
                         scroll={{ x: columnsScrollX(negotiationColumns) }}
                       />
-                      {quote.termRevisions?.filter((r) => r.status === 'pending').length ? (
+                      {quote.termRevisions?.filter(
+                        (r) => r.status === "pending",
+                      ).length ? (
                         <div>
-                          <Typography.Text strong>{t('terms.negotiationSection')}</Typography.Text>
-                          <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 8 }}>
+                          <Typography.Text strong>
+                            {t("terms.negotiationSection")}
+                          </Typography.Text>
+                          <Space
+                            direction="vertical"
+                            size={6}
+                            style={{ width: "100%", marginTop: 8 }}
+                          >
                             {quote.termRevisions
-                              .filter((r) => r.status === 'pending')
+                              .filter((r) => r.status === "pending")
                               .map((rev) => (
                                 <Space key={rev.id} wrap>
                                   <CategoryTag>{rev.termType}</CategoryTag>
                                   <Typography.Text>
-                                    {rev.fieldKey}: {termValueLabel(rev.buyerProposedValue)}
+                                    {rev.fieldKey}:{" "}
+                                    {termValueLabel(rev.buyerProposedValue)}
                                   </Typography.Text>
                                   <Button
                                     size="small"
                                     type="primary"
                                     loading={respBusy}
                                     disabled={respBusy}
-                                    onClick={() => void decideTermRevision(rev.id, true)}
+                                    onClick={() =>
+                                      void decideTermRevision(rev.id, true)
+                                    }
                                   >
-                                    {t('terms.accept')}
+                                    {t("terms.accept")}
                                   </Button>
                                   <Button
                                     size="small"
                                     danger
                                     disabled={respBusy}
-                                    onClick={() => void decideTermRevision(rev.id, false)}
+                                    onClick={() =>
+                                      void decideTermRevision(rev.id, false)
+                                    }
                                   >
-                                    {t('terms.status.rejected')}
+                                    {t("terms.status.rejected")}
                                   </Button>
                                 </Space>
                               ))}
@@ -2781,23 +3072,30 @@ export function SupplierQuotationEditorPage() {
                       ) : null}
                       <div>
                         <Typography.Text strong>
-                          {t('sourcingDetail.supplierQuotes.noteLabel')}
+                          {t("sourcingDetail.supplierQuotes.noteLabel")}
                         </Typography.Text>
                         <Input.TextArea
                           value={respNote}
                           onChange={(e) => setRespNote(e.target.value)}
-                          placeholder={t('sourcingDetail.supplierQuotes.notePlaceholder')}
+                          placeholder={t(
+                            "sourcingDetail.supplierQuotes.notePlaceholder",
+                          )}
                           rows={2}
                           maxLength={1000}
                           showCount
                           style={{ marginTop: 8 }}
                         />
                       </div>
-                      <Flex justify="space-between" align="center" wrap gap="small">
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        wrap
+                        gap="small"
+                      >
                         <span>
                           {negRespSelectedCount > 0 && !negRespCanSend ? (
                             <Typography.Text type="warning">
-                              {t('supplier.quote.respondEmpty')}
+                              {t("supplier.quote.respondEmpty")}
                             </Typography.Text>
                           ) : null}
                         </span>
@@ -2807,441 +3105,592 @@ export function SupplierQuotationEditorPage() {
                           disabled={respBusy || !negRespCanSend}
                           onClick={() => void submitNegotiationResponse()}
                         >
-                          {t('supplier.quote.negotiateRespond')}
+                          {t("supplier.quote.negotiateRespond")}
                         </Button>
                       </Flex>
                     </Space>
                   </Card>
                 ) : null}
 
-                {stageKey === 'commercial' ? (<>
-                  <Card title={t('terms.supplierSection')} variant="borderless" style={{ marginBottom: 16 }}>
-                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                      <div
-                        style={{
-                          border: '1px solid #f0f0f0',
-                          borderRadius: 8,
-                          padding: 12,
-                        }}
+                {stageKey === "commercial" ? (
+                  <>
+                    <Card
+                      title={t("terms.supplierSection")}
+                      variant="borderless"
+                      style={{ marginBottom: 16 }}
+                    >
+                      <Space
+                        direction="vertical"
+                        size="middle"
+                        style={{ width: "100%" }}
                       >
-                        <Flex justify="space-between" align="center" wrap gap="small">
-                          <Space wrap size={6}>
-                            <Typography.Text strong>{t('terms.paymentTerm')}</Typography.Text>
-                            {paymentReq?.isRequired ? (
-                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
-                            ) : null}
-                            {paymentReq?.isNegotiable ? (
-                              <SemanticTag tone="neutral" variant="outline" size="compact">
-                                {t('terms.isNegotiable')}
-                              </SemanticTag>
-                            ) : null}
-                            {paymentReq && !paymentReq.allowDeviation ? (
-                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
-                            ) : null}
-                          </Space>
-                          {paymentReq ? (
-                            <Radio.Group
-                              size="small"
-                              optionType="button"
-                              value={payStatus}
-                              disabled={!editable}
-                              onChange={(e) =>
-                                setPayStatus(e.target.value as TermResponseStatus)
-                              }
-                              options={[
-                                { label: t('terms.status.accepted'), value: 'accepted' },
-                                {
-                                  label: t('terms.status.deviation_proposed'),
-                                  value: 'deviation_proposed',
-                                  disabled: !paymentReq.allowDeviation,
-                                },
-                                { label: t('terms.status.rejected'), value: 'rejected' },
-                              ]}
-                            />
-                          ) : null}
-                        </Flex>
-
-                        {paymentReq ? (
-                          <>
-                            {payStatus === 'accepted' ? (
-                              paymentOptions.length ? (
-                                <Radio.Group
-                                  value={payProposedTermId}
-                                  onChange={(e) => setPayProposedTermId(e.target.value)}
-                                  disabled={!editable}
-                                  style={{ marginTop: 10, width: '100%' }}
-                                >
-                                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                                    {paymentOptions.map((o) => (
-                                      <Radio
-                                        key={o.termId}
-                                        value={o.termId}
-                                        style={{ display: 'flex', marginInlineStart: 0 }}
-                                      >
-                                        <span>
-                                          <Typography.Text strong>{o.code}</Typography.Text>
-                                          <Typography.Text> — {o.name}</Typography.Text>
-                                          <Typography.Text type="secondary">
-                                            {' · '}
-                                            {paymentScheduleSummary(o.schedules)}
-                                          </Typography.Text>
-                                        </span>
-                                      </Radio>
-                                    ))}
-                                  </Space>
-                                </Radio.Group>
-                              ) : (
-                                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                                  {t('terms.noTerms')}
-                                </Typography.Text>
-                              )
-                            ) : payStatus === 'deviation_proposed' ? (
-                              <div style={{ marginTop: 10 }}>
-                                <Typography.Text
-                                  type="secondary"
-                                  style={{ display: 'block', marginBottom: 6 }}
-                                >
-                                  {t('terms.proposedTerm')}
-                                </Typography.Text>
-                                <Select
-                                  showSearch
-                                  optionFilterProp="label"
-                                  allowClear
-                                  style={{ width: '100%', maxWidth: 520 }}
-                                  placeholder={t('terms.proposedTerm')}
-                                  value={payProposedTermId}
-                                  onChange={(v) => setPayProposedTermId(v)}
-                                  disabled={!editable}
-                                  options={activePaymentTerms.map((x) => ({
-                                    value: x.id,
-                                    label: `${x.code} — ${x.name} · ${paymentScheduleSummary(x.schedules)}`,
-                                  }))}
-                                />
-                              </div>
-                            ) : null}
-                            {payStatus === 'accepted' &&
-                            paymentOptions.length > 1 &&
-                            !payProposedTermId ? (
-                              <Typography.Text
-                                type="warning"
-                                style={{ display: 'block', marginTop: 8 }}
-                              >
-                                {t('supplier.quote.payTermRequired')}
-                              </Typography.Text>
-                            ) : null}
-                          </>
-                        ) : (
-                          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                            {t('terms.noTerms')}
-                          </Typography.Text>
-                        )}
-
-                        <Input
-                          style={{ marginTop: 10, width: '100%', maxWidth: 520 }}
-                          placeholder={t('terms.supplierRemark')}
-                          value={payRemark}
-                          onChange={(e) => setPayRemark(e.target.value)}
-                          disabled={!editable}
-                        />
-                      </div>
-
-                      <div
-                        style={{
-                          border: '1px solid #f0f0f0',
-                          borderRadius: 8,
-                          padding: 12,
-                        }}
-                      >
-                        <Flex justify="space-between" align="center" wrap gap="small">
-                          <Space wrap size={6}>
-                            <Typography.Text strong>{t('terms.deliveryTerm')}</Typography.Text>
-                            {deliveryReq?.isRequired ? (
-                              <SemanticTag tone="danger" size="compact">{t('terms.isRequired')}</SemanticTag>
-                            ) : null}
-                            {deliveryReq?.isNegotiable ? (
-                              <SemanticTag tone="neutral" variant="outline" size="compact">
-                                {t('terms.isNegotiable')}
-                              </SemanticTag>
-                            ) : null}
-                            {deliveryReq && !deliveryReq.allowDeviation ? (
-                              <SemanticTag tone="warning" size="compact">{t('terms.allowDeviation')}</SemanticTag>
-                            ) : null}
-                          </Space>
-                          {deliveryReq ? (
-                            <Radio.Group
-                              size="small"
-                              optionType="button"
-                              value={delStatus}
-                              disabled={!editable}
-                              onChange={(e) =>
-                                setDelStatus(e.target.value as TermResponseStatus)
-                              }
-                              options={[
-                                { label: t('terms.status.accepted'), value: 'accepted' },
-                                {
-                                  label: t('terms.status.deviation_proposed'),
-                                  value: 'deviation_proposed',
-                                  disabled: !deliveryReq.allowDeviation,
-                                },
-                                { label: t('terms.status.rejected'), value: 'rejected' },
-                              ]}
-                            />
-                          ) : null}
-                        </Flex>
-
-                        {deliveryReq ? (
-                          <>
-                            {delStatus === 'accepted' ? (
-                              deliveryOptions.length ? (
-                                <Radio.Group
-                                  value={delProposedTermId}
-                                  onChange={(e) => setDelProposedTermId(e.target.value)}
-                                  disabled={!editable}
-                                  style={{ marginTop: 10, width: '100%' }}
-                                >
-                                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                                    {deliveryOptions.map((o) => (
-                                      <Radio
-                                        key={o.termId}
-                                        value={o.termId}
-                                        style={{ display: 'flex', marginInlineStart: 0 }}
-                                      >
-                                        <span>
-                                          <Typography.Text strong>{o.code}</Typography.Text>
-                                          <Typography.Text> — {o.name}</Typography.Text>
-                                          <Typography.Text type="secondary">
-                                            {' · '}
-                                            {leadTimeSummary(o)}
-                                          </Typography.Text>
-                                        </span>
-                                      </Radio>
-                                    ))}
-                                  </Space>
-                                </Radio.Group>
-                              ) : (
-                                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                                  {t('terms.noTerms')}
-                                </Typography.Text>
-                              )
-                            ) : delStatus === 'deviation_proposed' ? (
-                              <div style={{ marginTop: 10 }}>
-                                <Typography.Text
-                                  type="secondary"
-                                  style={{ display: 'block', marginBottom: 6 }}
-                                >
-                                  {t('terms.proposedTerm')}
-                                </Typography.Text>
-                                <Select
-                                  showSearch
-                                  optionFilterProp="label"
-                                  allowClear
-                                  style={{ width: '100%', maxWidth: 520 }}
-                                  placeholder={t('terms.proposedTerm')}
-                                  value={delProposedTermId}
-                                  onChange={(v) => setDelProposedTermId(v)}
-                                  disabled={!editable}
-                                  options={activeDeliveryTerms.map((x) => ({
-                                    value: x.id,
-                                    label: `${x.code} — ${x.name} · ${leadTimeSummary(x)}`,
-                                  }))}
-                                />
-                                <Typography.Text
-                                  type="secondary"
-                                  style={{ display: 'block', margin: '10px 0 6px' }}
-                                >
-                                  {t('terms.field.leadTime')}
-                                </Typography.Text>
-                                <InputNumber
-                                  min={0}
-                                  placeholder={t('terms.field.leadTime')}
-                                  value={delLeadDays}
-                                  onChange={(v) => setDelLeadDays(v ?? undefined)}
-                                  disabled={!editable}
-                                  style={{ width: 200 }}
-                                />
-                              </div>
-                            ) : null}
-                            {delStatus === 'accepted' &&
-                            deliveryOptions.length > 1 &&
-                            !delProposedTermId ? (
-                              <Typography.Text
-                                type="warning"
-                                style={{ display: 'block', marginTop: 8 }}
-                              >
-                                {t('supplier.quote.delTermRequired')}
-                              </Typography.Text>
-                            ) : null}
-                          </>
-                        ) : (
-                          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                            {t('terms.noTerms')}
-                          </Typography.Text>
-                        )}
-
-                        <Input
-                          style={{ marginTop: 10, width: '100%', maxWidth: 520 }}
-                          placeholder={t('terms.supplierRemark')}
-                          value={delRemark}
-                          onChange={(e) => setDelRemark(e.target.value)}
-                          disabled={!editable}
-                        />
-                      </div>
-                    </Space>
-                  </Card>
-
-                </>) : null}
-
-                {stageKey === 'commercial' ? (<>
-                  <Card variant="borderless">
-                    <Form layout="vertical" onFinish={() => void saveDraft()}>
-                      <FormFieldsGrid>
-                        <Form.Item label="Currency">
-                          <Input
-                            value={currency}
-                            maxLength={3}
-                            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                            disabled={!editable}
-                          />
-                        </Form.Item>
-                        <Form.Item label="Validity date">
-                          <DatePicker
-                            style={{ width: '100%' }}
-                            value={validityDate ? dayjs(validityDate) : null}
-                            onChange={(d) =>
-                              setValidityDate(d ? d.format('YYYY-MM-DD') : '')
-                            }
-                            disabled={!editable}
-                          />
-                        </Form.Item>
-                        <Form.Item label="Lead time (days)">
-                          <InputNumber
-                            min={0}
-                            style={{ width: '100%' }}
-                            value={leadTimeDays}
-                            onChange={(v) => setLeadTimeDays(typeof v === 'number' ? v : 0)}
-                            disabled={!editable}
-                          />
-                        </Form.Item>
-                      </FormFieldsGrid>
-
-                      <Flex
-                        justify="flex-end"
-                        align="center"
-                        gap="small"
-                        style={{ marginTop: 16 }}
-                      >
-                        <Typography.Text>
-                          {t('supplier.quote.togglePriceComparison')}
-                        </Typography.Text>
-                        <Switch
-                          checked={showPriceComparison}
-                          onChange={setShowPriceComparison}
-                          aria-label={t('supplier.quote.togglePriceComparison')}
-                        />
-                      </Flex>
-
-                      <div style={{ marginTop: 16 }}>
-                        <QuotationFinancialSummary
-                          summary={entrySummary}
-                          currency={currency}
-                        />
-                      </div>
-                      <Flex justify="flex-end" style={{ marginTop: 12 }}>
-                        <QuotationViewSwitcher
-                          value={quotationView}
-                          onChange={setQuotationView}
-                        />
-                      </Flex>
-                      {quotationView === 'detail' ? (
-                        <div style={{ marginTop: 12 }}>
-                          <QuotationDetailView
-                            lines={entryLines}
-                            onLinesChange={handleEntryLinesChange}
-                            currency={currency}
-                            disabled={!editable}
-                            detailExtra={(line) => {
-                              if (!showPriceComparison) return null;
-                              const orig = lines.find(
-                                (l) => l.sourcingEventLineId === line.eventLineId,
-                              );
-                              const neg = orig?.latestNegotiation;
-                              if (!orig || !neg) return null;
-                              return (
-                                <div className="qentry-info-grid">
-                                  <div className="qentry-info-field">
-                                    <Typography.Text type="secondary">
-                                      {t('supplier.quote.priceBefore')}
-                                    </Typography.Text>
-                                    <span>
-                                      {neg.currentUnitPrice
-                                        ? formatMoney(neg.currentUnitPrice, currency, locale)
-                                        : '—'}
-                                    </span>
-                                  </div>
-                                  <div className="qentry-info-field">
-                                    <Typography.Text type="secondary">
-                                      {t('sourcingDetail.supplierQuotes.negotiationPrice')}
-                                    </Typography.Text>
-                                    <span>
-                                      {neg.targetUnitPrice
-                                        ? formatMoney(neg.targetUnitPrice, currency, locale)
-                                        : '—'}
-                                    </span>
-                                  </div>
-                                  <div className="qentry-info-field">
-                                    <Typography.Text type="secondary">
-                                      {t('sourcingDetail.supplierQuotes.variance')}
-                                    </Typography.Text>
-                                    {renderVariance(
-                                      neg.currentUnitPrice,
-                                      neg.targetUnitPrice,
-                                      currency,
-                                      locale,
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <Table
-                          bordered
-                          className="cmp-matrix-table"
-                          size="small"
-                          rowKey="sourcingEventLineId"
-                          pagination={false}
-                          columns={lineColumns}
-                          dataSource={lines}
-                          scroll={{ x: columnsScrollX(lineColumns) }}
-                          style={{ marginTop: 8 }}
-                        />
-                      )}
-
-                      {editable ? (
-                        <div className="ws-form__actions">
-                          <Typography.Text strong style={{ marginRight: 'auto' }}>
-                            {t('common.total')}: {formatMoney(liveTotal.toFixed(2), currency, locale)}
-                          </Typography.Text>
-                          <Link to="/supplier/quotations">
-                            <Button>Cancel</Button>
-                          </Link>
-                          <Button
-                            type="primary"
-                            htmlType="submit"
-                            loading={busy === 'save'}
-                            disabled={busy !== null}
+                        <div
+                          style={{
+                            border: "1px solid #f0f0f0",
+                            borderRadius: 8,
+                            padding: 12,
+                          }}
+                        >
+                          <Flex
+                            justify="space-between"
+                            align="center"
+                            wrap
+                            gap="small"
                           >
-                            Save draft
-                          </Button>
+                            <Space wrap size={6}>
+                              <Typography.Text strong>
+                                {t("terms.paymentTerm")}
+                              </Typography.Text>
+                              {paymentReq?.isRequired ? (
+                                <SemanticTag tone="danger" size="compact">
+                                  {t("terms.isRequired")}
+                                </SemanticTag>
+                              ) : null}
+                              {paymentReq?.isNegotiable ? (
+                                <SemanticTag
+                                  tone="neutral"
+                                  variant="outline"
+                                  size="compact"
+                                >
+                                  {t("terms.isNegotiable")}
+                                </SemanticTag>
+                              ) : null}
+                              {paymentReq && !paymentReq.allowDeviation ? (
+                                <SemanticTag tone="warning" size="compact">
+                                  {t("terms.allowDeviation")}
+                                </SemanticTag>
+                              ) : null}
+                            </Space>
+                            {paymentReq ? (
+                              <Radio.Group
+                                size="small"
+                                optionType="button"
+                                value={payStatus}
+                                disabled={!editable}
+                                onChange={(e) =>
+                                  setPayStatus(
+                                    e.target.value as TermResponseStatus,
+                                  )
+                                }
+                                options={[
+                                  {
+                                    label: t("terms.status.accepted"),
+                                    value: "accepted",
+                                  },
+                                  {
+                                    label: t("terms.status.deviation_proposed"),
+                                    value: "deviation_proposed",
+                                    disabled: !paymentReq.allowDeviation,
+                                  },
+                                  {
+                                    label: t("terms.status.rejected"),
+                                    value: "rejected",
+                                  },
+                                ]}
+                              />
+                            ) : null}
+                          </Flex>
+
+                          {paymentReq ? (
+                            <>
+                              {payStatus === "accepted" ? (
+                                paymentOptions.length ? (
+                                  <Radio.Group
+                                    value={payProposedTermId}
+                                    onChange={(e) =>
+                                      setPayProposedTermId(e.target.value)
+                                    }
+                                    disabled={!editable}
+                                    style={{ marginTop: 10, width: "100%" }}
+                                  >
+                                    <Space
+                                      direction="vertical"
+                                      size={8}
+                                      style={{ width: "100%" }}
+                                    >
+                                      {paymentOptions.map((o) => (
+                                        <Radio
+                                          key={o.termId}
+                                          value={o.termId}
+                                          style={{
+                                            display: "flex",
+                                            marginInlineStart: 0,
+                                          }}
+                                        >
+                                          <span>
+                                            <Typography.Text strong>
+                                              {o.code}
+                                            </Typography.Text>
+                                            <Typography.Text>
+                                              {" "}
+                                              — {o.name}
+                                            </Typography.Text>
+                                            <Typography.Text type="secondary">
+                                              {" · "}
+                                              {paymentScheduleSummary(
+                                                o.schedules,
+                                              )}
+                                            </Typography.Text>
+                                          </span>
+                                        </Radio>
+                                      ))}
+                                    </Space>
+                                  </Radio.Group>
+                                ) : (
+                                  <Typography.Text
+                                    type="secondary"
+                                    style={{ display: "block", marginTop: 8 }}
+                                  >
+                                    {t("terms.noTerms")}
+                                  </Typography.Text>
+                                )
+                              ) : payStatus === "deviation_proposed" ? (
+                                <div style={{ marginTop: 10 }}>
+                                  <Typography.Text
+                                    type="secondary"
+                                    style={{
+                                      display: "block",
+                                      marginBottom: 6,
+                                    }}
+                                  >
+                                    {t("terms.proposedTerm")}
+                                  </Typography.Text>
+                                  <Select
+                                    showSearch
+                                    optionFilterProp="label"
+                                    allowClear
+                                    style={{ width: "100%", maxWidth: 520 }}
+                                    placeholder={t("terms.proposedTerm")}
+                                    value={payProposedTermId}
+                                    onChange={(v) => setPayProposedTermId(v)}
+                                    disabled={!editable}
+                                    options={activePaymentTerms.map((x) => ({
+                                      value: x.id,
+                                      label: `${x.code} — ${x.name} · ${paymentScheduleSummary(x.schedules)}`,
+                                    }))}
+                                  />
+                                </div>
+                              ) : null}
+                              {payStatus === "accepted" &&
+                              paymentOptions.length > 1 &&
+                              !payProposedTermId ? (
+                                <Typography.Text
+                                  type="warning"
+                                  style={{ display: "block", marginTop: 8 }}
+                                >
+                                  {t("supplier.quote.payTermRequired")}
+                                </Typography.Text>
+                              ) : null}
+                            </>
+                          ) : (
+                            <Typography.Text
+                              type="secondary"
+                              style={{ display: "block", marginTop: 8 }}
+                            >
+                              {t("terms.noTerms")}
+                            </Typography.Text>
+                          )}
+
+                          <Input
+                            style={{
+                              marginTop: 10,
+                              width: "100%",
+                              maxWidth: 520,
+                            }}
+                            placeholder={t("terms.supplierRemark")}
+                            value={payRemark}
+                            onChange={(e) => setPayRemark(e.target.value)}
+                            disabled={!editable}
+                          />
                         </div>
-                      ) : null}
-                    </Form>
-                  </Card>
-                </>) : null}
+
+                        <div
+                          style={{
+                            border: "1px solid #f0f0f0",
+                            borderRadius: 8,
+                            padding: 12,
+                          }}
+                        >
+                          <Flex
+                            justify="space-between"
+                            align="center"
+                            wrap
+                            gap="small"
+                          >
+                            <Space wrap size={6}>
+                              <Typography.Text strong>
+                                {t("terms.deliveryTerm")}
+                              </Typography.Text>
+                              {deliveryReq?.isRequired ? (
+                                <SemanticTag tone="danger" size="compact">
+                                  {t("terms.isRequired")}
+                                </SemanticTag>
+                              ) : null}
+                              {deliveryReq?.isNegotiable ? (
+                                <SemanticTag
+                                  tone="neutral"
+                                  variant="outline"
+                                  size="compact"
+                                >
+                                  {t("terms.isNegotiable")}
+                                </SemanticTag>
+                              ) : null}
+                              {deliveryReq && !deliveryReq.allowDeviation ? (
+                                <SemanticTag tone="warning" size="compact">
+                                  {t("terms.allowDeviation")}
+                                </SemanticTag>
+                              ) : null}
+                            </Space>
+                            {deliveryReq ? (
+                              <Radio.Group
+                                size="small"
+                                optionType="button"
+                                value={delStatus}
+                                disabled={!editable}
+                                onChange={(e) =>
+                                  setDelStatus(
+                                    e.target.value as TermResponseStatus,
+                                  )
+                                }
+                                options={[
+                                  {
+                                    label: t("terms.status.accepted"),
+                                    value: "accepted",
+                                  },
+                                  {
+                                    label: t("terms.status.deviation_proposed"),
+                                    value: "deviation_proposed",
+                                    disabled: !deliveryReq.allowDeviation,
+                                  },
+                                  {
+                                    label: t("terms.status.rejected"),
+                                    value: "rejected",
+                                  },
+                                ]}
+                              />
+                            ) : null}
+                          </Flex>
+
+                          {deliveryReq ? (
+                            <>
+                              {delStatus === "accepted" ? (
+                                deliveryOptions.length ? (
+                                  <Radio.Group
+                                    value={delProposedTermId}
+                                    onChange={(e) =>
+                                      setDelProposedTermId(e.target.value)
+                                    }
+                                    disabled={!editable}
+                                    style={{ marginTop: 10, width: "100%" }}
+                                  >
+                                    <Space
+                                      direction="vertical"
+                                      size={8}
+                                      style={{ width: "100%" }}
+                                    >
+                                      {deliveryOptions.map((o) => (
+                                        <Radio
+                                          key={o.termId}
+                                          value={o.termId}
+                                          style={{
+                                            display: "flex",
+                                            marginInlineStart: 0,
+                                          }}
+                                        >
+                                          <span>
+                                            <Typography.Text strong>
+                                              {o.code}
+                                            </Typography.Text>
+                                            <Typography.Text>
+                                              {" "}
+                                              — {o.name}
+                                            </Typography.Text>
+                                            <Typography.Text type="secondary">
+                                              {" · "}
+                                              {leadTimeSummary(o)}
+                                            </Typography.Text>
+                                          </span>
+                                        </Radio>
+                                      ))}
+                                    </Space>
+                                  </Radio.Group>
+                                ) : (
+                                  <Typography.Text
+                                    type="secondary"
+                                    style={{ display: "block", marginTop: 8 }}
+                                  >
+                                    {t("terms.noTerms")}
+                                  </Typography.Text>
+                                )
+                              ) : delStatus === "deviation_proposed" ? (
+                                <div style={{ marginTop: 10 }}>
+                                  <Typography.Text
+                                    type="secondary"
+                                    style={{
+                                      display: "block",
+                                      marginBottom: 6,
+                                    }}
+                                  >
+                                    {t("terms.proposedTerm")}
+                                  </Typography.Text>
+                                  <Select
+                                    showSearch
+                                    optionFilterProp="label"
+                                    allowClear
+                                    style={{ width: "100%", maxWidth: 520 }}
+                                    placeholder={t("terms.proposedTerm")}
+                                    value={delProposedTermId}
+                                    onChange={(v) => setDelProposedTermId(v)}
+                                    disabled={!editable}
+                                    options={activeDeliveryTerms.map((x) => ({
+                                      value: x.id,
+                                      label: `${x.code} — ${x.name} · ${leadTimeSummary(x)}`,
+                                    }))}
+                                  />
+                                  <Typography.Text
+                                    type="secondary"
+                                    style={{
+                                      display: "block",
+                                      margin: "10px 0 6px",
+                                    }}
+                                  >
+                                    {t("terms.field.leadTime")}
+                                  </Typography.Text>
+                                  <InputNumber
+                                    min={0}
+                                    placeholder={t("terms.field.leadTime")}
+                                    value={delLeadDays}
+                                    onChange={(v) =>
+                                      setDelLeadDays(v ?? undefined)
+                                    }
+                                    disabled={!editable}
+                                    style={{ width: 200 }}
+                                  />
+                                </div>
+                              ) : null}
+                              {delStatus === "accepted" &&
+                              deliveryOptions.length > 1 &&
+                              !delProposedTermId ? (
+                                <Typography.Text
+                                  type="warning"
+                                  style={{ display: "block", marginTop: 8 }}
+                                >
+                                  {t("supplier.quote.delTermRequired")}
+                                </Typography.Text>
+                              ) : null}
+                            </>
+                          ) : (
+                            <Typography.Text
+                              type="secondary"
+                              style={{ display: "block", marginTop: 8 }}
+                            >
+                              {t("terms.noTerms")}
+                            </Typography.Text>
+                          )}
+
+                          <Input
+                            style={{
+                              marginTop: 10,
+                              width: "100%",
+                              maxWidth: 520,
+                            }}
+                            placeholder={t("terms.supplierRemark")}
+                            value={delRemark}
+                            onChange={(e) => setDelRemark(e.target.value)}
+                            disabled={!editable}
+                          />
+                        </div>
+                      </Space>
+                    </Card>
+                  </>
+                ) : null}
+
+                {stageKey === "commercial" ? (
+                  <>
+                    <Card variant="borderless">
+                      <Form layout="vertical" onFinish={() => void saveDraft()}>
+                        <FormFieldsGrid>
+                          <Form.Item label="Currency">
+                            <Input
+                              value={currency}
+                              maxLength={3}
+                              onChange={(e) =>
+                                setCurrency(e.target.value.toUpperCase())
+                              }
+                              disabled={!editable}
+                            />
+                          </Form.Item>
+                          <Form.Item label="Validity date">
+                            <DatePicker
+                              style={{ width: "100%" }}
+                              value={validityDate ? dayjs(validityDate) : null}
+                              onChange={(d) =>
+                                setValidityDate(d ? d.format("YYYY-MM-DD") : "")
+                              }
+                              disabled={!editable}
+                            />
+                          </Form.Item>
+                          <Form.Item label="Lead time (days)">
+                            <InputNumber
+                              min={0}
+                              style={{ width: "100%" }}
+                              value={leadTimeDays}
+                              onChange={(v) =>
+                                setLeadTimeDays(typeof v === "number" ? v : 0)
+                              }
+                              disabled={!editable}
+                            />
+                          </Form.Item>
+                        </FormFieldsGrid>
+
+                        <Flex
+                          justify="flex-end"
+                          align="center"
+                          gap="small"
+                          style={{ marginTop: 16 }}
+                        >
+                          <Typography.Text>
+                            {t("supplier.quote.togglePriceComparison")}
+                          </Typography.Text>
+                          <Switch
+                            checked={showPriceComparison}
+                            onChange={setShowPriceComparison}
+                            aria-label={t(
+                              "supplier.quote.togglePriceComparison",
+                            )}
+                          />
+                        </Flex>
+
+                        <div style={{ marginTop: 16 }}>
+                          <QuotationFinancialSummary
+                            summary={entrySummary}
+                            currency={currency}
+                          />
+                        </div>
+                        <Flex justify="flex-end" style={{ marginTop: 12 }}>
+                          <QuotationViewSwitcher
+                            value={quotationView}
+                            onChange={setQuotationView}
+                          />
+                        </Flex>
+                        {quotationView === "detail" ? (
+                          <div style={{ marginTop: 12 }}>
+                            <QuotationDetailView
+                              lines={entryLines}
+                              onLinesChange={handleEntryLinesChange}
+                              currency={currency}
+                              disabled={!editable}
+                              detailExtra={(line) => {
+                                if (!showPriceComparison) return null;
+                                const orig = lines.find(
+                                  (l) =>
+                                    l.sourcingEventLineId === line.eventLineId,
+                                );
+                                const neg = orig?.latestNegotiation;
+                                if (!orig || !neg) return null;
+                                return (
+                                  <div className="qentry-info-grid">
+                                    <div className="qentry-info-field">
+                                      <Typography.Text type="secondary">
+                                        {t("supplier.quote.priceBefore")}
+                                      </Typography.Text>
+                                      <span>
+                                        {neg.currentUnitPrice
+                                          ? formatMoney(
+                                              neg.currentUnitPrice,
+                                              currency,
+                                              locale,
+                                            )
+                                          : "—"}
+                                      </span>
+                                    </div>
+                                    <div className="qentry-info-field">
+                                      <Typography.Text type="secondary">
+                                        {t(
+                                          "sourcingDetail.supplierQuotes.negotiationPrice",
+                                        )}
+                                      </Typography.Text>
+                                      <span>
+                                        {neg.targetUnitPrice
+                                          ? formatMoney(
+                                              neg.targetUnitPrice,
+                                              currency,
+                                              locale,
+                                            )
+                                          : "—"}
+                                      </span>
+                                    </div>
+                                    <div className="qentry-info-field">
+                                      <Typography.Text type="secondary">
+                                        {t(
+                                          "sourcingDetail.supplierQuotes.variance",
+                                        )}
+                                      </Typography.Text>
+                                      {renderVariance(
+                                        neg.currentUnitPrice,
+                                        neg.targetUnitPrice,
+                                        currency,
+                                        locale,
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <Table
+                            bordered
+                            className="cmp-matrix-table"
+                            size="small"
+                            rowKey="sourcingEventLineId"
+                            pagination={false}
+                            columns={lineColumns}
+                            dataSource={lines}
+                            scroll={{ x: columnsScrollX(lineColumns) }}
+                            style={{ marginTop: 8 }}
+                          />
+                        )}
+
+                        {editable ? (
+                          <div className="ws-form__actions">
+                            <Typography.Text
+                              strong
+                              style={{ marginRight: "auto" }}
+                            >
+                              {t("common.total")}:{" "}
+                              {formatMoney(
+                                liveTotal.toFixed(2),
+                                currency,
+                                locale,
+                              )}
+                            </Typography.Text>
+                            <Link to="/supplier/quotations">
+                              <Button>Cancel</Button>
+                            </Link>
+                            <Button
+                              type="primary"
+                              htmlType="submit"
+                              loading={busy === "save"}
+                              disabled={busy !== null}
+                            >
+                              Save draft
+                            </Button>
+                          </div>
+                        ) : null}
+                      </Form>
+                    </Card>
+                  </>
+                ) : null}
 
                 {showStageNav ? (
-                  <Flex justify="space-between" align="center" wrap gap="small" style={{ marginTop: 16 }}>
+                  <Flex
+                    justify="space-between"
+                    align="center"
+                    wrap
+                    gap="small"
+                    style={{ marginTop: 16 }}
+                  >
                     <span>
                       {currentStageIdx > 0 ? (
                         <Button
@@ -3249,45 +3698,47 @@ export function SupplierQuotationEditorPage() {
                             setStageKey(stageKeys[currentStageIdx - 1])
                           }
                         >
-                          {t('sourcing.suppliers.prevStage')}
+                          {t("sourcing.suppliers.prevStage")}
                         </Button>
                       ) : (
                         <span />
                       )}
                     </span>
                     <Space wrap>
-                      {stageKey === 'requirements' && requiredIncompleteCount > 0 ? (
+                      {stageKey === "requirements" &&
+                      requiredIncompleteCount > 0 ? (
                         <Typography.Text type="warning">
-                          {requiredIncompleteCount} {t('infoSurvey.rfq.requiredFieldsLeft')}
+                          {requiredIncompleteCount}{" "}
+                          {t("infoSurvey.rfq.requiredFieldsLeft")}
                         </Typography.Text>
                       ) : null}
-                      {stageKey === 'commercial' && commercialMissing ? (
+                      {stageKey === "commercial" && commercialMissing ? (
                         <Typography.Text type="warning">
-                          {t('supplier.quote.neededByRequired')}
+                          {t("supplier.quote.neededByRequired")}
                         </Typography.Text>
                       ) : null}
-                      {stageKey === 'requirements' ? (
+                      {stageKey === "requirements" ? (
                         <Button
                           type="primary"
                           disabled={requiredIncompleteCount > 0}
-                          onClick={() => setStageKey('commercial')}
+                          onClick={() => setStageKey("commercial")}
                         >
-                          {t('sourcing.suppliers.nextStage')}
+                          {t("sourcing.suppliers.nextStage")}
                         </Button>
                       ) : null}
-                      {stageKey === 'commercial' ? (
+                      {stageKey === "commercial" ? (
                         <Button
                           type="primary"
                           disabled={commercialMissing}
-                          onClick={() => setStageKey('review')}
+                          onClick={() => setStageKey("review")}
                         >
-                          {t('sourcing.suppliers.nextStage')}
+                          {t("sourcing.suppliers.nextStage")}
                         </Button>
                       ) : null}
-                      {stageKey === 'review' ? (
+                      {stageKey === "review" ? (
                         <Button
                           type="primary"
-                          loading={busy === 'submit'}
+                          loading={busy === "submit"}
                           disabled={
                             busy !== null ||
                             submitBlockedByReq ||
@@ -3296,7 +3747,7 @@ export function SupplierQuotationEditorPage() {
                           }
                           onClick={() => void submitQuotation()}
                         >
-                          {t('sourcing.suppliers.priceComplete')}
+                          {t("sourcing.suppliers.priceComplete")}
                         </Button>
                       ) : null}
                     </Space>
@@ -3306,8 +3757,8 @@ export function SupplierQuotationEditorPage() {
             ),
           },
           {
-            key: 'history',
-            label: t('sourcingDetail.negotiationHistory'),
+            key: "history",
+            label: t("sourcingDetail.negotiationHistory"),
             children: (
               <>
                 {quote?.negotiationHistory?.length ? (
@@ -3319,10 +3770,9 @@ export function SupplierQuotationEditorPage() {
                   />
                 ) : (
                   <Typography.Text type="secondary">
-                    {t('sourcingDetail.negotiationHistoryEmpty')}
+                    {t("sourcingDetail.negotiationHistoryEmpty")}
                   </Typography.Text>
                 )}
-
               </>
             ),
           },
@@ -3334,10 +3784,13 @@ export function SupplierQuotationEditorPage() {
         onClose={() => setReqDrawer({ open: false, reqId: null })}
         quotationId={quote?.id ?? null}
         mode="supplier"
-        editable={quote?.status === 'draft'}
+        editable={quote?.status === "draft"}
         initialRequirementId={reqDrawer.reqId}
         lineLabels={Object.fromEntries(
-          lines.map((l) => [l.sourcingEventLineId, l.description || `#${l.lineNumber}`]),
+          lines.map((l) => [
+            l.sourcingEventLineId,
+            l.description || `#${l.lineNumber}`,
+          ]),
         )}
         onChanged={() => {
           if (quote?.id) void refreshReqCtx(quote.id);
@@ -3351,8 +3804,8 @@ function FormFieldsGrid({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
         gap: 16,
       }}
     >

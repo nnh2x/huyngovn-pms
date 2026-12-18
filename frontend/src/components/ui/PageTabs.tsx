@@ -1,1 +1,1 @@
-export { TabStrip as PageTabs } from './TabStrip';
+export { TabStrip as PageTabs } from "./TabStrip";

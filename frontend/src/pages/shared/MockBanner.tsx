@@ -1,5 +1,5 @@
-import { Alert } from 'antd';
-import { useMocks } from '../../config/features';
+import { Alert } from "antd";
+import { useMocks } from "../../config/features";
 
 export function MockBanner() {
   if (!useMocks) return null;

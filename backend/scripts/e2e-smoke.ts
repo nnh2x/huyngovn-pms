@@ -2062,10 +2062,14 @@ budgetAccountId: budgetDefault.body.id,
       .expect(201);
 
     const poGenKey = `po-from-award-${Date.now()}`;
+    const poPreview = await request(server)
+      .get(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-order-generation-preview`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
     const poBatch = await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ idempotencyKey: poGenKey, paymentTerms: 'Net 30' })
+      .send({ idempotencyKey: poGenKey, paymentTerms: 'Net 30', awardVersion: poPreview.body.awardVersion, previewToken: poPreview.body.previewToken })
       .expect(201);
     if (
       poBatch.body.purchaseOrders?.length !== 1 ||
@@ -2079,7 +2083,7 @@ budgetAccountId: budgetDefault.body.id,
     await request(server)
       .post(`/api/v1/sourcing-events/${sourcing.body.id}/purchase-orders`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ idempotencyKey: poGenKey })
+      .send({ idempotencyKey: poGenKey, awardVersion: poPreview.body.awardVersion, previewToken: poPreview.body.previewToken })
       .expect(201)
       .expect((res) => {
         if (res.body.generationId !== poBatch.body.generationId) {

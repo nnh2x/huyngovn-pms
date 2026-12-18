@@ -1,8 +1,8 @@
-import { useI18n } from '../../i18n/LocaleProvider';
-import { ApprovalInbox } from '../../components/ApprovalInbox';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { tenantLoginPath } from '../../utils/login-path';
+import { useI18n } from "../../i18n/LocaleProvider";
+import { ApprovalInbox } from "../../components/ApprovalInbox";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { tenantLoginPath } from "../../utils/login-path";
 
 export function BuyerApprovalsPage() {
   const { session, setSession } = useAuth();
@@ -12,9 +12,9 @@ export function BuyerApprovalsPage() {
   return (
     <div className="ws-list ws-list--fill">
       <PageHeader
-        kicker={t('kicker.approver')}
-        title={t('approvals.title')}
-        description={t('approvals.desc')}
+        kicker={t("kicker.approver")}
+        title={t("approvals.title")}
+        description={t("approvals.desc")}
       />
       <ApprovalInbox
         session={{
@@ -23,7 +23,7 @@ export function BuyerApprovalsPage() {
           email: session.email,
         }}
         onSignOut={() => {
-          const target = tenantLoginPath(session.tenantId, 'buyer');
+          const target = tenantLoginPath(session.tenantId, "buyer");
           setSession(null);
           window.location.href = target;
         }}

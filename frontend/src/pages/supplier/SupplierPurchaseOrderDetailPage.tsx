@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
   App as AntApp,
   Button,
@@ -13,25 +13,25 @@ import {
   Space,
   Timeline,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import dayjs from 'dayjs';
-import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { confirmDialog } from '../../components/ui/ConfirmDialog';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import dayjs from "dayjs";
+import { usePurchaseOrdersApi } from "../../api/purchase-orders";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { confirmDialog } from "../../components/ui/ConfirmDialog";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
 import type {
   PoConfirmationEvent,
   PurchaseOrderDetail,
   PurchaseOrderLine,
-} from '../../types/purchase-order';
-import { SupplierPoConfirmationAction } from '../../types/enums';
-import { formatDate, formatMoney } from '../../utils/format';
+} from "../../types/purchase-order";
+import { SupplierPoConfirmationAction } from "../../types/enums";
+import { formatDate, formatMoney } from "../../utils/format";
 
 const CONFIRM_ACTIONS: {
   id: SupplierPoConfirmationAction;
@@ -40,23 +40,27 @@ const CONFIRM_ACTIONS: {
 }[] = [
   {
     id: SupplierPoConfirmationAction.Acknowledge,
-    label: 'Acknowledge',
-    description: 'Confirm you can fulfill this PO as issued.',
+    label: "Acknowledge",
+    description: "Confirm you can fulfill this PO as issued.",
   },
   {
     id: SupplierPoConfirmationAction.Reject,
-    label: 'Reject',
-    description: 'Decline the order (optional comment for buyer).',
+    label: "Reject",
+    description: "Decline the order (optional comment for buyer).",
   },
   {
     id: SupplierPoConfirmationAction.RequestDateChange,
-    label: 'Request date change',
-    description: 'Propose a different delivery date.',
+    label: "Request date change",
+    description: "Propose a different delivery date.",
   },
 ];
 
 export function SupplierPurchaseOrderDetailPage() {
-  const { getPurchaseOrder, listPoConfirmationEvents, submitSupplierPoConfirmation } = usePurchaseOrdersApi();
+  const {
+    getPurchaseOrder,
+    listPoConfirmationEvents,
+    submitSupplierPoConfirmation,
+  } = usePurchaseOrdersApi();
 
   const { id } = useParams<{ id: string }>();
   const { session } = useAuth();
@@ -66,10 +70,11 @@ export function SupplierPurchaseOrderDetailPage() {
   const [events, setEvents] = useState<PoConfirmationEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [action, setAction] =
-    useState<SupplierPoConfirmationAction>(SupplierPoConfirmationAction.Acknowledge);
-  const [message, setMessage] = useState('');
-  const [proposedDate, setProposedDate] = useState('');
+  const [action, setAction] = useState<SupplierPoConfirmationAction>(
+    SupplierPoConfirmationAction.Acknowledge,
+  );
+  const [message, setMessage] = useState("");
+  const [proposedDate, setProposedDate] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -84,7 +89,7 @@ export function SupplierPurchaseOrderDetailPage() {
       setPo(detail);
       setEvents(timeline);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
       setPo(null);
       setEvents([]);
     } finally {
@@ -97,16 +102,17 @@ export function SupplierPurchaseOrderDetailPage() {
   }, [load]);
 
   const canConfirm =
-    po?.status === 'issued' && po.supplierConfirmationStatus === 'pending';
+    po?.status === "issued" && po.supplierConfirmationStatus === "pending";
 
   const lineColumns: TableColumnsType<PurchaseOrderLine> = useMemo(
     () => [
-      { title: '#', dataIndex: 'lineNumber', key: 'lineNumber', width: 72 },
+      { title: "#", dataIndex: "lineNumber", key: "lineNumber", width: 72 },
       {
-        title: 'Line total',
-        key: 'lineTotal',
-        align: 'right',
-        render: (_, line) => formatMoney(line.lineTotal, po?.currency ?? 'VND', locale),
+        title: "Line total",
+        key: "lineTotal",
+        align: "right",
+        render: (_, line) =>
+          formatMoney(line.lineTotal, po?.currency ?? "VND", locale),
       },
     ],
     [po?.currency, locale],
@@ -114,8 +120,11 @@ export function SupplierPurchaseOrderDetailPage() {
 
   async function submitConfirmation(): Promise<void> {
     if (!session?.token || !id || !canConfirm) return;
-    if (action === SupplierPoConfirmationAction.RequestDateChange && !proposedDate.trim()) {
-      setError('Proposed delivery date is required for a date change request.');
+    if (
+      action === SupplierPoConfirmationAction.RequestDateChange &&
+      !proposedDate.trim()
+    ) {
+      setError("Proposed delivery date is required for a date change request.");
       return;
     }
     setActionBusy(true);
@@ -126,14 +135,16 @@ export function SupplierPurchaseOrderDetailPage() {
         idempotencyKey: crypto.randomUUID(),
         message: message.trim() || undefined,
         proposedDeliveryDate:
-          action === SupplierPoConfirmationAction.RequestDateChange ? proposedDate : undefined,
+          action === SupplierPoConfirmationAction.RequestDateChange
+            ? proposedDate
+            : undefined,
       });
-      setMessage('');
-      setProposedDate('');
-      antdMessage.success(t('common.saved'));
+      setMessage("");
+      setProposedDate("");
+      antdMessage.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Confirmation failed');
+      setError(err instanceof Error ? err.message : "Confirmation failed");
     } finally {
       setActionBusy(false);
     }
@@ -142,10 +153,10 @@ export function SupplierPurchaseOrderDetailPage() {
   function handleConfirmClick(): void {
     if (action === SupplierPoConfirmationAction.Reject) {
       confirmDialog({
-        title: t('supplier.po.confirmRejectTitle'),
-        content: t('supplier.po.confirmRejectDesc'),
-        okText: t('approvals.reject'),
-        cancelText: t('common.cancel'),
+        title: t("supplier.po.confirmRejectTitle"),
+        content: t("supplier.po.confirmRejectDesc"),
+        okText: t("approvals.reject"),
+        cancelText: t("common.cancel"),
         danger: true,
         onOk: () => submitConfirmation(),
       });
@@ -156,7 +167,14 @@ export function SupplierPurchaseOrderDetailPage() {
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} summaryItems={4} tableRows={4} tableColumns={5} sections={1} />
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        summaryItems={4}
+        tableRows={4}
+        tableColumns={5}
+        sections={1}
+      />
     );
   }
 
@@ -212,7 +230,7 @@ export function SupplierPurchaseOrderDetailPage() {
         />
       ) : null}
 
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" style={{ width: "100%" }}>
         <Card title="Order summary" variant="borderless" size="small">
           <Descriptions column={{ xs: 1, sm: 2 }} size="small">
             <Descriptions.Item label="Status">
@@ -221,10 +239,10 @@ export function SupplierPurchaseOrderDetailPage() {
             <Descriptions.Item label="Confirmation">
               <StatusTag status={po.supplierConfirmationStatus} />
             </Descriptions.Item>
-            <Descriptions.Item label={t('common.total')}>
+            <Descriptions.Item label={t("common.total")}>
               {formatMoney(po.totalAmount, po.currency, locale)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('supplier.po.col.issued')}>
+            <Descriptions.Item label={t("supplier.po.col.issued")}>
               {formatDate(po.issuedAt, locale, true)}
             </Descriptions.Item>
           </Descriptions>
@@ -257,10 +275,10 @@ export function SupplierPurchaseOrderDetailPage() {
               {action === SupplierPoConfirmationAction.RequestDateChange ? (
                 <Form.Item label="Proposed delivery date" required>
                   <DatePicker
-                    style={{ width: '100%', maxWidth: 280 }}
+                    style={{ width: "100%", maxWidth: 280 }}
                     value={proposedDate ? dayjs(proposedDate) : null}
                     onChange={(d) =>
-                      setProposedDate(d ? d.format('YYYY-MM-DD') : '')
+                      setProposedDate(d ? d.format("YYYY-MM-DD") : "")
                     }
                     disabled={actionBusy}
                   />
@@ -276,7 +294,11 @@ export function SupplierPurchaseOrderDetailPage() {
                 />
               </Form.Item>
               <Button
-                type={action === SupplierPoConfirmationAction.Reject ? 'default' : 'primary'}
+                type={
+                  action === SupplierPoConfirmationAction.Reject
+                    ? "default"
+                    : "primary"
+                }
                 danger={action === SupplierPoConfirmationAction.Reject}
                 loading={actionBusy}
                 onClick={handleConfirmClick}
@@ -288,9 +310,9 @@ export function SupplierPurchaseOrderDetailPage() {
         ) : (
           <Card title="Supplier confirmation" variant="borderless">
             <Typography.Text type="secondary">
-              {po.status !== 'issued'
-                ? 'Confirmation is available only after the buyer issues this PO.'
-                : 'Your response is on record — no further action required here.'}
+              {po.status !== "issued"
+                ? "Confirmation is available only after the buyer issues this PO."
+                : "Your response is on record — no further action required here."}
             </Typography.Text>
           </Card>
         )}
@@ -307,7 +329,7 @@ export function SupplierPurchaseOrderDetailPage() {
                 children: (
                   <>
                     <Typography.Text strong>
-                      {ev.eventType.replaceAll('_', ' ')}
+                      {ev.eventType.replaceAll("_", " ")}
                     </Typography.Text>
                     {ev.proposedDeliveryDate ? (
                       <span> — proposed {ev.proposedDeliveryDate}</span>

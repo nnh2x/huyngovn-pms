@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import { http } from './client';
+import { useCallback } from "react";
+import { http } from "./client";
 
 export type BucketObject = {
   key: string;
@@ -20,7 +20,7 @@ export function useStorageApi() {
   const listBucket = useCallback(
     (prefix?: string, token?: string) =>
       http
-        .get<BucketListing>('/storage/bucket', {
+        .get<BucketListing>("/storage/bucket", {
           params: {
             ...(prefix ? { prefix } : {}),
             ...(token ? { token } : {}),
@@ -33,9 +33,9 @@ export function useStorageApi() {
   const loadObject = useCallback(
     (key: string) =>
       http
-        .get<Blob>('/storage/bucket/object', {
+        .get<Blob>("/storage/bucket/object", {
           params: { key },
-          responseType: 'blob',
+          responseType: "blob",
         })
         .then((response) => URL.createObjectURL(response.data)),
     [],
@@ -44,7 +44,9 @@ export function useStorageApi() {
   const deleteObject = useCallback(
     (key: string) =>
       http
-        .delete<{ deleted: number }>('/storage/bucket/object', { params: { key } })
+        .delete<{ deleted: number }>("/storage/bucket/object", {
+          params: { key },
+        })
         .then((response) => response.data),
     [],
   );
@@ -52,7 +54,9 @@ export function useStorageApi() {
   const deleteFolder = useCallback(
     (prefix: string) =>
       http
-        .delete<{ deleted: number }>('/storage/bucket/folder', { params: { prefix } })
+        .delete<{ deleted: number }>("/storage/bucket/folder", {
+          params: { prefix },
+        })
         .then((response) => response.data),
     [],
   );

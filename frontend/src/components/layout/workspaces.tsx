@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Card } from 'antd';
-import { PageHeader } from '../ui/PageHeader';
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Card } from "antd";
+import { PageHeader } from "../ui/PageHeader";
 
 export function ListWorkspace({
   kicker,
@@ -59,7 +59,7 @@ export function SummaryChip({
 
 export function DetailWorkspace({
   backTo,
-  backLabel = 'Back',
+  backLabel = "Back",
   kicker,
   title,
   description,
@@ -95,7 +95,7 @@ export function DetailWorkspace({
         actions={actions}
         status={status}
       />
-      <div className={aside ? 'ws-detail__grid has-aside' : 'ws-detail__grid'}>
+      <div className={aside ? "ws-detail__grid has-aside" : "ws-detail__grid"}>
         <div className="ws-detail__main">
           {summary}
           {children}

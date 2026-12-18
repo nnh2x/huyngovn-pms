@@ -111,9 +111,13 @@ export function ImportJobDetailModal({
     skip: !open || !id,
     pollingInterval: open && job && ACTIVE.has(job.status) ? 5000 : 0,
   });
-  const filesQuery = useGetMasterDataImportFilesQuery(id, { skip: !open || !id });
-  const [confirm, { isLoading: confirming }] = useConfirmMasterDataImportMutation();
-  const [cancel, { isLoading: cancelling }] = useCancelMasterDataImportMutation();
+  const filesQuery = useGetMasterDataImportFilesQuery(id, {
+    skip: !open || !id,
+  });
+  const [confirm, { isLoading: confirming }] =
+    useConfirmMasterDataImportMutation();
+  const [cancel, { isLoading: cancelling }] =
+    useCancelMasterDataImportMutation();
   const [retry, { isLoading: retrying }] = useRetryMasterDataImportMutation();
   const rows = previewQuery.data?.rows ?? [];
   const columns: ColumnsType<ImportJobRow> = [
@@ -434,38 +438,38 @@ export function ImportJobDetailModal({
   ];
   return (
     <>
-    <Modal
-      title="Master Data Import Job"
-      width="90vw"
-      centered
-      footer={null}
-      open={open}
-      onCancel={onClose}
-      destroyOnHidden
-      styles={{
-        content: {
-          height: "90vh",
-          display: "flex",
-          flexDirection: "column",
-        },
-        body: { flex: 1, minHeight: 0, overflowY: "auto" },
-      }}
-    >
-      {jobQuery.isError ? (
-        <Alert type="error" message="Could not load import job" />
-      ) : (
-        <Tabs items={tabs} />
-      )}
-    </Modal>
-    {previewFile ? (
-      <Suspense fallback={null}>
-        <ImportFilePreviewModal
-          jobId={id}
-          file={previewFile}
-          onClose={() => setPreviewFile(null)}
-        />
-      </Suspense>
-    ) : null}
+      <Modal
+        title="Master Data Import Job"
+        width="90vw"
+        centered
+        footer={null}
+        open={open}
+        onCancel={onClose}
+        destroyOnHidden
+        styles={{
+          content: {
+            height: "90vh",
+            display: "flex",
+            flexDirection: "column",
+          },
+          body: { flex: 1, minHeight: 0, overflowY: "auto" },
+        }}
+      >
+        {jobQuery.isError ? (
+          <Alert type="error" message="Could not load import job" />
+        ) : (
+          <Tabs items={tabs} />
+        )}
+      </Modal>
+      {previewFile ? (
+        <Suspense fallback={null}>
+          <ImportFilePreviewModal
+            jobId={id}
+            file={previewFile}
+            onClose={() => setPreviewFile(null)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

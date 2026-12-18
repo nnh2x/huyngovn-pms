@@ -34,9 +34,9 @@ export function ImportFilePreviewModal({
   const [saving, setSaving] = useState(false);
   const { data, isLoading, isError, refetch } =
     useGetMasterDataImportFilePreviewQuery(
-    { jobId, fileId: file?.id ?? "", sheet },
-    { skip: !file },
-  );
+      { jobId, fileId: file?.id ?? "", sheet },
+      { skip: !file },
+    );
   const sheets = useMemo(() => {
     if (!data) return [];
     const celldata: Array<{
@@ -53,7 +53,8 @@ export function ImportFilePreviewModal({
     });
     data.rows.forEach((values, rowIndex) => {
       values.forEach((value, c) => {
-        if (value !== "") celldata.push({ r: rowIndex + 1, c, v: { v: value } });
+        if (value !== "")
+          celldata.push({ r: rowIndex + 1, c, v: { v: value } });
       });
     });
     return [
@@ -97,9 +98,11 @@ export function ImportFilePreviewModal({
   };
   const download = () => {
     if (!file) return;
-    void downloadMasterDataImportFile(jobId, file.id, file.originalFileName).catch(
-      (e) => message.error(String(e)),
-    );
+    void downloadMasterDataImportFile(
+      jobId,
+      file.id,
+      file.originalFileName,
+    ).catch((e) => message.error(String(e)));
   };
   return (
     <Modal
@@ -116,7 +119,11 @@ export function ImportFilePreviewModal({
           display: "flex",
           flexDirection: "column",
         },
-        header: { padding: "10px 16px", margin: 0, borderBottom: "1px solid #f0f0f0" },
+        header: {
+          padding: "10px 16px",
+          margin: 0,
+          borderBottom: "1px solid #f0f0f0",
+        },
         body: {
           flex: 1,
           minHeight: 0,
@@ -185,7 +192,13 @@ export function ImportFilePreviewModal({
           <div style={{ flex: 1, minHeight: 0 }}>
             <Suspense
               fallback={
-                <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
+                <div
+                  style={{
+                    display: "grid",
+                    placeItems: "center",
+                    height: "100%",
+                  }}
+                >
                   <Spin />
                 </div>
               }

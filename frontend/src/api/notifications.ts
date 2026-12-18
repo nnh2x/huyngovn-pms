@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
-import type { Paginated } from '../types/purchase-requisition';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import type { Paginated } from "../types/purchase-requisition";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
-export type NotificationStatusFilter = 'all' | 'unread';
+export type NotificationStatusFilter = "all" | "unread";
 
 export type InAppNotification = {
   id: string;
@@ -31,31 +31,34 @@ export type UnreadCountResult = { unreadCount: number };
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    listNotificationInbox: build.query<Paginated<InAppNotification>, NotificationListParams>({
-      query: (params) => ({ url: withQuery('/notifications/inbox', params) }),
-      providesTags: [{ type: 'Notification', id: 'LIST' }],
+    listNotificationInbox: build.query<
+      Paginated<InAppNotification>,
+      NotificationListParams
+    >({
+      query: (params) => ({ url: withQuery("/notifications/inbox", params) }),
+      providesTags: [{ type: "Notification", id: "LIST" }],
     }),
     unreadNotificationCount: build.query<UnreadCountResult, undefined>({
-      query: () => ({ url: '/notifications/inbox/unread-count' }),
-      providesTags: [{ type: 'Notification', id: 'UNREAD_COUNT' }],
+      query: () => ({ url: "/notifications/inbox/unread-count" }),
+      providesTags: [{ type: "Notification", id: "UNREAD_COUNT" }],
     }),
     markNotificationRead: build.mutation<InAppNotification, string>({
       query: (id) => ({
         url: `/notifications/inbox/${id}/read`,
-        method: 'PATCH',
+        method: "PATCH",
       }),
       // No tag invalidation: callers patch the cache optimistically so a
       // single-item update never refetches the whole list.
     }),
     markAllNotificationsRead: build.mutation<{ updated: number }, void>({
-      query: () => ({ url: '/notifications/inbox/read-all', method: 'POST' }),
+      query: () => ({ url: "/notifications/inbox/read-all", method: "POST" }),
     }),
     processNotificationOutbox: build.mutation<
       { processed: number; sent: number; failed: number },
       void
     >({
-      query: () => ({ url: '/notifications/process-outbox', method: 'POST' }),
-      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+      query: () => ({ url: "/notifications/process-outbox", method: "POST" }),
+      invalidatesTags: [{ type: "Notification", id: "LIST" }],
     }),
   }),
 });
@@ -63,10 +66,13 @@ export const notificationsApi = baseApi.injectEndpoints({
 /** Global unread count for the header badge; polls so new notifications
  * surface without a page reload (no WS/SSE infra exists for inbox). */
 export function useUnreadNotificationCount() {
-  return notificationsApi.endpoints.unreadNotificationCount.useQuery(undefined, {
-    pollingInterval: 30_000,
-    refetchOnFocus: true,
-  });
+  return notificationsApi.endpoints.unreadNotificationCount.useQuery(
+    undefined,
+    {
+      pollingInterval: 30_000,
+      refetchOnFocus: true,
+    },
+  );
 }
 
 type Dispatch = ReturnType<typeof useAppDispatch>;
@@ -78,7 +84,7 @@ type Dispatch = ReturnType<typeof useAppDispatch>;
  */
 export function patchNotificationRead(
   dispatch: Dispatch,
-  filters: Omit<NotificationListParams, 'page'>,
+  filters: Omit<NotificationListParams, "page">,
   loadedPages: number,
   id: string,
   readAtIso: string,
@@ -88,7 +94,7 @@ export function patchNotificationRead(
   for (let page = 1; page <= loadedPages; page += 1) {
     const patch = dispatch(
       notificationsApi.util.updateQueryData(
-        'listNotificationInbox',
+        "listNotificationInbox",
         { ...filters, page },
         (draft) => {
           const row = draft.data.find((n) => n.id === id);
@@ -100,9 +106,13 @@ export function patchNotificationRead(
   }
   if (wasUnread) {
     const patch = dispatch(
-      notificationsApi.util.updateQueryData('unreadNotificationCount', undefined, (draft) => {
-        draft.unreadCount = Math.max(0, draft.unreadCount - 1);
-      }),
+      notificationsApi.util.updateQueryData(
+        "unreadNotificationCount",
+        undefined,
+        (draft) => {
+          draft.unreadCount = Math.max(0, draft.unreadCount - 1);
+        },
+      ),
     );
     undos.push(() => patch.undo());
   }
@@ -112,7 +122,7 @@ export function patchNotificationRead(
 /** Optimistic mark-all-read across cached list pages + the unread count. */
 export function patchAllNotificationsRead(
   dispatch: Dispatch,
-  filters: Omit<NotificationListParams, 'page'>,
+  filters: Omit<NotificationListParams, "page">,
   loadedPages: number,
   readAtIso: string,
 ): () => void {
@@ -120,7 +130,7 @@ export function patchAllNotificationsRead(
   for (let page = 1; page <= loadedPages; page += 1) {
     const patch = dispatch(
       notificationsApi.util.updateQueryData(
-        'listNotificationInbox',
+        "listNotificationInbox",
         { ...filters, page },
         (draft) => {
           draft.data.forEach((row) => {
@@ -132,9 +142,13 @@ export function patchAllNotificationsRead(
     undos.push(() => patch.undo());
   }
   const countPatch = dispatch(
-    notificationsApi.util.updateQueryData('unreadNotificationCount', undefined, (draft) => {
-      draft.unreadCount = 0;
-    }),
+    notificationsApi.util.updateQueryData(
+      "unreadNotificationCount",
+      undefined,
+      (draft) => {
+        draft.unreadCount = 0;
+      },
+    ),
   );
   undos.push(() => countPatch.undo());
   return () => undos.forEach((undo) => undo());
@@ -144,7 +158,10 @@ export function useNotificationsApi() {
   const dispatch = useAppDispatch();
   return useMemo(
     () => ({
-      listNotificationInbox: (params: NotificationListParams = {}, forceRefetch = false) =>
+      listNotificationInbox: (
+        params: NotificationListParams = {},
+        forceRefetch = false,
+      ) =>
         settle(
           dispatch(
             notificationsApi.endpoints.listNotificationInbox.initiate(params, {
@@ -154,11 +171,15 @@ export function useNotificationsApi() {
         ),
       markNotificationRead: (id: string) =>
         settle(
-          dispatch(notificationsApi.endpoints.markNotificationRead.initiate(id)),
+          dispatch(
+            notificationsApi.endpoints.markNotificationRead.initiate(id),
+          ),
         ),
       markAllNotificationsRead: () =>
         settle(
-          dispatch(notificationsApi.endpoints.markAllNotificationsRead.initiate()),
+          dispatch(
+            notificationsApi.endpoints.markAllNotificationsRead.initiate(),
+          ),
         ),
       processNotificationOutbox: () =>
         settle(

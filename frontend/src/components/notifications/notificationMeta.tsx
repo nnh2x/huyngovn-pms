@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 import {
   AccountBookOutlined,
   AuditOutlined,
@@ -7,26 +7,26 @@ import {
   FormOutlined,
   SettingOutlined,
   ShoppingOutlined,
-} from '@ant-design/icons';
-import type { InAppNotification } from '../../api/notifications';
-import type { MessageKey } from '../../i18n/messages';
-import { PortalRole } from '../../types/enums';
+} from "@ant-design/icons";
+import type { InAppNotification } from "../../api/notifications";
+import type { MessageKey } from "../../i18n/messages";
+import { PortalRole } from "../../types/enums";
 
 export type NotificationDomain =
-  | 'approval'
-  | 'sourcing'
-  | 'purchase_order'
-  | 'finance'
-  | 'information'
-  | 'system';
+  | "approval"
+  | "sourcing"
+  | "purchase_order"
+  | "finance"
+  | "information"
+  | "system";
 
 export const NOTIFICATION_DOMAINS: NotificationDomain[] = [
-  'approval',
-  'sourcing',
-  'purchase_order',
-  'finance',
-  'information',
-  'system',
+  "approval",
+  "sourcing",
+  "purchase_order",
+  "finance",
+  "information",
+  "system",
 ];
 
 const DOMAIN_ICONS: Record<NotificationDomain, ReactNode> = {
@@ -39,38 +39,38 @@ const DOMAIN_ICONS: Record<NotificationDomain, ReactNode> = {
 };
 
 const DOMAIN_LABEL_KEYS: Record<NotificationDomain, MessageKey> = {
-  approval: 'notify.domain.approval',
-  sourcing: 'notify.domain.sourcing',
-  purchase_order: 'notify.domain.purchase_order',
-  finance: 'notify.domain.finance',
-  information: 'notify.domain.information',
-  system: 'notify.domain.system',
+  approval: "notify.domain.approval",
+  sourcing: "notify.domain.sourcing",
+  purchase_order: "notify.domain.purchase_order",
+  finance: "notify.domain.finance",
+  information: "notify.domain.information",
+  system: "notify.domain.system",
 };
 
 /** Maps the backend `eventType` (dot-namespaced) to a business domain. */
 export function domainOf(eventType: string): NotificationDomain {
-  if (eventType.startsWith('approval.')) return 'approval';
+  if (eventType.startsWith("approval.")) return "approval";
   if (
-    eventType.startsWith('sourcing_event.') ||
-    eventType.startsWith('supplier_quotation.')
+    eventType.startsWith("sourcing_event.") ||
+    eventType.startsWith("supplier_quotation.")
   ) {
-    return 'sourcing';
+    return "sourcing";
   }
   if (
-    eventType.startsWith('purchase_order.') ||
-    eventType.startsWith('goods_receipt.') ||
-    eventType.startsWith('goods_return.')
+    eventType.startsWith("purchase_order.") ||
+    eventType.startsWith("goods_receipt.") ||
+    eventType.startsWith("goods_return.")
   ) {
-    return 'purchase_order';
+    return "purchase_order";
   }
   if (
-    eventType.startsWith('payment_request.') ||
-    eventType.startsWith('supplier_invoice.')
+    eventType.startsWith("payment_request.") ||
+    eventType.startsWith("supplier_invoice.")
   ) {
-    return 'finance';
+    return "finance";
   }
-  if (eventType.startsWith('information_survey.')) return 'information';
-  return 'system';
+  if (eventType.startsWith("information_survey.")) return "information";
+  return "system";
 }
 
 export function domainIcon(domain: NotificationDomain): ReactNode {
@@ -81,9 +81,12 @@ export function domainLabelKey(domain: NotificationDomain): MessageKey {
   return DOMAIN_LABEL_KEYS[domain];
 }
 
-function payloadString(payload: Record<string, unknown> | null | undefined, key: string): string | null {
+function payloadString(
+  payload: Record<string, unknown> | null | undefined,
+  key: string,
+): string | null {
   const value = payload?.[key];
-  return typeof value === 'string' && value.length > 0 ? value : null;
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
 /** Human document reference shown under the title (PO number, quotation
@@ -91,9 +94,9 @@ function payloadString(payload: Record<string, unknown> | null | undefined, key:
 export function documentRefOf(notification: InAppNotification): string | null {
   const payload = notification.payload;
   return (
-    payloadString(payload, 'documentNumber') ??
-    payloadString(payload, 'supplierInvoiceNumber') ??
-    payloadString(payload, 'requestCode')
+    payloadString(payload, "documentNumber") ??
+    payloadString(payload, "supplierInvoiceNumber") ??
+    payloadString(payload, "requestCode")
   );
 }
 
@@ -112,66 +115,70 @@ export function targetPathOf(
   const isSupplier = portal === PortalRole.Supplier;
   const str = (key: string) => payloadString(payload, key);
 
-  const jobId = str('jobId');
+  const jobId = str("jobId");
   if (jobId && !isSupplier) {
     return `/buyer/master/import-history?jobId=${encodeURIComponent(jobId)}`;
   }
 
-  if (eventType.startsWith('supplier_quotation.')) {
+  if (eventType.startsWith("supplier_quotation.")) {
     if (isSupplier) {
-      const quotationId = str('quotationId');
-      return quotationId ? `/supplier/quotations/${quotationId}` : '/supplier/quotations';
+      const quotationId = str("quotationId");
+      return quotationId
+        ? `/supplier/quotations/${quotationId}`
+        : "/supplier/quotations";
     }
-    const eventId = str('sourcingEventId');
-    return eventId ? `/buyer/rfq/${eventId}` : '/buyer/supplier-quotations';
+    const eventId = str("sourcingEventId");
+    return eventId ? `/buyer/rfq/${eventId}` : "/buyer/supplier-quotations";
   }
 
-  if (eventType.startsWith('sourcing_event.')) {
-    if (isSupplier) return '/supplier/invitations';
-    const eventId = str('sourcingEventId');
-    return eventId ? `/buyer/rfq/${eventId}` : '/buyer/rfq';
+  if (eventType.startsWith("sourcing_event.")) {
+    if (isSupplier) return "/supplier/invitations";
+    const eventId = str("sourcingEventId");
+    return eventId ? `/buyer/rfq/${eventId}` : "/buyer/rfq";
   }
 
-  if (eventType.startsWith('goods_receipt.') && !isSupplier) {
-    const goodsReceiptId = str('goodsReceiptId');
+  if (eventType.startsWith("goods_receipt.") && !isSupplier) {
+    const goodsReceiptId = str("goodsReceiptId");
     if (goodsReceiptId) return `/buyer/goods-receipts/${goodsReceiptId}`;
   }
 
   if (
-    eventType.startsWith('purchase_order.') ||
-    eventType.startsWith('goods_receipt.') ||
-    eventType.startsWith('goods_return.')
+    eventType.startsWith("purchase_order.") ||
+    eventType.startsWith("goods_receipt.") ||
+    eventType.startsWith("goods_return.")
   ) {
-    const purchaseOrderId = str('purchaseOrderId');
+    const purchaseOrderId = str("purchaseOrderId");
     if (isSupplier) {
       return purchaseOrderId
         ? `/supplier/purchase-orders/${purchaseOrderId}`
-        : '/supplier/purchase-orders';
+        : "/supplier/purchase-orders";
     }
     return purchaseOrderId
       ? `/buyer/purchase-orders/${purchaseOrderId}`
-      : '/buyer/purchase-orders';
+      : "/buyer/purchase-orders";
   }
 
-  if (eventType.startsWith('approval.')) {
-    return isSupplier ? null : '/buyer/approvals';
+  if (eventType.startsWith("approval.")) {
+    return isSupplier ? null : "/buyer/approvals";
   }
 
   if (
-    eventType.startsWith('payment_request.') ||
-    eventType.startsWith('supplier_invoice.')
+    eventType.startsWith("payment_request.") ||
+    eventType.startsWith("supplier_invoice.")
   ) {
     if (isSupplier) return null;
-    const invoiceId = str('supplierInvoiceId');
-    return invoiceId ? `/buyer/invoice-matching/${invoiceId}` : '/buyer/invoice-matching';
+    const invoiceId = str("supplierInvoiceId");
+    return invoiceId
+      ? `/buyer/invoice-matching/${invoiceId}`
+      : "/buyer/invoice-matching";
   }
 
-  if (eventType.startsWith('information_survey.')) {
-    if (isSupplier) return '/supplier/information-survey';
-    const requestId = str('requestId');
+  if (eventType.startsWith("information_survey.")) {
+    if (isSupplier) return "/supplier/information-survey";
+    const requestId = str("requestId");
     return requestId
       ? `/buyer/information-survey/requests/${requestId}`
-      : '/buyer/information-survey/requests';
+      : "/buyer/information-survey/requests";
   }
 
   return null;

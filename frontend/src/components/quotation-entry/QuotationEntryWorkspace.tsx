@@ -1,20 +1,33 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import type { TableColumnsType } from 'antd';
-import { useAuth } from '../../context/AuthContext';
-import { payloadFromToken } from '../../utils/auth-token';
-import type { PortalRole } from '../../types/enums';
-import { summarizeQuotation } from './calculations';
-import { QuotationDetailView } from './QuotationDetailView';
-import { QuotationFinancialSummary } from './QuotationFinancialSummary';
-import { QuotationTableView, type CompletionFilter } from './QuotationTableView';
-import { useQuotationViewMode, QuotationViewSwitcher } from './QuotationViewSwitcher';
-import type { LinesUpdater, QuotationEntryLine, QuotationViewMode } from './types';
-import './quotation-entry.css';
+import { useMemo, useState, type ReactNode } from "react";
+import type { TableColumnsType } from "antd";
+import { useAuth } from "../../context/AuthContext";
+import { payloadFromToken } from "../../utils/auth-token";
+import type { PortalRole } from "../../types/enums";
+import { summarizeQuotation } from "./calculations";
+import { QuotationDetailView } from "./QuotationDetailView";
+import { QuotationFinancialSummary } from "./QuotationFinancialSummary";
+import {
+  QuotationTableView,
+  type CompletionFilter,
+} from "./QuotationTableView";
+import {
+  useQuotationViewMode,
+  QuotationViewSwitcher,
+} from "./QuotationViewSwitcher";
+import type {
+  LinesUpdater,
+  QuotationEntryLine,
+  QuotationViewMode,
+} from "./types";
+import "./quotation-entry.css";
 
-function userIdOf(token: string | undefined, email: string | undefined): string {
-  if (!token) return email ?? 'anon';
+function userIdOf(
+  token: string | undefined,
+  email: string | undefined,
+): string {
+  if (!token) return email ?? "anon";
   const payload = payloadFromToken(token) as { sub?: string } | null;
-  return payload?.sub ?? email ?? 'anon';
+  return payload?.sub ?? email ?? "anon";
 }
 
 /**
@@ -48,7 +61,8 @@ export function QuotationEntryWorkspace({
   const { session } = useAuth();
   const userId = userIdOf(session?.token, session?.email);
   const [viewMode, setViewMode] = useQuotationViewMode(portal, userId);
-  const [completionFilter, setCompletionFilter] = useState<CompletionFilter>('all');
+  const [completionFilter, setCompletionFilter] =
+    useState<CompletionFilter>("all");
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [bulkPrice, setBulkPrice] = useState<number | undefined>(undefined);
@@ -61,7 +75,7 @@ export function QuotationEntryWorkspace({
         <QuotationFinancialSummary summary={summary} currency={currency} />
         <QuotationViewSwitcher value={viewMode} onChange={setViewMode} />
       </div>
-      {viewMode === 'table' ? (
+      {viewMode === "table" ? (
         <QuotationTableView
           lines={lines}
           onLinesChange={onLinesChange}

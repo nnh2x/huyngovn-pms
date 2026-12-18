@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import type { Paginated } from '../types/purchase-requisition';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import type { Paginated } from "../types/purchase-requisition";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type AuditEvent = {
   id: string;
@@ -27,8 +27,8 @@ export type AuditListParams = {
 const auditApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listAuditEvents: build.query<Paginated<AuditEvent>, AuditListParams>({
-      query: (params) => ({ url: withQuery('/common/audit-events', params) }),
-      providesTags: [{ type: 'AuditEvent', id: 'LIST' }],
+      query: (params) => ({ url: withQuery("/common/audit-events", params) }),
+      providesTags: [{ type: "AuditEvent", id: "LIST" }],
       keepUnusedDataFor: 0,
     }),
     getDocumentHistory: build.query<
@@ -39,7 +39,7 @@ const auditApi = baseApi.injectEndpoints({
         url: `/common/document-history/${encodeURIComponent(resourceType)}/${encodeURIComponent(resourceId)}`,
       }),
       providesTags: (_result, _error, arg) => [
-        { type: 'AuditEvent', id: `${arg.resourceType}:${arg.resourceId}` },
+        { type: "AuditEvent", id: `${arg.resourceType}:${arg.resourceId}` },
       ],
       keepUnusedDataFor: 0,
     }),

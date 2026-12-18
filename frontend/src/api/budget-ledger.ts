@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type BudgetLedgerEntry = {
   id: string;
@@ -16,9 +16,9 @@ const budgetLedgerApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listBudgetLedger: build.query<BudgetLedgerEntry[], string | undefined>({
       query: (budgetAccountId) => ({
-        url: withQuery('/budget-ledger', { budgetAccountId }),
+        url: withQuery("/budget-ledger", { budgetAccountId }),
       }),
-      providesTags: [{ type: 'BudgetLedger', id: 'LIST' }],
+      providesTags: [{ type: "BudgetLedger", id: "LIST" }],
     }),
   }),
 });
@@ -30,7 +30,9 @@ export function useBudgetLedgerApi() {
       listBudgetLedger: (budgetAccountId?: string) =>
         settle(
           dispatch(
-            budgetLedgerApi.endpoints.listBudgetLedger.initiate(budgetAccountId),
+            budgetLedgerApi.endpoints.listBudgetLedger.initiate(
+              budgetAccountId,
+            ),
           ),
         ),
     }),

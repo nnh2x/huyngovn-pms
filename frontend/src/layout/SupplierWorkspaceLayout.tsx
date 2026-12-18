@@ -1,6 +1,6 @@
-import { Outlet } from 'react-router-dom';
-import { PageContainer } from '../components/layout/PageContainer';
-import './workspace.css';
+import { Outlet } from "react-router-dom";
+import { PageContainer } from "../components/layout/PageContainer";
+import "./workspace.css";
 
 export function SupplierWorkspaceLayout() {
   return (

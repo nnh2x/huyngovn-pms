@@ -169,6 +169,7 @@ import { SourcingEventAwardLine } from './database/entities/sourcing-event-award
 import { PurchaseOrder } from './database/entities/purchase-order.entity';
 import { PurchaseOrderLine } from './database/entities/purchase-order-line.entity';
 import { PurchaseOrderGeneration } from './database/entities/purchase-order-generation.entity';
+import { PurchaseOrderDeliverySchedule } from './database/entities/purchase-order-delivery-schedule.entity';
 import { PurchaseOrderIssuedVersion } from './database/entities/purchase-order-issued-version.entity';
 import { PurchaseOrderIssuedVersionLine } from './database/entities/purchase-order-issued-version-line.entity';
 import { GoodsReceiptLine } from './database/entities/goods-receipt-line.entity';
@@ -301,6 +302,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               PurchaseOrder,
               PurchaseOrderLine,
               PurchaseOrderGeneration,
+              PurchaseOrderDeliverySchedule,
               PurchaseOrderIssuedVersion,
               PurchaseOrderIssuedVersionLine,
               PurchaseOrderConfirmationEvent,

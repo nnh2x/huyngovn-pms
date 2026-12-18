@@ -17,6 +17,8 @@
     "build:be": "npm run build -w backend",
     "lint:be": "npm run lint -w backend",
     "build:fe": "npm run build -w frontend",
+    "format:fe": "npm run format -w frontend",
+    "format:fe:check": "npm run format:check -w frontend",
     "test:be": "npm run test -w backend",
     "test:security": "npm run test:security -w backend",
     "e2e:smoke": "npm run e2e:smoke -w backend",

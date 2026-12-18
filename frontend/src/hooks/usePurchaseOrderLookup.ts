@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { usePurchaseOrdersApi } from '../api/purchase-orders';
-import { useAuth } from '../context/AuthContext';
-import type { PurchaseOrderListItem } from '../types/purchase-order';
+import { useEffect, useMemo, useState } from "react";
+import { usePurchaseOrdersApi } from "../api/purchase-orders";
+import { useAuth } from "../context/AuthContext";
+import type { PurchaseOrderListItem } from "../types/purchase-order";
 
 export function usePurchaseOrderLookup() {
   const { session } = useAuth();
@@ -9,7 +9,7 @@ export function usePurchaseOrderLookup() {
   const [orders, setOrders] = useState<PurchaseOrderListItem[]>([]);
 
   useEffect(() => {
-    if (!session?.token || session.portal !== 'buyer') return;
+    if (!session?.token || session.portal !== "buyer") return;
     let active = true;
     void listPurchaseOrders({ page: 1, limit: 100 })
       .then((res) => {
@@ -30,7 +30,7 @@ export function usePurchaseOrderLookup() {
   }, [orders]);
 
   const getPoNumber = (poId: string | null | undefined) => {
-    if (!poId) return '—';
+    if (!poId) return "—";
     return byId.get(poId)?.documentNumber ?? `#${poId.slice(0, 8)}`;
   };
 

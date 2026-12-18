@@ -209,7 +209,8 @@
   overflow: hidden;
   background: var(--color-workspace-bg);
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent)
+    transparent;
 }
 
 .app-shell-main {
@@ -221,7 +222,8 @@
   overflow-y: auto;
   background: var(--color-workspace-bg);
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent)
+    transparent;
 }
 
 .global-header.ant-layout-header {
@@ -322,14 +324,16 @@
 
 .app-shell-main * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 35%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 35%, transparent)
+    transparent;
 }
 
 .app-shell-main:hover,
 .app-shell-main *:hover,
 .app-shell-scroll:hover,
 .app-shell-scroll:hover * {
-  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent)
+    transparent;
 }
 
 .app-content--antd {
@@ -402,7 +406,8 @@
 }
 
 .app-shell-menu:hover {
-  scrollbar-color: color-mix(in srgb, var(--color-on-primary) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-on-primary) 45%, transparent)
+    transparent;
 }
 
 .app-shell-menu .ant-menu-item-group-title {
@@ -632,7 +637,6 @@
 .app-shell-sider--light .app-shell-menu .ant-menu-item-selected::after {
   border-inline-end-color: var(--color-primary);
 }
-
 
 /* Two-column rail */
 .app-rail {
@@ -956,7 +960,9 @@
 
 .prefs-swatch.is-selected {
   border-color: var(--color-ink);
-  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary);
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-primary);
 }
 
 .prefs-layout-grid {

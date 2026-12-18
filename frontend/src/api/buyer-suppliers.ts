@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
-import type { Paginated } from '../types/purchase-requisition';
-import type { BuyerSupplierDirectoryEntry } from './buyer-supplier-directory';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
+import type { Paginated } from "../types/purchase-requisition";
+import type { BuyerSupplierDirectoryEntry } from "./buyer-supplier-directory";
 
 export type BuyerSupplierLink = {
   id: string;
@@ -24,12 +24,12 @@ export type BuyerSupplierLink = {
  */
 export type MergedBuyerSupplierRow =
   | (BuyerSupplierLink &
-      Omit<Partial<BuyerSupplierDirectoryEntry>, 'status'> & {
-        rowType: 'link';
+      Omit<Partial<BuyerSupplierDirectoryEntry>, "status"> & {
+        rowType: "link";
         directoryProfileId?: string;
         directoryStatus?: string;
       })
-  | (BuyerSupplierDirectoryEntry & { rowType: 'directory' });
+  | (BuyerSupplierDirectoryEntry & { rowType: "directory" });
 
 type InviteBuyerSupplierBody = {
   supplierTenantId?: string;
@@ -40,23 +40,30 @@ type InviteBuyerSupplierBody = {
 const buyerSuppliersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listBuyerSuppliers: build.query<BuyerSupplierLink[], void>({
-      query: () => ({ url: '/buyer-suppliers/me/buyer' }),
-      providesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+      query: () => ({ url: "/buyer-suppliers/me/buyer" }),
+      providesTags: [{ type: "BuyerSupplier", id: "LIST" }],
     }),
     listMergedBuyerSuppliers: build.query<
       Paginated<MergedBuyerSupplierRow>,
       { page: number; limit: number; search?: string }
     >({
-      query: (params) => ({ url: '/buyer-suppliers/merged', params }),
-      providesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+      query: (params) => ({ url: "/buyer-suppliers/merged", params }),
+      providesTags: [{ type: "BuyerSupplier", id: "LIST" }],
     }),
     getMergedBuyerSupplier: build.query<MergedBuyerSupplierRow, string>({
       query: (id) => ({ url: `/buyer-suppliers/merged/${id}` }),
-      providesTags: (_result, _error, id) => [{ type: 'BuyerSupplier', id }],
+      providesTags: (_result, _error, id) => [{ type: "BuyerSupplier", id }],
     }),
-    inviteBuyerSupplier: build.mutation<BuyerSupplierLink, InviteBuyerSupplierBody>({
-      query: (body) => ({ url: '/buyer-suppliers/invite', method: 'POST', body }),
-      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+    inviteBuyerSupplier: build.mutation<
+      BuyerSupplierLink,
+      InviteBuyerSupplierBody
+    >({
+      query: (body) => ({
+        url: "/buyer-suppliers/invite",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [{ type: "BuyerSupplier", id: "LIST" }],
     }),
     updateBuyerSupplierCategories: build.mutation<
       BuyerSupplierLink,
@@ -64,21 +71,21 @@ const buyerSuppliersApi = baseApi.injectEndpoints({
     >({
       query: ({ linkId, categories }) => ({
         url: `/buyer-suppliers/${linkId}/categories`,
-        method: 'PATCH',
+        method: "PATCH",
         body: { categories },
       }),
-      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+      invalidatesTags: [{ type: "BuyerSupplier", id: "LIST" }],
     }),
     updateBuyerSupplierStatus: build.mutation<
       BuyerSupplierLink,
-      { linkId: string; action: 'suspend' | 'activate' | 'blacklist' }
+      { linkId: string; action: "suspend" | "activate" | "blacklist" }
     >({
       query: ({ linkId, action }) => ({
         url: `/buyer-suppliers/${linkId}/status`,
-        method: 'PATCH',
+        method: "PATCH",
         body: { action },
       }),
-      invalidatesTags: [{ type: 'BuyerSupplier', id: 'LIST' }],
+      invalidatesTags: [{ type: "BuyerSupplier", id: "LIST" }],
     }),
   }),
 });
@@ -88,7 +95,9 @@ export function useBuyerSuppliersApi() {
   return useMemo(
     () => ({
       listBuyerSuppliers: () =>
-        settle(dispatch(buyerSuppliersApi.endpoints.listBuyerSuppliers.initiate())),
+        settle(
+          dispatch(buyerSuppliersApi.endpoints.listBuyerSuppliers.initiate()),
+        ),
       listMergedBuyerSuppliers: (params: {
         page: number;
         limit: number;
@@ -96,16 +105,22 @@ export function useBuyerSuppliersApi() {
       }) =>
         settle(
           dispatch(
-            buyerSuppliersApi.endpoints.listMergedBuyerSuppliers.initiate(params),
+            buyerSuppliersApi.endpoints.listMergedBuyerSuppliers.initiate(
+              params,
+            ),
           ),
         ),
       getMergedBuyerSupplier: (id: string) =>
         settle(
-          dispatch(buyerSuppliersApi.endpoints.getMergedBuyerSupplier.initiate(id)),
+          dispatch(
+            buyerSuppliersApi.endpoints.getMergedBuyerSupplier.initiate(id),
+          ),
         ),
       inviteBuyerSupplier: (body: InviteBuyerSupplierBody) =>
         settle(
-          dispatch(buyerSuppliersApi.endpoints.inviteBuyerSupplier.initiate(body)),
+          dispatch(
+            buyerSuppliersApi.endpoints.inviteBuyerSupplier.initiate(body),
+          ),
         ),
       updateBuyerSupplierCategories: (linkId: string, categories: string[]) =>
         settle(
@@ -118,7 +133,7 @@ export function useBuyerSuppliersApi() {
         ),
       updateBuyerSupplierStatus: (
         linkId: string,
-        action: 'suspend' | 'activate' | 'blacklist',
+        action: "suspend" | "activate" | "blacklist",
       ) =>
         settle(
           dispatch(

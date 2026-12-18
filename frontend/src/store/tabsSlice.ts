@@ -1,5 +1,5 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { MessageKey } from '../i18n/messages';
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { MessageKey } from "../i18n/messages";
 
 /**
  * Multi-tab state — port of react-antd-admin's tabs store
@@ -25,10 +25,15 @@ interface TabsState {
   isMaximize: boolean;
 }
 
-export const TABS_STORAGE_KEY = 'procura-tabs';
+export const TABS_STORAGE_KEY = "procura-tabs";
 
 function loadTabs(): TabsState {
-  const empty: TabsState = { tabs: [], activeKey: '', refreshNonce: 0, isMaximize: false };
+  const empty: TabsState = {
+    tabs: [],
+    activeKey: "",
+    refreshNonce: 0,
+    isMaximize: false,
+  };
   try {
     const raw = localStorage.getItem(TABS_STORAGE_KEY);
     if (!raw) return empty;
@@ -36,8 +41,8 @@ function loadTabs(): TabsState {
     if (!Array.isArray(parsed.tabs)) return empty;
     return {
       ...empty,
-      tabs: parsed.tabs.filter((tab) => tab && typeof tab.path === 'string'),
-      activeKey: typeof parsed.activeKey === 'string' ? parsed.activeKey : '',
+      tabs: parsed.tabs.filter((tab) => tab && typeof tab.path === "string"),
+      activeKey: typeof parsed.activeKey === "string" ? parsed.activeKey : "",
     };
   } catch {
     return empty;
@@ -56,11 +61,13 @@ function persist(state: TabsState) {
 }
 
 const tabsSlice = createSlice({
-  name: 'tabs',
+  name: "tabs",
   initialState: loadTabs(),
   reducers: {
     openTab(state, action: PayloadAction<TabItem>) {
-      const existing = state.tabs.find((tab) => tab.path === action.payload.path);
+      const existing = state.tabs.find(
+        (tab) => tab.path === action.payload.path,
+      );
       if (existing) {
         existing.labelKey = action.payload.labelKey;
         existing.detail = action.payload.detail;
@@ -80,21 +87,21 @@ const tabsSlice = createSlice({
       state.tabs.splice(index, 1);
       if (state.activeKey === action.payload) {
         const next = state.tabs[index] ?? state.tabs[index - 1];
-        state.activeKey = next?.path ?? '';
+        state.activeKey = next?.path ?? "";
       }
       persist(state);
     },
     closeOtherTabs(state, action: PayloadAction<string>) {
-      state.tabs = state.tabs.filter((tab) => tab.path === action.payload || !tab.closable);
+      state.tabs = state.tabs.filter(
+        (tab) => tab.path === action.payload || !tab.closable,
+      );
       state.activeKey = action.payload;
       persist(state);
     },
     closeLeftTabs(state, action: PayloadAction<string>) {
       const index = state.tabs.findIndex((tab) => tab.path === action.payload);
       if (index > 0) {
-        state.tabs = state.tabs.filter(
-          (tab, i) => i >= index || !tab.closable,
-        );
+        state.tabs = state.tabs.filter((tab, i) => i >= index || !tab.closable);
         if (!state.tabs.some((tab) => tab.path === state.activeKey)) {
           state.activeKey = action.payload;
         }
@@ -104,9 +111,7 @@ const tabsSlice = createSlice({
     closeRightTabs(state, action: PayloadAction<string>) {
       const index = state.tabs.findIndex((tab) => tab.path === action.payload);
       if (index >= 0) {
-        state.tabs = state.tabs.filter(
-          (tab, i) => i <= index || !tab.closable,
-        );
+        state.tabs = state.tabs.filter((tab, i) => i <= index || !tab.closable);
         if (!state.tabs.some((tab) => tab.path === state.activeKey)) {
           state.activeKey = action.payload;
         }
@@ -115,12 +120,18 @@ const tabsSlice = createSlice({
     },
     closeAllTabs(state, action: PayloadAction<string | undefined>) {
       state.tabs = state.tabs.filter((tab) => !tab.closable);
-      state.activeKey = action.payload ?? state.tabs[0]?.path ?? '';
+      state.activeKey = action.payload ?? state.tabs[0]?.path ?? "";
       persist(state);
     },
     moveTab(state, action: PayloadAction<{ from: number; to: number }>) {
       const { from, to } = action.payload;
-      if (from === to || from < 0 || to < 0 || from >= state.tabs.length || to >= state.tabs.length) {
+      if (
+        from === to ||
+        from < 0 ||
+        to < 0 ||
+        from >= state.tabs.length ||
+        to >= state.tabs.length
+      ) {
         return;
       }
       const [moved] = state.tabs.splice(from, 1);
@@ -139,7 +150,7 @@ const tabsSlice = createSlice({
       } catch {
         /* ignore */
       }
-      return { tabs: [], activeKey: '', refreshNonce: 0, isMaximize: false };
+      return { tabs: [], activeKey: "", refreshNonce: 0, isMaximize: false };
     },
   },
 });

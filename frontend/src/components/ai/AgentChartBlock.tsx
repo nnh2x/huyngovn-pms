@@ -1,10 +1,10 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { Alert, Table, Typography } from 'antd';
-import type { EChartsOption } from 'echarts';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { AgentBlock, AgentDataset } from '../../types/ai-agent';
-import type { PriceTrend, PriceTrendSeries } from '../../types/sourcing';
-import { formatMoney } from '../../utils/format';
+import { lazy, Suspense, useMemo } from "react";
+import { Alert, Table, Typography } from "antd";
+import type { EChartsOption } from "echarts";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { AgentBlock, AgentDataset } from "../../types/ai-agent";
+import type { PriceTrend, PriceTrendSeries } from "../../types/sourcing";
+import { formatMoney } from "../../utils/format";
 import {
   buildSupplierModels,
   formatCompactMoney,
@@ -12,39 +12,50 @@ import {
   supplierColor,
   unionRounds,
   type PriceMetric,
-} from '../../utils/negotiationTrend';
-import { NegotiationTrendChart } from '../sourcing/comparison/NegotiationTrendChart';
-import { SupplierHeatmap } from '../sourcing/comparison/SupplierHeatmap';
-import { SupplierSparkline } from '../sourcing/comparison/SupplierSparkline';
+} from "../../utils/negotiationTrend";
+import { NegotiationTrendChart } from "../sourcing/comparison/NegotiationTrendChart";
+import { SupplierHeatmap } from "../sourcing/comparison/SupplierHeatmap";
+import { SupplierSparkline } from "../sourcing/comparison/SupplierSparkline";
 
-const ReactECharts = lazy(() => import('echarts-for-react'));
+const ReactECharts = lazy(() => import("echarts-for-react"));
 
-function LazyChart({ option, height }: { option: EChartsOption; height: number }) {
+function LazyChart({
+  option,
+  height,
+}: {
+  option: EChartsOption;
+  height: number;
+}) {
   return (
     <Suspense fallback={<div aria-hidden="true" style={{ height }} />}>
-      <ReactECharts option={option} style={{ height, width: '100%' }} opts={{ renderer: 'svg' }} notMerge />
+      <ReactECharts
+        option={option}
+        style={{ height, width: "100%" }}
+        opts={{ renderer: "svg" }}
+        notMerge
+      />
     </Suspense>
   );
 }
 
 type Props = {
-  block: Extract<AgentBlock, { type: 'chart' }>;
+  block: Extract<AgentBlock, { type: "chart" }>;
   datasets: Record<string, AgentDataset>;
   height?: number;
 };
 
-const normalizeMetric = (m?: string): Exclude<PriceMetric, 'split'> =>
-  m === 'shipping' || m === 'shippingCost'
-    ? 'shipping'
-    : m === 'total' || m === 'totalCost'
-      ? 'total'
-      : m === 'amount'
-        ? 'amount'
-        : m === 'effective'
-          ? 'effective'
-          : 'unit';
+const normalizeMetric = (m?: string): Exclude<PriceMetric, "split"> =>
+  m === "shipping" || m === "shippingCost"
+    ? "shipping"
+    : m === "total" || m === "totalCost"
+      ? "total"
+      : m === "amount"
+        ? "amount"
+        : m === "effective"
+          ? "effective"
+          : "unit";
 
-function compactFmt(currency: string, locale: 'vi' | 'en') {
+function compactFmt(currency: string, locale: "vi" | "en") {
   return (v: number) => formatCompactMoney(v, currency, locale);
 }
 
@@ -52,34 +63,47 @@ function barOption(
   categories: string[],
   series: Array<{ name: string; color: string; data: Array<number | null> }>,
   currency: string,
-  locale: 'vi' | 'en',
+  locale: "vi" | "en",
 ): EChartsOption {
   const fmt = compactFmt(currency, locale);
   return {
     animation: false,
-    legend: series.length > 1 ? { top: 0, left: 0, textStyle: { fontSize: 12 } } : undefined,
-    grid: { left: 8, right: 70, top: series.length > 1 ? 30 : 12, bottom: 8, containLabel: true },
+    legend:
+      series.length > 1
+        ? { top: 0, left: 0, textStyle: { fontSize: 12 } }
+        : undefined,
+    grid: {
+      left: 8,
+      right: 70,
+      top: series.length > 1 ? 30 : 12,
+      bottom: 8,
+      containLabel: true,
+    },
     tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
       formatter: (params: unknown) => {
-        const list = params as Array<{ seriesName: string; name: string; value: number | null }>;
+        const list = params as Array<{
+          seriesName: string;
+          name: string;
+          value: number | null;
+        }>;
         const rows = list
           .map(
             (p) =>
-              `${p.seriesName}: ${p.value == null ? '—' : formatMoney(p.value, currency, locale)}`,
+              `${p.seriesName}: ${p.value == null ? "—" : formatMoney(p.value, currency, locale)}`,
           )
-          .join('<br/>');
-        return `<b>${list[0]?.name ?? ''}</b><br/>${rows}`;
+          .join("<br/>");
+        return `<b>${list[0]?.name ?? ""}</b><br/>${rows}`;
       },
     },
     xAxis: {
-      type: 'value',
+      type: "value",
       axisLabel: { fontSize: 12, formatter: (v: number) => fmt(v) },
-      splitLine: { lineStyle: { type: 'dashed', opacity: 0.5 } },
+      splitLine: { lineStyle: { type: "dashed", opacity: 0.5 } },
     },
     yAxis: {
-      type: 'category',
+      type: "category",
       data: categories,
       inverse: true,
       axisLabel: { fontSize: 12 },
@@ -87,7 +111,7 @@ function barOption(
     },
     series: series.map((s) => ({
       name: s.name,
-      type: 'bar',
+      type: "bar",
       data: s.data,
       itemStyle: { color: s.color },
       barWidth: series.length > 1 ? 10 : 18,
@@ -95,10 +119,10 @@ function barOption(
         series.length === 1
           ? {
               show: true,
-              position: 'right' as const,
+              position: "right" as const,
               fontSize: 12,
               formatter: (p: { value?: number | null }) =>
-                p.value == null ? '' : formatMoney(p.value, currency, locale),
+                p.value == null ? "" : formatMoney(p.value, currency, locale),
             }
           : undefined,
     })),
@@ -106,7 +130,7 @@ function barOption(
 }
 
 const num = (v: unknown): number | null => {
-  if (v == null || v === '') return null;
+  if (v == null || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
@@ -121,13 +145,14 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
   const dataset = block.dataset ?? datasets[block.datasetRef];
 
   const trend = useMemo<PriceTrend | null>(() => {
-    if (!dataset || dataset.kind !== 'price_trend' || !dataset.series) return null;
+    if (!dataset || dataset.kind !== "price_trend" || !dataset.series)
+      return null;
     return {
-      sourcingEventId: '',
+      sourcingEventId: "",
       sourcingEventLineId: null,
       quantity: (dataset.quantity as string | null) ?? null,
       totalIncludesShipping: dataset.totalIncludesShipping,
-      quotationsOpenedAt: 'x',
+      quotationsOpenedAt: "x",
       series: dataset.series as unknown as PriceTrendSeries[],
     };
   }, [dataset]);
@@ -136,7 +161,10 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
     const map = new Map<string, string>();
     for (const s of dataset?.series ?? []) {
       const row = s as Record<string, unknown>;
-      if (typeof row.supplierTenantId === 'string' && typeof row.supplierLabel === 'string') {
+      if (
+        typeof row.supplierTenantId === "string" &&
+        typeof row.supplierLabel === "string"
+      ) {
         map.set(row.supplierTenantId, row.supplierLabel);
       }
     }
@@ -145,26 +173,26 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
 
   const getSupplierLabel = (tenantId?: string | null) =>
     (tenantId && labelByTenant.get(tenantId)) ||
-    (tenantId ? tenantId.slice(0, 8) : '—');
+    (tenantId ? tenantId.slice(0, 8) : "—");
 
   if (!dataset) {
     return (
       <Alert
         type="warning"
         showIcon
-        message={t('ai.chartDatasetMissing')}
+        message={t("ai.chartDatasetMissing")}
         description={block.datasetRef}
       />
     );
   }
 
-  const currency = block.currency ?? dataset.currency ?? 'VND';
+  const currency = block.currency ?? dataset.currency ?? "VND";
   const metric = normalizeMetric(block.metric ?? dataset.metric);
   const rows = (dataset.rows ?? []) as Array<Record<string, unknown>>;
 
   // --- trend-backed charts (line / heatmap / small multiples) ---
-  if (trend && dataset.kind === 'price_trend') {
-    if (block.chartType === 'heatmap') {
+  if (trend && dataset.kind === "price_trend") {
+    if (block.chartType === "heatmap") {
       return (
         <SupplierHeatmap
           trend={trend}
@@ -175,13 +203,20 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
         />
       );
     }
-    if (block.chartType === 'small_multiples') {
-      return <SmallMultiples dataset={dataset} trend={trend} metric={metric} locale={locale} />;
+    if (block.chartType === "small_multiples") {
+      return (
+        <SmallMultiples
+          dataset={dataset}
+          trend={trend}
+          metric={metric}
+          locale={locale}
+        />
+      );
     }
     return (
       <NegotiationTrendChart
         trend={trend}
-        metric={block.metric === 'split' ? 'split' : metric}
+        metric={block.metric === "split" ? "split" : metric}
         scale="linear"
         height={height}
         compact
@@ -191,22 +226,25 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
   }
 
   // --- award simulation -> table ---
-  if (dataset.kind === 'award_simulation' && dataset.simulation) {
+  if (dataset.kind === "award_simulation" && dataset.simulation) {
     const sim = dataset.simulation as Record<string, unknown>;
     const tableRows: Array<Record<string, string | number | null>> = [];
-    for (const o of (sim.singleSupplierOptions as Array<Record<string, unknown>>) ?? []) {
+    for (const o of (sim.singleSupplierOptions as Array<
+      Record<string, unknown>
+    >) ?? []) {
       tableRows.push({
-        scenario: t('ai.awardSingle'),
-        supplier: `${o.documentNumber ?? ''} ${String(o.supplierLabel ?? '')}`,
-        total: o.total ? `${o.total} ${String(o.currency ?? '')}` : null,
+        scenario: t("ai.awardSingle"),
+        supplier: `${o.documentNumber ?? ""} ${String(o.supplierLabel ?? "")}`,
+        total: o.total ? `${o.total} ${String(o.currency ?? "")}` : null,
       });
     }
-    for (const l of (sim.cheapestPerLine as Array<Record<string, unknown>>) ?? []) {
+    for (const l of (sim.cheapestPerLine as Array<Record<string, unknown>>) ??
+      []) {
       const c = l.cheapest as Record<string, unknown> | null;
       tableRows.push({
-        scenario: t('ai.awardSplit'),
-        supplier: `${String(l.label ?? '')} -> ${String(c?.documentNumber ?? '—')}`,
-        total: c?.cost ? `${c.cost} ${String(c.currency ?? '')}` : null,
+        scenario: t("ai.awardSplit"),
+        supplier: `${String(l.label ?? "")} -> ${String(c?.documentNumber ?? "—")}`,
+        total: c?.cost ? `${c.cost} ${String(c.currency ?? "")}` : null,
       });
     }
     return (
@@ -215,12 +253,16 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
         pagination={false}
         rowKey={(_, i) => String(i)}
         columns={[
-          { title: t('ai.awardScenario'), dataIndex: 'scenario' },
-          { title: t('sourcingDetail.col.supplier'), dataIndex: 'supplier' },
-          { title: t('sourcingDetail.trend.modeTotal'), dataIndex: 'total', align: 'right' },
+          { title: t("ai.awardScenario"), dataIndex: "scenario" },
+          { title: t("sourcingDetail.col.supplier"), dataIndex: "supplier" },
+          {
+            title: t("sourcingDetail.trend.modeTotal"),
+            dataIndex: "total",
+            align: "right",
+          },
         ]}
         dataSource={tableRows}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: "max-content" }}
       />
     );
   }
@@ -230,26 +272,28 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
   }
 
   const docOf = (r: Record<string, unknown>) =>
-    `${String(r.documentNumber ?? '')} ${String(r.supplierLabel ?? '')}`.trim();
+    `${String(r.documentNumber ?? "")} ${String(r.supplierLabel ?? "")}`.trim();
   const fieldOf = (r: Record<string, unknown>, key: string) => num(r[key]);
 
   // --- stacked breakdown ---
-  if (block.chartType === 'stacked_bar' || dataset.kind === 'cost_breakdown') {
+  if (block.chartType === "stacked_bar" || dataset.kind === "cost_breakdown") {
     const sorted = [...rows].sort(
-      (a, b) => (fieldOf(a, 'totalCost') ?? Infinity) - (fieldOf(b, 'totalCost') ?? Infinity),
+      (a, b) =>
+        (fieldOf(a, "totalCost") ?? Infinity) -
+        (fieldOf(b, "totalCost") ?? Infinity),
     );
     const option = barOption(
       sorted.map(docOf),
       [
         {
-          name: t('sourcingDetail.trend.metricAmount'),
-          color: '#0072B2',
-          data: sorted.map((r) => fieldOf(r, 'itemAmount')),
+          name: t("sourcingDetail.trend.metricAmount"),
+          color: "#0072B2",
+          data: sorted.map((r) => fieldOf(r, "itemAmount")),
         },
         {
-          name: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
-          color: '#E69F00',
-          data: sorted.map((r) => fieldOf(r, 'shippingCost')),
+          name: t("sourcingDetail.supplierQuotes.deliveryFeePrice"),
+          color: "#E69F00",
+          data: sorted.map((r) => fieldOf(r, "shippingCost")),
         },
       ],
       currency,
@@ -259,19 +303,19 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
   }
 
   // --- savings waterfall-style grouped bars ---
-  if (block.chartType === 'waterfall' || dataset.kind === 'savings') {
+  if (block.chartType === "waterfall" || dataset.kind === "savings") {
     const option = barOption(
       rows.map(docOf),
       [
         {
-          name: t('sourcingDetail.trend.roundInitial'),
-          color: '#999999',
-          data: rows.map((r) => fieldOf(r, 'initialTotal')),
+          name: t("sourcingDetail.trend.roundInitial"),
+          color: "#999999",
+          data: rows.map((r) => fieldOf(r, "initialTotal")),
         },
         {
-          name: t('sourcingDetail.trend.modeTotal'),
-          color: '#009E73',
-          data: rows.map((r) => fieldOf(r, 'latestTotal')),
+          name: t("sourcingDetail.trend.modeTotal"),
+          color: "#009E73",
+          data: rows.map((r) => fieldOf(r, "latestTotal")),
         },
       ],
       currency,
@@ -282,25 +326,31 @@ export function AgentChartBlock({ block, datasets, height = 300 }: Props) {
 
   // --- ranking / evaluation horizontal bars ---
   const valueKey =
-    block.metric === 'estimatedFloorUnit' || block.metric === 'floor'
-      ? 'estimatedFloorUnit'
-      : block.metric === 'totalScore'
-        ? 'totalScore'
-        : block.metric === 'shipping' || block.metric === 'shippingCost'
-      ? 'shippingCost'
-      : block.metric === 'weightedTotal'
-        ? 'weightedTotal'
-        : block.metric === 'unit' || block.metric === 'unitPrice'
-          ? 'unitPrice'
-          : block.metric === 'savingAmount'
-            ? 'savingAmount'
-            : 'totalCost';
+    block.metric === "estimatedFloorUnit" || block.metric === "floor"
+      ? "estimatedFloorUnit"
+      : block.metric === "totalScore"
+        ? "totalScore"
+        : block.metric === "shipping" || block.metric === "shippingCost"
+          ? "shippingCost"
+          : block.metric === "weightedTotal"
+            ? "weightedTotal"
+            : block.metric === "unit" || block.metric === "unitPrice"
+              ? "unitPrice"
+              : block.metric === "savingAmount"
+                ? "savingAmount"
+                : "totalCost";
   const sortedAsc = [...rows]
     .filter((r) => fieldOf(r, valueKey) != null)
     .sort((a, b) => (fieldOf(a, valueKey) ?? 0) - (fieldOf(b, valueKey) ?? 0));
   const option = barOption(
     sortedAsc.map(docOf),
-    [{ name: valueKey, color: '#0072B2', data: sortedAsc.map((r) => fieldOf(r, valueKey)) }],
+    [
+      {
+        name: valueKey,
+        color: "#0072B2",
+        data: sortedAsc.map((r) => fieldOf(r, valueKey)),
+      },
+    ],
     currency,
     locale,
   );
@@ -314,8 +364,8 @@ function SmallMultiples({
 }: {
   dataset: AgentDataset;
   trend: PriceTrend;
-  metric: Exclude<PriceMetric, 'split'>;
-  locale: 'vi' | 'en';
+  metric: Exclude<PriceMetric, "split">;
+  locale: "vi" | "en";
 }) {
   const models = useMemo(() => buildSupplierModels(trend.series), [trend]);
   const rounds = useMemo(() => unionRounds(models), [models]);
@@ -344,12 +394,12 @@ function SmallMultiples({
     return [min - pad, max + pad];
   }, [models, qty, metric]);
 
-  const currency = models[0]?.series.currency ?? 'VND';
+  const currency = models[0]?.series.currency ?? "VND";
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
         gap: 10,
       }}
     >
@@ -357,13 +407,17 @@ function SmallMultiples({
         <div
           key={model.quotationId}
           style={{
-            border: '1px solid var(--color-border, #d9d9d9)',
+            border: "1px solid var(--color-border, #d9d9d9)",
             borderRadius: 8,
-            padding: '8px 10px',
+            padding: "8px 10px",
             minWidth: 0,
           }}
         >
-          <Typography.Text strong ellipsis style={{ fontSize: 12, display: 'block' }}>
+          <Typography.Text
+            strong
+            ellipsis
+            style={{ fontSize: 12, display: "block" }}
+          >
             {model.series.documentNumber}
           </Typography.Text>
           <SupplierSparkline

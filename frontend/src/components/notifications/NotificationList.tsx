@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { UIEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { UIEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -11,8 +11,12 @@ import {
   Skeleton,
   Tag,
   Typography,
-} from 'antd';
-import { ArrowRightOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
+} from "antd";
+import {
+  ArrowRightOutlined,
+  CheckOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import {
   patchAllNotificationsRead,
   patchNotificationRead,
@@ -20,31 +24,36 @@ import {
   useUnreadNotificationCount,
   type InAppNotification,
   type NotificationStatusFilter,
-} from '../../api/notifications';
-import { useAppDispatch } from '../../store/hooks';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { PortalRole } from '../../types/enums';
-import { NotificationItem } from './NotificationItem';
-import { domainLabelKey, NOTIFICATION_DOMAINS, targetPathOf } from './notificationMeta';
-import './notifications.css';
+} from "../../api/notifications";
+import { useAppDispatch } from "../../store/hooks";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { PortalRole } from "../../types/enums";
+import { NotificationItem } from "./NotificationItem";
+import {
+  domainLabelKey,
+  NOTIFICATION_DOMAINS,
+  targetPathOf,
+} from "./notificationMeta";
+import "./notifications.css";
 
 const PAGE_LIMIT = 20;
 
-type DayBucket = 'today' | 'yesterday' | 'earlier';
+type DayBucket = "today" | "yesterday" | "earlier";
 
 function dayBucketOf(iso: string): DayBucket {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'earlier';
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (Number.isNaN(date.getTime())) return "earlier";
+  const startOfDay = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const today = startOfDay(new Date());
   const day = startOfDay(date);
-  if (day === today) return 'today';
-  if (day === today - 86_400_000) return 'yesterday';
-  return 'earlier';
+  if (day === today) return "today";
+  if (day === today - 86_400_000) return "yesterday";
+  return "earlier";
 }
 
-const BUCKET_ORDER: DayBucket[] = ['today', 'yesterday', 'earlier'];
+const BUCKET_ORDER: DayBucket[] = ["today", "yesterday", "earlier"];
 
 /**
  * Notification list shared by the header popover and the full-page
@@ -58,11 +67,14 @@ export function NotificationList({
   onNavigate,
 }: {
   portal: PortalRole;
-  variant: 'dropdown' | 'page';
+  variant: "dropdown" | "page";
   onNavigate?: () => void;
 }) {
-  const { listNotificationInbox, markNotificationRead, markAllNotificationsRead } =
-    useNotificationsApi();
+  const {
+    listNotificationInbox,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useNotificationsApi();
   const { data: unreadData } = useUnreadNotificationCount();
   const unreadCount = unreadData?.unreadCount ?? 0;
   const dispatch = useAppDispatch();
@@ -70,9 +82,9 @@ export function NotificationList({
   const { t } = useI18n();
   const navigate = useNavigate();
 
-  const [searchText, setSearchText] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [tab, setTab] = useState<NotificationStatusFilter>('all');
+  const [searchText, setSearchText] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [tab, setTab] = useState<NotificationStatusFilter>("all");
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined);
   const [rows, setRows] = useState<InAppNotification[]>([]);
   const [loadedPages, setLoadedPages] = useState(1);
@@ -83,7 +95,7 @@ export function NotificationList({
   const loadingRef = useRef(false);
   const requestRef = useRef(0);
 
-  const filtersActive = Boolean(debouncedSearch || typeFilter || tab !== 'all');
+  const filtersActive = Boolean(debouncedSearch || typeFilter || tab !== "all");
   const paramsFor = useCallback(
     (page: number) => ({
       page,
@@ -105,12 +117,14 @@ export function NotificationList({
       try {
         const res = await listNotificationInbox(paramsFor(nextPage), !append);
         if (requestId !== requestRef.current) return;
-        setRows((prev) => (append ? [...prev, ...(res.data ?? [])] : (res.data ?? [])));
+        setRows((prev) =>
+          append ? [...prev, ...(res.data ?? [])] : (res.data ?? []),
+        );
         setLoadedPages(nextPage);
         setTotalPages(res.meta.totalPages);
       } catch (err) {
         if (requestId !== requestRef.current) return;
-        setError(err instanceof Error ? err.message : t('notify.loadError'));
+        setError(err instanceof Error ? err.message : t("notify.loadError"));
       } finally {
         if (requestId === requestRef.current) {
           loadingRef.current = false;
@@ -122,7 +136,10 @@ export function NotificationList({
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(searchText.trim()), 250);
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(searchText.trim()),
+      250,
+    );
     return () => window.clearTimeout(timer);
   }, [searchText]);
 
@@ -142,26 +159,35 @@ export function NotificationList({
     }
   }
 
-  async function markReadOptimistic(notification: InAppNotification): Promise<void> {
+  async function markReadOptimistic(
+    notification: InAppNotification,
+  ): Promise<void> {
     const readAtIso = new Date().toISOString();
     const undo = patchNotificationRead(
       dispatch,
-      { limit: PAGE_LIMIT, search: debouncedSearch.trim() || undefined, type: typeFilter, status: tab },
+      {
+        limit: PAGE_LIMIT,
+        search: debouncedSearch.trim() || undefined,
+        type: typeFilter,
+        status: tab,
+      },
       loadedPages,
       notification.id,
       readAtIso,
       true,
     );
     setRows((prev) =>
-      tab === 'unread'
+      tab === "unread"
         ? prev.filter((r) => r.id !== notification.id)
-        : prev.map((r) => (r.id === notification.id ? { ...r, readAt: readAtIso } : r)),
+        : prev.map((r) =>
+            r.id === notification.id ? { ...r, readAt: readAtIso } : r,
+          ),
     );
     try {
       await markNotificationRead(notification.id);
     } catch (err) {
       undo();
-      setError(err instanceof Error ? err.message : t('notify.markReadError'));
+      setError(err instanceof Error ? err.message : t("notify.markReadError"));
       void load(1, false);
     }
   }
@@ -180,13 +206,20 @@ export function NotificationList({
     const readAtIso = new Date().toISOString();
     const undo = patchAllNotificationsRead(
       dispatch,
-      { limit: PAGE_LIMIT, search: debouncedSearch.trim() || undefined, type: typeFilter, status: tab },
+      {
+        limit: PAGE_LIMIT,
+        search: debouncedSearch.trim() || undefined,
+        type: typeFilter,
+        status: tab,
+      },
       loadedPages,
       readAtIso,
     );
     const previousRows = rows;
     setRows((prev) =>
-      tab === 'unread' ? [] : prev.map((r) => (r.readAt ? r : { ...r, readAt: readAtIso })),
+      tab === "unread"
+        ? []
+        : prev.map((r) => (r.readAt ? r : { ...r, readAt: readAtIso })),
     );
     setMarkAllLoading(true);
     setError(null);
@@ -195,16 +228,16 @@ export function NotificationList({
     } catch (err) {
       undo();
       setRows(previousRows);
-      setError(err instanceof Error ? err.message : t('notify.syncError'));
+      setError(err instanceof Error ? err.message : t("notify.syncError"));
     } finally {
       setMarkAllLoading(false);
     }
   }
 
   function clearFilters(): void {
-    setSearchText('');
-    setDebouncedSearch('');
-    setTab('all');
+    setSearchText("");
+    setDebouncedSearch("");
+    setTab("all");
     setTypeFilter(undefined);
   }
 
@@ -217,10 +250,10 @@ export function NotificationList({
     <div className={`notify-center notify-center--${variant}`}>
       <div className="notify-head">
         <Typography.Title level={5} style={{ margin: 0 }}>
-          {t('notify.title')}
+          {t("notify.title")}
         </Typography.Title>
         {unreadCount > 0 ? (
-          <Tag color="blue">{`${unreadCount} ${t('notify.unreadSuffix')}`}</Tag>
+          <Tag color="blue">{`${unreadCount} ${t("notify.unreadSuffix")}`}</Tag>
         ) : null}
         <span className="notify-head-actions">
           <Button
@@ -231,14 +264,14 @@ export function NotificationList({
             loading={markAllLoading}
             onClick={() => void handleMarkAllRead()}
           >
-            {t('notify.markAllRead')}
+            {t("notify.markAllRead")}
           </Button>
           <Button
             type="text"
             size="small"
             icon={<ReloadOutlined aria-hidden="true" spin={loading} />}
-            aria-label={t('common.refresh')}
-            title={t('common.refresh')}
+            aria-label={t("common.refresh")}
+            title={t("common.refresh")}
             loading={loading}
             onClick={() => void load(1, false)}
           />
@@ -249,8 +282,8 @@ export function NotificationList({
         <Input.Search
           allowClear
           value={searchText}
-          placeholder={t('notify.searchPh')}
-          aria-label={t('notify.searchPh')}
+          placeholder={t("notify.searchPh")}
+          aria-label={t("notify.searchPh")}
           onChange={(event) => setSearchText(event.target.value)}
         />
         <div className="notify-tools-row">
@@ -259,19 +292,19 @@ export function NotificationList({
             value={tab}
             onChange={(value) => setTab(value as NotificationStatusFilter)}
             options={[
-              { label: t('notify.tabAll'), value: 'all' },
-              { label: t('notify.tabUnread'), value: 'unread' },
+              { label: t("notify.tabAll"), value: "all" },
+              { label: t("notify.tabUnread"), value: "unread" },
             ]}
-            aria-label={t('notify.title')}
+            aria-label={t("notify.title")}
           />
           <Select
             size="small"
             className="notify-type-select"
-            value={typeFilter ?? ''}
+            value={typeFilter ?? ""}
             onChange={(value) => setTypeFilter(value || undefined)}
-            aria-label={t('notify.typeFilter')}
+            aria-label={t("notify.typeFilter")}
             options={[
-              { value: '', label: t('notify.typeFilter') },
+              { value: "", label: t("notify.typeFilter") },
               ...NOTIFICATION_DOMAINS.map((domain) => ({
                 value: domain,
                 label: t(domainLabelKey(domain)),
@@ -286,16 +319,20 @@ export function NotificationList({
           type="error"
           showIcon
           message={error}
-          style={{ margin: '0.85rem 0.85rem 0' }}
+          style={{ margin: "0.85rem 0.85rem 0" }}
           action={
             <Button size="small" onClick={() => void load(1, false)}>
-              {t('common.retry')}
+              {t("common.retry")}
             </Button>
           }
         />
       ) : null}
 
-      <div className="notify-list-scroll" onScroll={onListScroll} aria-busy={loading}>
+      <div
+        className="notify-list-scroll"
+        onScroll={onListScroll}
+        aria-busy={loading}
+      >
         {loading && rows.length === 0 ? (
           <div className="notify-skeletons" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (
@@ -305,12 +342,12 @@ export function NotificationList({
         ) : rows.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t('notify.empty')}
+            description={t("notify.empty")}
             className="notify-empty"
           >
             {filtersActive ? (
               <Button size="small" onClick={clearFilters}>
-                {t('notify.clearFilters')}
+                {t("notify.clearFilters")}
               </Button>
             ) : null}
           </Empty>
@@ -319,11 +356,11 @@ export function NotificationList({
             <section key={group.bucket} className="notify-group">
               <h3 className="notify-group-title">
                 {t(
-                  group.bucket === 'today'
-                    ? 'notify.groupToday'
-                    : group.bucket === 'yesterday'
-                      ? 'notify.groupYesterday'
-                      : 'notify.groupEarlier',
+                  group.bucket === "today"
+                    ? "notify.groupToday"
+                    : group.bucket === "yesterday"
+                      ? "notify.groupYesterday"
+                      : "notify.groupEarlier",
                 )}
               </h3>
               {group.items.map((notification) => (
@@ -338,22 +375,26 @@ export function NotificationList({
         )}
         {loading && rows.length > 0 ? (
           <Typography.Text type="secondary" className="notify-loading-more">
-            {t('notify.loadingMore')}
+            {t("notify.loadingMore")}
           </Typography.Text>
         ) : null}
       </div>
 
-      {variant === 'dropdown' ? (
+      {variant === "dropdown" ? (
         <div className="notify-foot">
           <Button
             type="link"
             icon={<ArrowRightOutlined aria-hidden="true" />}
             onClick={() => {
               onNavigate?.();
-              navigate(portal === PortalRole.Supplier ? '/supplier/notifications' : '/buyer/notifications');
+              navigate(
+                portal === PortalRole.Supplier
+                  ? "/supplier/notifications"
+                  : "/buyer/notifications",
+              );
             }}
           >
-            {t('notify.viewAll')}
+            {t("notify.viewAll")}
           </Button>
         </div>
       ) : null}

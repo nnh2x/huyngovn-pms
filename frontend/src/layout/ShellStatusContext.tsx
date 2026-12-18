@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from "react";
 
 export type ShellStatus = {
   health: string;
@@ -24,7 +24,7 @@ export function ShellStatusProvider({
 export function useShellStatus(): ShellStatus {
   const ctx = useContext(ShellStatusContext);
   if (!ctx) {
-    return { health: '…', meta: null };
+    return { health: "…", meta: null };
   }
   return ctx;
 }

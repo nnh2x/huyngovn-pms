@@ -1,11 +1,15 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRightOutlined, ShopOutlined, TeamOutlined } from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { tenantLoginPath, tenantRegisterPath } from '../../utils/login-path';
-import { PortalRole } from '../../types/enums';
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRightOutlined,
+  ShopOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { tenantLoginPath, tenantRegisterPath } from "../../utils/login-path";
+import { PortalRole } from "../../types/enums";
 
-export type AuthMode = 'login' | 'register';
+export type AuthMode = "login" | "register";
 
 /**
  * Single link-card to the OTHER portal's authentication screen, shown
@@ -27,9 +31,13 @@ export function AuthPortalSwitcher({
 }) {
   const { t } = useI18n();
   const targetIsSupplier = portal !== PortalRole.Supplier;
-  const target: PortalRole = targetIsSupplier ? PortalRole.Supplier : PortalRole.Buyer;
+  const target: PortalRole = targetIsSupplier
+    ? PortalRole.Supplier
+    : PortalRole.Buyer;
   const to =
-    mode === 'register' ? tenantRegisterPath(tenantId, target) : tenantLoginPath(tenantId, target);
+    mode === "register"
+      ? tenantRegisterPath(tenantId, target)
+      : tenantLoginPath(tenantId, target);
 
   const icon: ReactNode = targetIsSupplier ? (
     <ShopOutlined aria-hidden="true" />
@@ -46,17 +54,21 @@ export function AuthPortalSwitcher({
       </span>
       <span className="auth-portal-text">
         <span className="auth-portal-name">
-          {t(targetIsSupplier ? 'login.switchQuestionSupplier' : 'login.switchQuestionBuyer')}
+          {t(
+            targetIsSupplier
+              ? "login.switchQuestionSupplier"
+              : "login.switchQuestionBuyer",
+          )}
         </span>
         <span className="auth-portal-hint">
-          {t('auth.accessPortal')}{' '}
-          {t(targetIsSupplier ? 'auth.supplierPortal' : 'auth.buyerPortal')}
+          {t("auth.accessPortal")}{" "}
+          {t(targetIsSupplier ? "auth.supplierPortal" : "auth.buyerPortal")}
         </span>
       </span>
       <ArrowRightOutlined className="auth-portal-arrow" aria-hidden="true" />
     </>
   );
-  const className = `auth-portal-card auth-portal-card--${target}${disabled ? ' is-disabled' : ''}`;
+  const className = `auth-portal-card auth-portal-card--${target}${disabled ? " is-disabled" : ""}`;
 
   return (
     <div className="auth-portal-wrap">

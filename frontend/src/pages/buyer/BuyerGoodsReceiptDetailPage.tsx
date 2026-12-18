@@ -1,29 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import {
-  App as AntApp,
-  Button,
-  Card,
-  Descriptions,
-  Result,
-  Space,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useGoodsReceiptsApi } from '../../api/goods-receipts';
-import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { confirmDialog } from '../../components/ui/ConfirmDialog';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { GoodsReceiptDetail } from '../../types/goods-receipt';
-import type { PurchaseOrderDetail } from '../../types/purchase-order';
-import { formatDate } from '../../utils/format';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { App as AntApp, Button, Card, Descriptions, Result, Space } from "antd";
+import type { TableColumnsType } from "antd";
+import { useGoodsReceiptsApi } from "../../api/goods-receipts";
+import { usePurchaseOrdersApi } from "../../api/purchase-orders";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { confirmDialog } from "../../components/ui/ConfirmDialog";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { GoodsReceiptDetail } from "../../types/goods-receipt";
+import type { PurchaseOrderDetail } from "../../types/purchase-order";
+import { formatDate } from "../../utils/format";
 
-type GrnLineRow = GoodsReceiptDetail['lines'][number];
+type GrnLineRow = GoodsReceiptDetail["lines"][number];
 
 export function BuyerGoodsReceiptDetailPage() {
   const { getGoodsReceipt, postGoodsReceipt } = useGoodsReceiptsApi();
@@ -46,10 +39,12 @@ export function BuyerGoodsReceiptDetailPage() {
     try {
       const receipt = await getGoodsReceipt(id);
       setGrn(receipt);
-      const order = await getPurchaseOrder(receipt.purchaseOrderId).catch(() => null);
+      const order = await getPurchaseOrder(receipt.purchaseOrderId).catch(
+        () => null,
+      );
       setPo(order);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
     } finally {
       setLoading(false);
     }
@@ -65,10 +60,10 @@ export function BuyerGoodsReceiptDetailPage() {
     setError(null);
     try {
       await postGoodsReceipt(id, crypto.randomUUID());
-      message.success(t('common.saved'));
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Post failed');
+      setError(err instanceof Error ? err.message : "Post failed");
     } finally {
       setPostBusy(false);
     }
@@ -76,10 +71,10 @@ export function BuyerGoodsReceiptDetailPage() {
 
   function confirmPost(): void {
     confirmDialog({
-      title: t('grn.confirmPostTitle'),
-      content: t('grn.confirmPostDesc'),
-      okText: t('common.confirm'),
-      cancelText: t('common.cancel'),
+      title: t("grn.confirmPostTitle"),
+      content: t("grn.confirmPostDesc"),
+      okText: t("common.confirm"),
+      cancelText: t("common.cancel"),
       onOk: () => handlePost(),
     });
   }
@@ -95,22 +90,28 @@ export function BuyerGoodsReceiptDetailPage() {
   const lineColumns: TableColumnsType<GrnLineRow> = useMemo(
     () => [
       {
-        title: t('grn.col.po'),
-        dataIndex: 'purchaseOrderLineId',
+        title: t("grn.col.po"),
+        dataIndex: "purchaseOrderLineId",
         render: (v: string) => {
           const lineNo = lineNumberByPoLineId.get(v);
           return lineNo ? `Line #${lineNo}` : `#${v.slice(0, 8)}`;
         },
       },
-      { title: 'Accepted', dataIndex: 'quantityAccepted' },
-      { title: 'Rejected', dataIndex: 'quantityRejected' },
+      { title: "Accepted", dataIndex: "quantityAccepted" },
+      { title: "Rejected", dataIndex: "quantityRejected" },
     ],
     [lineNumberByPoLineId, t],
   );
 
   if (loading) {
     return (
-      <LoadingSkeleton variant="detail" back={false} summaryItems={3} tableRows={4} tableColumns={5} />
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        summaryItems={3}
+        tableRows={4}
+        tableColumns={5}
+      />
     );
   }
 
@@ -122,7 +123,7 @@ export function BuyerGoodsReceiptDetailPage() {
         subTitle={error}
         extra={
           <Link to="/buyer/goods-receipts">
-            <Button type="primary">{t('common.back')}</Button>
+            <Button type="primary">{t("common.back")}</Button>
           </Link>
         }
       />
@@ -133,10 +134,10 @@ export function BuyerGoodsReceiptDetailPage() {
     return (
       <Result
         status="404"
-        title={t('common.notFound')}
+        title={t("common.notFound")}
         extra={
           <Link to="/buyer/goods-receipts">
-            <Button type="primary">{t('common.back')}</Button>
+            <Button type="primary">{t("common.back")}</Button>
           </Link>
         }
       />
@@ -146,18 +147,18 @@ export function BuyerGoodsReceiptDetailPage() {
   return (
     <div className="ws-list">
       <PageHeader
-        kicker={t('kicker.fulfillment')}
+        kicker={t("kicker.fulfillment")}
         title={grn.documentNumber}
-        description={t('grn.desc')}
+        description={t("grn.desc")}
         actions={
           <Space wrap>
-            {grn.status === 'draft' ? (
+            {grn.status === "draft" ? (
               <Button type="primary" loading={postBusy} onClick={confirmPost}>
                 Post GRN
               </Button>
             ) : null}
             <Link to="/buyer/goods-receipts">
-              <Button>{t('common.back')}</Button>
+              <Button>{t("common.back")}</Button>
             </Link>
           </Space>
         }
@@ -171,19 +172,19 @@ export function BuyerGoodsReceiptDetailPage() {
         />
       ) : null}
 
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" style={{ width: "100%" }}>
         <Card title="Header" size="small" variant="borderless">
           <Descriptions column={{ xs: 1, md: 2 }} size="small">
-            <Descriptions.Item label={t('common.status')}>
+            <Descriptions.Item label={t("common.status")}>
               <StatusTag status={grn.status} />
             </Descriptions.Item>
-            <Descriptions.Item label={t('grn.col.po')}>
+            <Descriptions.Item label={t("grn.col.po")}>
               <Link to={`/buyer/purchase-orders/${grn.purchaseOrderId}`}>
                 {po?.documentNumber ?? `#${grn.purchaseOrderId.slice(0, 8)}`}
               </Link>
             </Descriptions.Item>
-            <Descriptions.Item label={t('grn.col.posted')}>
-              {grn.postedAt ? formatDate(grn.postedAt, locale, true) : '—'}
+            <Descriptions.Item label={t("grn.col.posted")}>
+              {grn.postedAt ? formatDate(grn.postedAt, locale, true) : "—"}
             </Descriptions.Item>
           </Descriptions>
         </Card>

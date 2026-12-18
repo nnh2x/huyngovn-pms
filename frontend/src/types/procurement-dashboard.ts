@@ -1,6 +1,9 @@
 export type ProcurementDashboard = {
   generatedAt: string;
-  purchaseRequisitions: { countsByStatus: Record<string, number>; total: number };
+  purchaseRequisitions: {
+    countsByStatus: Record<string, number>;
+    total: number;
+  };
   purchaseOrders: {
     countsByStatus: Record<string, number>;
     total: number;

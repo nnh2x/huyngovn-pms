@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Button, Empty, Input, Pagination, Select, Typography } from 'antd';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import type { PriceTrend } from '../../../types/sourcing';
-import { formatMoney } from '../../../utils/format';
+import { useMemo, useState } from "react";
+import { Button, Empty, Input, Pagination, Select, Typography } from "antd";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import type { PriceTrend } from "../../../types/sourcing";
+import { formatMoney } from "../../../utils/format";
 import {
   buildCompareRows,
   buildSupplierModels,
@@ -11,11 +11,12 @@ import {
   supplierColor,
   unionRounds,
   type PriceMetric,
-} from '../../../utils/negotiationTrend';
-import { SupplierSparkline } from './SupplierSparkline';
+} from "../../../utils/negotiationTrend";
+import { SupplierSparkline } from "./SupplierSparkline";
 
-type SortKey = 'totalAsc' | 'unitAsc' | 'shippingAsc' | 'savingDesc' | 'nameAsc';
-type Metric = Exclude<PriceMetric, 'split'>;
+type SortKey =
+  "totalAsc" | "unitAsc" | "shippingAsc" | "savingDesc" | "nameAsc";
+type Metric = Exclude<PriceMetric, "split">;
 
 type Props = {
   trend: PriceTrend | null;
@@ -40,13 +41,16 @@ export function SupplierMultiplesGrid({
   onOpen,
 }: Props) {
   const { t, locale } = useI18n();
-  const [search, setSearch] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('totalAsc');
+  const [search, setSearch] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("totalAsc");
   const [page, setPage] = useState(0);
 
-  const models = useMemo(() => buildSupplierModels(trend?.series ?? []), [trend]);
+  const models = useMemo(
+    () => buildSupplierModels(trend?.series ?? []),
+    [trend],
+  );
   const rows = useMemo(
-    () => buildCompareRows(trend, undefined, 'all'),
+    () => buildCompareRows(trend, undefined, "all"),
     [trend],
   );
   const rounds = useMemo(() => unionRounds(models), [models]);
@@ -92,25 +96,26 @@ export function SupplierMultiplesGrid({
     const q = search.trim().toLowerCase();
     const filtered = models.filter((m) => {
       if (!q) return true;
-      const hay = `${m.series.documentNumber} ${getSupplierLabel(m.series.supplierTenantId)}`.toLowerCase();
+      const hay =
+        `${m.series.documentNumber} ${getSupplierLabel(m.series.supplierTenantId)}`.toLowerCase();
       return hay.includes(q);
     });
     const val = (m: (typeof filtered)[number]) => {
       const row = rowByQuote.get(m.quotationId);
       if (!row) return null;
       switch (sortKey) {
-        case 'unitAsc':
+        case "unitAsc":
           return row.latestUnit;
-        case 'shippingAsc':
+        case "shippingAsc":
           return row.shippingCost;
-        case 'savingDesc':
+        case "savingDesc":
           return row.savingAmount;
         default:
           return row.totalCost;
       }
     };
     return [...filtered].sort((a, b) => {
-      if (sortKey === 'nameAsc') {
+      if (sortKey === "nameAsc") {
         return getSupplierLabel(a.series.supplierTenantId).localeCompare(
           getSupplierLabel(b.series.supplierTenantId),
         );
@@ -120,16 +125,19 @@ export function SupplierMultiplesGrid({
       if (av == null && bv == null) return 0;
       if (av == null) return 1;
       if (bv == null) return -1;
-      return sortKey === 'savingDesc' ? bv - av : av - bv;
+      return sortKey === "savingDesc" ? bv - av : av - bv;
     });
   }, [models, search, sortKey, rowByQuote, getSupplierLabel]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageModels = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pageModels = visible.slice(
+    safePage * PAGE_SIZE,
+    (safePage + 1) * PAGE_SIZE,
+  );
 
   const money = (currency: string, v: number | null) =>
-    v == null ? '—' : formatMoney(v, currency, locale);
+    v == null ? "—" : formatMoney(v, currency, locale);
 
   if (!models.length) return null;
 
@@ -137,16 +145,16 @@ export function SupplierMultiplesGrid({
     <div>
       <div
         style={{
-          display: 'flex',
-          flexWrap: 'wrap',
+          display: "flex",
+          flexWrap: "wrap",
           gap: 8,
-          alignItems: 'center',
+          alignItems: "center",
           marginBottom: 12,
         }}
       >
         <Input.Search
           allowClear
-          placeholder={t('sourcingDetail.trend.multiplesSearch')}
+          placeholder={t("sourcingDetail.trend.multiplesSearch")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -162,11 +170,17 @@ export function SupplierMultiplesGrid({
           }}
           style={{ width: 190 }}
           options={[
-            { value: 'totalAsc', label: t('sourcingDetail.trend.sortTotal') },
-            { value: 'unitAsc', label: t('sourcingDetail.trend.sortUnit') },
-            { value: 'shippingAsc', label: t('sourcingDetail.trend.sortShipping') },
-            { value: 'savingDesc', label: t('sourcingDetail.trend.sortSaving') },
-            { value: 'nameAsc', label: t('sourcingDetail.trend.sortName') },
+            { value: "totalAsc", label: t("sourcingDetail.trend.sortTotal") },
+            { value: "unitAsc", label: t("sourcingDetail.trend.sortUnit") },
+            {
+              value: "shippingAsc",
+              label: t("sourcingDetail.trend.sortShipping"),
+            },
+            {
+              value: "savingDesc",
+              label: t("sourcingDetail.trend.sortSaving"),
+            },
+            { value: "nameAsc", label: t("sourcingDetail.trend.sortName") },
           ]}
         />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -175,19 +189,20 @@ export function SupplierMultiplesGrid({
       </div>
 
       {!visible.length ? (
-        <Empty description={t('sourcingDetail.trend.multiplesEmpty')} />
+        <Empty description={t("sourcingDetail.trend.multiplesEmpty")} />
       ) : (
         <>
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
               gap: 12,
             }}
           >
             {pageModels.map((model) => {
-              const row = rowByQuote.get(model.quotationId) ??
-                compareRowFromModel(model, qty, 'all');
+              const row =
+                rowByQuote.get(model.quotationId) ??
+                compareRowFromModel(model, qty, "all");
               const colorIdx = indexOfModel(models, model.quotationId);
               const savingPct = row.savingPct;
               return (
@@ -195,35 +210,42 @@ export function SupplierMultiplesGrid({
                   key={model.quotationId}
                   onClick={() => onOpen(model.quotationId)}
                   style={{
-                    background: 'var(--color-bg-elevated, #fff)',
-                    border: '1px solid var(--color-border, #d9d9d9)',
+                    background: "var(--color-bg-elevated, #fff)",
+                    border: "1px solid var(--color-border, #d9d9d9)",
                     borderRadius: 8,
-                    padding: '10px 12px',
-                    cursor: 'pointer',
+                    padding: "10px 12px",
+                    cursor: "pointer",
                     minWidth: 0,
                   }}
                 >
                   <div
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
+                      display: "flex",
+                      justifyContent: "space-between",
                       gap: 8,
-                      alignItems: 'flex-start',
+                      alignItems: "flex-start",
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <Typography.Text
                         strong
-                        ellipsis={{ tooltip: getSupplierLabel(model.series.supplierTenantId) }}
-                        style={{ display: 'block', fontSize: 13 }}
+                        ellipsis={{
+                          tooltip: getSupplierLabel(
+                            model.series.supplierTenantId,
+                          ),
+                        }}
+                        style={{ display: "block", fontSize: 13 }}
                       >
                         {getSupplierLabel(model.series.supplierTenantId)}
                       </Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12 }}
+                      >
                         {model.series.documentNumber}
                         {totalRank.get(model.quotationId)
                           ? ` · #${totalRank.get(model.quotationId)}`
-                          : ''}
+                          : ""}
                       </Typography.Text>
                     </div>
                     <span
@@ -231,9 +253,9 @@ export function SupplierMultiplesGrid({
                       style={{
                         width: 10,
                         height: 10,
-                        borderRadius: '50%',
+                        borderRadius: "50%",
                         background: supplierColor(colorIdx),
-                        flex: '0 0 auto',
+                        flex: "0 0 auto",
                         marginTop: 4,
                       }}
                     />
@@ -249,46 +271,59 @@ export function SupplierMultiplesGrid({
                   />
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr auto',
+                      display: "grid",
+                      gridTemplateColumns: "1fr auto",
                       columnGap: 12,
                       rowGap: 2,
                       fontSize: 12,
                     }}
                   >
                     <Typography.Text type="secondary">
-                      {t('sourcingDetail.trend.roundInitial')} ({t('sourcingDetail.trend.modeUnit')})
+                      {t("sourcingDetail.trend.roundInitial")} (
+                      {t("sourcingDetail.trend.modeUnit")})
                     </Typography.Text>
-                    <span style={{ textAlign: 'right' }}>{money(model.series.currency, row.initialUnit)}</span>
+                    <span style={{ textAlign: "right" }}>
+                      {money(model.series.currency, row.initialUnit)}
+                    </span>
                     <Typography.Text type="secondary">
-                      {t('sourcingDetail.trend.modeTotal')}
+                      {t("sourcingDetail.trend.modeTotal")}
                     </Typography.Text>
-                    <span style={{ textAlign: 'right', fontWeight: 600 }}>
+                    <span style={{ textAlign: "right", fontWeight: 600 }}>
                       {money(model.series.currency, row.totalCost)}
                     </span>
                     <Typography.Text type="secondary">
-                      {t('sourcingDetail.trend.agreedUnit')}
+                      {t("sourcingDetail.trend.agreedUnit")}
                     </Typography.Text>
-                    <span style={{ textAlign: 'right' }}>{money(model.series.currency, row.agreedUnit)}</span>
+                    <span style={{ textAlign: "right" }}>
+                      {money(model.series.currency, row.agreedUnit)}
+                    </span>
                     <Typography.Text type="secondary">
-                      {t('sourcingDetail.supplierQuotes.deliveryFeePrice')}
+                      {t("sourcingDetail.supplierQuotes.deliveryFeePrice")}
                     </Typography.Text>
-                    <span style={{ textAlign: 'right' }}>{money(model.series.currency, row.shippingCost)}</span>
+                    <span style={{ textAlign: "right" }}>
+                      {money(model.series.currency, row.shippingCost)}
+                    </span>
                     <Typography.Text type="secondary">
-                      {t('sourcingDetail.trend.savingPct')}
+                      {t("sourcingDetail.trend.savingPct")}
                     </Typography.Text>
                     <span
                       style={{
-                        textAlign: 'right',
+                        textAlign: "right",
                         fontWeight: 600,
                         color:
-                          savingPct == null ? undefined : savingPct >= 0 ? '#237804' : '#cf1322',
+                          savingPct == null
+                            ? undefined
+                            : savingPct >= 0
+                              ? "#237804"
+                              : "#cf1322",
                       }}
                     >
-                      {savingPct == null ? '—' : `${savingPct >= 0 ? '↓' : '↑'} ${Math.abs(savingPct).toFixed(1)}%`}
+                      {savingPct == null
+                        ? "—"
+                        : `${savingPct >= 0 ? "↓" : "↑"} ${Math.abs(savingPct).toFixed(1)}%`}
                     </span>
                   </div>
-                  <div style={{ marginTop: 8, textAlign: 'right' }}>
+                  <div style={{ marginTop: 8, textAlign: "right" }}>
                     <Button
                       size="small"
                       onClick={(e) => {
@@ -296,7 +331,7 @@ export function SupplierMultiplesGrid({
                         onOpen(model.quotationId);
                       }}
                     >
-                      {t('sourcingDetail.trend.viewDetail')}
+                      {t("sourcingDetail.trend.viewDetail")}
                     </Button>
                   </div>
                 </div>
@@ -304,7 +339,13 @@ export function SupplierMultiplesGrid({
             })}
           </div>
           {pageCount > 1 ? (
-            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+            <div
+              style={{
+                marginTop: 12,
+                display: "flex",
+                justifyContent: "flex-end",
+              }}
+            >
               <Pagination
                 size="small"
                 current={safePage + 1}

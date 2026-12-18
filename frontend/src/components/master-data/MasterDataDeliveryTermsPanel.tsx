@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   App as AntApp,
   Button,
@@ -12,21 +12,25 @@ import {
   Switch,
   Tag,
   Typography,
-} from 'antd';
+} from "antd";
 import {
   CopyOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
-} from '@ant-design/icons';
-import { useProcurementTermsApi } from '../../api/procurement-terms';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { MessageKey } from '../../i18n/messages';
-import type { DeliveryTerm } from '../../types/procurement-terms';
-import { leadTimeSummary } from '../../types/procurement-terms';
-import { formatDate } from '../../utils/format';
-import { confirmDialog } from '../ui/ConfirmDialog';
-import { CollapsibleSearchPanel, FilterField, SearchFilterForm } from '../ui/CollapsibleSearchPanel';
-import { Badge } from '../ui/Badge';
+} from "@ant-design/icons";
+import { useProcurementTermsApi } from "../../api/procurement-terms";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { MessageKey } from "../../i18n/messages";
+import type { DeliveryTerm } from "../../types/procurement-terms";
+import { leadTimeSummary } from "../../types/procurement-terms";
+import { formatDate } from "../../utils/format";
+import { confirmDialog } from "../ui/ConfirmDialog";
+import {
+  CollapsibleSearchPanel,
+  FilterField,
+  SearchFilterForm,
+} from "../ui/CollapsibleSearchPanel";
+import { Badge } from "../ui/Badge";
 import {
   DataTable,
   IconActionButton,
@@ -35,24 +39,24 @@ import {
   RowActions,
   SectionTitle,
   useToken,
-} from './shared';
+} from "./shared";
 
 const LEAD_UNIT_LABELS: Record<string, MessageKey> = {
-  day: 'terms.leadUnit.day',
-  week: 'terms.leadUnit.week',
-  month: 'terms.leadUnit.month',
+  day: "terms.leadUnit.day",
+  week: "terms.leadUnit.week",
+  month: "terms.leadUnit.month",
 };
 const LEAD_BASIS_LABELS: Record<string, MessageKey> = {
-  calendar_days: 'terms.leadBasis.calendar_days',
-  working_days: 'terms.leadBasis.working_days',
+  calendar_days: "terms.leadBasis.calendar_days",
+  working_days: "terms.leadBasis.working_days",
 };
 const LEAD_TRIGGER_LABELS: Record<string, MessageKey> = {
-  po_issued: 'terms.trigger.po_issued',
-  po_confirmed: 'terms.trigger.po_confirmed',
-  contract_signed: 'terms.trigger.contract_signed',
-  advance_payment_received: 'terms.trigger.advance_payment_received',
-  specification_approved: 'terms.trigger.specification_approved',
-  custom: 'terms.trigger.custom',
+  po_issued: "terms.trigger.po_issued",
+  po_confirmed: "terms.trigger.po_confirmed",
+  contract_signed: "terms.trigger.contract_signed",
+  advance_payment_received: "terms.trigger.advance_payment_received",
+  specification_approved: "terms.trigger.specification_approved",
+  custom: "terms.trigger.custom",
 };
 
 export function MasterDataDeliveryTermsPanel() {
@@ -69,22 +73,30 @@ export function MasterDataDeliveryTermsPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [draftSearch, setDraftSearch] = useState('');
-  const [draftStatus, setDraftStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [draftSearch, setDraftSearch] = useState("");
+  const [draftStatus, setDraftStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<DeliveryTerm | null>(null);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [leadTimeDays, setLeadTimeDays] = useState<number | undefined>(undefined);
-  const [leadTimeUnit, setLeadTimeUnit] = useState<string | undefined>(undefined);
-  const [leadTimeBasis, setLeadTimeBasis] = useState<string | undefined>(undefined);
-  const [leadTimeTrigger, setLeadTimeTrigger] = useState<string | undefined>(undefined);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [leadTimeDays, setLeadTimeDays] = useState<number | undefined>(
+    undefined,
+  );
+  const [leadTimeUnit, setLeadTimeUnit] = useState<string | undefined>(
+    undefined,
+  );
+  const [leadTimeBasis, setLeadTimeBasis] = useState<string | undefined>(
+    undefined,
+  );
+  const [leadTimeTrigger, setLeadTimeTrigger] = useState<string | undefined>(
+    undefined,
+  );
   const [isDefault, setIsDefault] = useState(false);
-  const [termStatus, setTermStatus] = useState<string>('active');
+  const [termStatus, setTermStatus] = useState<string>("active");
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -92,7 +104,8 @@ export function MasterDataDeliveryTermsPanel() {
     try {
       const [res] = await Promise.all([
         api.listDeliveryTerms({
-          page, limit: pageSize,
+          page,
+          limit: pageSize,
           search: search.trim() || undefined,
           status: status || undefined,
         }),
@@ -100,7 +113,7 @@ export function MasterDataDeliveryTermsPanel() {
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
     } finally {
       setLoading(false);
     }
@@ -118,24 +131,24 @@ export function MasterDataDeliveryTermsPanel() {
   }
 
   function resetSearch() {
-    setDraftSearch('');
-    setDraftStatus('');
-    setSearch('');
-    setStatus('');
+    setDraftSearch("");
+    setDraftStatus("");
+    setSearch("");
+    setStatus("");
     setPage(1);
   }
 
   function resetForm() {
     setEditing(null);
-    setCode('');
-    setName('');
-    setDescription('');
+    setCode("");
+    setName("");
+    setDescription("");
     setLeadTimeDays(undefined);
     setLeadTimeUnit(undefined);
     setLeadTimeBasis(undefined);
     setLeadTimeTrigger(undefined);
     setIsDefault(false);
-    setTermStatus('active');
+    setTermStatus("active");
   }
 
   function openCreate() {
@@ -147,7 +160,7 @@ export function MasterDataDeliveryTermsPanel() {
     setEditing(term);
     setCode(term.code);
     setName(term.name);
-    setDescription(term.description ?? '');
+    setDescription(term.description ?? "");
     setLeadTimeDays(term.leadTimeDays ?? undefined);
     setLeadTimeUnit(term.leadTimeUnit ?? undefined);
     setLeadTimeBasis(term.leadTimeBasis ?? undefined);
@@ -170,20 +183,20 @@ export function MasterDataDeliveryTermsPanel() {
         leadTimeBasis,
         leadTimeTrigger,
         isDefault,
-        status: termStatus as 'active' | 'inactive',
+        status: termStatus as "active" | "inactive",
       };
       if (editing) {
         await api.updateDeliveryTerm({ id: editing.id, body });
-        message.success(t('common.updatedSuccess'));
+        message.success(t("common.updatedSuccess"));
       } else {
         await api.createDeliveryTerm({ code: code.trim(), ...body });
-        message.success(t('common.createdSuccess'));
+        message.success(t("common.createdSuccess"));
       }
       setDrawerOpen(false);
       if (!editing && page !== 1) setPage(1);
       else await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Save failed');
+      message.error(err instanceof Error ? err.message : "Save failed");
     } finally {
       setBusy(false);
     }
@@ -194,12 +207,12 @@ export function MasterDataDeliveryTermsPanel() {
     try {
       await api.updateDeliveryTerm({
         id: term.id,
-        body: { status: term.status === 'active' ? 'inactive' : 'active' },
+        body: { status: term.status === "active" ? "inactive" : "active" },
       });
-      message.success(t('common.updatedSuccess'));
+      message.success(t("common.updatedSuccess"));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Update failed');
+      message.error(err instanceof Error ? err.message : "Update failed");
     } finally {
       setBusy(false);
     }
@@ -209,10 +222,10 @@ export function MasterDataDeliveryTermsPanel() {
     setBusy(true);
     try {
       await api.duplicateDeliveryTerm({ id: term.id });
-      message.success(t('common.createdSuccess'));
+      message.success(t("common.createdSuccess"));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Duplicate failed');
+      message.error(err instanceof Error ? err.message : "Duplicate failed");
     } finally {
       setBusy(false);
     }
@@ -220,14 +233,14 @@ export function MasterDataDeliveryTermsPanel() {
 
   function remove(term: DeliveryTerm) {
     confirmDialog({
-      title: t('master.deleteConfirmTitle'),
-      content: `${term.code} · ${term.name} — ${t('master.deleteConfirmDesc')}`,
-      okText: t('suppliers.delete'),
-      cancelText: t('common.cancel'),
+      title: t("master.deleteConfirmTitle"),
+      content: `${term.code} · ${term.name} — ${t("master.deleteConfirmDesc")}`,
+      okText: t("suppliers.delete"),
+      cancelText: t("common.cancel"),
       danger: true,
       onOk: async () => {
         await api.deleteDeliveryTerm(term.id);
-        message.success(t('master.deletedSuccess'));
+        message.success(t("master.deletedSuccess"));
         await load();
       },
     });
@@ -238,36 +251,40 @@ export function MasterDataDeliveryTermsPanel() {
 
   return (
     <>
-      <CollapsibleSearchPanel onSearch={applySearch} onReset={resetSearch} loading={loading}>
+      <CollapsibleSearchPanel
+        onSearch={applySearch}
+        onReset={resetSearch}
+        loading={loading}
+      >
         <SearchFilterForm>
-          <FilterField label={t('pr.search')}>
+          <FilterField label={t("pr.search")}>
             <Input
               allowClear
-              placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+              placeholder={`${t("master.field.code")} / ${t("master.field.name")}`}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
             />
           </FilterField>
-          <FilterField label={t('common.status')}>
+          <FilterField label={t("common.status")}>
             <Select
               allowClear
               value={draftStatus || undefined}
-              placeholder={t('pr.filter.all')}
-              onChange={(v) => setDraftStatus(v ?? '')}
+              placeholder={t("pr.filter.all")}
+              onChange={(v) => setDraftStatus(v ?? "")}
               options={[
-                { value: 'active', label: t('status.active') },
-                { value: 'inactive', label: t('status.inactive') },
+                { value: "active", label: t("status.active") },
+                { value: "inactive", label: t("status.inactive") },
               ]}
             />
           </FilterField>
         </SearchFilterForm>
       </CollapsibleSearchPanel>
 
-      <MasterPanel title={t('nav.deliveryTerms')} error={error}>
+      <MasterPanel title={t("nav.deliveryTerms")} error={error}>
         <MasterToolbar
           count={total}
           onCreate={openCreate}
-          createLabel={t('terms.addDeliveryTerm')}
+          createLabel={t("terms.addDeliveryTerm")}
           onRefresh={() => void load()}
           refreshLoading={loading}
         />
@@ -278,19 +295,25 @@ export function MasterDataDeliveryTermsPanel() {
             setPageSize(s);
           }}
           headers={[
-            t('master.field.code'),
-            t('master.field.name'),
-            t('terms.field.leadTime'),
-            t('terms.field.isDefault'),
-            t('common.status'),
-            '',
+            t("master.field.code"),
+            t("master.field.name"),
+            t("terms.field.leadTime"),
+            t("terms.field.isDefault"),
+            t("common.status"),
+            "",
           ]}
           loading={loading}
           rows={rows.map((r) => [
             <strong key={`${r.id}-code`}>{r.code}</strong>,
             r.name,
             leadTimeSummary(r),
-            r.isDefault ? <Tag color="gold" key={`${r.id}-def`}>★</Tag> : '—',
+            r.isDefault ? (
+              <Tag color="gold" key={`${r.id}-def`}>
+                ★
+              </Tag>
+            ) : (
+              "—"
+            ),
             <Badge key={`${r.id}-status`} status={r.status} />,
             <RowActions
               key={`${r.id}-actions`}
@@ -299,13 +322,23 @@ export function MasterDataDeliveryTermsPanel() {
             >
               <IconActionButton
                 icon={<CopyOutlined />}
-                label={t('terms.duplicate')}
+                label={t("terms.duplicate")}
                 onClick={() => void duplicate(r)}
               />
               <IconActionButton
-                icon={r.status === 'active' ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
-                label={r.status === 'active' ? t('employees.deactivate') : t('employees.activate')}
-                danger={r.status === 'active'}
+                icon={
+                  r.status === "active" ? (
+                    <PauseCircleOutlined />
+                  ) : (
+                    <PlayCircleOutlined />
+                  )
+                }
+                label={
+                  r.status === "active"
+                    ? t("employees.deactivate")
+                    : t("employees.activate")
+                }
+                danger={r.status === "active"}
                 disabled={busy}
                 onClick={() => void toggleStatus(r)}
               />
@@ -314,7 +347,7 @@ export function MasterDataDeliveryTermsPanel() {
         />
 
         <Drawer
-          title={editing ? t('common.edit') : t('terms.addDeliveryTerm')}
+          title={editing ? t("common.edit") : t("terms.addDeliveryTerm")}
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           width={760}
@@ -322,58 +355,103 @@ export function MasterDataDeliveryTermsPanel() {
         >
           <form onSubmit={(e) => void submit(e)}>
             <Form layout="vertical" component={false}>
-              <Form.Item label={t('master.field.code')} required>
-                <Input value={code} onChange={(e) => setCode(e.target.value)} disabled={!!editing} required />
+              <Form.Item label={t("master.field.code")} required>
+                <Input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  disabled={!!editing}
+                  required
+                />
               </Form.Item>
-              <Form.Item label={t('master.field.name')} required>
-                <Input value={name} onChange={(e) => setName(e.target.value)} required />
+              <Form.Item label={t("master.field.name")} required>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
               </Form.Item>
-              <Form.Item label={t('terms.field.description')}>
-                <Input.TextArea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Form.Item label={t("terms.field.description")}>
+                <Input.TextArea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
               </Form.Item>
 
-              <SectionTitle>{t('terms.field.leadTime')}</SectionTitle>
+              <SectionTitle>{t("terms.field.leadTime")}</SectionTitle>
               <Space size="large" wrap>
-                <Form.Item label={t('terms.field.leadTime')}>
-                  <InputNumber min={0} value={leadTimeDays} onChange={(v) => setLeadTimeDays(v ?? undefined)} style={{ width: 140 }} />
+                <Form.Item label={t("terms.field.leadTime")}>
+                  <InputNumber
+                    min={0}
+                    value={leadTimeDays}
+                    onChange={(v) => setLeadTimeDays(v ?? undefined)}
+                    style={{ width: 140 }}
+                  />
                 </Form.Item>
-                <Form.Item label={t('terms.field.leadTimeUnit')}>
-                  <Select allowClear value={leadTimeUnit} onChange={(v) => setLeadTimeUnit(v)} options={enumOptions(LEAD_UNIT_LABELS)} style={{ width: 160 }} />
+                <Form.Item label={t("terms.field.leadTimeUnit")}>
+                  <Select
+                    allowClear
+                    value={leadTimeUnit}
+                    onChange={(v) => setLeadTimeUnit(v)}
+                    options={enumOptions(LEAD_UNIT_LABELS)}
+                    style={{ width: 160 }}
+                  />
                 </Form.Item>
-                <Form.Item label={t('terms.field.leadTimeBasis')}>
-                  <Select allowClear value={leadTimeBasis} onChange={(v) => setLeadTimeBasis(v)} options={enumOptions(LEAD_BASIS_LABELS)} style={{ width: 180 }} />
+                <Form.Item label={t("terms.field.leadTimeBasis")}>
+                  <Select
+                    allowClear
+                    value={leadTimeBasis}
+                    onChange={(v) => setLeadTimeBasis(v)}
+                    options={enumOptions(LEAD_BASIS_LABELS)}
+                    style={{ width: 180 }}
+                  />
                 </Form.Item>
-                <Form.Item label={t('terms.field.leadTimeTrigger')}>
-                  <Select allowClear value={leadTimeTrigger} onChange={(v) => setLeadTimeTrigger(v)} options={enumOptions(LEAD_TRIGGER_LABELS)} style={{ width: 220 }} />
+                <Form.Item label={t("terms.field.leadTimeTrigger")}>
+                  <Select
+                    allowClear
+                    value={leadTimeTrigger}
+                    onChange={(v) => setLeadTimeTrigger(v)}
+                    options={enumOptions(LEAD_TRIGGER_LABELS)}
+                    style={{ width: 220 }}
+                  />
                 </Form.Item>
               </Space>
 
               <Space size="large" wrap>
-                <Form.Item label={t('terms.field.isDefault')}>
+                <Form.Item label={t("terms.field.isDefault")}>
                   <Switch checked={isDefault} onChange={setIsDefault} />
                 </Form.Item>
-                <Form.Item label={t('common.status')}>
+                <Form.Item label={t("common.status")}>
                   <Select
                     value={termStatus}
                     onChange={setTermStatus}
                     style={{ width: 140 }}
                     options={[
-                      { value: 'active', label: t('status.active') },
-                      { value: 'inactive', label: t('status.inactive') },
+                      { value: "active", label: t("status.active") },
+                      { value: "inactive", label: t("status.inactive") },
                     ]}
                   />
                 </Form.Item>
               </Space>
-              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-                {t('common.updated')}: {editing ? formatDate(editing.updatedAt) : '—'}
+              <Typography.Text
+                type="secondary"
+                style={{ display: "block", marginBottom: 12 }}
+              >
+                {t("common.updated")}:{" "}
+                {editing ? formatDate(editing.updatedAt) : "—"}
               </Typography.Text>
             </Form>
             <Flex justify="flex-end" gap="small">
               <Button onClick={() => setDrawerOpen(false)} disabled={busy}>
-                {t('common.cancel')}
+                {t("common.cancel")}
               </Button>
-              <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
-                {t('common.save')}
+              <Button
+                type="primary"
+                htmlType="submit"
+                disabled={busy}
+                loading={busy}
+              >
+                {t("common.save")}
               </Button>
             </Flex>
           </form>

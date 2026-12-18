@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
-import { Button, Table, Typography } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useI18n } from '../../../i18n/LocaleProvider';
-import { StatusTag } from '../../layout/StatusTag';
-import { formatMoney } from '../../../utils/format';
-import type { CompareRow } from '../../../utils/negotiationTrend';
+import { useMemo } from "react";
+import { Button, Table, Typography } from "antd";
+import type { TableColumnsType } from "antd";
+import { useI18n } from "../../../i18n/LocaleProvider";
+import { StatusTag } from "../../layout/StatusTag";
+import { formatMoney } from "../../../utils/format";
+import type { CompareRow } from "../../../utils/negotiationTrend";
 
 type Props = {
   rows: CompareRow[];
@@ -13,8 +13,8 @@ type Props = {
   onOpen: (quotationId: string) => void;
 };
 
-const GREEN = '#237804';
-const RED = '#cf1322';
+const GREEN = "#237804";
+const RED = "#cf1322";
 
 export function SupplierComparisonTable({
   rows,
@@ -56,7 +56,7 @@ export function SupplierComparisonTable({
 
   const money = (row: CompareRow, v: number | null, strong = false) =>
     v == null ? (
-      '—'
+      "—"
     ) : strong ? (
       <Typography.Text strong>
         {formatMoney(v, row.series.currency, locale)}
@@ -65,13 +65,17 @@ export function SupplierComparisonTable({
       formatMoney(v, row.series.currency, locale)
     );
 
-  const highlight = (row: CompareRow, holderId: string | null, node: React.ReactNode) =>
+  const highlight = (
+    row: CompareRow,
+    holderId: string | null,
+    node: React.ReactNode,
+  ) =>
     holderId === row.series.quotationId ? (
       <span
         style={{
-          background: 'rgba(82, 196, 26, 0.12)',
+          background: "rgba(82, 196, 26, 0.12)",
           borderRadius: 4,
-          padding: '2px 6px',
+          padding: "2px 6px",
           fontWeight: 600,
         }}
       >
@@ -83,18 +87,18 @@ export function SupplierComparisonTable({
 
   const columns: TableColumnsType<CompareRow> = [
     {
-      title: t('sourcingDetail.trend.colRank'),
-      key: 'rank',
+      title: t("sourcingDetail.trend.colRank"),
+      key: "rank",
       width: 64,
-      align: 'center',
+      align: "center",
       sorter: (a, b) =>
         (rankByQuote.get(a.series.quotationId) ?? 0) -
         (rankByQuote.get(b.series.quotationId) ?? 0),
-      render: (_, row) => rankByQuote.get(row.series.quotationId) ?? '—',
+      render: (_, row) => rankByQuote.get(row.series.quotationId) ?? "—",
     },
     {
-      title: t('sourcingDetail.col.supplier'),
-      key: 'supplier',
+      title: t("sourcingDetail.col.supplier"),
+      key: "supplier",
       width: 220,
       sorter: (a, b) =>
         getSupplierLabel(a.series.supplierTenantId).localeCompare(
@@ -103,92 +107,93 @@ export function SupplierComparisonTable({
       render: (_, row) => getSupplierLabel(row.series.supplierTenantId),
     },
     {
-      title: t('sourcingDetail.col.quote'),
-      key: 'documentNumber',
+      title: t("sourcingDetail.col.quote"),
+      key: "documentNumber",
       width: 130,
       render: (_, row) => (
         <Typography.Text strong>{row.series.documentNumber}</Typography.Text>
       ),
     },
     {
-      title: t('pr.field.quantity'),
-      key: 'quantity',
+      title: t("pr.field.quantity"),
+      key: "quantity",
       width: 90,
-      align: 'right',
-      render: (_, row) => (row.qty != null ? String(Math.trunc(row.qty)) : '—'),
+      align: "right",
+      render: (_, row) => (row.qty != null ? String(Math.trunc(row.qty)) : "—"),
     },
     {
-      title: t('supplier.quote.priceBefore'),
-      key: 'initialUnit',
+      title: t("supplier.quote.priceBefore"),
+      key: "initialUnit",
       width: 150,
-      align: 'right',
-      sorter: (a, b) => (a.initialUnit ?? Infinity) - (b.initialUnit ?? Infinity),
+      align: "right",
+      sorter: (a, b) =>
+        (a.initialUnit ?? Infinity) - (b.initialUnit ?? Infinity),
       render: (_, row) => money(row, row.initialUnit),
     },
     {
-      title: t('sourcingDetail.col.unitPrice'),
-      key: 'latestUnit',
+      title: t("sourcingDetail.col.unitPrice"),
+      key: "latestUnit",
       width: 150,
-      align: 'right',
+      align: "right",
       sorter: (a, b) => (a.latestUnit ?? Infinity) - (b.latestUnit ?? Infinity),
       render: (_, row) =>
         highlight(row, minUnitId, money(row, row.latestUnit, true)),
     },
     {
-      title: t('sourcingDetail.trend.agreedUnit'),
-      key: 'agreedUnit',
+      title: t("sourcingDetail.trend.agreedUnit"),
+      key: "agreedUnit",
       width: 150,
-      align: 'right',
+      align: "right",
       sorter: (a, b) => (a.agreedUnit ?? Infinity) - (b.agreedUnit ?? Infinity),
       render: (_, row) => money(row, row.agreedUnit),
     },
     {
-      title: t('sourcingDetail.trend.metricAmount'),
-      key: 'itemAmount',
+      title: t("sourcingDetail.trend.metricAmount"),
+      key: "itemAmount",
       width: 160,
-      align: 'right',
+      align: "right",
       sorter: (a, b) => (a.itemAmount ?? Infinity) - (b.itemAmount ?? Infinity),
       render: (_, row) => money(row, row.itemAmount),
     },
     {
-      title: t('sourcingDetail.supplierQuotes.deliveryFeePrice'),
-      key: 'shippingCost',
+      title: t("sourcingDetail.supplierQuotes.deliveryFeePrice"),
+      key: "shippingCost",
       width: 160,
-      align: 'right',
+      align: "right",
       sorter: (a, b) =>
         (a.shippingCost ?? Infinity) - (b.shippingCost ?? Infinity),
       render: (_, row) =>
         highlight(row, minShippingId, money(row, row.shippingCost)),
     },
     {
-      title: t('sourcingDetail.trend.metricEffective'),
-      key: 'effectiveUnit',
+      title: t("sourcingDetail.trend.metricEffective"),
+      key: "effectiveUnit",
       width: 160,
-      align: 'right',
+      align: "right",
       sorter: (a, b) =>
         (a.effectiveUnit ?? Infinity) - (b.effectiveUnit ?? Infinity),
       render: (_, row) => money(row, row.effectiveUnit),
     },
     {
-      title: t('sourcingDetail.trend.modeTotal'),
-      key: 'totalCost',
+      title: t("sourcingDetail.trend.modeTotal"),
+      key: "totalCost",
       width: 170,
-      align: 'right',
-      defaultSortOrder: 'ascend',
+      align: "right",
+      defaultSortOrder: "ascend",
       sorter: (a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity),
       render: (_, row) =>
         highlight(row, minTotalId, money(row, row.totalCost, true)),
     },
     {
-      title: t('sourcingDetail.trend.savingAmount'),
-      key: 'savingAmount',
+      title: t("sourcingDetail.trend.savingAmount"),
+      key: "savingAmount",
       width: 160,
-      align: 'right',
+      align: "right",
       sorter: (a, b) =>
         (b.savingAmount ?? -Infinity) - (a.savingAmount ?? -Infinity),
       render: (_, row) =>
         row.savingAmount == null ? (
-          '—'
+          "—"
         ) : (
           <Typography.Text
             strong
@@ -199,36 +204,39 @@ export function SupplierComparisonTable({
         ),
     },
     {
-      title: t('sourcingDetail.trend.savingPct'),
-      key: 'savingPct',
+      title: t("sourcingDetail.trend.savingPct"),
+      key: "savingPct",
       width: 120,
-      align: 'right',
+      align: "right",
       sorter: (a, b) => (b.savingPct ?? -Infinity) - (a.savingPct ?? -Infinity),
       render: (_, row) =>
         row.savingPct == null ? (
-          '—'
+          "—"
         ) : (
           <Typography.Text
             strong
             style={{ color: row.savingPct >= 0 ? GREEN : RED }}
           >
-            {`${row.savingPct >= 0 ? '↓' : '↑'} ${Math.abs(row.savingPct).toFixed(1)}%`}
+            {`${row.savingPct >= 0 ? "↓" : "↑"} ${Math.abs(row.savingPct).toFixed(1)}%`}
           </Typography.Text>
         ),
     },
     {
-      title: t('common.status'),
-      key: 'status',
+      title: t("common.status"),
+      key: "status",
       width: 140,
       render: (_, row) => (
         <StatusTag
-          status={statusByQuote[row.series.quotationId] ?? row.series.points.at(-1)?.kind}
+          status={
+            statusByQuote[row.series.quotationId] ??
+            row.series.points.at(-1)?.kind
+          }
         />
       ),
     },
     {
-      title: t('sourcingDetail.supplierQuotes.col.actions'),
-      key: 'actions',
+      title: t("sourcingDetail.supplierQuotes.col.actions"),
+      key: "actions",
       width: 110,
       render: (_, row) => (
         <Button
@@ -238,7 +246,7 @@ export function SupplierComparisonTable({
             onOpen(row.series.quotationId);
           }}
         >
-          {t('sourcingDetail.trend.viewDetail')}
+          {t("sourcingDetail.trend.viewDetail")}
         </Button>
       ),
     },
@@ -253,15 +261,15 @@ export function SupplierComparisonTable({
       pagination={{
         pageSize: 10,
         showSizeChanger: true,
-        pageSizeOptions: ['10', '20', '50'],
+        pageSizeOptions: ["10", "20", "50"],
         simple: false,
       }}
       columns={columns}
       dataSource={sorted}
-      scroll={{ x: 'max-content' }}
+      scroll={{ x: "max-content" }}
       onRow={(row) => ({
         onClick: () => onOpen(row.series.quotationId),
-        style: { cursor: 'pointer' },
+        style: { cursor: "pointer" },
       })}
     />
   );

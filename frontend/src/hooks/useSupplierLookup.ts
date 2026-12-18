@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useBuyerSuppliersApi, type BuyerSupplierLink } from '../api/buyer-suppliers';
-import { useAuth } from '../context/AuthContext';
-import { formatSupplierName } from '../utils/format';
+import { useEffect, useMemo, useState } from "react";
+import {
+  useBuyerSuppliersApi,
+  type BuyerSupplierLink,
+} from "../api/buyer-suppliers";
+import { useAuth } from "../context/AuthContext";
+import { formatSupplierName } from "../utils/format";
 
 export function useSupplierLookup() {
   const { session } = useAuth();
@@ -9,7 +12,7 @@ export function useSupplierLookup() {
   const [links, setLinks] = useState<BuyerSupplierLink[]>([]);
 
   useEffect(() => {
-    if (!session?.token || session.portal !== 'buyer') return;
+    if (!session?.token || session.portal !== "buyer") return;
     let active = true;
     void listBuyerSuppliers()
       .then((rows) => {
@@ -30,8 +33,11 @@ export function useSupplierLookup() {
   }, [links]);
 
   const getSupplierLabel = (supplierTenantId: string | null | undefined) => {
-    if (!supplierTenantId) return '—';
-    return formatSupplierName(byTenantId.get(supplierTenantId), supplierTenantId);
+    if (!supplierTenantId) return "—";
+    return formatSupplierName(
+      byTenantId.get(supplierTenantId),
+      supplierTenantId,
+    );
   };
 
   return { links, byTenantId, getSupplierLabel };

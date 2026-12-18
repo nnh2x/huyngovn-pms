@@ -27,7 +27,10 @@ import {
   SearchFilterForm,
 } from "../../components/ui/CollapsibleSearchPanel";
 import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
-import { MasterPanel, MasterToolbar } from "../../components/master-data/shared";
+import {
+  MasterPanel,
+  MasterToolbar,
+} from "../../components/master-data/shared";
 import { useI18n } from "../../i18n/LocaleProvider";
 import { ImportJobDetailModal } from "../../components/master-data/ImportJobDetailModal";
 import {
@@ -79,9 +82,12 @@ export function BuyerMasterDataImportHistoryPage() {
     from: filters.dates?.[0],
     to: filters.dates?.[1],
   };
-  const { data, isFetching, refetch } = useListMasterDataImportJobsQuery(params, {
-    pollingInterval: 0,
-  });
+  const { data, isFetching, refetch } = useListMasterDataImportJobsQuery(
+    params,
+    {
+      pollingInterval: 0,
+    },
+  );
   const [cancel] = useCancelMasterDataImportMutation();
   const [retry] = useRetryMasterDataImportMutation();
   const rows = data?.data ?? [];
@@ -95,15 +101,25 @@ export function BuyerMasterDataImportHistoryPage() {
         ellipsis: true,
       },
       {
-        title: t('importHistory.entity'),
+        title: t("importHistory.entity"),
         dataIndex: "entityType",
         key: "entityType",
         width: 130,
       },
-      { title: t('importHistory.file'), dataIndex: "fileName", key: "fileName", ellipsis: true },
-      { title: t('importHistory.mode'), dataIndex: "importMode", key: "importMode", width: 100 },
       {
-        title: t('common.status'),
+        title: t("importHistory.file"),
+        dataIndex: "fileName",
+        key: "fileName",
+        ellipsis: true,
+      },
+      {
+        title: t("importHistory.mode"),
+        dataIndex: "importMode",
+        key: "importMode",
+        width: 100,
+      },
+      {
+        title: t("common.status"),
         dataIndex: "status",
         key: "status",
         width: 170,
@@ -114,7 +130,7 @@ export function BuyerMasterDataImportHistoryPage() {
         ),
       },
       {
-        title: t('importHistory.progress'),
+        title: t("importHistory.progress"),
         key: "progress",
         width: 150,
         render: (_, job) => (
@@ -138,31 +154,31 @@ export function BuyerMasterDataImportHistoryPage() {
         ),
       },
       {
-        title: t('importHistory.inserted'),
+        title: t("importHistory.inserted"),
         dataIndex: "insertedRows",
         key: "insertedRows",
         width: 90,
       },
       {
-        title: t('importHistory.updated'),
+        title: t("importHistory.updated"),
         dataIndex: "updatedRows",
         key: "updatedRows",
         width: 90,
       },
       {
-        title: t('importHistory.skipped'),
+        title: t("importHistory.skipped"),
         dataIndex: "skippedRows",
         key: "skippedRows",
         width: 90,
       },
       {
-        title: t('importHistory.errors'),
+        title: t("importHistory.errors"),
         dataIndex: "failedRows",
         key: "failedRows",
         width: 80,
       },
       {
-        title: t('importHistory.createdBy'),
+        title: t("importHistory.createdBy"),
         dataIndex: "createdByName",
         key: "createdBy",
         width: 180,
@@ -170,7 +186,7 @@ export function BuyerMasterDataImportHistoryPage() {
         render: (_, job) => job.createdByName ?? job.createdBy,
       },
       {
-        title: t('common.created'),
+        title: t("common.created"),
         dataIndex: "createdAt",
         key: "createdAt",
         width: 210,
@@ -179,25 +195,23 @@ export function BuyerMasterDataImportHistoryPage() {
           `${formatDateTime(date)} (${formatRelativeTime(date)})`,
       },
       {
-        title: t('importHistory.completed'),
+        title: t("importHistory.completed"),
         dataIndex: "completedAt",
         key: "completedAt",
         width: 210,
         ellipsis: true,
         render: (date: string | null) =>
-          date
-            ? `${formatDateTime(date)} (${formatRelativeTime(date)})`
-            : "—",
+          date ? `${formatDateTime(date)} (${formatRelativeTime(date)})` : "—",
       },
       {
-        title: t('common.actions'),
+        title: t("common.actions"),
         key: "actions",
         fixed: "right",
         width: 300,
         render: (_, job) => (
           <Space wrap size={4}>
             <Button type="link" size="small" onClick={() => openDetail(job.id)}>
-              {t('importHistory.detail')}
+              {t("importHistory.detail")}
             </Button>
             {["QUEUED", "VALIDATING", "AWAITING_CONFIRMATION"].includes(
               job.status,
@@ -245,14 +259,14 @@ export function BuyerMasterDataImportHistoryPage() {
         loading={isFetching}
       >
         <SearchFilterForm>
-          <FilterField label={t('importHistory.fileOrJobId')}>
+          <FilterField label={t("importHistory.fileOrJobId")}>
             <Input
               allowClear
               value={draft.search}
               onChange={(e) => setDraft({ ...draft, search: e.target.value })}
             />
           </FilterField>
-          <FilterField label={t('importHistory.entityType')}>
+          <FilterField label={t("importHistory.entityType")}>
             <Select
               value={entityType}
               options={[
@@ -272,7 +286,7 @@ export function BuyerMasterDataImportHistoryPage() {
               }}
             />
           </FilterField>
-          <FilterField label={t('common.status')}>
+          <FilterField label={t("common.status")}>
             <Select
               allowClear
               value={draft.status || undefined}
@@ -294,7 +308,7 @@ export function BuyerMasterDataImportHistoryPage() {
               ].map((value) => ({ value, label: value }))}
             />
           </FilterField>
-          <FilterField label={t('importHistory.mode')}>
+          <FilterField label={t("importHistory.mode")}>
             <Select
               allowClear
               value={draft.mode || undefined}
@@ -302,16 +316,19 @@ export function BuyerMasterDataImportHistoryPage() {
               options={[{ value: "UPSERT", label: "Upsert" }]}
             />
           </FilterField>
-          <FilterField label={t('importHistory.createdByUserId')}>
+          <FilterField label={t("importHistory.createdByUserId")}>
             <Input
               allowClear
               value={draft.userId}
               onChange={(e) => setDraft({ ...draft, userId: e.target.value })}
             />
           </FilterField>
-          <FilterField label={t('importHistory.dateRange')}>
+          <FilterField label={t("importHistory.dateRange")}>
             <DatePicker.RangePicker
-              placeholder={[t('importHistory.startDate'), t('importHistory.endDate')]}
+              placeholder={[
+                t("importHistory.startDate"),
+                t("importHistory.endDate"),
+              ]}
               value={
                 draft.dates
                   ? [dayjs(draft.dates[0]), dayjs(draft.dates[1])]
@@ -333,8 +350,12 @@ export function BuyerMasterDataImportHistoryPage() {
           </FilterField>
         </SearchFilterForm>
       </CollapsibleSearchPanel>
-      <MasterPanel title={t('nav.importHistory')} error={null}>
-        <MasterToolbar count={data?.total ?? 0} onRefresh={() => void refetch()} refreshLoading={isFetching} />
+      <MasterPanel title={t("nav.importHistory")} error={null}>
+        <MasterToolbar
+          count={data?.total ?? 0}
+          onRefresh={() => void refetch()}
+          refreshLoading={isFetching}
+        />
         <EnterpriseTable<ImportJob>
           rowKey="id"
           columns={columns}
@@ -371,7 +392,9 @@ export function BuyerMasterDataImportHistoryPage() {
 function ImportFilesAction({ job }: { job: ImportJob }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { data = [] } = useGetMasterDataImportFilesQuery(job.id, { skip: !open });
+  const { data = [] } = useGetMasterDataImportFilesQuery(job.id, {
+    skip: !open,
+  });
   const content = (
     <Space direction="vertical">
       {data.map((file) => (
@@ -380,7 +403,11 @@ function ImportFilesAction({ job }: { job: ImportJob }) {
           type="link"
           size="small"
           onClick={() =>
-            void downloadMasterDataImportFile(job.id, file.id, file.originalFileName)
+            void downloadMasterDataImportFile(
+              job.id,
+              file.id,
+              file.originalFileName,
+            )
           }
         >
           {file.fileType}: {file.originalFileName}
@@ -396,7 +423,7 @@ function ImportFilesAction({ job }: { job: ImportJob }) {
       content={content}
     >
       <Button type="link" size="small">
-        {t('importHistory.files')}
+        {t("importHistory.files")}
       </Button>
     </Popover>
   );

@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Col, Row, Typography } from 'antd';
-import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { StatCard } from '../../components/ui/StatCard';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Col, Row, Typography } from "antd";
+import { usePurchaseOrdersApi } from "../../api/purchase-orders";
+import { useSourcingInvitationsApi } from "../../api/sourcing-invitations";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { StatCard } from "../../components/ui/StatCard";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 export function SupplierDashboardPage() {
   const { listSupplierInvitationInbox } = useSourcingInvitationsApi();
@@ -34,11 +34,11 @@ export function SupplierDashboardPage() {
         listMySupplierQuotations(),
         listMyPurchaseOrders(),
       ]);
-      setInvitations(inv.filter((r) => r.status === 'pending').length);
+      setInvitations(inv.filter((r) => r.status === "pending").length);
       setQuotations(quotes.length);
       setOrders(pos.length);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Dashboard failed');
+      setError(err instanceof Error ? err.message : "Dashboard failed");
     } finally {
       setLoading(false);
     }
@@ -55,31 +55,31 @@ export function SupplierDashboardPage() {
 
   const kpis = [
     {
-      id: 'inv',
-      label: t('supplier.kpi.pendingInv'),
+      id: "inv",
+      label: t("supplier.kpi.pendingInv"),
       value: String(invitations),
-      hint: t('supplier.kpi.pendingInvHint'),
+      hint: t("supplier.kpi.pendingInvHint"),
     },
     {
-      id: 'quotes',
-      label: t('supplier.kpi.quotes'),
+      id: "quotes",
+      label: t("supplier.kpi.quotes"),
       value: String(quotations),
-      hint: t('supplier.kpi.quotesHint'),
+      hint: t("supplier.kpi.quotesHint"),
     },
     {
-      id: 'po',
-      label: t('supplier.kpi.pos'),
+      id: "po",
+      label: t("supplier.kpi.pos"),
       value: String(orders),
-      hint: t('supplier.kpi.posHint'),
+      hint: t("supplier.kpi.posHint"),
     },
   ];
 
   return (
     <div className="ws-list">
       <PageHeader
-        kicker={t('kicker.supplierWork')}
-        title={t('supplierDash.title')}
-        description={t('supplierDash.desc')}
+        kicker={t("kicker.supplierWork")}
+        title={t("supplierDash.title")}
+        description={t("supplierDash.desc")}
       />
       {error ? (
         <ErrorState message={error} onRetry={() => void load()} />
@@ -101,11 +101,11 @@ export function SupplierDashboardPage() {
         </Row>
       )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
-        <Link to="/supplier/invitations">{t('nav.invitations')}</Link>
-        {' · '}
-        <Link to="/supplier/quotations">{t('nav.quotations')}</Link>
-        {' · '}
-        <Link to="/supplier/purchase-orders">{t('nav.po')}</Link>
+        <Link to="/supplier/invitations">{t("nav.invitations")}</Link>
+        {" · "}
+        <Link to="/supplier/quotations">{t("nav.quotations")}</Link>
+        {" · "}
+        <Link to="/supplier/purchase-orders">{t("nav.po")}</Link>
       </Typography.Paragraph>
     </div>
   );

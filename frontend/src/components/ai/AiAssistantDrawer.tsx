@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   App,
   Button,
@@ -16,7 +10,7 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from 'antd';
+} from "antd";
 import {
   CopyOutlined,
   DeleteOutlined,
@@ -27,28 +21,28 @@ import {
   RobotOutlined,
   SendOutlined,
   StopOutlined,
-} from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { MessageKey } from '../../i18n/messages';
-import { streamAgentMessage, useAiAgentApi } from '../../api/ai-agent';
+} from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { MessageKey } from "../../i18n/messages";
+import { streamAgentMessage, useAiAgentApi } from "../../api/ai-agent";
 import type {
   AgentBlock,
   AgentDataset,
   AgentPageContext,
   AgentSource,
   AiConversation,
-} from '../../types/ai-agent';
-import { AgentBlocks } from './AgentBlocks';
+} from "../../types/ai-agent";
+import { AgentBlocks } from "./AgentBlocks";
 
 type UiMessage = {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   blocks: AgentBlock[];
   datasets: Record<string, AgentDataset>;
   sources: AgentSource[];
   warnings: string[];
-  status: 'streaming' | 'done' | 'failed' | 'cancelled';
+  status: "streaming" | "done" | "failed" | "cancelled";
   error?: string;
 };
 
@@ -59,24 +53,24 @@ type Props = {
 };
 
 const STAGE_KEYS: Record<string, MessageKey> = {
-  loading_rfq: 'ai.stage.loading_rfq',
-  reading_quotations: 'ai.stage.reading_quotations',
-  analyzing_negotiation: 'ai.stage.analyzing_negotiation',
-  calculating_costs: 'ai.stage.calculating_costs',
-  evaluating_suppliers: 'ai.stage.evaluating_suppliers',
-  simulating_award: 'ai.stage.simulating_award',
-  preparing_chart: 'ai.stage.preparing_chart',
-  summarizing: 'ai.stage.summarizing',
+  loading_rfq: "ai.stage.loading_rfq",
+  reading_quotations: "ai.stage.reading_quotations",
+  analyzing_negotiation: "ai.stage.analyzing_negotiation",
+  calculating_costs: "ai.stage.calculating_costs",
+  evaluating_suppliers: "ai.stage.evaluating_suppliers",
+  simulating_award: "ai.stage.simulating_award",
+  preparing_chart: "ai.stage.preparing_chart",
+  summarizing: "ai.stage.summarizing",
 };
 
 const DEFAULT_SUGGESTIONS: MessageKey[] = [
-  'ai.suggestAll',
-  'ai.suggestTop5',
-  'ai.suggestCheapest',
-  'ai.suggestShipping',
-  'ai.suggestTarget',
-  'ai.suggestSavings',
-  'ai.suggestAward',
+  "ai.suggestAll",
+  "ai.suggestTop5",
+  "ai.suggestCheapest",
+  "ai.suggestShipping",
+  "ai.suggestTarget",
+  "ai.suggestSavings",
+  "ai.suggestAward",
 ];
 
 let localSeq = 0;
@@ -90,7 +84,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
   const [conversations, setConversations] = useState<AiConversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [suggested, setSuggested] = useState<string[]>([]);
@@ -104,10 +98,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
   contextRef.current = context;
 
   const suggestions = useMemo(
-    () =>
-      suggested.length
-        ? suggested
-        : DEFAULT_SUGGESTIONS.map((k) => t(k)),
+    () => (suggested.length ? suggested : DEFAULT_SUGGESTIONS.map((k) => t(k))),
     [suggested, t],
   );
 
@@ -122,20 +113,20 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
         setConversationId(id);
         setMessages(
           detail.messages
-            .filter((m) => m.role === 'user' || m.role === 'assistant')
+            .filter((m) => m.role === "user" || m.role === "assistant")
             .map((m) => ({
               id: m.id,
-              role: m.role as 'user' | 'assistant',
+              role: m.role as "user" | "assistant",
               content: m.content,
               blocks: m.blocks ?? [],
               datasets: {},
               sources: m.sources ?? [],
               warnings: [],
-              status: 'done' as const,
+              status: "done" as const,
             })),
         );
       } catch {
-        message.error(t('ai.failedToLoad'));
+        message.error(t("ai.failedToLoad"));
       }
     },
     [api, message, t],
@@ -145,8 +136,8 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
     if (conversationId) return conversationId;
     try {
       const created = await api.createConversation({
-        module: 'sourcing',
-        entityType: contextRef.current.rfqId ? 'sourcing_event' : undefined,
+        module: "sourcing",
+        entityType: contextRef.current.rfqId ? "sourcing_event" : undefined,
         entityId: contextRef.current.rfqId,
         title: contextRef.current.rfqLabel,
       });
@@ -154,7 +145,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
       setConversations((prev) => [created, ...prev]);
       return created.id;
     } catch {
-      message.error(t('ai.failedToLoad'));
+      message.error(t("ai.failedToLoad"));
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,8 +157,8 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
     (async () => {
       try {
         const list = await api.listConversations({
-          module: 'sourcing',
-          entityType: context.rfqId ? 'sourcing_event' : undefined,
+          module: "sourcing",
+          entityType: context.rfqId ? "sourcing_event" : undefined,
           entityId: context.rfqId,
         });
         if (cancelled) return;
@@ -176,7 +167,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           await loadConversation(list[0].id);
         }
       } catch {
-        if (!cancelled) message.error(t('ai.failedToLoad'));
+        if (!cancelled) message.error(t("ai.failedToLoad"));
       }
     })();
     return () => {
@@ -204,28 +195,28 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
         ...prev,
         {
           id: localId(),
-          role: 'user',
+          role: "user",
           content: text,
           blocks: [],
           datasets: {},
           sources: [],
           warnings: [],
-          status: 'done',
+          status: "done",
         },
         {
           id: assistantId,
-          role: 'assistant',
-          content: '',
+          role: "assistant",
+          content: "",
           blocks: [],
           datasets: {},
           sources: [],
           warnings: [],
-          status: 'streaming',
+          status: "streaming",
         },
       ]);
-      setInput('');
+      setInput("");
       setStreaming(true);
-      setStatusText(t('ai.stage.loading_rfq'));
+      setStatusText(t("ai.stage.loading_rfq"));
       const abort = new AbortController();
       abortRef.current = abort;
       runIdRef.current = null;
@@ -238,57 +229,57 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           signal: abort.signal,
           onEvent: (e) => {
             switch (e.event) {
-              case 'agent.started':
+              case "agent.started":
                 runIdRef.current = e.data.runId;
                 break;
-              case 'agent.status': {
+              case "agent.status": {
                 const key = STAGE_KEYS[e.data.stage];
                 setStatusText(
                   `${key ? t(key) : e.data.stage}${
-                    e.data.toolName ? ` · ${e.data.toolName}` : ''
+                    e.data.toolName ? ` · ${e.data.toolName}` : ""
                   }`,
                 );
                 break;
               }
-              case 'tool.started': {
+              case "tool.started": {
                 const key = STAGE_KEYS[e.data.stage];
                 setStatusText(
-                  `${t('ai.toolRunning')}: ${e.data.toolName}${
-                    key ? ` — ${t(key)}` : ''
+                  `${t("ai.toolRunning")}: ${e.data.toolName}${
+                    key ? ` — ${t(key)}` : ""
                   }`,
                 );
                 break;
               }
-              case 'tool.failed':
+              case "tool.failed":
                 setStatusText(`${e.data.toolName}: ${e.data.error}`);
                 break;
-              case 'response.delta':
+              case "response.delta":
                 patchAssistant(assistantId, (m) => ({
                   ...m,
                   content: m.content + e.data.text,
                 }));
                 break;
-              case 'response.block':
+              case "response.block":
                 patchAssistant(assistantId, (m) => ({
                   ...m,
                   blocks: [...m.blocks, e.data.block],
                 }));
                 break;
-              case 'response.completed': {
+              case "response.completed": {
                 const r = e.data.response;
                 runIdRef.current = r.runId;
                 setSuggested(r.suggestedQuestions ?? []);
                 patchAssistant(assistantId, (m) => ({
                   ...m,
-                  status: r.status === 'partial' ? 'done' : 'done',
+                  status: r.status === "partial" ? "done" : "done",
                   content:
                     r.blocks
                       .filter(
-                        (b): b is Extract<AgentBlock, { type: 'text' }> =>
-                          b.type === 'text',
+                        (b): b is Extract<AgentBlock, { type: "text" }> =>
+                          b.type === "text",
                       )
                       .map((b) => b.text)
-                      .join('\n') || m.content,
+                      .join("\n") || m.content,
                   blocks: r.blocks,
                   datasets: r.datasets ?? {},
                   sources: r.sources ?? [],
@@ -296,17 +287,17 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                 }));
                 break;
               }
-              case 'response.failed':
+              case "response.failed":
                 patchAssistant(assistantId, (m) => ({
                   ...m,
-                  status: 'failed',
+                  status: "failed",
                   error: e.data.error,
                 }));
                 break;
-              case 'agent.cancelled':
+              case "agent.cancelled":
                 patchAssistant(assistantId, (m) => ({
                   ...m,
-                  status: 'cancelled',
+                  status: "cancelled",
                 }));
                 break;
               default:
@@ -315,20 +306,20 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           },
         });
         patchAssistant(assistantId, (m) =>
-          m.status === 'streaming' ? { ...m, status: 'done' as const } : m,
+          m.status === "streaming" ? { ...m, status: "done" as const } : m,
         );
       } catch (err) {
         const cancelled =
           abort.signal.aborted ||
-          (err instanceof Error && err.name === 'AbortError');
+          (err instanceof Error && err.name === "AbortError");
         patchAssistant(assistantId, (m) => ({
           ...m,
-          status: cancelled ? 'cancelled' : 'failed',
+          status: cancelled ? "cancelled" : "failed",
           error: cancelled
             ? undefined
             : err instanceof Error
               ? err.message
-              : t('ai.failedToLoad'),
+              : t("ai.failedToLoad"),
         }));
       } finally {
         setStreaming(false);
@@ -348,15 +339,15 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
   }, [api]);
 
   const retryLast = useCallback(() => {
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
     if (lastUser && !streaming) void send(lastUser.content);
   }, [messages, send, streaming]);
 
   const newConversation = useCallback(async () => {
     try {
       const created = await api.createConversation({
-        module: 'sourcing',
-        entityType: contextRef.current.rfqId ? 'sourcing_event' : undefined,
+        module: "sourcing",
+        entityType: contextRef.current.rfqId ? "sourcing_event" : undefined,
         entityId: contextRef.current.rfqId,
         title: contextRef.current.rfqLabel,
       });
@@ -365,7 +356,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
       setMessages([]);
       setSuggested([]);
     } catch {
-      message.error(t('ai.failedToLoad'));
+      message.error(t("ai.failedToLoad"));
     }
   }, [api, message, t]);
 
@@ -373,14 +364,14 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
     async (m: UiMessage) => {
       const text =
         m.blocks
-          .filter((b) => b.type === 'text')
-          .map((b) => (b.type === 'text' ? b.text : ''))
-          .join('\n') || m.content;
+          .filter((b) => b.type === "text")
+          .map((b) => (b.type === "text" ? b.text : ""))
+          .join("\n") || m.content;
       try {
         await navigator.clipboard.writeText(text);
-        message.success(t('ai.copied'));
+        message.success(t("ai.copied"));
       } catch {
-        message.error(t('ai.failedToLoad'));
+        message.error(t("ai.failedToLoad"));
       }
     },
     [message, t],
@@ -398,15 +389,15 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
       setWidth(next);
     };
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
 
   const lastUserIndex = useMemo(
-    () => messages.map((m) => m.role).lastIndexOf('user'),
+    () => messages.map((m) => m.role).lastIndexOf("user"),
     [messages],
   );
 
@@ -418,11 +409,11 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
         onClose();
       }}
       placement="right"
-      width={fullscreen ? '100vw' : width}
+      width={fullscreen ? "100vw" : width}
       title={
         <Space>
           <RobotOutlined />
-          <span>{t('ai.title')}</span>
+          <span>{t("ai.title")}</span>
         </Space>
       }
       extra={
@@ -430,9 +421,11 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           <Button
             size="small"
             type="text"
-            icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            icon={
+              fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />
+            }
             onClick={() => setFullscreen((v) => !v)}
-            aria-label={t('sourcingDetail.trend.fullscreen')}
+            aria-label={t("sourcingDetail.trend.fullscreen")}
           />
           <Button
             size="small"
@@ -440,12 +433,12 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
             icon={<PlusOutlined />}
             onClick={() => void newConversation()}
           >
-            {t('ai.newConversation')}
+            {t("ai.newConversation")}
           </Button>
         </Space>
       }
       destroyOnHidden={false}
-      styles={{ body: { padding: '12px 16px' } }}
+      styles={{ body: { padding: "12px 16px" } }}
     >
       {!fullscreen ? (
         <div
@@ -453,38 +446,36 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           aria-orientation="vertical"
           onMouseDown={startResize}
           style={{
-            position: 'absolute',
+            position: "absolute",
             left: -6,
             top: 0,
             bottom: 0,
             width: 12,
-            cursor: 'ew-resize',
+            cursor: "ew-resize",
             zIndex: 10,
           }}
         />
       ) : null}
       <div
         style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
           minHeight: 0,
         }}
       >
         <Space wrap size={6} style={{ marginBottom: 8 }}>
           {context.rfqLabel ? (
             <Tag color="processing">
-              {t('ai.contextRfq')} {context.rfqLabel}
+              {t("ai.contextRfq")} {context.rfqLabel}
             </Tag>
           ) : null}
           {context.itemLabel ? <Tag>{context.itemLabel}</Tag> : null}
           {context.view ? <Tag>{context.view}</Tag> : null}
           {context.metric ? <Tag>{context.metric}</Tag> : null}
-          {typeof context.selectedQuotationIds?.length === 'number' &&
+          {typeof context.selectedQuotationIds?.length === "number" &&
           context.selectedQuotationIds.length > 0 ? (
-            <Tag>
-              {context.selectedQuotationIds.length} × QT
-            </Tag>
+            <Tag>{context.selectedQuotationIds.length} × QT</Tag>
           ) : null}
         </Space>
 
@@ -492,15 +483,14 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           <Select
             size="small"
             value={conversationId ?? undefined}
-            placeholder={t('ai.conversationHistory')}
+            placeholder={t("ai.conversationHistory")}
             onChange={(id) => void loadConversation(id)}
             options={conversations.map((c) => ({
               value: c.id,
               label:
-                c.title ||
-                new Date(c.createdAt).toLocaleString(localeDate()),
+                c.title || new Date(c.createdAt).toLocaleString(localeDate()),
             }))}
-            style={{ width: '100%', marginBottom: 8 }}
+            style={{ width: "100%", marginBottom: 8 }}
           />
         ) : null}
 
@@ -508,20 +498,27 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           ref={scrollRef}
           style={{
             flex: 1,
-            overflowY: 'auto',
+            overflowY: "auto",
             minHeight: 0,
             paddingRight: 4,
-            display: 'flex',
-            flexDirection: 'column',
+            display: "flex",
+            flexDirection: "column",
             gap: 14,
           }}
         >
           {!messages.length ? (
             <div>
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                {t('ai.emptyHint')}
+                {t("ai.emptyHint")}
               </Typography.Text>
-              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <div
+                style={{
+                  marginTop: 10,
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 6,
+                }}
+              >
                 {suggestions.map((q) => (
                   <Button key={q} size="small" onClick={() => void send(q)}>
                     {q}
@@ -532,16 +529,16 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           ) : (
             messages.map((m, idx) => (
               <div key={m.id}>
-                {m.role === 'user' ? (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                {m.role === "user" ? (
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
                     <div
                       style={{
-                        background: 'var(--color-primary, #1677ff)',
-                        color: '#fff',
+                        background: "var(--color-primary, #1677ff)",
+                        color: "#fff",
                         borderRadius: 10,
-                        padding: '8px 12px',
-                        maxWidth: '85%',
-                        whiteSpace: 'pre-wrap',
+                        padding: "8px 12px",
+                        maxWidth: "85%",
+                        whiteSpace: "pre-wrap",
                         fontSize: 13,
                       }}
                     >
@@ -555,24 +552,36 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                       <Typography.Text strong style={{ fontSize: 12 }}>
                         AI
                       </Typography.Text>
-                      {m.status === 'streaming' ? <Spin size="small" /> : null}
-                      {m.status === 'cancelled' ? (
-                        <Tag>{t('ai.cancelled')}</Tag>
+                      {m.status === "streaming" ? <Spin size="small" /> : null}
+                      {m.status === "cancelled" ? (
+                        <Tag>{t("ai.cancelled")}</Tag>
                       ) : null}
                     </Space>
                     {m.blocks.length ? (
                       <AgentBlocks blocks={m.blocks} datasets={m.datasets} />
                     ) : m.content ? (
-                      <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.55 }}>
+                      <div
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          fontSize: 13,
+                          lineHeight: 1.55,
+                        }}
+                      >
                         {m.content}
                       </div>
-                    ) : m.status === 'streaming' ? (
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {statusText ?? t('ai.stage.summarizing')}
+                    ) : m.status === "streaming" ? (
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12 }}
+                      >
+                        {statusText ?? t("ai.stage.summarizing")}
                       </Typography.Text>
                     ) : null}
                     {m.error ? (
-                      <Typography.Text type="danger" style={{ fontSize: 12, display: 'block' }}>
+                      <Typography.Text
+                        type="danger"
+                        style={{ fontSize: 12, display: "block" }}
+                      >
                         {m.error}
                       </Typography.Text>
                     ) : null}
@@ -582,7 +591,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                           <Typography.Text
                             key={i}
                             type="secondary"
-                            style={{ fontSize: 11, display: 'block' }}
+                            style={{ fontSize: 11, display: "block" }}
                           >
                             ⚠ {w}
                           </Typography.Text>
@@ -592,15 +601,19 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                     {m.sources.length ? (
                       <Typography.Text
                         type="secondary"
-                        style={{ fontSize: 11, display: 'block', marginTop: 4 }}
+                        style={{ fontSize: 11, display: "block", marginTop: 4 }}
                       >
-                        {t('ai.sources')}:{' '}
-                        {[...new Set(m.sources.map((s) => s.documentNumber ?? s.tool))]
+                        {t("ai.sources")}:{" "}
+                        {[
+                          ...new Set(
+                            m.sources.map((s) => s.documentNumber ?? s.tool),
+                          ),
+                        ]
                           .filter(Boolean)
-                          .join(', ')}
+                          .join(", ")}
                       </Typography.Text>
                     ) : null}
-                    {m.status === 'done' ? (
+                    {m.status === "done" ? (
                       <Space size={4} style={{ marginTop: 4 }}>
                         <Button
                           size="small"
@@ -608,9 +621,10 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                           icon={<CopyOutlined />}
                           onClick={() => void copyMessage(m)}
                         >
-                          {t('ai.copy')}
+                          {t("ai.copy")}
                         </Button>
-                        {idx === messages.length - 1 || idx === lastUserIndex + 1 ? (
+                        {idx === messages.length - 1 ||
+                        idx === lastUserIndex + 1 ? (
                           <Button
                             size="small"
                             type="text"
@@ -618,7 +632,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                             onClick={retryLast}
                             disabled={streaming}
                           >
-                            {t('ai.retry')}
+                            {t("ai.retry")}
                           </Button>
                         ) : null}
                       </Space>
@@ -636,7 +650,14 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
         </div>
 
         {!streaming && messages.length ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0' }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              margin: "8px 0",
+            }}
+          >
             {suggestions.slice(0, 4).map((q) => (
               <Button key={q} size="small" onClick={() => void send(q)}>
                 {q}
@@ -645,29 +666,34 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
           </div>
         ) : null}
 
-        <div style={{ borderTop: '1px solid var(--color-border, #f0f0f0)', paddingTop: 10 }}>
+        <div
+          style={{
+            borderTop: "1px solid var(--color-border, #f0f0f0)",
+            paddingTop: 10,
+          }}
+        >
           <Input.TextArea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void send(input);
               }
             }}
-            placeholder={t('ai.placeholder')}
+            placeholder={t("ai.placeholder")}
             autoSize={{ minRows: 2, maxRows: 5 }}
             disabled={streaming}
           />
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
               marginTop: 8,
             }}
           >
-            <Tooltip title={t('ai.newConversation')}>
+            <Tooltip title={t("ai.newConversation")}>
               <Button
                 size="small"
                 icon={<DeleteOutlined />}
@@ -677,7 +703,7 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
             </Tooltip>
             {streaming ? (
               <Button danger icon={<StopOutlined />} onClick={stop}>
-                {t('ai.stop')}
+                {t("ai.stop")}
               </Button>
             ) : (
               <Button
@@ -686,12 +712,15 @@ export function AiAssistantDrawer({ open, onClose, context }: Props) {
                 onClick={() => void send(input)}
                 disabled={!input.trim()}
               >
-                {t('ai.send')}
+                {t("ai.send")}
               </Button>
             )}
           </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
-            {t('ai.readOnlyHint')}
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 11, display: "block", marginTop: 6 }}
+          >
+            {t("ai.readOnlyHint")}
           </Typography.Text>
         </div>
       </div>
@@ -703,6 +732,6 @@ function localeDate(): string {
   try {
     return new Intl.DateTimeFormat().resolvedOptions().locale;
   } catch {
-    return 'en';
+    return "en";
   }
 }

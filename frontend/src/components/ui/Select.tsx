@@ -1,13 +1,13 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Select as AntdSelect } from 'antd';
-import type { SelectProps } from 'antd';
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Select as AntdSelect } from "antd";
+import type { SelectProps } from "antd";
 import {
   ArrowDownOutlined,
   CloseCircleFilled,
   InboxOutlined,
   LoadingOutlined,
-} from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
+} from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 /** Option with an optional secondary line rendered under the label. */
 export type EnterpriseSelectOption<Value extends string | number = string> = {
@@ -17,23 +17,29 @@ export type EnterpriseSelectOption<Value extends string | number = string> = {
   disabled?: boolean;
 };
 
-export type EnterpriseSelectProps<Value extends string | number = string> = Omit<
-  SelectProps<Value>,
-  'options' | 'suffixIcon' | 'clearIcon' | 'popupClassName' | 'dropdownClassName' | 'dropdownStyle'
-> & {
-  options?: EnterpriseSelectOption<Value>[];
-  suffixIcon?: ReactNode;
-  /** Custom clear affordance; forwarded as `allowClear={{ clearIcon }}`. */
-  clearIcon?: ReactNode;
-  /** @deprecated Mapped to `classNames.popup.root`; prefer passing `classNames`. */
-  popupClassName?: string;
-  /** @deprecated Mapped to `classNames.popup.root`; prefer passing `classNames`. */
-  dropdownClassName?: string;
-  /** @deprecated Mapped to `styles.popup.root`; prefer passing `styles`. */
-  dropdownStyle?: CSSProperties;
-  /** Overrides the default "no data" dropdown content. */
-  emptyText?: ReactNode;
-};
+export type EnterpriseSelectProps<Value extends string | number = string> =
+  Omit<
+    SelectProps<Value>,
+    | "options"
+    | "suffixIcon"
+    | "clearIcon"
+    | "popupClassName"
+    | "dropdownClassName"
+    | "dropdownStyle"
+  > & {
+    options?: EnterpriseSelectOption<Value>[];
+    suffixIcon?: ReactNode;
+    /** Custom clear affordance; forwarded as `allowClear={{ clearIcon }}`. */
+    clearIcon?: ReactNode;
+    /** @deprecated Mapped to `classNames.popup.root`; prefer passing `classNames`. */
+    popupClassName?: string;
+    /** @deprecated Mapped to `classNames.popup.root`; prefer passing `classNames`. */
+    dropdownClassName?: string;
+    /** @deprecated Mapped to `styles.popup.root`; prefer passing `styles`. */
+    dropdownStyle?: CSSProperties;
+    /** Overrides the default "no data" dropdown content. */
+    emptyText?: ReactNode;
+  };
 
 /**
  * EnterpriseSelect — antd Select with enterprise UX defaults:
@@ -82,18 +88,23 @@ export function EnterpriseSelect<Value extends string | number = string>({
   const mergedAllowClear =
     allowClear === true
       ? { clearIcon: clearIconProp ?? <CloseCircleFilled /> }
-      : typeof allowClear === 'object' && allowClear !== null
-        ? { ...allowClear, clearIcon: allowClear.clearIcon ?? clearIconProp ?? <CloseCircleFilled /> }
+      : typeof allowClear === "object" && allowClear !== null
+        ? {
+            ...allowClear,
+            clearIcon: allowClear.clearIcon ?? clearIconProp ?? (
+              <CloseCircleFilled />
+            ),
+          }
         : allowClear;
 
   const popupClassNames = [
-    'enterprise-select-dropdown',
+    "enterprise-select-dropdown",
     classNames?.popup?.root,
     legacyPopupClassName,
     legacyDropdownClassName,
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
 
   return (
     <AntdSelect<Value>
@@ -101,8 +112,10 @@ export function EnterpriseSelect<Value extends string | number = string>({
       options={options}
       loading={loading}
       allowClear={mergedAllowClear}
-      className={className ? `enterprise-select ${className}` : 'enterprise-select'}
-      style={{ width: '100%', ...style }}
+      className={
+        className ? `enterprise-select ${className}` : "enterprise-select"
+      }
+      style={{ width: "100%", ...style }}
       classNames={{
         ...classNames,
         popup: { ...classNames?.popup, root: popupClassNames },
@@ -111,7 +124,11 @@ export function EnterpriseSelect<Value extends string | number = string>({
         ...styles,
         popup: {
           ...styles?.popup,
-          root: { maxHeight: 300, ...styles?.popup?.root, ...legacyDropdownStyle },
+          root: {
+            maxHeight: 300,
+            ...styles?.popup?.root,
+            ...legacyDropdownStyle,
+          },
         },
       }}
       open={mergedOpen}
@@ -146,12 +163,12 @@ export function EnterpriseSelect<Value extends string | number = string>({
         notFoundContent ??
         (loading ? (
           <span className="enterprise-select__empty">
-            <LoadingOutlined spin /> {t('common.loading')}
+            <LoadingOutlined spin /> {t("common.loading")}
           </span>
         ) : (
           <span className="enterprise-select__empty">
             <InboxOutlined />
-            {emptyText ?? t('common.empty')}
+            {emptyText ?? t("common.empty")}
           </span>
         ))
       }
@@ -162,8 +179,12 @@ export function EnterpriseSelect<Value extends string | number = string>({
               if (data.description == null) return option.label;
               return (
                 <span className="enterprise-select__option">
-                  <span className="enterprise-select__option-label">{option.label}</span>
-                  <span className="enterprise-select__option-desc">{data.description}</span>
+                  <span className="enterprise-select__option-label">
+                    {option.label}
+                  </span>
+                  <span className="enterprise-select__option-desc">
+                    {data.description}
+                  </span>
                 </span>
               );
             }

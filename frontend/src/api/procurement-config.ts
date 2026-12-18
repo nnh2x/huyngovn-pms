@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type ProcurementConfig = {
   defaultCurrency: string;
@@ -12,15 +12,15 @@ export type ProcurementConfig = {
 const procurementConfigApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getProcurementConfig: build.query<ProcurementConfig, void>({
-      query: () => ({ url: '/procurement-config' }),
-      providesTags: [{ type: 'ProcurementConfig', id: 'CURRENT' }],
+      query: () => ({ url: "/procurement-config" }),
+      providesTags: [{ type: "ProcurementConfig", id: "CURRENT" }],
     }),
     patchProcurementConfig: build.mutation<
       ProcurementConfig,
       Partial<ProcurementConfig>
     >({
-      query: (body) => ({ url: '/procurement-config', method: 'PATCH', body }),
-      invalidatesTags: [{ type: 'ProcurementConfig', id: 'CURRENT' }],
+      query: (body) => ({ url: "/procurement-config", method: "PATCH", body }),
+      invalidatesTags: [{ type: "ProcurementConfig", id: "CURRENT" }],
     }),
   }),
 });
@@ -38,7 +38,9 @@ export function useProcurementConfigApi() {
       patchProcurementConfig: (body: Partial<ProcurementConfig>) =>
         settle(
           dispatch(
-            procurementConfigApi.endpoints.patchProcurementConfig.initiate(body),
+            procurementConfigApi.endpoints.patchProcurementConfig.initiate(
+              body,
+            ),
           ),
         ),
     }),

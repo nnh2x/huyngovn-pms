@@ -10,6 +10,7 @@ import { timestampColumnType } from '../column-types';
 
 export type PurchaseOrderStatus =
   'draft' | 'pending_approval' | 'approved' | 'issued' | 'cancelled';
+export type PurchaseOrderSourceType = 'rfq' | 'pr';
 
 export type PurchaseOrderApprovalStatus =
   'none' | 'pending' | 'approved' | 'rejected' | 'returned';
@@ -25,6 +26,18 @@ export class PurchaseOrder {
     comment: 'Định danh duy nhất của đơn mua hàng.',
   })
   id!: string;
+
+  @Column({ name: 'source_type', type: 'varchar', length: 8, default: 'rfq' })
+  sourceType!: PurchaseOrderSourceType;
+
+  @Column({ name: 'source_purchase_requisition_id', type: 'uuid', nullable: true })
+  sourcePurchaseRequisitionId!: string | null;
+
+  @Column({ name: 'po_date', type: 'date', default: () => 'CURRENT_DATE' })
+  poDate!: string;
+
+  @Column({ name: 'po_type', type: 'varchar', length: 16, nullable: true })
+  poType!: string | null;
 
   @Column({
     comment: 'Tenant sở hữu và phân vùng dữ liệu của đơn mua hàng.',
@@ -44,22 +57,25 @@ export class PurchaseOrder {
     comment: 'Định danh lần tạo đơn mua hàng của đơn mua hàng.',
     name: 'purchase_order_generation_id',
     type: 'uuid',
+    nullable: true,
   })
-  purchaseOrderGenerationId!: string;
+  purchaseOrderGenerationId!: string | null;
 
   @Column({
     comment: 'Định danh sự kiện tìm nguồn cung của đơn mua hàng.',
     name: 'sourcing_event_id',
     type: 'uuid',
+    nullable: true,
   })
-  sourcingEventId!: string;
+  sourcingEventId!: string | null;
 
   @Column({
     comment: 'Định danh quyết định trao thầu của đơn mua hàng.',
     name: 'award_id',
     type: 'uuid',
+    nullable: true,
   })
-  awardId!: string;
+  awardId!: string | null;
 
   @Column({
     comment: 'Số chứng từ nghiệp vụ dùng để tra cứu và đối chiếu.',
@@ -133,6 +149,15 @@ export class PurchaseOrder {
     default: '0',
   })
   totalAmount!: string;
+
+  @Column({
+    name: 'shipping_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: '0',
+  })
+  shippingAmount!: string;
 
   @Column({
     comment: 'Định danh địa điểm giao nhận của đơn mua hàng.',

@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button, Card } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useGoodsReceiptsApi } from '../../api/goods-receipts';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { usePurchaseOrderLookup } from '../../hooks/usePurchaseOrderLookup';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { GoodsReceiptListItem } from '../../types/goods-receipt';
-import { formatDate } from '../../utils/format';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button, Card } from "antd";
+import type { TableColumnsType } from "antd";
+import { useGoodsReceiptsApi } from "../../api/goods-receipts";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { usePurchaseOrderLookup } from "../../hooks/usePurchaseOrderLookup";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { GoodsReceiptListItem } from "../../types/goods-receipt";
+import { formatDate } from "../../utils/format";
 
 export function BuyerGoodsReceiptsPage() {
   const { listGoodsReceipts } = useGoodsReceiptsApi();
@@ -27,8 +27,8 @@ export function BuyerGoodsReceiptsPage() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const load = useCallback(async () => {
     if (!session?.token) return;
@@ -43,7 +43,7 @@ export function BuyerGoodsReceiptsPage() {
       setRows(res.data);
       setTotal(res.meta.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load receipts');
+      setError(err instanceof Error ? err.message : "Failed to load receipts");
       setRows([]);
     } finally {
       setLoading(false);
@@ -60,16 +60,16 @@ export function BuyerGoodsReceiptsPage() {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
     setPage(1);
   }
 
   const columns: TableColumnsType<GoodsReceiptListItem> = [
     {
-      title: t('grn.col.number'),
-      dataIndex: 'documentNumber',
-      key: 'documentNumber',
+      title: t("grn.col.number"),
+      dataIndex: "documentNumber",
+      key: "documentNumber",
       render: (num: string, row) => (
         <Link to={`/buyer/goods-receipts/${row.id}`}>
           <strong>{num}</strong>
@@ -77,32 +77,32 @@ export function BuyerGoodsReceiptsPage() {
       ),
     },
     {
-      title: t('grn.col.po'),
-      dataIndex: 'purchaseOrderId',
-      key: 'po',
+      title: t("grn.col.po"),
+      dataIndex: "purchaseOrderId",
+      key: "po",
       render: (id: string) => (
         <Link to={`/buyer/purchase-orders/${id}`}>{getPoNumber(id)}</Link>
       ),
     },
     {
-      title: t('common.status'),
-      dataIndex: 'status',
-      key: 'status',
+      title: t("common.status"),
+      dataIndex: "status",
+      key: "status",
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: t('grn.col.posted'),
-      dataIndex: 'postedAt',
-      key: 'postedAt',
+      title: t("grn.col.posted"),
+      dataIndex: "postedAt",
+      key: "postedAt",
       render: (postedAt: string | null) => formatDate(postedAt, locale, true),
     },
     {
-      title: '',
-      key: 'actions',
+      title: "",
+      key: "actions",
       render: (_, row) => (
         <Link to={`/buyer/goods-receipts/${row.id}`}>
           <Button type="link" size="small">
-            {t('common.view')}
+            {t("common.view")}
           </Button>
         </Link>
       ),
@@ -112,12 +112,12 @@ export function BuyerGoodsReceiptsPage() {
   return (
     <div className="ws-list ws-list--fill">
       <PageHeader
-        kicker={t('kicker.fulfillment')}
-        title={t('grn.title')}
-        description={t('grn.desc')}
+        kicker={t("kicker.fulfillment")}
+        title={t("grn.title")}
+        description={t("grn.desc")}
         actions={
           <Link to="/buyer/goods-receipts/new">
-            <Button type="primary">{t('grn.create')}</Button>
+            <Button type="primary">{t("grn.create")}</Button>
           </Link>
         }
       />
@@ -128,14 +128,11 @@ export function BuyerGoodsReceiptsPage() {
         onSearch={applySearch}
         onReset={resetSearch}
         loading={loading}
-        placeholder={t('grn.searchPh')}
+        placeholder={t("grn.searchPh")}
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
 
         {error ? (
           <ErrorState
@@ -150,7 +147,7 @@ export function BuyerGoodsReceiptsPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          emptyText={t('grn.empty')}
+          emptyText={t("grn.empty")}
           pagination={{
             current: page,
             pageSize,

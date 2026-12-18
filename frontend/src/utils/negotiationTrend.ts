@@ -2,7 +2,7 @@ import type {
   PriceTrend,
   PriceTrendPoint,
   PriceTrendSeries,
-} from '../types/sourcing';
+} from "../types/sourcing";
 
 /**
  * Canonical price-trend model for the quotation comparison tab.
@@ -22,27 +22,22 @@ import type {
  */
 
 export type PriceMetric =
-  | 'unit'
-  | 'amount'
-  | 'shipping'
-  | 'total'
-  | 'effective'
-  | 'split';
+  "unit" | "amount" | "shipping" | "total" | "effective" | "split";
 
 /** Colorblind-friendly categorical palette (Okabe-Ito extended).
  * Comparison views show at most 10 suppliers at once by default, so
  * colors stay distinct instead of cycling through near-duplicates. */
 export const SUPPLIER_COLORS = [
-  '#0072B2',
-  '#E69F00',
-  '#009E73',
-  '#CC79A7',
-  '#56B4E9',
-  '#D55E00',
-  '#000000',
-  '#F0E442',
-  '#999999',
-  '#332288',
+  "#0072B2",
+  "#E69F00",
+  "#009E73",
+  "#CC79A7",
+  "#56B4E9",
+  "#D55E00",
+  "#000000",
+  "#F0E442",
+  "#999999",
+  "#332288",
 ] as const;
 
 export function supplierColor(index: number): string {
@@ -56,39 +51,34 @@ const byTime = (a: PriceTrendPoint, b: PriceTrendPoint) =>
 export function firstQuotedPoint(
   series: PriceTrendSeries,
 ): PriceTrendPoint | null {
-  const quoted = series.points
-    .filter((p) => p.kind === 'quoted')
-    .sort(byTime);
+  const quoted = series.points.filter((p) => p.kind === "quoted").sort(byTime);
   return quoted[0] ?? null;
 }
 
 export function latestActualPoint(
   series: PriceTrendSeries,
-  round: number | 'all' = 'all',
+  round: number | "all" = "all",
 ): PriceTrendPoint | null {
   const actual = series.points
     .filter(
       (p) =>
-        p.kind !== 'target' &&
-        (round === 'all' || p.roundNumber === round),
+        p.kind !== "target" && (round === "all" || p.roundNumber === round),
     )
     .sort(byTime);
   return actual[actual.length - 1] ?? null;
 }
 
-export function agreedPoint(
-  series: PriceTrendSeries,
-): PriceTrendPoint | null {
+export function agreedPoint(series: PriceTrendSeries): PriceTrendPoint | null {
   const annotated = [...series.points].sort(byTime);
   // Buyer accepted the quotation: the agreed price is the accepted
   // quotation's own latest price — not any earlier counter-offer.
-  if (series.buyerDecision === 'accepted') {
-    const actual = annotated.filter((p) => p.kind !== 'target');
+  if (series.buyerDecision === "accepted") {
+    const actual = annotated.filter((p) => p.kind !== "target");
     return actual[actual.length - 1] ?? null;
   }
   // Not yet accepted: only a supplier accepting the buyer target
   // counts as agreed; a counter-offer alone is not an agreement.
-  const accepted = annotated.filter((p) => p.kind === 'accepted');
+  const accepted = annotated.filter((p) => p.kind === "accepted");
   return accepted[accepted.length - 1] ?? null;
 }
 
@@ -144,16 +134,16 @@ export function buildSupplierModel(
       events: [] as PriceTrendPoint[],
     };
     bucket.events.push(p);
-    if (p.kind === 'target') bucket.buyerOffer = p;
-    else if (p.kind === 'accepted') bucket.accepted = p;
-    else if (p.kind === 'counter') bucket.counter = p;
-    else if (p.kind === 'quoted' && p.roundNumber > 0) {
+    if (p.kind === "target") bucket.buyerOffer = p;
+    else if (p.kind === "accepted") bucket.accepted = p;
+    else if (p.kind === "counter") bucket.counter = p;
+    else if (p.kind === "quoted" && p.roundNumber > 0) {
       bucket.resubmittedQuote = p;
     }
     byRound.set(p.roundNumber, bucket);
   }
   for (const bucket of byRound.values()) {
-    const actual = bucket.events.filter((p) => p.kind !== 'target');
+    const actual = bucket.events.filter((p) => p.kind !== "target");
     bucket.supplierPrice = actual[actual.length - 1];
   }
   return {
@@ -162,7 +152,7 @@ export function buildSupplierModel(
     roundsPresent: [...byRound.keys()].sort((a, b) => a - b),
     byRound,
     initial: firstQuotedPoint(series) ?? undefined,
-    latest: latestActualPoint(series, 'all') ?? undefined,
+    latest: latestActualPoint(series, "all") ?? undefined,
     agreed: agreedPoint(series) ?? undefined,
   };
 }
@@ -195,23 +185,23 @@ export function pointMetricValue(
   metric: PriceMetric,
 ): number | null {
   if (!p) return null;
-  const hasUnit = p.unitPrice != null && p.unitPrice !== '';
+  const hasUnit = p.unitPrice != null && p.unitPrice !== "";
   const unit = hasUnit ? Number(p.unitPrice) : null;
   const q = qty != null && Number(qty) > 0 ? Number(qty) : null;
   const shipping =
-    p.shippingCost != null && p.shippingCost !== ''
+    p.shippingCost != null && p.shippingCost !== ""
       ? Number(p.shippingCost)
       : null;
   switch (metric) {
-    case 'unit':
-    case 'split':
+    case "unit":
+    case "split":
       return unit != null && Number.isFinite(unit) ? unit : null;
-    case 'amount':
+    case "amount":
       return unit != null && q != null ? unit * q : null;
-    case 'shipping':
+    case "shipping":
       return shipping != null && Number.isFinite(shipping) ? shipping : null;
-    case 'total': {
-      if (p.totalCost != null && p.totalCost !== '') {
+    case "total": {
+      if (p.totalCost != null && p.totalCost !== "") {
         const t = Number(p.totalCost);
         return Number.isFinite(t) ? t : null;
       }
@@ -219,8 +209,8 @@ export function pointMetricValue(
         ? unit * q + shipping
         : null;
     }
-    case 'effective': {
-      const total = pointMetricValue(p, qty, 'total');
+    case "effective": {
+      const total = pointMetricValue(p, qty, "total");
       return total != null && q != null ? total / q : null;
     }
   }
@@ -244,29 +234,23 @@ export type CompareRow = {
 export function compareRowFromModel(
   model: SupplierTrendModel,
   qty: number | null,
-  round: number | 'all' = 'all',
+  round: number | "all" = "all",
 ): CompareRow {
   const first = model.initial;
   const latest =
-    round === 'all'
-      ? model.latest
-      : model.byRound.get(round)?.supplierPrice;
+    round === "all" ? model.latest : model.byRound.get(round)?.supplierPrice;
   const agreed = model.agreed;
   const num = (v: string | undefined | null) =>
-    v == null || v === '' ? null : Number(v);
+    v == null || v === "" ? null : Number(v);
   const initialUnit = num(first?.unitPrice);
   const latestUnit = num(latest?.unitPrice);
   const itemAmount =
     latestUnit != null && qty != null && qty > 0 ? latestUnit * qty : null;
   const shippingCost = num(latest?.shippingCost);
-  const totalCost = latest ? pointMetricValue(latest, qty, 'total') : null;
-  const initialTotal = first
-    ? pointMetricValue(first, qty, 'total')
-    : null;
+  const totalCost = latest ? pointMetricValue(latest, qty, "total") : null;
+  const initialTotal = first ? pointMetricValue(first, qty, "total") : null;
   const savingAmount =
-    initialTotal != null && totalCost != null
-      ? initialTotal - totalCost
-      : null;
+    initialTotal != null && totalCost != null ? initialTotal - totalCost : null;
   return {
     series: model.series,
     qty,
@@ -274,7 +258,10 @@ export function compareRowFromModel(
     latestUnit,
     agreedUnit: num(agreed?.unitPrice),
     itemAmount,
-    shippingCost: shippingCost != null && Number.isFinite(shippingCost) ? shippingCost : null,
+    shippingCost:
+      shippingCost != null && Number.isFinite(shippingCost)
+        ? shippingCost
+        : null,
     effectiveUnit:
       totalCost != null && qty != null && qty > 0 ? totalCost / qty : null,
     totalCost,
@@ -290,13 +277,15 @@ export function compareRowFromModel(
 export function buildCompareRows(
   trend: PriceTrend | null,
   supplierIds: string[] | undefined,
-  round: number | 'all',
+  round: number | "all",
 ): CompareRow[] {
   if (!trend) return [];
   const qty = trend.quantity != null ? Number(trend.quantity) : null;
   return trend.series
     .filter((s) => !supplierIds?.length || supplierIds.includes(s.quotationId))
-    .map((series) => compareRowFromModel(buildSupplierModel(series), qty, round))
+    .map((series) =>
+      compareRowFromModel(buildSupplierModel(series), qty, round),
+    )
     .filter((r) => r.latestUnit != null);
 }
 
@@ -327,9 +316,7 @@ export function computeKpis(rows: CompareRow[]): {
   lowestTotal: KpiBest;
   bestSaving: (KpiBest & { pct: number | null }) | null;
 } {
-  const pick = (
-    get: (r: CompareRow) => number | null,
-  ): KpiBest => {
+  const pick = (get: (r: CompareRow) => number | null): KpiBest => {
     let best: KpiBest = null;
     for (const row of rows) {
       const v = get(row);
@@ -356,12 +343,12 @@ export function computeKpis(rows: CompareRow[]): {
 export function formatCompactMoney(
   value: number,
   currency: string,
-  locale: 'vi' | 'en',
+  locale: "vi" | "en",
 ): string {
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    style: 'currency',
-    currency: currency || 'VND',
-    notation: 'compact',
+  return new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
+    style: "currency",
+    currency: currency || "VND",
+    notation: "compact",
     maximumFractionDigits: 1,
   }).format(value);
 }

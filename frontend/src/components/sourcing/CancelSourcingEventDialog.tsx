@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -11,26 +11,26 @@ import {
   Spin,
   Table,
   Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { useSourcingEventsApi } from '../../api/sourcing-events';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { en, type MessageKey } from '../../i18n/messages';
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useSourcingEventsApi } from "../../api/sourcing-events";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { en, type MessageKey } from "../../i18n/messages";
 import type {
   CancellationImpact,
   CancelSourcingEventResult,
   SourcingEventDetail,
-} from '../../types/sourcing';
-import { formatMoney } from '../../utils/format';
-import { StatusTag } from '../layout/StatusTag';
+} from "../../types/sourcing";
+import { formatMoney } from "../../utils/format";
+import { StatusTag } from "../layout/StatusTag";
 
 const REASON_CODES = [
-  'no_longer_needed',
-  'duplicate_request',
-  'incorrect_requirement',
-  'supplier_market_change',
-  'budget_change',
-  'other',
+  "no_longer_needed",
+  "duplicate_request",
+  "incorrect_requirement",
+  "supplier_market_change",
+  "budget_change",
+  "other",
 ] as const;
 
 type Props = {
@@ -54,14 +54,13 @@ export function CancelSourcingEventDialog({
   onSuccess,
 }: Props) {
   const { t, locale } = useI18n();
-  const { getCancellationImpact, cancelSourcingEvent } =
-    useSourcingEventsApi();
+  const { getCancellationImpact, cancelSourcingEvent } = useSourcingEventsApi();
   const [impact, setImpact] = useState<CancellationImpact | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reasonCode, setReasonCode] = useState<string | undefined>(undefined);
-  const [internalRemark, setInternalRemark] = useState('');
-  const [supplierMessage, setSupplierMessage] = useState('');
+  const [internalRemark, setInternalRemark] = useState("");
+  const [supplierMessage, setSupplierMessage] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -72,8 +71,8 @@ export function CancelSourcingEventDialog({
     setImpact(null);
     setLoadError(null);
     setReasonCode(undefined);
-    setInternalRemark('');
-    setSupplierMessage('');
+    setInternalRemark("");
+    setSupplierMessage("");
     setConfirmed(false);
     setSubmitError(null);
     setSubmitting(false);
@@ -83,7 +82,7 @@ export function CancelSourcingEventDialog({
         if (!cancelled) setImpact(data);
       })
       .catch(() => {
-        if (!cancelled) setLoadError(t('cancel.loadError'));
+        if (!cancelled) setLoadError(t("cancel.loadError"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -119,87 +118,86 @@ export function CancelSourcingEventDialog({
       onSuccess(result);
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : t('cancel.loadError'),
+        err instanceof Error ? err.message : t("cancel.loadError"),
       );
       setSubmitting(false);
     }
   };
 
-  const prColumns: ColumnsType<CancellationImpact['relatedPrItems'][number]> =
-    [
-      {
-        title: t('cancel.colPr'),
-        key: 'pr',
-        render: (_v, row) => (
-          <Space direction="vertical" size={0}>
-            <Typography.Text strong>
-              {row.purchaseRequisitionCode ?? '—'}
-            </Typography.Text>
-            <Typography.Text type="secondary">
-              {row.lineNumber != null ? `#${row.lineNumber}` : ''}
-            </Typography.Text>
-          </Space>
-        ),
-      },
-      {
-        title: t('cancel.colItem'),
-        key: 'item',
-        render: (_v, row) => (
-          <Space direction="vertical" size={0}>
-            <Typography.Text>{row.itemName ?? '—'}</Typography.Text>
-            <Typography.Text type="secondary">
-              {row.itemCode ?? ''}
-            </Typography.Text>
-          </Space>
-        ),
-      },
-      {
-        title: t('cancel.colAllocated'),
-        key: 'allocatedQuantity',
-        align: 'right',
-        render: (_v, row) => row.allocatedQuantity ?? '—',
-      },
-      {
-        title: t('cancel.colRestored'),
-        key: 'restoredQuantity',
-        align: 'right',
-        render: (_v, row) => row.restoredQuantity ?? '—',
-      },
-      {
-        title: t('cancel.colAvailableAfter'),
-        key: 'availableQuantityAfter',
-        align: 'right',
-        render: (_v, row) => row.availableQuantityAfter ?? '—',
-      },
-      {
-        title: t('cancel.colRestoredAmount'),
-        key: 'restoredAmount',
-        align: 'right',
-        render: (_v, row) =>
-          formatMoney(row.restoredAmount, row.currency, locale),
-      },
-    ];
+  const prColumns: ColumnsType<CancellationImpact["relatedPrItems"][number]> = [
+    {
+      title: t("cancel.colPr"),
+      key: "pr",
+      render: (_v, row) => (
+        <Space direction="vertical" size={0}>
+          <Typography.Text strong>
+            {row.purchaseRequisitionCode ?? "—"}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {row.lineNumber != null ? `#${row.lineNumber}` : ""}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: t("cancel.colItem"),
+      key: "item",
+      render: (_v, row) => (
+        <Space direction="vertical" size={0}>
+          <Typography.Text>{row.itemName ?? "—"}</Typography.Text>
+          <Typography.Text type="secondary">
+            {row.itemCode ?? ""}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: t("cancel.colAllocated"),
+      key: "allocatedQuantity",
+      align: "right",
+      render: (_v, row) => row.allocatedQuantity ?? "—",
+    },
+    {
+      title: t("cancel.colRestored"),
+      key: "restoredQuantity",
+      align: "right",
+      render: (_v, row) => row.restoredQuantity ?? "—",
+    },
+    {
+      title: t("cancel.colAvailableAfter"),
+      key: "availableQuantityAfter",
+      align: "right",
+      render: (_v, row) => row.availableQuantityAfter ?? "—",
+    },
+    {
+      title: t("cancel.colRestoredAmount"),
+      key: "restoredAmount",
+      align: "right",
+      render: (_v, row) =>
+        formatMoney(row.restoredAmount, row.currency, locale),
+    },
+  ];
 
   return (
     <Modal
       open={open}
-      title={t('cancel.dialogTitle')}
+      title={t("cancel.dialogTitle")}
       width="90vw"
-      style={{ top: '5vh' }}
+      style={{ top: "5vh" }}
       styles={{
         content: {
-          height: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
+          height: "90vh",
+          display: "flex",
+          flexDirection: "column",
         },
-        body: { flex: 1, minHeight: 0, overflowY: 'auto' },
+        body: { flex: 1, minHeight: 0, overflowY: "auto" },
       }}
       onCancel={submitting ? undefined : onClose}
       maskClosable={!submitting}
       footer={
         <Space>
           <Button onClick={onClose} disabled={submitting}>
-            {t('common.cancel')}
+            {t("common.cancel")}
           </Button>
           <Button
             type="primary"
@@ -209,32 +207,32 @@ export function CancelSourcingEventDialog({
             onClick={() => void handleSubmit()}
           >
             {approvalRequired
-              ? t('cancel.requestApproval')
-              : t('cancel.submitDirect')}
+              ? t("cancel.requestApproval")
+              : t("cancel.submitDirect")}
           </Button>
         </Space>
       }
     >
-      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space direction="vertical" size={16} style={{ width: "100%" }}>
         <div>
           <Typography.Title level={5} style={{ marginTop: 0 }}>
-            {t('cancel.sectionRfq')}
+            {t("cancel.sectionRfq")}
           </Typography.Title>
           <Descriptions bordered size="small" column={3}>
-            <Descriptions.Item label={t('sourcingDetail.documentNumber')}>
+            <Descriptions.Item label={t("sourcingDetail.documentNumber")}>
               {event.documentNumber}
             </Descriptions.Item>
-            <Descriptions.Item label={t('infoSurvey.builder.sectionTitle')}>
+            <Descriptions.Item label={t("infoSurvey.builder.sectionTitle")}>
               {event.title}
             </Descriptions.Item>
-            <Descriptions.Item label={t('common.status')}>
+            <Descriptions.Item label={t("common.status")}>
               <StatusTag status={event.status} />
             </Descriptions.Item>
           </Descriptions>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '32px 0' }}>
+          <div style={{ textAlign: "center", padding: "32px 0" }}>
             <Spin />
           </div>
         ) : loadError ? (
@@ -245,7 +243,7 @@ export function CancelSourcingEventDialog({
               <Alert
                 type="error"
                 showIcon
-                message={t('cancel.blockingTitle')}
+                message={t("cancel.blockingTitle")}
                 description={
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {blockingReasons.map((code) => (
@@ -260,7 +258,7 @@ export function CancelSourcingEventDialog({
               <Alert
                 type="warning"
                 showIcon
-                message={t('cancel.warningsTitle')}
+                message={t("cancel.warningsTitle")}
                 description={
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {warnings.map((code) => (
@@ -273,31 +271,31 @@ export function CancelSourcingEventDialog({
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('cancel.sectionImpact')}
+                {t("cancel.sectionImpact")}
               </Typography.Title>
               <Descriptions bordered size="small" column={4}>
-                <Descriptions.Item label={t('cancel.summaryPrs')}>
+                <Descriptions.Item label={t("cancel.summaryPrs")}>
                   {impact.counts.relatedPrs}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summaryItems')}>
+                <Descriptions.Item label={t("cancel.summaryItems")}>
                   {impact.counts.relatedPrItems}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summarySuppliers')}>
+                <Descriptions.Item label={t("cancel.summarySuppliers")}>
                   {impact.counts.affectedSuppliers}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summarySubmitted')}>
+                <Descriptions.Item label={t("cancel.summarySubmitted")}>
                   {impact.counts.submittedQuotations}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summaryNegotiations')}>
+                <Descriptions.Item label={t("cancel.summaryNegotiations")}>
                   {impact.counts.negotiatingQuotations}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summaryAwards')}>
+                <Descriptions.Item label={t("cancel.summaryAwards")}>
                   {impact.counts.relatedAwards}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summaryPos')}>
+                <Descriptions.Item label={t("cancel.summaryPos")}>
                   {impact.counts.activePOs}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.summaryRestoreAmount')}>
+                <Descriptions.Item label={t("cancel.summaryRestoreAmount")}>
                   {formatMoney(
                     impact.quantityToRestoreAmount,
                     impact.currency,
@@ -309,7 +307,7 @@ export function CancelSourcingEventDialog({
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('cancel.sectionPr')}
+                {t("cancel.sectionPr")}
               </Typography.Title>
               <Table
                 size="small"
@@ -323,38 +321,38 @@ export function CancelSourcingEventDialog({
 
             <div>
               <Typography.Title level={5} style={{ marginTop: 0 }}>
-                {t('cancel.sectionBudget')}
+                {t("cancel.sectionBudget")}
               </Typography.Title>
               <Descriptions bordered size="small" column={2}>
-                <Descriptions.Item label={t('cancel.budgetCurrentReserved')}>
+                <Descriptions.Item label={t("cancel.budgetCurrentReserved")}>
                   {formatMoney(
                     impact.budget.currentReservedAmount,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.budgetRemaining')}>
+                <Descriptions.Item label={t("cancel.budgetRemaining")}>
                   {formatMoney(
                     impact.budget.remainingReservationAmount,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.budgetReversal')}>
+                <Descriptions.Item label={t("cancel.budgetReversal")}>
                   {formatMoney(
                     impact.budget.reversalAmount,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.budgetReleased')}>
+                <Descriptions.Item label={t("cancel.budgetReleased")}>
                   {formatMoney(
                     impact.budget.releaseAmount,
                     impact.budget.currency,
                     locale,
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('cancel.budgetRestoredToPr')}>
+                <Descriptions.Item label={t("cancel.budgetRestoredToPr")}>
                   {formatMoney(
                     impact.budget.restoredAllocationAmount,
                     impact.budget.currency,
@@ -363,26 +361,32 @@ export function CancelSourcingEventDialog({
                 </Descriptions.Item>
               </Descriptions>
               <Typography.Text type="secondary">
-                {t('cancel.budgetNote')}
+                {t("cancel.budgetNote")}
               </Typography.Text>
             </div>
           </>
         ) : null}
 
         {approvalRequired ? (
-          <Alert type="info" showIcon message={t('cancel.approvalRequiredNote')} />
+          <Alert
+            type="info"
+            showIcon
+            message={t("cancel.approvalRequiredNote")}
+          />
         ) : null}
 
         <div>
           <Typography.Title level={5} style={{ marginTop: 0 }}>
-            {t('cancel.sectionInfo')}
+            {t("cancel.sectionInfo")}
           </Typography.Title>
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Space direction="vertical" size={12} style={{ width: "100%" }}>
             <div>
-              <Typography.Text strong>{t('cancel.reasonLabel')} *</Typography.Text>
+              <Typography.Text strong>
+                {t("cancel.reasonLabel")} *
+              </Typography.Text>
               <Select
-                style={{ width: '100%', marginTop: 6 }}
-                placeholder={t('cancel.reasonPlaceholder')}
+                style={{ width: "100%", marginTop: 6 }}
+                placeholder={t("cancel.reasonPlaceholder")}
                 value={reasonCode}
                 onChange={(v) => setReasonCode(v)}
                 options={REASON_CODES.map((code) => ({
@@ -392,25 +396,29 @@ export function CancelSourcingEventDialog({
               />
             </div>
             <div>
-              <Typography.Text strong>{t('cancel.internalRemark')}</Typography.Text>
+              <Typography.Text strong>
+                {t("cancel.internalRemark")}
+              </Typography.Text>
               <Input.TextArea
                 style={{ marginTop: 6 }}
                 rows={2}
                 maxLength={1000}
                 value={internalRemark}
                 onChange={(e) => setInternalRemark(e.target.value)}
-                placeholder={t('cancel.internalRemarkPlaceholder')}
+                placeholder={t("cancel.internalRemarkPlaceholder")}
               />
             </div>
             <div>
-              <Typography.Text strong>{t('cancel.supplierMessage')}</Typography.Text>
+              <Typography.Text strong>
+                {t("cancel.supplierMessage")}
+              </Typography.Text>
               <Input.TextArea
                 style={{ marginTop: 6 }}
                 rows={2}
                 maxLength={1000}
                 value={supplierMessage}
                 onChange={(e) => setSupplierMessage(e.target.value)}
-                placeholder={t('cancel.supplierMessagePlaceholder')}
+                placeholder={t("cancel.supplierMessagePlaceholder")}
               />
             </div>
           </Space>
@@ -424,7 +432,7 @@ export function CancelSourcingEventDialog({
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
         >
-          {t('cancel.confirmCheck')}
+          {t("cancel.confirmCheck")}
         </Checkbox>
       </Space>
     </Modal>

@@ -1,8 +1,8 @@
-import { Avatar, Flex, Steps, Typography } from 'antd';
-import { DownOutlined, RightOutlined, UserOutlined } from '@ant-design/icons';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { Avatar, Flex, Steps, Typography } from "antd";
+import { DownOutlined, RightOutlined, UserOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 export type ApprovalTreeApprover = {
   key: string;
@@ -16,7 +16,7 @@ export type ApprovalTreeLevel = {
   level: number;
   approvers: ApprovalTreeApprover[];
   /** Antd step status; defaults to 'process'. */
-  status?: 'wait' | 'process' | 'finish' | 'error';
+  status?: "wait" | "process" | "finish" | "error";
   /** Optional node shown after the level title (e.g. "current" tag). */
   extra?: ReactNode;
 };
@@ -41,16 +41,21 @@ export function ApprovalStepsTree({ levels }: { levels: ApprovalTreeLevel[] }) {
       direction="vertical"
       size="small"
       items={sorted.map((level) => ({
-        status: level.status ?? ('process' as const),
+        status: level.status ?? ("process" as const),
         title: (
           <Flex align="center" gap="small" wrap="wrap">
             <span
               role="button"
               tabIndex={0}
-              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              style={{
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
               onClick={() => toggle(level.level)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   toggle(level.level);
                 }
@@ -61,9 +66,9 @@ export function ApprovalStepsTree({ levels }: { levels: ApprovalTreeLevel[] }) {
               ) : (
                 <DownOutlined style={{ fontSize: 10 }} />
               )}
-              {`${t('workflows.level')} ${level.level}`}{' '}
+              {`${t("workflows.level")} ${level.level}`}{" "}
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                ({level.approvers.length} {t('workflows.approvers')})
+                ({level.approvers.length} {t("workflows.approvers")})
               </Typography.Text>
             </span>
             {level.extra}
@@ -83,7 +88,7 @@ export function ApprovalStepsTree({ levels }: { levels: ApprovalTreeLevel[] }) {
                   <Avatar
                     size="small"
                     icon={<UserOutlined />}
-                    style={{ background: 'var(--color-primary)', flex: 'none' }}
+                    style={{ background: "var(--color-primary)", flex: "none" }}
                   >
                     {approver.label.slice(0, 1).toUpperCase()}
                   </Avatar>
@@ -92,7 +97,10 @@ export function ApprovalStepsTree({ levels }: { levels: ApprovalTreeLevel[] }) {
                       {approver.label}
                     </Typography.Text>
                     {approver.sublabel ? (
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12 }}
+                      >
                         {approver.sublabel}
                       </Typography.Text>
                     ) : null}

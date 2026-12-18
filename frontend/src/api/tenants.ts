@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type TenantProfile = {
   id: string;
@@ -12,8 +12,8 @@ export type TenantProfile = {
 const tenantsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getMyTenant: build.query<TenantProfile, void>({
-      query: () => ({ url: '/tenants/me' }),
-      providesTags: [{ type: 'Tenant', id: 'ME' }],
+      query: () => ({ url: "/tenants/me" }),
+      providesTags: [{ type: "Tenant", id: "ME" }],
     }),
   }),
 });

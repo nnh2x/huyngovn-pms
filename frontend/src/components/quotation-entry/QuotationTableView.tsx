@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from "react";
 import {
   Button,
   DatePicker,
@@ -8,17 +8,26 @@ import {
   Table,
   Tooltip,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { ValidationIndicator } from '../layout/StatusTag';
-import { formatDate, formatMoney, moneyInputFormatter, moneyInputParser } from '../../utils/format';
-import { formatQtyDisplay } from '../ui/DeliveryPointsDropdown';
-import dayjs from 'dayjs';
-import { isEntryLineCompleted, lineItemAmountCents, lineShippingCents } from './calculations';
-import type { LinesUpdater, QuotationEntryLine } from './types';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { ValidationIndicator } from "../layout/StatusTag";
+import {
+  formatDate,
+  formatMoney,
+  moneyInputFormatter,
+  moneyInputParser,
+} from "../../utils/format";
+import { formatQtyDisplay } from "../ui/DeliveryPointsDropdown";
+import dayjs from "dayjs";
+import {
+  isEntryLineCompleted,
+  lineItemAmountCents,
+  lineShippingCents,
+} from "./calculations";
+import type { LinesUpdater, QuotationEntryLine } from "./types";
 
-export type CompletionFilter = 'all' | 'completed' | 'incomplete';
+export type CompletionFilter = "all" | "completed" | "incomplete";
 
 /**
  * Expandable editable grid (the original quotation entry table),
@@ -61,55 +70,57 @@ export function QuotationTableView({
   const { t, locale } = useI18n();
 
   const filteredLines = useMemo(() => {
-    if (completionFilter === 'all') return lines;
+    if (completionFilter === "all") return lines;
     return lines.filter((l) =>
-      completionFilter === 'completed' ? isEntryLineCompleted(l) : !isEntryLineCompleted(l),
+      completionFilter === "completed"
+        ? isEntryLineCompleted(l)
+        : !isEntryLineCompleted(l),
     );
   }, [lines, completionFilter]);
 
   const feeColumnsFor = (
     row: QuotationEntryLine,
-  ): TableColumnsType<QuotationEntryLine['fees'][number]> => [
+  ): TableColumnsType<QuotationEntryLine["fees"][number]> => [
     {
-      title: t('master.field.code'),
-      key: 'code',
+      title: t("master.field.code"),
+      key: "code",
       width: 170,
-      render: (_, fee) => fee.code ?? '—',
+      render: (_, fee) => fee.code ?? "—",
     },
     {
-      title: t('sourcing.suppliers.colDeliveryName'),
-      key: 'name',
+      title: t("sourcing.suppliers.colDeliveryName"),
+      key: "name",
       width: 220,
-      render: (_, fee) => fee.name ?? '—',
+      render: (_, fee) => fee.name ?? "—",
     },
     {
-      title: t('sourcing.suppliers.colDeliveryAddress'),
-      key: 'address',
+      title: t("sourcing.suppliers.colDeliveryAddress"),
+      key: "address",
       width: 280,
       render: (_, fee) =>
         fee.address ? (
           <Typography.Text
             ellipsis={{ tooltip: fee.address }}
-            style={{ display: 'block', maxWidth: 260 }}
+            style={{ display: "block", maxWidth: 260 }}
           >
             {fee.address}
           </Typography.Text>
         ) : (
-          '—'
+          "—"
         ),
     },
     {
-      title: t('sourcing.suppliers.colAllocatedQty'),
-      key: 'quantity',
+      title: t("sourcing.suppliers.colAllocatedQty"),
+      key: "quantity",
       width: 140,
-      align: 'right',
-      render: (_, fee) => (fee.quantity ? formatQtyDisplay(fee.quantity) : '—'),
+      align: "right",
+      render: (_, fee) => (fee.quantity ? formatQtyDisplay(fee.quantity) : "—"),
     },
     {
-      title: t('pr.field.deliveryCharge'),
-      key: 'feeAmount',
+      title: t("pr.field.deliveryCharge"),
+      key: "feeAmount",
       width: 180,
-      align: 'right',
+      align: "right",
       render: (_, fee) => (
         <InputNumber
           min={0}
@@ -118,8 +129,8 @@ export function QuotationTableView({
           disabled={disabled}
           formatter={(v) => moneyInputFormatter(v, locale)}
           parser={(v) => moneyInputParser(v, locale)}
-          style={{ width: '100%', height: 32 }}
-          value={fee.feeAmount === '' ? undefined : Number(fee.feeAmount)}
+          style={{ width: "100%", height: 32 }}
+          value={fee.feeAmount === "" ? undefined : Number(fee.feeAmount)}
           placeholder="0"
           onChange={(v) =>
             onLinesChange((prev) =>
@@ -129,7 +140,7 @@ export function QuotationTableView({
                       ...l,
                       fees: l.fees.map((x) =>
                         x.deliveryLocationId === fee.deliveryLocationId
-                          ? { ...x, feeAmount: v?.toString() ?? '' }
+                          ? { ...x, feeAmount: v?.toString() ?? "" }
                           : x,
                       ),
                     }
@@ -145,19 +156,19 @@ export function QuotationTableView({
   const columns = useMemo<TableColumnsType<QuotationEntryLine>>(
     () => [
       {
-        title: '#',
-        key: 'index',
+        title: "#",
+        key: "index",
         width: 48,
-        fixed: 'left',
-        align: 'center',
+        fixed: "left",
+        align: "center",
         render: (_: unknown, row: QuotationEntryLine) =>
           lines.findIndex((l) => l.eventLineId === row.eventLineId) + 1,
       },
       {
-        title: t('rfq.col.item'),
-        key: 'item',
+        title: t("rfq.col.item"),
+        key: "item",
         width: 300,
-        fixed: 'left',
+        fixed: "left",
         render: (_: unknown, row: QuotationEntryLine) => (
           <span>
             <strong>{row.description}</strong>
@@ -166,15 +177,16 @@ export function QuotationTableView({
         ),
       },
       {
-        title: t('rfq.col.qty'),
-        key: 'quantity',
+        title: t("rfq.col.qty"),
+        key: "quantity",
         width: 100,
-        align: 'right',
-        render: (_: unknown, row: QuotationEntryLine) => formatQtyDisplay(row.quantity),
+        align: "right",
+        render: (_: unknown, row: QuotationEntryLine) =>
+          formatQtyDisplay(row.quantity),
       },
       {
-        title: t('sourcingDetail.col.unitPrice'),
-        key: 'unitPrice',
+        title: t("sourcingDetail.col.unitPrice"),
+        key: "unitPrice",
         width: 150,
         render: (_: unknown, row: QuotationEntryLine) => (
           <InputNumber
@@ -183,29 +195,34 @@ export function QuotationTableView({
             precision={0}
             step={1}
             disabled={disabled}
-            status={Number(row.unitPrice) > 0 ? undefined : 'warning'}
+            status={Number(row.unitPrice) > 0 ? undefined : "warning"}
             formatter={(v) => moneyInputFormatter(v, locale)}
             parser={(v) => moneyInputParser(v, locale)}
-            style={{ width: '100%', height: 32 }}
-            value={row.unitPrice === '' ? undefined : Number(row.unitPrice)}
+            style={{ width: "100%", height: 32 }}
+            value={row.unitPrice === "" ? undefined : Number(row.unitPrice)}
             onChange={(v) =>
               onLinesChange((prev) =>
                 prev.map((l) =>
                   l.eventLineId === row.eventLineId
-                    ? { ...l, unitPrice: v?.toString() ?? '' }
+                    ? { ...l, unitPrice: v?.toString() ?? "" }
                     : l,
                 ),
               )
             }
             onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
+              if (e.key !== "Enter") return;
               e.preventDefault();
-              const idx = lines.findIndex((l) => l.eventLineId === row.eventLineId);
+              const idx = lines.findIndex(
+                (l) => l.eventLineId === row.eventLineId,
+              );
               const next = lines[idx + 1];
-              if (next) document.getElementById(`price-unit-${next.eventLineId}`)?.focus();
+              if (next)
+                document
+                  .getElementById(`price-unit-${next.eventLineId}`)
+                  ?.focus();
             }}
             onPaste={(e) => {
-              const text = e.clipboardData.getData('text');
+              const text = e.clipboardData.getData("text");
               const values = text
                 .split(/[\t\r\n]+/)
                 .map((s) => s.trim())
@@ -213,7 +230,9 @@ export function QuotationTableView({
                 .map((s) => moneyInputParser(s, locale));
               if (values.length <= 1) return;
               e.preventDefault();
-              const startIdx = lines.findIndex((l) => l.eventLineId === row.eventLineId);
+              const startIdx = lines.findIndex(
+                (l) => l.eventLineId === row.eventLineId,
+              );
               if (startIdx < 0) return;
               onLinesChange((prev) =>
                 prev.map((l, i) => {
@@ -228,28 +247,28 @@ export function QuotationTableView({
         ),
       },
       {
-        title: t('sourcingDetail.col.neededBy'),
-        key: 'neededByDate',
+        title: t("sourcingDetail.col.neededBy"),
+        key: "neededByDate",
         width: 160,
         render: (_: unknown, row: QuotationEntryLine) =>
           isRequiredDateLocked?.(row) ? (
             row.neededByDate ? (
               formatDate(row.neededByDate, locale)
             ) : (
-              '—'
+              "—"
             )
           ) : (
             <DatePicker
               format="YYYY-MM-DD"
               disabled={disabled}
-              style={{ width: '100%', height: 32 }}
-              status={row.neededByDate ? undefined : 'warning'}
+              style={{ width: "100%", height: 32 }}
+              status={row.neededByDate ? undefined : "warning"}
               value={row.neededByDate ? dayjs(row.neededByDate) : null}
               onChange={(d) =>
                 onLinesChange((prev) =>
                   prev.map((l) =>
                     l.eventLineId === row.eventLineId
-                      ? { ...l, neededByDate: d?.format('YYYY-MM-DD') ?? '' }
+                      ? { ...l, neededByDate: d?.format("YYYY-MM-DD") ?? "" }
                       : l,
                   ),
                 )
@@ -258,20 +277,25 @@ export function QuotationTableView({
           ),
       },
       {
-        title: t('sourcing.expectedDeliveryDate'),
-        key: 'expectedDeliveryDate',
+        title: t("sourcing.expectedDeliveryDate"),
+        key: "expectedDeliveryDate",
         width: 160,
         render: (_: unknown, row: QuotationEntryLine) => (
           <DatePicker
             format="YYYY-MM-DD"
             disabled={disabled}
-            style={{ width: '100%', height: 32 }}
-            value={row.expectedDeliveryDate ? dayjs(row.expectedDeliveryDate) : null}
+            style={{ width: "100%", height: 32 }}
+            value={
+              row.expectedDeliveryDate ? dayjs(row.expectedDeliveryDate) : null
+            }
             onChange={(d) =>
               onLinesChange((prev) =>
                 prev.map((l) =>
                   l.eventLineId === row.eventLineId
-                    ? { ...l, expectedDeliveryDate: d?.format('YYYY-MM-DD') ?? '' }
+                    ? {
+                        ...l,
+                        expectedDeliveryDate: d?.format("YYYY-MM-DD") ?? "",
+                      }
                     : l,
                 ),
               )
@@ -280,43 +304,51 @@ export function QuotationTableView({
         ),
       },
       {
-        title: t('rfq.col.lineAmount'),
-        key: 'lineAmount',
+        title: t("rfq.col.lineAmount"),
+        key: "lineAmount",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_: unknown, row: QuotationEntryLine) =>
           row.unitPrice
-            ? formatMoney((lineItemAmountCents(row) / 100).toFixed(2), currency, locale)
-            : '—',
+            ? formatMoney(
+                (lineItemAmountCents(row) / 100).toFixed(2),
+                currency,
+                locale,
+              )
+            : "—",
       },
       {
-        title: t('sourcing.suppliers.priceTotalFees'),
-        key: 'totalShippingFee',
+        title: t("sourcing.suppliers.priceTotalFees"),
+        key: "totalShippingFee",
         width: 150,
-        align: 'right',
+        align: "right",
         render: (_: unknown, row: QuotationEntryLine) => {
-          const entered = row.fees.filter((f) => f.feeAmount !== '');
-          if (entered.length === 0) return '—';
-          return formatMoney((lineShippingCents(row) / 100).toFixed(2), currency, locale);
+          const entered = row.fees.filter((f) => f.feeAmount !== "");
+          if (entered.length === 0) return "—";
+          return formatMoney(
+            (lineShippingCents(row) / 100).toFixed(2),
+            currency,
+            locale,
+          );
         },
       },
       {
-        title: t('common.status'),
-        key: 'completion',
+        title: t("common.status"),
+        key: "completion",
         width: 130,
-        align: 'center',
+        align: "center",
         render: (_: unknown, row: QuotationEntryLine) =>
           isEntryLineCompleted(row) ? (
             <ValidationIndicator
               status="valid"
               size="compact"
-              label={t('sourcing.suppliers.completionCompleted')}
+              label={t("sourcing.suppliers.completionCompleted")}
             />
           ) : (
             <ValidationIndicator
               status="incomplete"
               size="compact"
-              label={t('sourcing.suppliers.completionIncomplete')}
+              label={t("sourcing.suppliers.completionIncomplete")}
             />
           ),
       },
@@ -334,9 +366,15 @@ export function QuotationTableView({
           value={completionFilter}
           onChange={(v) => onCompletionFilterChange(v as CompletionFilter)}
           options={[
-            { label: t('common.all'), value: 'all' },
-            { label: t('sourcing.suppliers.completionCompleted'), value: 'completed' },
-            { label: t('sourcing.suppliers.completionIncomplete'), value: 'incomplete' },
+            { label: t("common.all"), value: "all" },
+            {
+              label: t("sourcing.suppliers.completionCompleted"),
+              value: "completed",
+            },
+            {
+              label: t("sourcing.suppliers.completionIncomplete"),
+              value: "incomplete",
+            },
           ]}
         />
         <Button
@@ -344,25 +382,31 @@ export function QuotationTableView({
           size="small"
           onClick={() =>
             onExpandedKeysChange(
-              filteredLines.filter((l) => l.fees.length > 0).map((l) => l.eventLineId),
+              filteredLines
+                .filter((l) => l.fees.length > 0)
+                .map((l) => l.eventLineId),
             )
           }
         >
-          {t('sourcing.suppliers.expandAll')}
+          {t("sourcing.suppliers.expandAll")}
         </Button>
-        <Button type="link" size="small" onClick={() => onExpandedKeysChange([])}>
-          {t('sourcing.suppliers.collapseAll')}
+        <Button
+          type="link"
+          size="small"
+          onClick={() => onExpandedKeysChange([])}
+        >
+          {t("sourcing.suppliers.collapseAll")}
         </Button>
         {selectedKeys.length > 0 ? (
-          <Space size="small" style={{ marginLeft: 'auto' }}>
+          <Space size="small" style={{ marginLeft: "auto" }}>
             <Typography.Text type="secondary">
-              {selectedKeys.length} {t('common.selected')}
+              {selectedKeys.length} {t("common.selected")}
             </Typography.Text>
             <InputNumber
               min={0}
               precision={0}
               disabled={disabled}
-              placeholder={t('sourcing.suppliers.bulkUnitPricePh')}
+              placeholder={t("sourcing.suppliers.bulkUnitPricePh")}
               formatter={(v) => moneyInputFormatter(v, locale)}
               parser={(v) => moneyInputParser(v, locale)}
               value={bulkPrice}
@@ -383,7 +427,7 @@ export function QuotationTableView({
                 );
               }}
             >
-              {t('sourcing.suppliers.bulkApply')}
+              {t("sourcing.suppliers.bulkApply")}
             </Button>
           </Space>
         ) : null}
@@ -397,26 +441,31 @@ export function QuotationTableView({
         rowKey="eventLineId"
         dataSource={filteredLines}
         columns={columns}
-        scroll={{ x: 'max-content', y: 420 }}
+        scroll={{ x: "max-content", y: 420 }}
         rowSelection={{
           selectedRowKeys: selectedKeys,
           onChange: (keys) => onSelectedKeysChange(keys.map(String)),
         }}
         rowClassName={(row: QuotationEntryLine) =>
-          expandedKeys.includes(row.eventLineId) ? 'price-row--expanded' : ''
+          expandedKeys.includes(row.eventLineId) ? "price-row--expanded" : ""
         }
         expandable={{
           expandedRowKeys: expandedKeys,
-          onExpandedRowsChange: (keys) => onExpandedKeysChange(keys.map(String)),
+          onExpandedRowsChange: (keys) =>
+            onExpandedKeysChange(keys.map(String)),
           rowExpandable: (row) => row.fees.length > 0,
           expandedRowRender: (row) => (
             <div className="price-detail-panel">
               <div className="qentry-detail-head">
                 <Typography.Text strong>
-                  {t('qentry.deliveryLocations')} ({row.fees.length})
+                  {t("qentry.deliveryLocations")} ({row.fees.length})
                 </Typography.Text>
                 <Tooltip title={row.description}>
-                  <Typography.Text type="secondary" ellipsis style={{ maxWidth: 420 }}>
+                  <Typography.Text
+                    type="secondary"
+                    ellipsis
+                    style={{ maxWidth: 420 }}
+                  >
                     {row.description}
                   </Typography.Text>
                 </Tooltip>
@@ -427,7 +476,7 @@ export function QuotationTableView({
                 rowKey="deliveryLocationId"
                 dataSource={row.fees}
                 columns={feeColumnsFor(row)}
-                scroll={{ x: 'max-content' }}
+                scroll={{ x: "max-content" }}
               />
             </div>
           ),

@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Segmented } from 'antd';
-import { AppstoreOutlined, TableOutlined } from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { PortalRole } from '../../types/enums';
-import type { QuotationViewMode } from './types';
+import { useState } from "react";
+import { Segmented } from "antd";
+import { AppstoreOutlined, TableOutlined } from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { PortalRole } from "../../types/enums";
+import type { QuotationViewMode } from "./types";
 
 function storageKey(portal: PortalRole, userId: string): string {
   return `procura-qview:${portal}:${userId}`;
@@ -19,11 +19,11 @@ export function useQuotationViewMode(
 ): [QuotationViewMode, (mode: QuotationViewMode) => void] {
   const [mode, setMode] = useState<QuotationViewMode>(() => {
     try {
-      return localStorage.getItem(storageKey(portal, userId)) === 'detail'
-        ? 'detail'
-        : 'table';
+      return localStorage.getItem(storageKey(portal, userId)) === "detail"
+        ? "detail"
+        : "table";
     } catch {
-      return 'table';
+      return "table";
     }
   });
   const change = (next: QuotationViewMode) => {
@@ -51,16 +51,16 @@ export function QuotationViewSwitcher({
       size="small"
       value={value}
       onChange={(v) => onChange(v as QuotationViewMode)}
-      aria-label={t('qentry.viewMode')}
+      aria-label={t("qentry.viewMode")}
       options={[
         {
-          value: 'table',
-          label: t('qentry.tableView'),
+          value: "table",
+          label: t("qentry.tableView"),
           icon: <TableOutlined aria-hidden="true" />,
         },
         {
-          value: 'detail',
-          label: t('qentry.detailView'),
+          value: "detail",
+          label: t("qentry.detailView"),
           icon: <AppstoreOutlined aria-hidden="true" />,
         },
       ]}

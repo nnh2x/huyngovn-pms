@@ -37,7 +37,7 @@ export type QuotationEntryLine = {
   }>;
 };
 
-export type QuotationViewMode = 'table' | 'detail';
+export type QuotationViewMode = "table" | "detail";
 
 export type LinesUpdater = (
   updater: (prev: QuotationEntryLine[]) => QuotationEntryLine[],

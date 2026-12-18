@@ -1,8 +1,8 @@
-import { useAuthApi } from '../api/auth';
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useAuthApi } from "../api/auth";
+import { useState } from "react";
+import type { FormEvent } from "react";
 
-import type { AuthSession } from '../types/approval';
+import type { AuthSession } from "../types/approval";
 
 type Props = {
   onSession: (session: AuthSession) => void;
@@ -10,10 +10,10 @@ type Props = {
 
 function tenantFromToken(accessToken: string): string | null {
   try {
-    const segment = accessToken.split('.')[1];
+    const segment = accessToken.split(".")[1];
     if (!segment) return null;
-    const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const payload = JSON.parse(atob(padded)) as { tenantId?: string | null };
     return payload.tenantId ?? null;
   } catch {
@@ -23,33 +23,34 @@ function tenantFromToken(accessToken: string): string | null {
 
 function errorMessage(err: unknown): string {
   const message = (err as { message?: unknown } | null)?.message;
-  return typeof message === 'string' && message.trim() ? message : 'Auth failed';
+  return typeof message === "string" && message.trim()
+    ? message
+    : "Auth failed";
 }
 
 export function AuthPanel({ onSession }: Props) {
   const { login, register } = useAuthApi();
-  const [tenantId, setTenantId] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('SecurePass123!');
+  const [tenantId, setTenantId] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("SecurePass123!");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(
     e: FormEvent,
-    mode: 'login' | 'register',
+    mode: "login" | "register",
   ): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
       const res =
-        mode === 'register'
-          ? await register({ email, password, role: 'buyer', tenantId })
+        mode === "register"
+          ? await register({ email, password, role: "buyer", tenantId })
           : await login({ email, password });
-      if (!res.accessToken) throw new Error('Missing access token');
-      const tid =
-        res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
-      if (!tid) throw new Error('Tenant required for buyer session');
+      if (!res.accessToken) throw new Error("Missing access token");
+      const tid = res.tenantId ?? tenantFromToken(res.accessToken) ?? tenantId;
+      if (!tid) throw new Error("Tenant required for buyer session");
       onSession({ token: res.accessToken, tenantId: tid, email });
     } catch (err) {
       setError(errorMessage(err));
@@ -62,9 +63,10 @@ export function AuthPanel({ onSession }: Props) {
     <section className="panel">
       <h2>Sign in (buyer)</h2>
       <p className="hint">
-        Use a tenant from the API. Register once, then log in for approval inbox.
+        Use a tenant from the API. Register once, then log in for approval
+        inbox.
       </p>
-      <form className="stack" onSubmit={(e) => void submit(e, 'login')}>
+      <form className="stack" onSubmit={(e) => void submit(e, "login")}>
         <label>
           Tenant ID
           <input
@@ -98,12 +100,12 @@ export function AuthPanel({ onSession }: Props) {
             type="button"
             className="ghost"
             disabled={busy}
-            onClick={(e) => void submit(e, 'register')}
+            onClick={(e) => void submit(e, "register")}
           >
             Register
           </button>
           <button type="submit" disabled={busy}>
-            {busy ? '…' : 'Log in'}
+            {busy ? "…" : "Log in"}
           </button>
         </div>
       </form>

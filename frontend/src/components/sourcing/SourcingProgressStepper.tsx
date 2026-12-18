@@ -1,6 +1,6 @@
-import { Alert, Button, Card, Flex, Steps, Typography } from 'antd';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { SourcingEventDetail } from '../../types/sourcing';
+import { Alert, Button, Card, Flex, Steps, Typography } from "antd";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { SourcingEventDetail } from "../../types/sourcing";
 
 type Props = {
   event: SourcingEventDetail;
@@ -15,7 +15,7 @@ type Props = {
   onGoTab: (tab: string) => void;
 };
 
-type StepStatus = 'wait' | 'process' | 'finish';
+type StepStatus = "wait" | "process" | "finish";
 
 /**
  * RFQ progress stepper + next-best-action banner, derived purely from
@@ -36,72 +36,72 @@ export function SourcingProgressStepper({
   onGoTab,
 }: Props) {
   const { t } = useI18n();
-  if (event.status === 'cancelled') return null;
+  if (event.status === "cancelled") return null;
 
   const opened = Boolean(event.quotationsOpenedAt);
-  const hasDraft = awardStatus === 'draft';
-  const approved = awardStatus === 'approved';
+  const hasDraft = awardStatus === "draft";
+  const approved = awardStatus === "approved";
   const hasPos = eventPosCount > 0;
-  const closed = event.status === 'closed';
+  const closed = event.status === "closed";
 
   const finishOr = (done: boolean, current: boolean): StepStatus =>
-    done ? 'finish' : current ? 'process' : 'wait';
+    done ? "finish" : current ? "process" : "wait";
 
   const steps = [
     {
-      title: t('sourcingDetail.step.openQuotations'),
+      title: t("sourcingDetail.step.openQuotations"),
       status: finishOr(closed || opened, !opened),
     },
     {
-      title: t('sourcingDetail.step.negotiation'),
+      title: t("sourcingDetail.step.negotiation"),
       status: finishOr(
         closed || approved || hasDraft || resultsCount > 0,
         opened,
       ),
     },
     {
-      title: t('sourcingDetail.step.evaluation'),
+      title: t("sourcingDetail.step.evaluation"),
       status: finishOr(
         closed || approved || hasDraft || resultsCount > 0,
         opened,
       ),
     },
     {
-      title: t('sourcingDetail.step.selection'),
+      title: t("sourcingDetail.step.selection"),
       status: finishOr(
         closed || approved || hasDraft,
         opened && submittedCount > 0,
       ),
     },
     {
-      title: t('sourcingDetail.step.awardApproval'),
+      title: t("sourcingDetail.step.awardApproval"),
       status: finishOr(closed || approved, hasDraft),
     },
     {
-      title: t('sourcingDetail.step.purchaseOrders'),
+      title: t("sourcingDetail.step.purchaseOrders"),
       status: finishOr(closed || hasPos, approved),
     },
     {
-      title: t('sourcingDetail.step.closed'),
+      title: t("sourcingDetail.step.closed"),
       status: finishOr(closed, approved && hasPos),
     },
   ];
   const current = Math.max(
     0,
-    steps.findIndex((s) => s.status === 'process'),
+    steps.findIndex((s) => s.status === "process"),
   );
 
-  let alertType: 'info' | 'success' | 'warning' = 'info';
+  let alertType: "info" | "success" | "warning" = "info";
   let message: string;
   let action: React.ReactNode = null;
   if (closed) {
-    alertType = 'success';
-    message = t('sourcingDetail.next.closed');
+    alertType = "success";
+    message = t("sourcingDetail.next.closed");
   } else if (!opened) {
     message =
       submittedCount > 0
-        ? t('sourcingDetail.next.openQuotations')
-        : t('sourcingDetail.next.waitQuotes');
+        ? t("sourcingDetail.next.openQuotations")
+        : t("sourcingDetail.next.waitQuotes");
     if (submittedCount > 0 && onOpenQuotations) {
       action = (
         <Button
@@ -110,13 +110,13 @@ export function SourcingProgressStepper({
           loading={openBusy}
           onClick={onOpenQuotations}
         >
-          {t('sourcingDetail.next.ctaOpen')}
+          {t("sourcingDetail.next.ctaOpen")}
         </Button>
       );
     }
   } else if (approved && hasPos) {
-    alertType = 'success';
-    message = t('sourcingDetail.next.closeRfq');
+    alertType = "success";
+    message = t("sourcingDetail.next.closeRfq");
     if (onCloseRfq) {
       action = (
         <Button
@@ -125,42 +125,42 @@ export function SourcingProgressStepper({
           loading={closeBusy}
           onClick={onCloseRfq}
         >
-          {t('sourcingDetail.next.ctaClose')}
+          {t("sourcingDetail.next.ctaClose")}
         </Button>
       );
     }
   } else if (approved) {
-    alertType = 'warning';
-    message = t('sourcingDetail.next.generatePo');
+    alertType = "warning";
+    message = t("sourcingDetail.next.generatePo");
     action = (
-      <Button size="small" onClick={() => onGoTab('award')}>
-        {t('sourcingDetail.next.ctaAward')}
+      <Button size="small" onClick={() => onGoTab("award")}>
+        {t("sourcingDetail.next.ctaAward")}
       </Button>
     );
   } else if (hasDraft) {
-    message = t('sourcingDetail.next.reviewApprove');
+    message = t("sourcingDetail.next.reviewApprove");
     action = (
-      <Button size="small" onClick={() => onGoTab('award')}>
-        {t('sourcingDetail.next.ctaAward')}
+      <Button size="small" onClick={() => onGoTab("award")}>
+        {t("sourcingDetail.next.ctaAward")}
       </Button>
     );
-  } else if (event.eventType === 'rfp' && resultsCount === 0) {
-    message = t('sourcingDetail.next.evaluate');
+  } else if (event.eventType === "rfp" && resultsCount === 0) {
+    message = t("sourcingDetail.next.evaluate");
     action = (
-      <Button size="small" onClick={() => onGoTab('evaluation')}>
-        {t('sourcingDetail.next.ctaEvaluation')}
+      <Button size="small" onClick={() => onGoTab("evaluation")}>
+        {t("sourcingDetail.next.ctaEvaluation")}
       </Button>
     );
   } else if (submittedCount === 0) {
-    message = t('sourcingDetail.next.waitQuotes');
+    message = t("sourcingDetail.next.waitQuotes");
   } else {
     message =
-      resultsCount > 0 || event.eventType === 'rfq'
-        ? t('sourcingDetail.next.createAward')
-        : t('sourcingDetail.next.compare');
+      resultsCount > 0 || event.eventType === "rfq"
+        ? t("sourcingDetail.next.createAward")
+        : t("sourcingDetail.next.compare");
     action = (
-      <Button size="small" onClick={() => onGoTab('award')}>
-        {t('sourcingDetail.next.ctaAward')}
+      <Button size="small" onClick={() => onGoTab("award")}>
+        {t("sourcingDetail.next.ctaAward")}
       </Button>
     );
   }
@@ -170,14 +170,14 @@ export function SourcingProgressStepper({
       variant="borderless"
       size="small"
       style={{ marginBottom: 12 }}
-      styles={{ body: { padding: '10px 16px' } }}
+      styles={{ body: { padding: "10px 16px" } }}
     >
       <Steps
         size="small"
         current={closed ? steps.length : current}
         items={steps}
         responsive={false}
-        style={{ overflowX: 'auto' }}
+        style={{ overflowX: "auto" }}
       />
       <Alert
         type={alertType}
@@ -187,8 +187,8 @@ export function SourcingProgressStepper({
           <Flex justify="space-between" align="center" gap="small" wrap>
             <span>
               <Typography.Text strong>
-                {t('sourcingDetail.next.title')}:
-              </Typography.Text>{' '}
+                {t("sourcingDetail.next.title")}:
+              </Typography.Text>{" "}
               {message}
             </span>
             {action}

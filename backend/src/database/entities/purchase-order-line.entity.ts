@@ -48,29 +48,33 @@ export class PurchaseOrderLine {
     comment: 'Định danh dòng sự kiện tìm nguồn cung của dòng đơn mua hàng.',
     name: 'sourcing_event_line_id',
     type: 'uuid',
+    nullable: true,
   })
-  sourcingEventLineId!: string;
+  sourcingEventLineId!: string | null;
 
   @Column({
     comment: 'Định danh dòng trao thầu của dòng đơn mua hàng.',
     name: 'sourcing_event_award_line_id',
     type: 'uuid',
+    nullable: true,
   })
-  sourcingEventAwardLineId!: string;
+  sourcingEventAwardLineId!: string | null;
 
   @Column({
     comment: 'Định danh báo giá nhà cung cấp của dòng đơn mua hàng.',
     name: 'supplier_quotation_id',
     type: 'uuid',
+    nullable: true,
   })
-  supplierQuotationId!: string;
+  supplierQuotationId!: string | null;
 
   @Column({
     comment: 'Định danh dòng báo giá của dòng đơn mua hàng.',
     name: 'supplier_quotation_line_id',
     type: 'uuid',
+    nullable: true,
   })
-  supplierQuotationLineId!: string;
+  supplierQuotationLineId!: string | null;
 
   @Column({
     comment: 'Đơn giá chưa thuế của một đơn vị hàng hóa hoặc dịch vụ.',
@@ -80,6 +84,15 @@ export class PurchaseOrderLine {
     scale: 2,
   })
   unitPrice!: string;
+
+  @Column({
+    name: 'shipping_amount',
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: '0',
+  })
+  shippingAmount!: string;
 
   @Column({
     comment: 'Giá trị tiền tax của dòng đơn mua hàng.',

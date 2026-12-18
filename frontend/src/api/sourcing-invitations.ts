@@ -1,41 +1,50 @@
-import { useMemo } from 'react';
+import { useMemo } from "react";
 import type {
   QuoteFormContext,
   SourcingEventInvitation,
   SourcingInvitationInboxItem,
   SupplierManagement,
-} from '../types/sourcing';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+} from "../types/sourcing";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 const sourcingInvitationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    listSupplierInvitationInbox: build.query<SourcingInvitationInboxItem[], void>({
-      query: () => ({ url: '/sourcing-event-invitations/inbox' }),
-      providesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+    listSupplierInvitationInbox: build.query<
+      SourcingInvitationInboxItem[],
+      void
+    >({
+      query: () => ({ url: "/sourcing-event-invitations/inbox" }),
+      providesTags: [{ type: "SourcingInvitation", id: "INBOX" }],
     }),
-    acceptSourcingInvitation: build.mutation<SourcingInvitationInboxItem, string>({
+    acceptSourcingInvitation: build.mutation<
+      SourcingInvitationInboxItem,
+      string
+    >({
       query: (invitationId) => ({
         url: `/sourcing-event-invitations/${invitationId}/accept`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
-      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+      invalidatesTags: [{ type: "SourcingInvitation", id: "INBOX" }],
     }),
-    declineSourcingInvitation: build.mutation<SourcingInvitationInboxItem, string>({
+    declineSourcingInvitation: build.mutation<
+      SourcingInvitationInboxItem,
+      string
+    >({
       query: (invitationId) => ({
         url: `/sourcing-event-invitations/${invitationId}/decline`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
-      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+      invalidatesTags: [{ type: "SourcingInvitation", id: "INBOX" }],
     }),
     getInvitationQuoteForm: build.query<QuoteFormContext, string>({
       query: (invitationId) => ({
         url: `/sourcing-event-invitations/${invitationId}/quote-form`,
       }),
       providesTags: (_result, _error, invitationId) => [
-        { type: 'SourcingInvitation', id: invitationId },
+        { type: "SourcingInvitation", id: invitationId },
       ],
     }),
     getSupplierManagement: build.query<SupplierManagement, string>({
@@ -43,31 +52,34 @@ const sourcingInvitationsApi = baseApi.injectEndpoints({
         url: `/sourcing-events/${sourcingEventId}/supplier-management`,
       }),
       providesTags: (_result, _error, sourcingEventId) => [
-        { type: 'SourcingInvitation', id: `MGMT:${sourcingEventId}` },
+        { type: "SourcingInvitation", id: `MGMT:${sourcingEventId}` },
       ],
     }),
     resendSourcingInvitation: build.mutation<SourcingEventInvitation, string>({
       query: (invitationId) => ({
         url: `/sourcing-event-invitations/${invitationId}/resend`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
-      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+      invalidatesTags: [{ type: "SourcingInvitation", id: "INBOX" }],
     }),
     revokeSourcingInvitation: build.mutation<SourcingEventInvitation, string>({
       query: (invitationId) => ({
         url: `/sourcing-event-invitations/${invitationId}/revoke`,
-        method: 'POST',
+        method: "POST",
         body: {},
       }),
-      invalidatesTags: [{ type: 'SourcingInvitation', id: 'INBOX' }],
+      invalidatesTags: [{ type: "SourcingInvitation", id: "INBOX" }],
     }),
-    listSourcingEventInvitations: build.query<SourcingEventInvitation[], string>({
+    listSourcingEventInvitations: build.query<
+      SourcingEventInvitation[],
+      string
+    >({
       query: (sourcingEventId) => ({
         url: `/sourcing-events/${sourcingEventId}/supplier-invitations`,
       }),
       providesTags: (_result, _error, sourcingEventId) => [
-        { type: 'SourcingInvitation', id: `EVENT:${sourcingEventId}` },
+        { type: "SourcingInvitation", id: `EVENT:${sourcingEventId}` },
       ],
     }),
     inviteSuppliersToSourcingEvent: build.mutation<
@@ -78,9 +90,13 @@ const sourcingInvitationsApi = baseApi.injectEndpoints({
         supplierProfileIds?: string[];
       }
     >({
-      query: ({ sourcingEventId, buyerSupplierRelationshipIds, supplierProfileIds }) => ({
+      query: ({
+        sourcingEventId,
+        buyerSupplierRelationshipIds,
+        supplierProfileIds,
+      }) => ({
         url: `/sourcing-events/${sourcingEventId}/supplier-invitations`,
-        method: 'POST',
+        method: "POST",
         body: {
           buyerSupplierRelationshipIds,
           supplierProfileIds,
@@ -88,8 +104,8 @@ const sourcingInvitationsApi = baseApi.injectEndpoints({
         },
       }),
       invalidatesTags: (_result, _error, { sourcingEventId }) => [
-        { type: 'SourcingInvitation', id: `EVENT:${sourcingEventId}` },
-        { type: 'SourcingEvent', id: sourcingEventId },
+        { type: "SourcingInvitation", id: `EVENT:${sourcingEventId}` },
+        { type: "SourcingEvent", id: sourcingEventId },
       ],
     }),
   }),
@@ -168,11 +184,13 @@ export function useSourcingInvitationsApi() {
       ) =>
         settle(
           dispatch(
-            sourcingInvitationsApi.endpoints.inviteSuppliersToSourcingEvent.initiate({
-              sourcingEventId,
-              buyerSupplierRelationshipIds,
-              supplierProfileIds,
-            }),
+            sourcingInvitationsApi.endpoints.inviteSuppliersToSourcingEvent.initiate(
+              {
+                sourcingEventId,
+                buyerSupplierRelationshipIds,
+                supplierProfileIds,
+              },
+            ),
           ),
         ),
     }),

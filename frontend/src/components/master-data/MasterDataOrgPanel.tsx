@@ -1,15 +1,22 @@
-import { useOrganizationApi, type OrgUnit } from '../../api/organization';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { App as AntApp, Button, Drawer, Flex, Form, Input, Select } from 'antd';
-import { useI18n } from '../../i18n/LocaleProvider';
-import { Badge } from '../ui/Badge';
-import { confirmDialog } from '../ui/ConfirmDialog';
-import { useToken, MasterPanel, MasterToolbar, RowActions, DataTable } from './shared';
-import { KeywordSearchPanel } from '../ui/CollapsibleSearchPanel';
-import { OrgUnitType } from '../../types/enums';
+import { useOrganizationApi, type OrgUnit } from "../../api/organization";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { App as AntApp, Button, Drawer, Flex, Form, Input, Select } from "antd";
+import { useI18n } from "../../i18n/LocaleProvider";
+import { Badge } from "../ui/Badge";
+import { confirmDialog } from "../ui/ConfirmDialog";
+import {
+  useToken,
+  MasterPanel,
+  MasterToolbar,
+  RowActions,
+  DataTable,
+} from "./shared";
+import { KeywordSearchPanel } from "../ui/CollapsibleSearchPanel";
+import { OrgUnitType } from "../../types/enums";
 
 export function MasterDataOrgPanel() {
-  const { listOrgUnits, createOrgUnit, updateOrgUnit, deleteOrgUnit } = useOrganizationApi();
+  const { listOrgUnits, createOrgUnit, updateOrgUnit, deleteOrgUnit } =
+    useOrganizationApi();
 
   const token = useToken();
   const { t } = useI18n();
@@ -20,11 +27,11 @@ export function MasterDataOrgPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [type, setType] = useState<OrgUnitType>(OrgUnitType.Department);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
   const [parentId, setParentId] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +54,8 @@ export function MasterDataOrgPanel() {
       setRows(res.data);
       setTotal(res.meta.total);
       setLookups(lookupRes.data);
-      if (res.data.length === 0 && res.meta.total > 0 && page > 1) setPage(page - 1);
+      if (res.data.length === 0 && res.meta.total > 0 && page > 1)
+        setPage(page - 1);
     } finally {
       setLoading(false);
     }
@@ -59,8 +67,8 @@ export function MasterDataOrgPanel() {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
     setPage(1);
   }
 
@@ -69,13 +77,15 @@ export function MasterDataOrgPanel() {
   }, [load]);
 
   const typeLabel = (value: string) =>
-    value === OrgUnitType.Branch ? t('employees.branch') : t('employees.department');
+    value === OrgUnitType.Branch
+      ? t("employees.branch")
+      : t("employees.department");
 
   function resetForm() {
     setEditing(null);
     setType(OrgUnitType.Department);
-    setCode('');
-    setName('');
+    setCode("");
+    setName("");
     setParentId(undefined);
   }
 
@@ -110,16 +120,21 @@ export function MasterDataOrgPanel() {
           name: name.trim(),
           parentId: parentId ?? null,
         });
-        message.success(t('common.updatedSuccess'));
+        message.success(t("common.updatedSuccess"));
       } else {
-        await createOrgUnit({ type, code: code.trim(), name: name.trim(), parentId });
-        message.success(t('common.createdSuccess'));
+        await createOrgUnit({
+          type,
+          code: code.trim(),
+          name: name.trim(),
+          parentId,
+        });
+        message.success(t("common.createdSuccess"));
       }
       closeDrawer();
       if (!editing && page !== 1) setPage(1);
       else await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setError(err instanceof Error ? err.message : "Failed");
     } finally {
       setBusy(false);
     }
@@ -127,14 +142,14 @@ export function MasterDataOrgPanel() {
 
   function removeUnit(row: OrgUnit) {
     confirmDialog({
-      title: t('master.deleteConfirmTitle'),
-      content: `${row.code} · ${row.name} — ${t('master.deleteConfirmDesc')}`,
-      okText: t('suppliers.delete'),
-      cancelText: t('common.cancel'),
+      title: t("master.deleteConfirmTitle"),
+      content: `${row.code} · ${row.name} — ${t("master.deleteConfirmDesc")}`,
+      okText: t("suppliers.delete"),
+      cancelText: t("common.cancel"),
       danger: true,
       onOk: async () => {
         await deleteOrgUnit(row.id);
-        message.success(t('master.deletedSuccess'));
+        message.success(t("master.deletedSuccess"));
         await load();
       },
     });
@@ -148,85 +163,110 @@ export function MasterDataOrgPanel() {
         onSearch={applySearch}
         onReset={resetSearch}
         loading={loading}
-        placeholder={`${t('master.field.code')} / ${t('master.field.name')}`}
+        placeholder={`${t("master.field.code")} / ${t("master.field.name")}`}
       />
-      <MasterPanel title={t('master.org')} error={error}>
-      <MasterToolbar count={total} onCreate={openCreate} createLabel={t('org.addUnit')} onRefresh={() => void load()} refreshLoading={loading} />
-      <DataTable
-        pagination={{ current: page, pageSize, total }}
-        onPageChange={(p, s) => {
-          setPage(p);
-          setPageSize(s);
-        }}
-        headers={[
-          t('employees.department'),
-          t('master.field.code'),
-          t('master.field.name'),
-          t('common.status'),
-          '',
-        ]}
-        loading={loading}
-        rows={rows.map((r) => [
-          typeLabel(r.type),
-          r.code,
-          r.name,
-          <Badge key={r.id} status={r.status} />,
-          <RowActions
-            key={`${r.id}-actions`}
-            onEdit={() => openEdit(r)}
-            onDelete={() => removeUnit(r)}
-          />,
-        ])}
-      />
+      <MasterPanel title={t("master.org")} error={error}>
+        <MasterToolbar
+          count={total}
+          onCreate={openCreate}
+          createLabel={t("org.addUnit")}
+          onRefresh={() => void load()}
+          refreshLoading={loading}
+        />
+        <DataTable
+          pagination={{ current: page, pageSize, total }}
+          onPageChange={(p, s) => {
+            setPage(p);
+            setPageSize(s);
+          }}
+          headers={[
+            t("employees.department"),
+            t("master.field.code"),
+            t("master.field.name"),
+            t("common.status"),
+            "",
+          ]}
+          loading={loading}
+          rows={rows.map((r) => [
+            typeLabel(r.type),
+            r.code,
+            r.name,
+            <Badge key={r.id} status={r.status} />,
+            <RowActions
+              key={`${r.id}-actions`}
+              onEdit={() => openEdit(r)}
+              onDelete={() => removeUnit(r)}
+            />,
+          ])}
+        />
 
-      <Drawer
-        title={editing ? t('org.editUnit') : t('org.addUnit')}
-        open={drawerOpen}
-        onClose={closeDrawer}
-        width={420}
-      >
-        <form onSubmit={(e) => void submit(e)}>
-          <Form layout="vertical" component={false}>
-            <Form.Item label={t('employees.department')} required>
-              <Select
-                value={type}
-                onChange={(v) => setType(v as OrgUnitType)}
-                style={{ width: '100%' }}
-                options={[
-                  { value: OrgUnitType.Department, label: t('employees.department') },
-                  { value: OrgUnitType.Branch, label: t('employees.branch') },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item label={t('master.field.code')} required>
-              <Input value={code} onChange={(e) => setCode(e.target.value)} required />
-            </Form.Item>
-            <Form.Item label={t('master.field.name')} required>
-              <Input value={name} onChange={(e) => setName(e.target.value)} required />
-            </Form.Item>
-            <Form.Item label={t('employees.parentUnit')}>
-              <Select
-                value={parentId}
-                onChange={setParentId}
-                allowClear
-                placeholder={t('employees.parentUnit')}
-                style={{ width: '100%' }}
-                options={lookups
-                  .filter((r) => r.id !== editing?.id)
-                  .map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))}
-              />
-            </Form.Item>
-          </Form>
-          <Flex justify="flex-end" gap="small">
-            <Button onClick={closeDrawer} disabled={busy}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="primary" htmlType="submit" disabled={busy} loading={busy}>
-              {editing ? t('common.save') : t('org.addUnit')}
-            </Button>
-          </Flex>
-        </form>
-      </Drawer>
+        <Drawer
+          title={editing ? t("org.editUnit") : t("org.addUnit")}
+          open={drawerOpen}
+          onClose={closeDrawer}
+          width={420}
+        >
+          <form onSubmit={(e) => void submit(e)}>
+            <Form layout="vertical" component={false}>
+              <Form.Item label={t("employees.department")} required>
+                <Select
+                  value={type}
+                  onChange={(v) => setType(v as OrgUnitType)}
+                  style={{ width: "100%" }}
+                  options={[
+                    {
+                      value: OrgUnitType.Department,
+                      label: t("employees.department"),
+                    },
+                    { value: OrgUnitType.Branch, label: t("employees.branch") },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item label={t("master.field.code")} required>
+                <Input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  required
+                />
+              </Form.Item>
+              <Form.Item label={t("master.field.name")} required>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </Form.Item>
+              <Form.Item label={t("employees.parentUnit")}>
+                <Select
+                  value={parentId}
+                  onChange={setParentId}
+                  allowClear
+                  placeholder={t("employees.parentUnit")}
+                  style={{ width: "100%" }}
+                  options={lookups
+                    .filter((r) => r.id !== editing?.id)
+                    .map((r) => ({
+                      value: r.id,
+                      label: `${r.code} · ${r.name}`,
+                    }))}
+                />
+              </Form.Item>
+            </Form>
+            <Flex justify="flex-end" gap="small">
+              <Button onClick={closeDrawer} disabled={busy}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="primary"
+                htmlType="submit"
+                disabled={busy}
+                loading={busy}
+              >
+                {editing ? t("common.save") : t("org.addUnit")}
+              </Button>
+            </Flex>
+          </form>
+        </Drawer>
       </MasterPanel>
     </>
   );

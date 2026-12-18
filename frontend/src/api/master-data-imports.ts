@@ -136,7 +136,10 @@ const masterDataImportsApi = baseApi.injectEndpoints({
         { type: "MasterDataImportJob", id: jobId },
       ],
     }),
-    uploadMasterDataImport: build.mutation<ImportJob, { entity: string; file: File }>({
+    uploadMasterDataImport: build.mutation<
+      ImportJob,
+      { entity: string; file: File }
+    >({
       query: ({ entity, file }) => {
         const body = new FormData();
         body.append("file", file);
@@ -161,11 +164,17 @@ const masterDataImportsApi = baseApi.injectEndpoints({
       invalidatesTags: ["MasterDataImportJob"],
     }),
     cancelMasterDataImport: build.mutation<ImportJob, string>({
-      query: (id) => ({ url: `/master-data/import-jobs/${id}/cancel`, method: "POST" }),
+      query: (id) => ({
+        url: `/master-data/import-jobs/${id}/cancel`,
+        method: "POST",
+      }),
       invalidatesTags: ["MasterDataImportJob"],
     }),
     retryMasterDataImport: build.mutation<ImportJob, string>({
-      query: (id) => ({ url: `/master-data/import-jobs/${id}/retry`, method: "POST" }),
+      query: (id) => ({
+        url: `/master-data/import-jobs/${id}/retry`,
+        method: "POST",
+      }),
       invalidatesTags: ["MasterDataImportJob"],
     }),
   }),

@@ -6,13 +6,13 @@ import {
   useMemo,
   useState,
   type ReactNode,
-} from 'react';
-import { baseApi } from '../api/baseApi';
-import { useAppDispatch } from '../store/hooks';
-import { setSessionContext } from '../store/sessionSlice';
-import type { AuthSession, PortalRole } from '../types/auth';
+} from "react";
+import { baseApi } from "../api/baseApi";
+import { useAppDispatch } from "../store/hooks";
+import { setSessionContext } from "../store/sessionSlice";
+import type { AuthSession, PortalRole } from "../types/auth";
 
-const SESSION_KEY = 'pms.session';
+const SESSION_KEY = "pms.session";
 
 type AuthContextValue = {
   session: AuthSession | null;
@@ -27,7 +27,7 @@ function readStoredSession(): AuthSession | null {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSession;
-    if (!parsed.portal) parsed.portal = 'buyer';
+    if (!parsed.portal) parsed.portal = "buyer";
     return parsed;
   } catch {
     return null;
@@ -40,18 +40,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     readStoredSession,
   );
 
-  const setSession = useCallback((next: AuthSession | null) => {
-    if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-    else sessionStorage.removeItem(SESSION_KEY);
-    dispatch(baseApi.util.resetApiState());
-    dispatch(
-      setSessionContext({
-        tenantId: next?.tenantId ?? null,
-        portal: next?.portal ?? null,
-      }),
-    );
-    setSessionState(next);
-  }, [dispatch]);
+  const setSession = useCallback(
+    (next: AuthSession | null) => {
+      if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      else sessionStorage.removeItem(SESSION_KEY);
+      dispatch(baseApi.util.resetApiState());
+      dispatch(
+        setSessionContext({
+          tenantId: next?.tenantId ?? null,
+          portal: next?.portal ?? null,
+        }),
+      );
+      setSessionState(next);
+    },
+    [dispatch],
+  );
 
   useEffect(() => {
     dispatch(
@@ -66,18 +69,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       setSession,
-      portal: session?.portal ?? 'buyer',
+      portal: session?.portal ?? "buyer",
     }),
     [session, setSession],
   );
 
-  return (
-    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }

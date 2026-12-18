@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { baseApi, settle, withQuery } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle, withQuery } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 export type BudgetReportRow = {
   budgetAccountId: string;
@@ -43,18 +43,20 @@ const budgetReportsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getBudgetReportSummary: build.query<BudgetReportRow[], SummaryParams>({
       query: (params) => ({
-        url: withQuery('/budget-reports/summary', {
+        url: withQuery("/budget-reports/summary", {
           fiscalPeriodId: params.fiscalPeriodId,
         }),
       }),
-      providesTags: [{ type: 'BudgetReport', id: 'SUMMARY' }],
+      providesTags: [{ type: "BudgetReport", id: "SUMMARY" }],
     }),
-    getBudgetReportLedger: build.query<BudgetReportLedgerEntry[], LedgerParams>({
-      query: (params) => ({
-        url: withQuery('/budget-reports/ledger', params),
-      }),
-      providesTags: [{ type: 'BudgetReport', id: 'LEDGER' }],
-    }),
+    getBudgetReportLedger: build.query<BudgetReportLedgerEntry[], LedgerParams>(
+      {
+        query: (params) => ({
+          url: withQuery("/budget-reports/ledger", params),
+        }),
+        providesTags: [{ type: "BudgetReport", id: "LEDGER" }],
+      },
+    ),
   }),
 });
 

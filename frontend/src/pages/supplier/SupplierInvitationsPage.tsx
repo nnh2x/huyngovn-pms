@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { App as AntApp, Button, Card, Space, Typography } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useSourcingInvitationsApi } from '../../api/sourcing-invitations';
-import { useSupplierQuotationsApi } from '../../api/supplier-quotations';
-import { KeywordSearchPanel } from '../../components/ui/CollapsibleSearchPanel';
-import { TableToolbar } from '../../components/ui/TableToolbar';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { confirmDialog } from '../../components/ui/ConfirmDialog';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { SourcingInvitationInboxItem } from '../../types/sourcing';
-import { formatDate } from '../../utils/format';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { App as AntApp, Button, Card, Space, Typography } from "antd";
+import type { TableColumnsType } from "antd";
+import { useSourcingInvitationsApi } from "../../api/sourcing-invitations";
+import { useSupplierQuotationsApi } from "../../api/supplier-quotations";
+import { KeywordSearchPanel } from "../../components/ui/CollapsibleSearchPanel";
+import { TableToolbar } from "../../components/ui/TableToolbar";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { confirmDialog } from "../../components/ui/ConfirmDialog";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { SourcingInvitationInboxItem } from "../../types/sourcing";
+import { formatDate } from "../../utils/format";
 
 export function SupplierInvitationsPage() {
   const {
@@ -34,8 +34,8 @@ export function SupplierInvitationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [keywordDraft, setKeywordDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -52,8 +52,8 @@ export function SupplierInvitationsPage() {
   }
 
   function resetSearch() {
-    setKeywordDraft('');
-    setKeyword('');
+    setKeywordDraft("");
+    setKeyword("");
   }
 
   const load = useCallback(async () => {
@@ -71,7 +71,7 @@ export function SupplierInvitationsPage() {
         const invId = q.sourcingEventSupplierInvitationId;
         if (
           invId &&
-          (q.status === 'draft' || q.status === 'submitted') &&
+          (q.status === "draft" || q.status === "submitted") &&
           !byInvitation[invId]
         ) {
           byInvitation[invId] = { id: q.id, status: q.status };
@@ -79,12 +79,17 @@ export function SupplierInvitationsPage() {
       }
       setActiveQuoteByInvitation(byInvitation);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load inbox');
+      setError(err instanceof Error ? err.message : "Failed to load inbox");
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [session?.token, session?.tenantId, listSupplierInvitationInbox, listMySupplierQuotations]);
+  }, [
+    session?.token,
+    session?.tenantId,
+    listSupplierInvitationInbox,
+    listMySupplierQuotations,
+  ]);
 
   useEffect(() => {
     void load();
@@ -92,21 +97,21 @@ export function SupplierInvitationsPage() {
 
   async function respond(
     id: string,
-    action: 'accept' | 'decline',
+    action: "accept" | "decline",
   ): Promise<void> {
     if (!session?.token) return;
     setBusyId(id);
     setError(null);
     try {
-      if (action === 'accept') {
+      if (action === "accept") {
         await acceptSourcingInvitation(id);
       } else {
         await declineSourcingInvitation(id);
       }
-      message.success(t('common.saved'));
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action failed');
+      setError(err instanceof Error ? err.message : "Action failed");
     } finally {
       setBusyId(null);
     }
@@ -114,8 +119,8 @@ export function SupplierInvitationsPage() {
 
   const columns: TableColumnsType<SourcingInvitationInboxItem> = [
     {
-      title: t('supplier.inv.col.event'),
-      key: 'event',
+      title: t("supplier.inv.col.event"),
+      key: "event",
       render: (_, row) => (
         <Typography.Text strong copyable={{ text: row.sourcingEventId }}>
           #{row.sourcingEventId.slice(0, 8)}
@@ -123,67 +128,67 @@ export function SupplierInvitationsPage() {
       ),
     },
     {
-      title: t('supplier.inv.col.invited'),
-      dataIndex: 'createdAt',
-      key: 'invited',
+      title: t("supplier.inv.col.invited"),
+      dataIndex: "createdAt",
+      key: "invited",
       render: (iso: string) => formatDate(iso, locale),
     },
     {
-      title: t('common.status'),
-      dataIndex: 'status',
-      key: 'status',
+      title: t("common.status"),
+      dataIndex: "status",
+      key: "status",
       render: (s: string) => <StatusTag status={s} />,
     },
     {
-      title: t('common.actions'),
-      key: 'actions',
+      title: t("common.actions"),
+      key: "actions",
       render: (_, row) => {
-        if (row.status === 'pending') {
+        if (row.status === "pending") {
           return (
             <Space wrap>
               <Button
                 type="primary"
                 disabled={busyId === row.id}
                 loading={busyId === row.id}
-                onClick={() => void respond(row.id, 'accept')}
+                onClick={() => void respond(row.id, "accept")}
               >
-                {t('supplier.inv.accept')}
+                {t("supplier.inv.accept")}
               </Button>
               <Button
                 danger
                 disabled={busyId === row.id}
                 onClick={() =>
                   confirmDialog({
-                    title: t('supplier.inv.confirmDeclineTitle'),
-                    content: t('supplier.inv.confirmDeclineDesc'),
-                    okText: t('supplier.inv.decline'),
-                    cancelText: t('common.cancel'),
+                    title: t("supplier.inv.confirmDeclineTitle"),
+                    content: t("supplier.inv.confirmDeclineDesc"),
+                    okText: t("supplier.inv.decline"),
+                    cancelText: t("common.cancel"),
                     danger: true,
-                    onOk: () => respond(row.id, 'decline'),
+                    onOk: () => respond(row.id, "decline"),
                   })
                 }
               >
-                {t('supplier.inv.decline')}
+                {t("supplier.inv.decline")}
               </Button>
             </Space>
           );
         }
-        if (row.status === 'accepted') {
+        if (row.status === "accepted") {
           const active = activeQuoteByInvitation[row.id];
           if (active) {
             return (
               <Link to={`/supplier/quotations/${active.id}`}>
                 <Button type="primary">
-                  {active.status === 'draft'
-                    ? t('supplier.inv.continueQuote')
-                    : t('common.open')}
+                  {active.status === "draft"
+                    ? t("supplier.inv.continueQuote")
+                    : t("common.open")}
                 </Button>
               </Link>
             );
           }
           return (
             <Link to={`/supplier/quotations/new?invitationId=${row.id}`}>
-              <Button type="primary">{t('supplier.inv.createQuote')}</Button>
+              <Button type="primary">{t("supplier.inv.createQuote")}</Button>
             </Link>
           );
         }
@@ -195,9 +200,9 @@ export function SupplierInvitationsPage() {
   return (
     <div className="ws-list ws-list--fill">
       <PageHeader
-        kicker={t('kicker.supplierSourcing')}
-        title={t('invitations.title')}
-        description={t('invitations.desc')}
+        kicker={t("kicker.supplierSourcing")}
+        title={t("invitations.title")}
+        description={t("invitations.desc")}
       />
 
       <KeywordSearchPanel
@@ -209,10 +214,7 @@ export function SupplierInvitationsPage() {
       />
 
       <Card variant="borderless">
-        <TableToolbar
-          onRefresh={() => void load()}
-          refreshLoading={loading}
-        />
+        <TableToolbar onRefresh={() => void load()} refreshLoading={loading} />
 
         {error ? (
           <ErrorState
@@ -227,7 +229,7 @@ export function SupplierInvitationsPage() {
           loading={loading}
           columns={columns}
           dataSource={filteredRows}
-          emptyText={t('supplier.inv.empty')}
+          emptyText={t("supplier.inv.empty")}
         />
       </Card>
     </div>

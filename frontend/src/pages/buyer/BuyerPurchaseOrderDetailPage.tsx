@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   App as AntApp,
   Button,
   Card,
+  Collapse,
   Descriptions,
   Form,
   Input,
@@ -13,30 +14,45 @@ import {
   Space,
   Timeline,
   Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import { useDeliveryLocationsApi } from '../../api/delivery-locations';
-import { usePurchaseOrdersApi } from '../../api/purchase-orders';
-import { StatusTag } from '../../components/layout/StatusTag';
-import { ApprovalProgress } from '../../components/ApprovalProgress';
-import { EnterpriseTable } from '../../components/ui/EnterpriseTable';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../i18n/LocaleProvider';
+} from "antd";
+import type { TableColumnsType } from "antd";
+import { useDeliveryLocationsApi } from "../../api/delivery-locations";
+import { usePurchaseOrdersApi } from "../../api/purchase-orders";
+import { StatusTag } from "../../components/layout/StatusTag";
+import { ApprovalProgress } from "../../components/ApprovalProgress";
+import { EnterpriseTable } from "../../components/ui/EnterpriseTable";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { LoadingSkeleton } from "../../components/ui/LoadingSkeleton";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../i18n/LocaleProvider";
 import type {
   DeliveryShipment,
   GoodsReceipt,
   PoChangeHistory,
   PoConfirmationEvent,
   PurchaseOrderDetail,
-} from '../../types/purchase-order';
-import { formatDate, formatMoney } from '../../utils/format';
-import { leadTimeSummary } from '../../types/procurement-terms';
+} from "../../types/purchase-order";
+import type {
+  PurchaseOrderDeliverySchedule,
+  PurchaseOrderSourceDocument,
+} from "../../api/purchase-orders";
+import { formatDate, formatMoney } from "../../utils/format";
+import { leadTimeSummary } from "../../types/procurement-terms";
 
 export function BuyerPurchaseOrderDetailPage() {
-  const { getPurchaseOrder, getPoChangeHistory, listPoDeliveryShipments, listPoGoodsReceipts, listPoConfirmationEvents, submitBuyerPoConfirmationRespond, cancelPurchaseOrder, createPoGoodsReceipt } = usePurchaseOrdersApi();
+  const {
+    getPurchaseOrder,
+    getPoChangeHistory,
+    getPoSourceDocuments,
+    getPoDeliverySchedules,
+    listPoDeliveryShipments,
+    listPoGoodsReceipts,
+    listPoConfirmationEvents,
+    submitBuyerPoConfirmationRespond,
+    cancelPurchaseOrder,
+    createPoGoodsReceipt,
+  } = usePurchaseOrdersApi();
   const { listActiveDeliveryLocations } = useDeliveryLocationsApi();
 
   const { id } = useParams<{ id: string }>();
@@ -49,16 +65,22 @@ export function BuyerPurchaseOrderDetailPage() {
   const [confirmEvents, setConfirmEvents] = useState<PoConfirmationEvent[]>([]);
   const [shipments, setShipments] = useState<DeliveryShipment[]>([]);
   const [receipts, setReceipts] = useState<GoodsReceipt[]>([]);
+  const [sourceDocuments, setSourceDocuments] = useState<
+    PurchaseOrderSourceDocument[] | null
+  >(null);
+  const [deliverySchedules, setDeliverySchedules] = useState<
+    PurchaseOrderDeliverySchedule[] | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [respondMessage, setRespondMessage] = useState('');
+  const [respondMessage, setRespondMessage] = useState("");
   const [respondBusy, setRespondBusy] = useState(false);
-  const [locationId, setLocationId] = useState('');
+  const [locationId, setLocationId] = useState("");
   const [locations, setLocations] = useState<{ id: string; name: string }[]>(
     [],
   );
   const [grnBusy, setGrnBusy] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
+  const [cancelReason, setCancelReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -78,13 +100,11 @@ export function BuyerPurchaseOrderDetailPage() {
       setConfirmEvents(events);
       setShipments(ship);
       setReceipts(grn);
-      const locs = await listActiveDeliveryLocations().catch(
-        () => [],
-      );
+      const locs = await listActiveDeliveryLocations().catch(() => []);
       setLocations(locs);
       if (locs[0]) setLocationId((prev) => prev || locs[0]!.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Load failed');
+      setError(err instanceof Error ? err.message : "Load failed");
       setPo(null);
     } finally {
       setLoading(false);
@@ -105,30 +125,30 @@ export function BuyerPurchaseOrderDetailPage() {
         deliveryLocationId: locationId,
         lines: po.lines.map((line) => ({
           purchaseOrderLineId: line.id,
-          quantityAccepted: '1.0000',
-          quantityRejected: '0.0000',
+          quantityAccepted: "1.0000",
+          quantityRejected: "0.0000",
         })),
       });
       navigate(`/buyer/goods-receipts/${created.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'GRN create failed');
+      setError(err instanceof Error ? err.message : "GRN create failed");
       setGrnBusy(false);
     }
   }
 
   const needsBuyerResponse =
-    po?.supplierConfirmationStatus === 'change_requested';
+    po?.supplierConfirmationStatus === "change_requested";
 
   const canCancelWholePo =
     po &&
-    po.status !== 'cancelled' &&
-    (po.status === 'issued' || po.status === 'approved');
+    po.status !== "cancelled" &&
+    (po.status === "issued" || po.status === "approved");
 
   async function submitCancel(): Promise<void> {
     if (!session?.token || !id || !canCancelWholePo) return;
     const reason = cancelReason.trim();
     if (!reason) {
-      setError('Cancellation reason is required.');
+      setError("Cancellation reason is required.");
       return;
     }
     setCancelBusy(true);
@@ -138,11 +158,11 @@ export function BuyerPurchaseOrderDetailPage() {
         idempotencyKey: crypto.randomUUID(),
         reason,
       });
-      setCancelReason('');
-      message.success(t('common.saved'));
+      setCancelReason("");
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Cancel failed');
+      setError(err instanceof Error ? err.message : "Cancel failed");
     } finally {
       setCancelBusy(false);
     }
@@ -151,9 +171,9 @@ export function BuyerPurchaseOrderDetailPage() {
   function confirmCancel(): void {
     Modal.confirm({
       centered: true,
-      title: 'Cancel this purchase order?',
-      content: 'This releases open budget commitment.',
-      okText: 'Cancel PO',
+      title: "Cancel this purchase order?",
+      content: "This releases open budget commitment.",
+      okText: "Cancel PO",
       okButtonProps: { danger: true },
       onOk: () => submitCancel(),
     });
@@ -163,7 +183,9 @@ export function BuyerPurchaseOrderDetailPage() {
     if (!session?.token || !id || !needsBuyerResponse) return;
     const msg = respondMessage.trim();
     if (!msg) {
-      setError('A message is required when responding to a date change request.');
+      setError(
+        "A message is required when responding to a date change request.",
+      );
       return;
     }
     setRespondBusy(true);
@@ -173,37 +195,37 @@ export function BuyerPurchaseOrderDetailPage() {
         idempotencyKey: crypto.randomUUID(),
         message: msg,
       });
-      setRespondMessage('');
-      message.success(t('common.saved'));
+      setRespondMessage("");
+      message.success(t("common.saved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Response failed');
+      setError(err instanceof Error ? err.message : "Response failed");
     } finally {
       setRespondBusy(false);
     }
   }
 
-  const lineColumns: TableColumnsType<PurchaseOrderDetail['lines'][number]> =
+  const lineColumns: TableColumnsType<PurchaseOrderDetail["lines"][number]> =
     useMemo(
       () => [
-        { title: '#', dataIndex: 'lineNumber', width: 56 },
+        { title: "#", dataIndex: "lineNumber", width: 56 },
         {
-          title: 'Unit price',
-          dataIndex: 'unitPrice',
-          align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
+          title: "Unit price",
+          dataIndex: "unitPrice",
+          align: "right",
+          render: (v) => formatMoney(v, po?.currency ?? "VND", locale),
         },
         {
-          title: 'Tax',
-          dataIndex: 'taxAmount',
-          align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
+          title: "Tax",
+          dataIndex: "taxAmount",
+          align: "right",
+          render: (v) => formatMoney(v, po?.currency ?? "VND", locale),
         },
         {
-          title: 'Line total',
-          dataIndex: 'lineTotal',
-          align: 'right',
-          render: (v) => formatMoney(v, po?.currency ?? 'VND', locale),
+          title: "Line total",
+          dataIndex: "lineTotal",
+          align: "right",
+          render: (v) => formatMoney(v, po?.currency ?? "VND", locale),
         },
       ],
       [po?.currency, locale],
@@ -211,7 +233,14 @@ export function BuyerPurchaseOrderDetailPage() {
 
   if (loading)
     return (
-      <LoadingSkeleton variant="detail" back={false} summaryItems={6} tableRows={5} tableColumns={6} sections={2} />
+      <LoadingSkeleton
+        variant="detail"
+        back={false}
+        summaryItems={6}
+        tableRows={5}
+        tableColumns={6}
+        sections={2}
+      />
     );
 
   if (error && !po) {
@@ -245,7 +274,7 @@ export function BuyerPurchaseOrderDetailPage() {
 
   const lastDateChange = [...confirmEvents]
     .reverse()
-    .find((e) => e.eventType === 'request_date_change');
+    .find((e) => e.eventType === "request_date_change");
 
   return (
     <div className="ws-list">
@@ -268,17 +297,48 @@ export function BuyerPurchaseOrderDetailPage() {
         />
       ) : null}
 
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space direction="vertical" size="middle" style={{ width: "100%" }}>
         <ApprovalProgress documentType="purchase_order" documentId={po.id} />
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
             gap: 16,
           }}
         >
           <Card title="Order header" size="small" variant="borderless">
             <Descriptions column={{ xs: 1, md: 2 }} size="small">
+              <Descriptions.Item label={t("po.source")}>
+                {po.sourceType === "pr"
+                  ? t("po.createFromPr")
+                  : t("po.createFromRfq")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("po.poDate")}>
+                {po.poDate ?? "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("po.poType")}>
+                {po.poType ?? "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("po.sourceReference")}>
+                {po.sourceType === "pr" && po.sourcePurchaseRequisitionId ? (
+                  <Link
+                    to={`/buyer/purchase-requisitions/${po.sourcePurchaseRequisitionId}`}
+                  >
+                    {po.sourcePurchaseRequisitionId}
+                  </Link>
+                ) : po.sourcingEventId ? (
+                  <Link to={`/buyer/rfq/${po.sourcingEventId}`}>
+                    {po.sourcingEventId}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </Descriptions.Item>
+              {po.sourceType === "rfq" && po.awardId ? (
+                <Descriptions.Item label={t("po.awardReference")}>
+                  {po.awardId}
+                </Descriptions.Item>
+              ) : null}
               <Descriptions.Item label="Status">
                 <StatusTag status={po.status} />
               </Descriptions.Item>
@@ -292,11 +352,12 @@ export function BuyerPurchaseOrderDetailPage() {
                 {formatMoney(po.totalAmount, po.currency, locale)}
               </Descriptions.Item>
               <Descriptions.Item label="Payment terms">
-                {po.paymentTerms ?? '—'}
+                {po.paymentTerms ?? "—"}
               </Descriptions.Item>
               {po.deliveryTermsSnapshot ? (
-                <Descriptions.Item label={t('terms.deliveryTerm')} span={2}>
-                  {po.deliveryTermsSnapshot.code} — {po.deliveryTermsSnapshot.name} ·{' '}
+                <Descriptions.Item label={t("terms.deliveryTerm")} span={2}>
+                  {po.deliveryTermsSnapshot.code} —{" "}
+                  {po.deliveryTermsSnapshot.name} ·{" "}
                   {leadTimeSummary(po.deliveryTermsSnapshot)}
                 </Descriptions.Item>
               ) : null}
@@ -309,7 +370,7 @@ export function BuyerPurchaseOrderDetailPage() {
                   key: `${ev.kind}-${i}`,
                   children: (
                     <>
-                      <Typography.Text strong>{ev.kind}</Typography.Text> —{' '}
+                      <Typography.Text strong>{ev.kind}</Typography.Text> —{" "}
                       {ev.summary}
                       <br />
                       <Typography.Text type="secondary">
@@ -331,8 +392,8 @@ export function BuyerPurchaseOrderDetailPage() {
           <Card title="Supplier date change request" variant="borderless">
             {lastDateChange ? (
               <Typography.Paragraph type="secondary">
-                Supplier proposed delivery{' '}
-                <strong>{lastDateChange.proposedDeliveryDate ?? '—'}</strong>
+                Supplier proposed delivery{" "}
+                <strong>{lastDateChange.proposedDeliveryDate ?? "—"}</strong>
                 {lastDateChange.message
                   ? ` — “${lastDateChange.message}”`
                   : null}
@@ -376,7 +437,7 @@ export function BuyerPurchaseOrderDetailPage() {
                 children: (
                   <>
                     <Typography.Text strong>
-                      {ev.eventType.replaceAll('_', ' ')}
+                      {ev.eventType.replaceAll("_", " ")}
                     </Typography.Text>
                     {ev.proposedDeliveryDate ? (
                       <span> — proposed {ev.proposedDeliveryDate}</span>
@@ -405,10 +466,136 @@ export function BuyerPurchaseOrderDetailPage() {
           />
         </Card>
 
+        <Collapse
+          items={[
+            {
+              key: "sources",
+              label: "Source document traceability",
+              children: sourceDocuments ? (
+                <Timeline
+                  items={sourceDocuments.map((source) => ({
+                    key: source.purchaseOrderLineId,
+                    children: (
+                      <Space direction="vertical" size={0}>
+                        <Typography.Text strong>
+                          {source.purchaseRequisitionId ? (
+                            <Link
+                              to={`/buyer/purchase-requisitions/${source.purchaseRequisitionId}`}
+                            >
+                              PR {source.purchaseRequisitionId.slice(0, 8)}
+                            </Link>
+                          ) : (
+                            "PR"
+                          )}{" "}
+                          · line {source.purchaseRequisitionLineId}
+                        </Typography.Text>
+                        {source.sourcingEventLineId ? (
+                          <Typography.Text type="secondary">
+                            RFQ line {source.sourcingEventLineId} → Award{" "}
+                            {source.awardLineId} → Quotation{" "}
+                            {source.quotationId} / line {source.quotationLineId}
+                          </Typography.Text>
+                        ) : (
+                          <Typography.Text type="secondary">
+                            {t("po.directPurchase")} ·{" "}
+                            {t("po.prEstimatedPrice")}:{" "}
+                            {source.estimatedUnitPrice
+                              ? formatMoney(
+                                  source.estimatedUnitPrice,
+                                  po.currency,
+                                  locale,
+                                )
+                              : "—"}{" "}
+                            · {t("po.actualPrice")}:{" "}
+                            {formatMoney(source.unitPrice, po.currency, locale)}{" "}
+                            · {t("po.priceVariance")}:{" "}
+                            {source.priceVariance
+                              ? formatMoney(
+                                  source.priceVariance,
+                                  po.currency,
+                                  locale,
+                                )
+                              : "—"}
+                          </Typography.Text>
+                        )}
+                        <Typography.Text type="secondary">
+                          Qty {source.quantity ?? "—"} ·{" "}
+                          {formatMoney(source.unitPrice, po.currency, locale)} +
+                          shipping{" "}
+                          {formatMoney(
+                            source.shippingAmount,
+                            po.currency,
+                            locale,
+                          )}{" "}
+                          + tax{" "}
+                          {formatMoney(source.taxAmount, po.currency, locale)}
+                        </Typography.Text>
+                      </Space>
+                    ),
+                  }))}
+                />
+              ) : (
+                <Typography.Text type="secondary">
+                  Expand to load source references.
+                </Typography.Text>
+              ),
+            },
+            {
+              key: "schedules",
+              label: "Delivery schedules",
+              children: deliverySchedules ? (
+                <Timeline
+                  items={deliverySchedules.map((schedule) => ({
+                    key: schedule.id,
+                    children: (
+                      <Space direction="vertical" size={0}>
+                        <Typography.Text strong>
+                          {schedule.deliveryLocationName ??
+                            schedule.deliveryLocationId}
+                        </Typography.Text>
+                        <Typography.Text type="secondary">
+                          {schedule.deliveryAddressSnapshot ?? "—"} · Qty{" "}
+                          {schedule.scheduledQuantity} ·{" "}
+                          {t("po.requiredDeliveryDate")}:{" "}
+                          {schedule.requestedDeliveryDate ?? "—"} ·{" "}
+                          {formatMoney(
+                            schedule.shippingAmount,
+                            po.currency,
+                            locale,
+                          )}
+                        </Typography.Text>
+                      </Space>
+                    ),
+                  }))}
+                />
+              ) : (
+                <Typography.Text type="secondary">
+                  Expand to load delivery locations.
+                </Typography.Text>
+              ),
+            },
+          ]}
+          onChange={(key) => {
+            const active = Array.isArray(key) ? key : [key];
+            if (active.includes("sources") && sourceDocuments === null && id)
+              void getPoSourceDocuments(id)
+                .then(setSourceDocuments)
+                .catch(() => setSourceDocuments([]));
+            if (
+              active.includes("schedules") &&
+              deliverySchedules === null &&
+              id
+            )
+              void getPoDeliverySchedules(id)
+                .then(setDeliverySchedules)
+                .catch(() => setDeliverySchedules([]));
+          }}
+        />
+
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
             gap: 16,
           }}
         >
@@ -424,11 +611,11 @@ export function BuyerPurchaseOrderDetailPage() {
                   children: (
                     <Space direction="vertical" size={0}>
                       <StatusTag status={s.status} />
-                      <span>{s.carrierName ?? 'Carrier TBD'}</span>
+                      <span>{s.carrierName ?? "Carrier TBD"}</span>
                       <Typography.Text type="secondary">
                         {s.plannedShipDate
                           ? new Date(s.plannedShipDate).toLocaleDateString()
-                          : '—'}
+                          : "—"}
                       </Typography.Text>
                     </Space>
                   ),
@@ -438,19 +625,23 @@ export function BuyerPurchaseOrderDetailPage() {
           </Card>
           <Card title="Goods receipts" size="small" variant="borderless">
             {receipts.length === 0 ? (
-              <Typography.Text type="secondary">No GRNs posted.</Typography.Text>
+              <Typography.Text type="secondary">
+                No GRNs posted.
+              </Typography.Text>
             ) : (
               <Timeline
                 items={receipts.map((g) => ({
                   key: g.id,
                   children: (
                     <Space direction="vertical" size={0}>
-                      <Typography.Text strong>{g.documentNumber}</Typography.Text>
+                      <Typography.Text strong>
+                        {g.documentNumber}
+                      </Typography.Text>
                       <StatusTag status={g.status} />
                       <Typography.Text type="secondary">
                         {g.postedAt
                           ? new Date(g.postedAt).toLocaleString()
-                          : '—'}
+                          : "—"}
                       </Typography.Text>
                     </Space>
                   ),
@@ -481,10 +672,11 @@ export function BuyerPurchaseOrderDetailPage() {
           </Card>
         ) : null}
 
-        {po.status === 'issued' ? (
+        {po.status === "issued" ? (
           <Card title="Create draft GRN" variant="borderless">
             <Typography.Paragraph type="secondary">
-              One accepted qty per PO line — adjust on GRN detail before posting.
+              One accepted qty per PO line — adjust on GRN detail before
+              posting.
             </Typography.Paragraph>
             <Form layout="vertical">
               <Form.Item label="Delivery location">

@@ -1,6 +1,6 @@
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -13,14 +13,14 @@ export default defineConfig({
         // itself via the lazy chart import; keep it separate too.
         manualChunks(id: string) {
           if (
-            id.includes('/antd/') ||
-            id.includes('@ant-design/icons') ||
-            id.includes('/dayjs/')
+            id.includes("/antd/") ||
+            id.includes("@ant-design/icons") ||
+            id.includes("/dayjs/")
           ) {
-            return 'vendor-antd';
+            return "vendor-antd";
           }
-          if (id.includes('echarts')) {
-            return 'vendor-echarts';
+          if (id.includes("echarts")) {
+            return "vendor-echarts";
           }
           return undefined;
         },
@@ -30,10 +30,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
+      "/api": {
+        target: "http://localhost:3000",
         changeOrigin: true,
       },
     },
   },
-})
+});

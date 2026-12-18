@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Button, Table, Tag, Typography } from 'antd';
-import { DownOutlined, RightOutlined } from '@ant-design/icons';
+import { useState } from "react";
+import { Button, Table, Tag, Typography } from "antd";
+import { DownOutlined, RightOutlined } from "@ant-design/icons";
 
 export type DeliveryPointRow = {
   key: string;
@@ -10,8 +10,10 @@ export type DeliveryPointRow = {
 };
 
 /** Quantity display: whole numbers as integers ("50"), otherwise trimmed decimal ("2.5"). */
-export function formatQtyDisplay(value: string | number | null | undefined): string {
-  if (value == null || value === '') return '—';
+export function formatQtyDisplay(
+  value: string | number | null | undefined,
+): string {
+  if (value == null || value === "") return "—";
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   return String(n);
@@ -54,9 +56,11 @@ export function DeliveryPointsDropdown({
         size="small"
         icon={open ? <DownOutlined /> : <RightOutlined />}
         onClick={() => setOpen((v) => !v)}
-        style={{ paddingInline: 4, maxWidth: '100%' }}
+        style={{ paddingInline: 4, maxWidth: "100%" }}
       >
-        <span style={{ fontWeight: 600, fontSize: 12 }}>{first?.label ?? '—'}</span>
+        <span style={{ fontWeight: 600, fontSize: 12 }}>
+          {first?.label ?? "—"}
+        </span>
         <Tag color="processing" style={{ marginLeft: 4 }}>
           {points.length}
         </Tag>
@@ -67,22 +71,24 @@ export function DeliveryPointsDropdown({
           size="small"
           bordered
           tableLayout="fixed"
-          style={{ width: '100%', marginTop: 6 }}
+          style={{ width: "100%", marginTop: 6 }}
           pagination={false}
           rowKey="key"
           columns={[
             {
               title: pointTitle,
-              key: 'point',
+              key: "point",
               width: 200,
-              render: (_: unknown, row: DeliveryPointRow) => pointCell(row.label, row.address),
+              render: (_: unknown, row: DeliveryPointRow) =>
+                pointCell(row.label, row.address),
             },
             {
               title: qtyTitle,
-              key: 'quantity',
-              align: 'right',
+              key: "quantity",
+              align: "right",
               width: 70,
-              render: (_: unknown, row: DeliveryPointRow) => formatQtyDisplay(row.quantity),
+              render: (_: unknown, row: DeliveryPointRow) =>
+                formatQtyDisplay(row.quantity),
             },
           ]}
           dataSource={points}

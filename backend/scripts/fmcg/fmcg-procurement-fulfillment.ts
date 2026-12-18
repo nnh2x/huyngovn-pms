@@ -189,10 +189,14 @@ export async function runFmcgProcurementFulfillment(
   }
   input.checks.push('award-approved');
 
+  const poPreview = await request(server)
+    .get(`/api/v1/sourcing-events/${sourcingEventId}/purchase-order-generation-preview`)
+    .set('Authorization', `Bearer ${token}`)
+    .expect(200);
   const poBatch = await request(server)
     .post(`/api/v1/sourcing-events/${sourcingEventId}/purchase-orders`)
     .set('Authorization', `Bearer ${token}`)
-    .send({ idempotencyKey: `${keyPrefix}-po-gen-v1`, paymentTerms: 'Net 30' })
+    .send({ idempotencyKey: `${keyPrefix}-po-gen-v1`, paymentTerms: 'Net 30', awardVersion: poPreview.body.awardVersion, previewToken: poPreview.body.previewToken })
     .expect(201);
   const poId = poBatch.body.purchaseOrders?.[0]?.id as string;
   if (!poId) throw new Error('PO from award missing');

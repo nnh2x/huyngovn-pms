@@ -1,5 +1,5 @@
 function tenantPrefix(tenantId: string | null | undefined): string {
-  return tenantId ? `/${encodeURIComponent(tenantId)}` : '';
+  return tenantId ? `/${encodeURIComponent(tenantId)}` : "";
 }
 
 /** Canonical sign-in URL for a tenant: `/{tenantId}/login` (buyer) or
@@ -10,7 +10,7 @@ export function tenantLoginPath(
   portal: string | null | undefined,
 ): string {
   const prefix = tenantPrefix(tenantId);
-  return portal === 'supplier' ? `${prefix}/supplier/login` : `${prefix}/login`;
+  return portal === "supplier" ? `${prefix}/supplier/login` : `${prefix}/login`;
 }
 
 /** Canonical registration URL for a tenant: `/{tenantId}/register` (buyer)
@@ -22,7 +22,9 @@ export function tenantForgotPath(
   portal: string | null | undefined,
 ): string {
   const prefix = tenantPrefix(tenantId);
-  return portal === 'supplier' ? `${prefix}/supplier/forgot-password` : `${prefix}/forgot-password`;
+  return portal === "supplier"
+    ? `${prefix}/supplier/forgot-password`
+    : `${prefix}/forgot-password`;
 }
 
 export function tenantRegisterPath(
@@ -30,5 +32,7 @@ export function tenantRegisterPath(
   portal: string | null | undefined,
 ): string {
   const prefix = tenantPrefix(tenantId);
-  return portal === 'supplier' ? `${prefix}/supplier/register` : `${prefix}/register`;
+  return portal === "supplier"
+    ? `${prefix}/supplier/register`
+    : `${prefix}/register`;
 }

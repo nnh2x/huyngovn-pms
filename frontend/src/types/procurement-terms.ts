@@ -15,7 +15,7 @@ export type PaymentMethod = {
   name: string;
   description?: string | null;
   sortOrder: number;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
 };
 
 export type ShippingMethod = {
@@ -24,7 +24,7 @@ export type ShippingMethod = {
   name: string;
   description?: string | null;
   sortOrder: number;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
 };
 
 export type PaymentTerm = {
@@ -32,13 +32,13 @@ export type PaymentTerm = {
   code: string;
   name: string;
   description?: string | null;
-  paymentType: 'single' | 'installment';
+  paymentType: "single" | "installment";
   paymentMethodId: string;
   earlyPaymentDiscount?: string | null;
   earlyPaymentDays?: number | null;
   additionalTerms?: string | null;
   isDefault: boolean;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
   schedules: PaymentSchedule[];
   createdAt: string;
   updatedAt: string;
@@ -55,7 +55,7 @@ export type DeliveryTerm = {
   leadTimeTrigger?: string | null;
   additionalTerms?: string | null;
   isDefault: boolean;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
   createdAt: string;
   updatedAt: string;
 };
@@ -99,12 +99,10 @@ export type DeliveryTermsSnapshot = {
 } & TermConfig;
 
 export type PaymentTermsSnapshotInput =
-  | PaymentTermSnapshot
-  | PaymentTermsSnapshot;
+  PaymentTermSnapshot | PaymentTermsSnapshot;
 
 export type DeliveryTermsSnapshotInput =
-  | DeliveryTermSnapshot
-  | DeliveryTermsSnapshot;
+  DeliveryTermSnapshot | DeliveryTermsSnapshot;
 
 export function paymentOptionsOf(
   snapshot: PaymentTermsSnapshotInput | null | undefined,
@@ -125,10 +123,7 @@ export function deliveryOptionsOf(
 }
 
 export type TermResponseStatus =
-  | 'pending'
-  | 'accepted'
-  | 'deviation_proposed'
-  | 'rejected';
+  "pending" | "accepted" | "deviation_proposed" | "rejected";
 
 export type PaymentTermResponse = {
   status: TermResponseStatus;
@@ -161,13 +156,13 @@ export type NegotiationTermRevision = {
   id: string;
   supplierQuotationId: string;
   negotiationId?: string | null;
-  termType: 'payment' | 'delivery';
+  termType: "payment" | "delivery";
   fieldKey: string;
   initialValue: unknown;
   supplierProposedValue: unknown;
   buyerProposedValue: unknown;
   agreedValue: unknown;
-  status: 'pending' | 'accepted' | 'rejected' | 'countered';
+  status: "pending" | "accepted" | "rejected" | "countered";
   remark?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -176,7 +171,7 @@ export type NegotiationTermRevision = {
 export function paymentScheduleSummary(
   schedules: PaymentSchedule[] | undefined | null,
 ): string {
-  if (!schedules?.length) return '—';
+  if (!schedules?.length) return "—";
   return schedules
     .map((s) => {
       const pct = Number(s.paymentPercentage);
@@ -185,19 +180,19 @@ export function paymentScheduleSummary(
         : s.paymentPercentage;
       return `${pctText}% ${s.milestoneName}`;
     })
-    .join(' / ');
+    .join(" / ");
 }
 
 export function leadTimeSummary(term: {
   leadTimeDays?: number | null;
   leadTimeUnit?: string | null;
 }): string {
-  if (term.leadTimeDays == null) return '—';
+  if (term.leadTimeDays == null) return "—";
   const unit =
-    term.leadTimeUnit === 'week'
-      ? 'tuần'
-      : term.leadTimeUnit === 'month'
-        ? 'tháng'
-        : 'ngày';
+    term.leadTimeUnit === "week"
+      ? "tuần"
+      : term.leadTimeUnit === "month"
+        ? "tháng"
+        : "ngày";
   return `${term.leadTimeDays} ${unit}`;
 }

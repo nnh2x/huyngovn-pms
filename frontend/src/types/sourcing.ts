@@ -2,11 +2,11 @@ import type {
   DeliveryTermSnapshot,
   DeliveryTermsSnapshotInput,
   PaymentTermsSnapshotInput,
-} from './procurement-terms';
+} from "./procurement-terms";
 export type SourcingEventListItem = {
   id: string;
   documentNumber: string;
-  eventType: 'rfq' | 'rfp';
+  eventType: "rfq" | "rfp";
   title: string;
   status: string;
   responseDeadline: string;
@@ -37,12 +37,12 @@ export type SourcingEventListItem = {
 };
 
 export type SupplierResponseStatus =
-  | 'pending_response'
-  | 'accepted'
-  | 'quotation_submitted'
-  | 'declined'
-  | 'expired'
-  | 'revoked';
+  | "pending_response"
+  | "accepted"
+  | "quotation_submitted"
+  | "declined"
+  | "expired"
+  | "revoked";
 
 export type SupplierManagementRow = {
   id: string;
@@ -82,7 +82,7 @@ export type SourcingEventInvitation = {
   sourcingEventId: string;
   buyerSupplierRelationshipId: string;
   supplierTenantId: string;
-  status: 'pending' | 'accepted' | 'declined';
+  status: "pending" | "accepted" | "declined";
   invitedByUserId: string;
   respondedAt: string | null;
   createdAt: string;
@@ -94,7 +94,7 @@ export type SourcingInvitationInboxItem = {
   sourcingEventId: string;
   buyerSupplierRelationshipId: string;
   supplierTenantId: string;
-  status: 'pending' | 'accepted' | 'declined';
+  status: "pending" | "accepted" | "declined";
   invitedByUserId: string;
   respondedAt: string | null;
   createdAt: string;
@@ -114,19 +114,19 @@ export type SupplierQuotationListItem = {
   deliveryTermsResponseStatus?: string | null;
   supplierTenantId?: string;
   sourcingEventSupplierInvitationId?: string;
-  status: 'draft' | 'submitted' | 'withdrawn' | 'closed' | 'cancelled';
+  status: "draft" | "submitted" | "withdrawn" | "closed" | "cancelled";
   totalAmount: string;
   revisionNumber: number;
   submittedAt?: string | null;
   updatedAt: string;
   /** Buyer deal decision on the submitted revision (null = not decided yet). */
-  buyerDecision?: 'accepted' | 'rejected' | null;
+  buyerDecision?: "accepted" | "rejected" | null;
   buyerDecisionNote?: string | null;
   buyerDecisionAt?: string | null;
   buyerDecisionByUserId?: string | null;
   /** Derived: 'negotiating' while a buyer negotiation round awaits
    * the supplier's revised resubmission for the current revision. */
-  negotiationStatus?: 'none' | 'negotiating' | 'negotiated' | null;
+  negotiationStatus?: "none" | "negotiating" | "negotiated" | null;
   latestNegotiationAt?: string | null;
 };
 
@@ -244,9 +244,11 @@ export type SupplierQuotationDetail = SupplierQuotationListItem & {
   cancellationPendingApproval?: boolean;
   paymentTerms?: PaymentTermsSnapshotInput | null;
   deliveryTerms?: DeliveryTermsSnapshotInput | null;
-  paymentTermsResponse?: import('./procurement-terms').PaymentTermResponse | null;
-  deliveryTermsResponse?: import('./procurement-terms').DeliveryTermResponse | null;
-  termRevisions?: import('./procurement-terms').NegotiationTermRevision[];
+  paymentTermsResponse?:
+    import("./procurement-terms").PaymentTermResponse | null;
+  deliveryTermsResponse?:
+    import("./procurement-terms").DeliveryTermResponse | null;
+  termRevisions?: import("./procurement-terms").NegotiationTermRevision[];
   currency: string;
   validityDate: string;
   leadTimeDays: number | null;
@@ -460,7 +462,7 @@ export type CancelSourcingEventBody = {
 export type CancelSourcingEventResult = {
   sourcingEventId: string;
   status: string;
-  cancellationStatus: 'cancelled' | 'pending_approval';
+  cancellationStatus: "cancelled" | "pending_approval";
   previousStatus: string | null;
   cancellationRequestId: string | null;
   approvalInstanceId?: string | null;
@@ -547,7 +549,7 @@ export type QuotationComparison = {
 
 export type PriceTrendPoint = {
   at: string;
-  kind: 'quoted' | 'target' | 'accepted' | 'counter';
+  kind: "quoted" | "target" | "accepted" | "counter";
   /** Explicit negotiation round assigned by the backend
    * (0 = initial quote, 1..n = negotiation rounds of this
    * quotation + event line). Null/absent = the backend did not
@@ -597,11 +599,11 @@ export type SourcingEvaluationResult = {
 };
 
 export type SourcingCriterionKey =
-  | 'price'
-  | 'technical_compliance'
-  | 'lead_time'
-  | 'reliability'
-  | 'technical_rfp';
+  | "price"
+  | "technical_compliance"
+  | "lead_time"
+  | "reliability"
+  | "technical_rfp";
 
 export type SourcingEvaluationCriterion = {
   id: string;
@@ -688,7 +690,7 @@ export type AwardRecommendations = {
 export type AwardValidationIssue = {
   code: string;
   message: string;
-  severity: 'blocking' | 'warning';
+  severity: "blocking" | "warning";
   sourcingEventLineId?: string;
   supplierQuotationId?: string;
 };

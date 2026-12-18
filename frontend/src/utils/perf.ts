@@ -33,7 +33,7 @@ export function startPerfMonitoring(): void {
         }
       }
     });
-    observer.observe({ type: 'longtask', buffered: true });
+    observer.observe({ type: "longtask", buffered: true });
   } catch {
     /* Longtask API unavailable (e.g. Safari) — marks still work. */
   }

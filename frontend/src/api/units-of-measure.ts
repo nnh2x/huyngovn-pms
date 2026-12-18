@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { baseApi, settle } from './baseApi';
-import type { Paginated } from '../types/purchase-requisition';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import { baseApi, settle } from "./baseApi";
+import type { Paginated } from "../types/purchase-requisition";
+import { useAppDispatch } from "../store/hooks";
 
 export type UnitOfMeasure = {
   id: string;
@@ -19,25 +19,29 @@ export type UomConversion = {
 };
 
 type CreateUomBody = { code: string; name: string; decimalPrecision?: number };
-type UpdateUomBody = { name?: string; status?: 'active' | 'inactive' };
-type CreateConversionBody = { fromUomId: string; toUomId: string; factor: number };
+type UpdateUomBody = { name?: string; status?: "active" | "inactive" };
+type CreateConversionBody = {
+  fromUomId: string;
+  toUomId: string;
+  factor: number;
+};
 
 const unitsOfMeasureApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listUnitsOfMeasure: build.query<UnitOfMeasure[], void>({
-      query: () => ({ url: '/units-of-measure' }),
-      providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+      query: () => ({ url: "/units-of-measure" }),
+      providesTags: [{ type: "UnitOfMeasure", id: "LIST" }],
     }),
     listUnitsOfMeasurePaged: build.query<
       Paginated<UnitOfMeasure>,
       { page: number; limit: number; search?: string }
     >({
-      query: (params) => ({ url: '/units-of-measure', params }),
-      providesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+      query: (params) => ({ url: "/units-of-measure", params }),
+      providesTags: [{ type: "UnitOfMeasure", id: "LIST" }],
     }),
     createUnitOfMeasure: build.mutation<UnitOfMeasure, CreateUomBody>({
-      query: (body) => ({ url: '/units-of-measure', method: 'POST', body }),
-      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+      query: (body) => ({ url: "/units-of-measure", method: "POST", body }),
+      invalidatesTags: [{ type: "UnitOfMeasure", id: "LIST" }],
     }),
     updateUnitOfMeasure: build.mutation<
       UnitOfMeasure,
@@ -45,37 +49,40 @@ const unitsOfMeasureApi = baseApi.injectEndpoints({
     >({
       query: ({ id, body }) => ({
         url: `/units-of-measure/${id}`,
-        method: 'PATCH',
+        method: "PATCH",
         body,
       }),
-      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+      invalidatesTags: [{ type: "UnitOfMeasure", id: "LIST" }],
     }),
     listUomConversions: build.query<UomConversion[], void>({
-      query: () => ({ url: '/units-of-measure/conversions' }),
-      providesTags: [{ type: 'UomConversion', id: 'LIST' }],
+      query: () => ({ url: "/units-of-measure/conversions" }),
+      providesTags: [{ type: "UomConversion", id: "LIST" }],
     }),
     listUomConversionsPaged: build.query<
       Paginated<UomConversion>,
       { page: number; limit: number }
     >({
-      query: (params) => ({ url: '/units-of-measure/conversions', params }),
-      providesTags: [{ type: 'UomConversion', id: 'LIST' }],
+      query: (params) => ({ url: "/units-of-measure/conversions", params }),
+      providesTags: [{ type: "UomConversion", id: "LIST" }],
     }),
     createUomConversion: build.mutation<UomConversion, CreateConversionBody>({
       query: (body) => ({
-        url: '/units-of-measure/conversions',
-        method: 'POST',
+        url: "/units-of-measure/conversions",
+        method: "POST",
         body,
       }),
-      invalidatesTags: [{ type: 'UomConversion', id: 'LIST' }],
+      invalidatesTags: [{ type: "UomConversion", id: "LIST" }],
     }),
     deleteUnitOfMeasure: build.mutation<unknown, string>({
-      query: (id) => ({ url: `/units-of-measure/${id}`, method: 'DELETE' }),
-      invalidatesTags: [{ type: 'UnitOfMeasure', id: 'LIST' }],
+      query: (id) => ({ url: `/units-of-measure/${id}`, method: "DELETE" }),
+      invalidatesTags: [{ type: "UnitOfMeasure", id: "LIST" }],
     }),
     deleteUomConversion: build.mutation<unknown, string>({
-      query: (id) => ({ url: `/units-of-measure/conversions/${id}`, method: 'DELETE' }),
-      invalidatesTags: [{ type: 'UomConversion', id: 'LIST' }],
+      query: (id) => ({
+        url: `/units-of-measure/conversions/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: [{ type: "UomConversion", id: "LIST" }],
     }),
   }),
 });
@@ -85,39 +92,66 @@ export function useUnitsOfMeasureApi() {
   return useMemo(
     () => ({
       listUnitsOfMeasure: () =>
-        settle(dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasure.initiate())),
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasure.initiate()),
+        ),
       listUnitsOfMeasurePaged: (params: {
         page: number;
         limit: number;
         search?: string;
       }) =>
         settle(
-          dispatch(unitsOfMeasureApi.endpoints.listUnitsOfMeasurePaged.initiate(params)),
+          dispatch(
+            unitsOfMeasureApi.endpoints.listUnitsOfMeasurePaged.initiate(
+              params,
+            ),
+          ),
         ),
       createUnitOfMeasure: (body: CreateUomBody) =>
         settle(
-          dispatch(unitsOfMeasureApi.endpoints.createUnitOfMeasure.initiate(body)),
+          dispatch(
+            unitsOfMeasureApi.endpoints.createUnitOfMeasure.initiate(body),
+          ),
         ),
       updateUnitOfMeasure: (id: string, body: UpdateUomBody) =>
         settle(
           dispatch(
-            unitsOfMeasureApi.endpoints.updateUnitOfMeasure.initiate({ id, body }),
+            unitsOfMeasureApi.endpoints.updateUnitOfMeasure.initiate({
+              id,
+              body,
+            }),
           ),
         ),
       listUomConversions: () =>
-        settle(dispatch(unitsOfMeasureApi.endpoints.listUomConversions.initiate())),
+        settle(
+          dispatch(unitsOfMeasureApi.endpoints.listUomConversions.initiate()),
+        ),
       listUomConversionsPaged: (params: { page: number; limit: number }) =>
         settle(
-          dispatch(unitsOfMeasureApi.endpoints.listUomConversionsPaged.initiate(params)),
+          dispatch(
+            unitsOfMeasureApi.endpoints.listUomConversionsPaged.initiate(
+              params,
+            ),
+          ),
         ),
       createUomConversion: (body: CreateConversionBody) =>
         settle(
-          dispatch(unitsOfMeasureApi.endpoints.createUomConversion.initiate(body)),
+          dispatch(
+            unitsOfMeasureApi.endpoints.createUomConversion.initiate(body),
+          ),
         ),
       deleteUnitOfMeasure: (id: string) =>
-        settle(dispatch(unitsOfMeasureApi.endpoints.deleteUnitOfMeasure.initiate(id))),
+        settle(
+          dispatch(
+            unitsOfMeasureApi.endpoints.deleteUnitOfMeasure.initiate(id),
+          ),
+        ),
       deleteUomConversion: (id: string) =>
-        settle(dispatch(unitsOfMeasureApi.endpoints.deleteUomConversion.initiate(id))),
+        settle(
+          dispatch(
+            unitsOfMeasureApi.endpoints.deleteUomConversion.initiate(id),
+          ),
+        ),
     }),
     [dispatch],
   );

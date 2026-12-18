@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Button, Flex, Tag, Tooltip } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
+import type { ReactNode } from "react";
+import { Button, Flex, Tag, Tooltip } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 /**
  * Standard "reload current query" button for table toolbars: refetches
@@ -17,9 +17,9 @@ export function RefreshButton({
 }) {
   const { t } = useI18n();
   return (
-    <Tooltip title={t('common.refresh')}>
+    <Tooltip title={t("common.refresh")}>
       <Button
-        aria-label={t('common.refresh')}
+        aria-label={t("common.refresh")}
         icon={<ReloadOutlined spin={loading} />}
         onClick={onRefresh}
         loading={loading}
@@ -58,7 +58,9 @@ export function TableToolbar({
           {children}
         </Flex>
         <Flex wrap="wrap" gap={8} align="center">
-          {onReset ? <Button onClick={onReset}>{t('common.reset')}</Button> : null}
+          {onReset ? (
+            <Button onClick={onReset}>{t("common.reset")}</Button>
+          ) : null}
           {onRefresh ? (
             <RefreshButton onRefresh={onRefresh} loading={refreshLoading} />
           ) : null}

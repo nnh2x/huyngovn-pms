@@ -1,56 +1,66 @@
-import { useMemo } from 'react';
-import type { ApprovalEvent, ApprovalInstance, ApprovalTask } from '../types/approval';
-import { baseApi, settle } from './baseApi';
-import { useAppDispatch } from '../store/hooks';
+import { useMemo } from "react";
+import type {
+  ApprovalEvent,
+  ApprovalInstance,
+  ApprovalTask,
+} from "../types/approval";
+import { baseApi, settle } from "./baseApi";
+import { useAppDispatch } from "../store/hooks";
 
 const approvalInstancesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     listApprovalInbox: build.query<ApprovalTask[], void>({
-      query: () => ({ url: '/approval-instances/tasks/inbox' }),
-      providesTags: [{ type: 'ApprovalInstance', id: 'INBOX' }],
+      query: () => ({ url: "/approval-instances/tasks/inbox" }),
+      providesTags: [{ type: "ApprovalInstance", id: "INBOX" }],
     }),
     listApprovalHistory: build.query<ApprovalTask[], void>({
-      query: () => ({ url: '/approval-instances/tasks/history' }),
-      providesTags: [{ type: 'ApprovalInstance', id: 'HISTORY' }],
+      query: () => ({ url: "/approval-instances/tasks/history" }),
+      providesTags: [{ type: "ApprovalInstance", id: "HISTORY" }],
     }),
     getApprovalInstance: build.query<ApprovalInstance, string>({
       query: (id) => ({ url: `/approval-instances/${id}` }),
-      providesTags: (_result, _error, id) => [{ type: 'ApprovalInstance', id }],
+      providesTags: (_result, _error, id) => [{ type: "ApprovalInstance", id }],
     }),
-    listApprovalInstancesForDocument: build.query<ApprovalInstance[], { documentType: string; documentId: string }>({
+    listApprovalInstancesForDocument: build.query<
+      ApprovalInstance[],
+      { documentType: string; documentId: string }
+    >({
       query: ({ documentType, documentId }) => ({
-        url: '/approval-instances',
+        url: "/approval-instances",
         params: { documentType, documentId },
       }),
       providesTags: (_result, _error, arg) => [
-        { type: 'ApprovalInstance', id: `${arg.documentType}:${arg.documentId}` },
+        {
+          type: "ApprovalInstance",
+          id: `${arg.documentType}:${arg.documentId}`,
+        },
       ],
     }),
     listApprovalInstanceEvents: build.query<ApprovalEvent[], string>({
       query: (id) => ({ url: `/approval-instances/${id}/events` }),
       providesTags: (_result, _error, id) => [
-        { type: 'ApprovalInstance', id: `${id}:events` },
+        { type: "ApprovalInstance", id: `${id}:events` },
       ],
     }),
     actOnApprovalTask: build.mutation<
       ApprovalInstance,
       {
         taskId: string;
-        action: 'approve' | 'reject' | 'return';
+        action: "approve" | "reject" | "return";
         idempotencyKey: string;
         comment?: string;
       }
     >({
       query: ({ taskId, action, idempotencyKey, comment }) => ({
         url: `/approval-instances/tasks/${taskId}/${action}`,
-        method: 'POST',
+        method: "POST",
         body: { idempotencyKey, comment },
       }),
       invalidatesTags: [
-        { type: 'ApprovalInstance', id: 'INBOX' },
-        { type: 'ProcurementDashboard', id: 'CURRENT' },
-        { type: 'PurchaseRequisition', id: 'LIST' },
-        { type: 'PurchaseOrder', id: 'LIST' },
+        { type: "ApprovalInstance", id: "INBOX" },
+        { type: "ProcurementDashboard", id: "CURRENT" },
+        { type: "PurchaseRequisition", id: "LIST" },
+        { type: "PurchaseOrder", id: "LIST" },
       ],
     }),
   }),
@@ -66,23 +76,38 @@ export function useApprovalInstancesApi() {
         ),
       listApprovalHistory: () =>
         settle(
-          dispatch(approvalInstancesApi.endpoints.listApprovalHistory.initiate()),
+          dispatch(
+            approvalInstancesApi.endpoints.listApprovalHistory.initiate(),
+          ),
         ),
       getApprovalInstance: (id: string) =>
         settle(
-          dispatch(approvalInstancesApi.endpoints.getApprovalInstance.initiate(id)),
+          dispatch(
+            approvalInstancesApi.endpoints.getApprovalInstance.initiate(id),
+          ),
         ),
-      listApprovalInstancesForDocument: (documentType: string, documentId: string) =>
-        settle(dispatch(approvalInstancesApi.endpoints.listApprovalInstancesForDocument.initiate({ documentType, documentId }))),
+      listApprovalInstancesForDocument: (
+        documentType: string,
+        documentId: string,
+      ) =>
+        settle(
+          dispatch(
+            approvalInstancesApi.endpoints.listApprovalInstancesForDocument.initiate(
+              { documentType, documentId },
+            ),
+          ),
+        ),
       listApprovalInstanceEvents: (id: string) =>
         settle(
           dispatch(
-            approvalInstancesApi.endpoints.listApprovalInstanceEvents.initiate(id),
+            approvalInstancesApi.endpoints.listApprovalInstanceEvents.initiate(
+              id,
+            ),
           ),
         ),
       actOnApprovalTask: (
         taskId: string,
-        action: 'approve' | 'reject' | 'return',
+        action: "approve" | "reject" | "return",
         idempotencyKey: string,
         comment?: string,
       ) =>

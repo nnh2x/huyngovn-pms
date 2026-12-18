@@ -1,7 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Collapse, Input, Space } from 'antd';
-import { DownOutlined, RightOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
-import { useI18n } from '../../i18n/LocaleProvider';
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Button, Collapse, Input, Space } from "antd";
+import {
+  DownOutlined,
+  RightOutlined,
+  SearchOutlined,
+  UndoOutlined,
+} from "@ant-design/icons";
+import { useI18n } from "../../i18n/LocaleProvider";
 
 /**
  * Collapsible search & filter panel for list workspaces.
@@ -31,7 +36,9 @@ export function CollapsibleSearchPanel({
   defaultOpen?: boolean;
 }) {
   const { t } = useI18n();
-  const [activeKeys, setActiveKeys] = useState<string[]>(defaultOpen ? ['search'] : []);
+  const [activeKeys, setActiveKeys] = useState<string[]>(
+    defaultOpen ? ["search"] : [],
+  );
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -42,15 +49,19 @@ export function CollapsibleSearchPanel({
     <Collapse
       className="search-panel"
       activeKey={activeKeys}
-      onChange={(keys) => setActiveKeys(Array.isArray(keys) ? keys : [String(keys)])}
+      onChange={(keys) =>
+        setActiveKeys(Array.isArray(keys) ? keys : [String(keys)])
+      }
       expandIcon={({ isActive }) =>
         isActive ? <DownOutlined /> : <RightOutlined />
       }
       expandIconPosition="start"
       items={[
         {
-          key: 'search',
-          label: <span className="search-panel__title">{t('common.search')}</span>,
+          key: "search",
+          label: (
+            <span className="search-panel__title">{t("common.search")}</span>
+          ),
           children: (
             <form onSubmit={handleSubmit}>
               <div className="search-panel__scroll">{children}</div>
@@ -64,7 +75,7 @@ export function CollapsibleSearchPanel({
                         onClick={onReset}
                         disabled={loading}
                       >
-                        {t('common.reset')}
+                        {t("common.reset")}
                       </Button>
                     ) : null}
                     {onSearch ? (
@@ -74,7 +85,7 @@ export function CollapsibleSearchPanel({
                         icon={<SearchOutlined />}
                         loading={loading}
                       >
-                        {t('common.search')}
+                        {t("common.search")}
                       </Button>
                     ) : null}
                   </Space>
@@ -105,7 +116,13 @@ export function FilterField({
   wide?: boolean;
 }) {
   return (
-    <div className={wide ? 'search-filter-field search-filter-field--wide' : 'search-filter-field'}>
+    <div
+      className={
+        wide
+          ? "search-filter-field search-filter-field--wide"
+          : "search-filter-field"
+      }
+    >
       <label>{label}</label>
       {children}
     </div>
@@ -136,15 +153,19 @@ export function KeywordSearchPanel({
 }) {
   const { t } = useI18n();
   return (
-    <CollapsibleSearchPanel onSearch={onSearch} onReset={onReset} loading={loading}>
+    <CollapsibleSearchPanel
+      onSearch={onSearch}
+      onReset={onReset}
+      loading={loading}
+    >
       <SearchFilterForm>
-        <FilterField label={label ?? t('common.search')}>
+        <FilterField label={label ?? t("common.search")}>
           <Input
             allowClear
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
-            aria-label={placeholder ?? label ?? t('common.search')}
+            aria-label={placeholder ?? label ?? t("common.search")}
           />
         </FilterField>
       </SearchFilterForm>

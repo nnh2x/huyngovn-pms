@@ -1,10 +1,10 @@
-import { Modal } from 'antd';
+import { Modal } from "antd";
 
 export function confirmDialog({
   title,
   content,
-  okText = 'Confirm',
-  cancelText = 'Cancel',
+  okText = "Confirm",
+  cancelText = "Cancel",
   danger = false,
   onOk,
 }: {

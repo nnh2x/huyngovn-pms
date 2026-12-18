@@ -4,11 +4,8 @@ import {
   useMemo,
   useState,
   type ReactNode,
-} from 'react';
-import {
-  markInteractionEnd,
-  markInteractionStart,
-} from '../../utils/perf';
+} from "react";
+import { markInteractionEnd, markInteractionStart } from "../../utils/perf";
 import {
   Button,
   Card,
@@ -29,8 +26,8 @@ import {
   Table,
   Tag,
   Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
 import {
   CheckCircleOutlined,
   DollarOutlined,
@@ -42,26 +39,26 @@ import {
   SettingOutlined,
   ShoppingOutlined,
   TeamOutlined,
-} from '@ant-design/icons';
-import type { Dayjs } from 'dayjs';
-import { useI18n } from '../../i18n/LocaleProvider';
-import type { MessageKey } from '../../i18n/messages';
+} from "@ant-design/icons";
+import type { Dayjs } from "dayjs";
+import { useI18n } from "../../i18n/LocaleProvider";
+import type { MessageKey } from "../../i18n/messages";
 import {
   CollapsibleSearchPanel,
   FilterField,
   SearchFilterForm,
-} from '../ui/CollapsibleSearchPanel';
-import { EnterpriseTable } from '../ui/EnterpriseTable';
-import { StatusTag, TrendIndicator } from '../layout/StatusTag';
+} from "../ui/CollapsibleSearchPanel";
+import { EnterpriseTable } from "../ui/EnterpriseTable";
+import { StatusTag, TrendIndicator } from "../layout/StatusTag";
 import type {
   QuotationNegotiationHistoryEntry,
   SupplierQuotationDetail,
-} from '../../types/sourcing';
-import { formatDate, formatMoney } from '../../utils/format';
-import { downloadTextFile, rowsToCsv } from '../../utils/csv';
+} from "../../types/sourcing";
+import { formatDate, formatMoney } from "../../utils/format";
+import { downloadTextFile, rowsToCsv } from "../../utils/csv";
 
-type ResponseStatus = 'pending' | 'accepted_target' | 'counter' | 'final';
-type ViewMode = 'round' | 'item' | 'supplier';
+type ResponseStatus = "pending" | "accepted_target" | "counter" | "final";
+type ViewMode = "round" | "item" | "supplier";
 
 type HistRow = {
   key: string;
@@ -85,12 +82,12 @@ type FilterState = {
   q: string;
   supplierId?: string;
   round?: number;
-  status: ResponseStatus | 'all';
+  status: ResponseStatus | "all";
   locationId?: string;
   range: [Dayjs, Dayjs] | null;
 };
 
-const EMPTY_FILTERS: FilterState = { q: '', status: 'all', range: null };
+const EMPTY_FILTERS: FilterState = { q: "", status: "all", range: null };
 
 type Props = {
   eventId: string;
@@ -102,7 +99,7 @@ type Props = {
 };
 
 function toNum(value: string | number | null | undefined): number | null {
-  if (value == null || value === '') return null;
+  if (value == null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -124,10 +121,10 @@ export function NegotiationHistoryPanel({
   onReload,
 }: Props) {
   const { t, locale } = useI18n();
-  const [viewMode, setViewMode] = useState<ViewMode>('round');
+  const [viewMode, setViewMode] = useState<ViewMode>("round");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [density, setDensity] = useState<'small' | 'middle'>('small');
+  const [density, setDensity] = useState<"small" | "middle">("small");
   const [visibleCols, setVisibleCols] = useState({
     responseTime: false,
     cumulative: false,
@@ -164,16 +161,16 @@ export function NegotiationHistoryPanel({
           const target = toNum(h.targetUnitPrice);
           const resp = h.supplierResponse;
           let status: ResponseStatus = !resp
-            ? 'pending'
+            ? "pending"
             : resp.acceptedTarget
-              ? 'accepted_target'
-              : 'counter';
+              ? "accepted_target"
+              : "counter";
           if (
             idx === sorted.length - 1 &&
-            q.buyerDecision === 'accepted' &&
-            status !== 'pending'
+            q.buyerDecision === "accepted" &&
+            status !== "pending"
           ) {
-            status = 'final';
+            status = "final";
           }
           const responsePrice = !resp
             ? null
@@ -210,7 +207,7 @@ export function NegotiationHistoryPanel({
     const items = new Set(allRows.map((r) => r.h.sourcingEventLineId)).size;
     const responses = allRows.filter((r) => r.h.supplierResponse).length;
     const rate = allRows.length ? (responses / allRows.length) * 100 : 0;
-    const currency = allRows[0]?.currency ?? 'VND';
+    const currency = allRows[0]?.currency ?? "VND";
     const inCurrency = (r: HistRow) => r.currency === currency;
     const latestByKey = new Map<string, HistRow>();
     const latestRespondedByKey = new Map<string, HistRow>();
@@ -233,7 +230,7 @@ export function NegotiationHistoryPanel({
       }, 0);
     let finalSaving: number | null = null;
     for (const q of quotations) {
-      if (q.buyerDecision !== 'accepted') continue;
+      if (q.buyerDecision !== "accepted") continue;
       for (const line of q.lines ?? []) {
         const lineRows = allRows.filter(
           (r) =>
@@ -273,7 +270,7 @@ export function NegotiationHistoryPanel({
     () =>
       [...new Set(allRows.map((r) => r.round))]
         .sort((a, b) => b - a)
-        .map((r) => ({ value: r, label: `${t('negHistory.col.round')} ${r}` })),
+        .map((r) => ({ value: r, label: `${t("negHistory.col.round")} ${r}` })),
     [allRows, t],
   );
 
@@ -284,7 +281,9 @@ export function NegotiationHistoryPanel({
         if (!map.has(f.deliveryLocationId)) {
           map.set(
             f.deliveryLocationId,
-            f.code ? `${f.code} — ${f.name ?? ''}` : (f.name ?? f.deliveryLocationId),
+            f.code
+              ? `${f.code} — ${f.name ?? ""}`
+              : (f.name ?? f.deliveryLocationId),
           );
         }
       }
@@ -292,7 +291,9 @@ export function NegotiationHistoryPanel({
         if (!map.has(f.deliveryLocationId)) {
           map.set(
             f.deliveryLocationId,
-            f.code ? `${f.code} — ${f.name ?? ''}` : (f.name ?? f.deliveryLocationId),
+            f.code
+              ? `${f.code} — ${f.name ?? ""}`
+              : (f.name ?? f.deliveryLocationId),
           );
         }
       }
@@ -306,8 +307,7 @@ export function NegotiationHistoryPanel({
       if (applied.supplierId && r.quote.supplierTenantId !== applied.supplierId)
         return false;
       if (applied.round != null && r.round !== applied.round) return false;
-      if (applied.status !== 'all' && r.status !== applied.status)
-        return false;
+      if (applied.status !== "all" && r.status !== applied.status) return false;
       if (applied.locationId) {
         const inFees =
           (r.h.deliveryFeeTargets ?? []).some(
@@ -320,17 +320,20 @@ export function NegotiationHistoryPanel({
       }
       if (applied.range) {
         const [start, end] = applied.range;
-        if (r.createdMs < start.valueOf() || r.createdMs > end.endOf('day').valueOf())
+        if (
+          r.createdMs < start.valueOf() ||
+          r.createdMs > end.endOf("day").valueOf()
+        )
           return false;
       }
       if (q) {
         const haystack = [
-          r.itemCode ?? '',
-          r.itemName ?? '',
+          r.itemCode ?? "",
+          r.itemName ?? "",
           r.quote.documentNumber,
           getSupplierLabel(r.quote.supplierTenantId),
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
@@ -342,30 +345,30 @@ export function NegotiationHistoryPanel({
     (applied.q.trim() ? 1 : 0) +
     (applied.supplierId ? 1 : 0) +
     (applied.round != null ? 1 : 0) +
-    (applied.status !== 'all' ? 1 : 0) +
+    (applied.status !== "all" ? 1 : 0) +
     (applied.locationId ? 1 : 0) +
     (applied.range ? 1 : 0);
 
   // ---- formatting helpers -------------------------------------------------
   const money = (v: number | null, cur?: string) =>
-    v == null ? '—' : formatMoney(v, cur ?? summary.currency, locale);
+    v == null ? "—" : formatMoney(v, cur ?? summary.currency, locale);
   const signedMoney = (v: number | null, cur?: string) => {
-    if (v == null) return '—';
-    const sign = v > 0 ? '+' : v < 0 ? '−' : '';
+    if (v == null) return "—";
+    const sign = v > 0 ? "+" : v < 0 ? "−" : "";
     return `${sign}${formatMoney(Math.abs(v), cur ?? summary.currency, locale)}`;
   };
   const pctText = (value: number) =>
-    `${new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    `${new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     }).format(Math.abs(value))}%`;
   const changeCell = (from: number | null, to: number | null, cur?: string) => {
-    if (from == null || to == null || from === 0) return '—';
+    if (from == null || to == null || from === 0) return "—";
     const pct = ((to - from) / from) * 100;
     return (
       <TrendIndicator
-        direction={pct < 0 ? 'decrease' : pct > 0 ? 'increase' : 'unchanged'}
-        impact={pct < 0 ? 'favorable' : pct > 0 ? 'unfavorable' : 'neutral'}
+        direction={pct < 0 ? "decrease" : pct > 0 ? "increase" : "unchanged"}
+        impact={pct < 0 ? "favorable" : pct > 0 ? "unfavorable" : "neutral"}
         secondary={signedMoney(to - from, cur)}
       >
         {pctText(pct)}
@@ -388,7 +391,9 @@ export function NegotiationHistoryPanel({
     for (const f of row.h.deliveryFeeTargets ?? []) {
       byLocation.set(f.deliveryLocationId, {
         key: f.deliveryLocationId,
-        location: f.code ? `${f.code} — ${f.name ?? ''}` : (f.name ?? f.deliveryLocationId),
+        location: f.code
+          ? `${f.code} — ${f.name ?? ""}`
+          : (f.name ?? f.deliveryLocationId),
         qty: f.quantity,
         before: f.currentFeeAmount,
         target: f.targetFeeAmount,
@@ -405,7 +410,9 @@ export function NegotiationHistoryPanel({
       } else {
         byLocation.set(f.deliveryLocationId, {
           key: f.deliveryLocationId,
-          location: f.code ? `${f.code} — ${f.name ?? ''}` : (f.name ?? f.deliveryLocationId),
+          location: f.code
+            ? `${f.code} — ${f.name ?? ""}`
+            : (f.name ?? f.deliveryLocationId),
           qty: f.quantity,
           before: null,
           target: f.targetFeeAmount,
@@ -419,11 +426,11 @@ export function NegotiationHistoryPanel({
   const expandedRender = (row: HistRow) => {
     const fees = feeRowsOf(row);
     return (
-      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Space direction="vertical" size={10} style={{ width: "100%" }}>
         {fees.length > 0 ? (
           <div>
             <Typography.Text strong>
-              {t('negHistory.deliveryFees')}
+              {t("negHistory.deliveryFees")}
             </Typography.Text>
             <Table
               size="small"
@@ -431,25 +438,37 @@ export function NegotiationHistoryPanel({
               rowKey="key"
               dataSource={fees}
               columns={[
-                { title: t('negHistory.col.location'), dataIndex: 'location', key: 'location' },
-                { title: t('negHistory.col.qty'), dataIndex: 'qty', key: 'qty', align: 'right' },
                 {
-                  title: t('negHistory.col.feeBefore'),
-                  key: 'before',
-                  align: 'right',
-                  render: (_, f) => (f.before ? money(Number(f.before), row.currency) : '—'),
+                  title: t("negHistory.col.location"),
+                  dataIndex: "location",
+                  key: "location",
                 },
                 {
-                  title: t('negHistory.col.feeTarget'),
-                  key: 'target',
-                  align: 'right',
-                  render: (_, f) => (f.target ? money(Number(f.target), row.currency) : '—'),
+                  title: t("negHistory.col.qty"),
+                  dataIndex: "qty",
+                  key: "qty",
+                  align: "right",
                 },
                 {
-                  title: t('negHistory.col.feeResponse'),
-                  key: 'response',
-                  align: 'right',
-                  render: (_, f) => (f.response ? money(Number(f.response), row.currency) : '—'),
+                  title: t("negHistory.col.feeBefore"),
+                  key: "before",
+                  align: "right",
+                  render: (_, f) =>
+                    f.before ? money(Number(f.before), row.currency) : "—",
+                },
+                {
+                  title: t("negHistory.col.feeTarget"),
+                  key: "target",
+                  align: "right",
+                  render: (_, f) =>
+                    f.target ? money(Number(f.target), row.currency) : "—",
+                },
+                {
+                  title: t("negHistory.col.feeResponse"),
+                  key: "response",
+                  align: "right",
+                  render: (_, f) =>
+                    f.response ? money(Number(f.response), row.currency) : "—",
                 },
               ]}
             />
@@ -457,13 +476,17 @@ export function NegotiationHistoryPanel({
         ) : null}
         {row.h.note ? (
           <div>
-            <Typography.Text strong>{t('negHistory.buyerRemark')}: </Typography.Text>
+            <Typography.Text strong>
+              {t("negHistory.buyerRemark")}:{" "}
+            </Typography.Text>
             {row.h.note}
           </div>
         ) : null}
         {row.h.supplierResponse?.note ? (
           <div>
-            <Typography.Text strong>{t('negHistory.supplierRemark')}: </Typography.Text>
+            <Typography.Text strong>
+              {t("negHistory.supplierRemark")}:{" "}
+            </Typography.Text>
             {row.h.supplierResponse.note}
           </div>
         ) : null}
@@ -476,43 +499,43 @@ export function NegotiationHistoryPanel({
     Boolean(row.h.note || row.h.supplierResponse?.note);
 
   const buildColumns = (
-    variant: 'round' | 'item' | 'supplier',
+    variant: "round" | "item" | "supplier",
   ): ColumnsType<HistRow> => {
     const indexCol: ColumnsType<HistRow>[number] = {
-      title: t('negHistory.col.index'),
-      key: 'index',
+      title: t("negHistory.col.index"),
+      key: "index",
       width: 36,
-      align: 'center',
-      fixed: 'left',
+      align: "center",
+      fixed: "left",
       render: (_v, _row, index) => index + 1,
     };
     const itemCodeCol: ColumnsType<HistRow>[number] = {
-      title: t('negHistory.col.itemCode'),
-      key: 'itemCode',
+      title: t("negHistory.col.itemCode"),
+      key: "itemCode",
       width: 110,
-      fixed: 'left',
+      fixed: "left",
       render: (_, row) => (
-        <Typography.Text strong>{row.itemCode ?? '—'}</Typography.Text>
+        <Typography.Text strong>{row.itemCode ?? "—"}</Typography.Text>
       ),
     };
     const itemNameCol: ColumnsType<HistRow>[number] = {
-      title: t('negHistory.col.itemName'),
-      key: 'itemName',
+      title: t("negHistory.col.itemName"),
+      key: "itemName",
       width: 140,
-      fixed: 'left',
+      fixed: "left",
       ellipsis: true,
-      render: (_, row) => row.itemName ?? '—',
+      render: (_, row) => row.itemName ?? "—",
     };
     const roundCol: ColumnsType<HistRow>[number] = {
-      title: t('negHistory.col.round'),
-      key: 'round',
+      title: t("negHistory.col.round"),
+      key: "round",
       width: 64,
-      align: 'center',
+      align: "center",
       render: (_, row) => row.round,
     };
     const supplierCol: ColumnsType<HistRow>[number] = {
-      title: t('negHistory.col.supplier'),
-      key: 'supplier',
+      title: t("negHistory.col.supplier"),
+      key: "supplier",
       width: 150,
       ellipsis: true,
       render: (_, row) => getSupplierLabel(row.quote.supplierTenantId),
@@ -521,98 +544,106 @@ export function NegotiationHistoryPanel({
       indexCol,
       itemCodeCol,
       itemNameCol,
-      ...(variant === 'round' ? [supplierCol] : []),
-      ...(variant === 'item' ? [roundCol, supplierCol] : []),
-      ...(variant === 'supplier' ? [roundCol] : []),
+      ...(variant === "round" ? [supplierCol] : []),
+      ...(variant === "item" ? [roundCol, supplierCol] : []),
+      ...(variant === "supplier" ? [roundCol] : []),
     ];
     const cols: ColumnsType<HistRow> = [
       {
-        title: t('negHistory.groupGeneral'),
-        key: 'general',
+        title: t("negHistory.groupGeneral"),
+        key: "general",
         children: generalChildren,
       },
       {
-        title: t('negHistory.col.beforePrice'),
-        key: 'before',
+        title: t("negHistory.col.beforePrice"),
+        key: "before",
         width: 110,
-        align: 'right',
+        align: "right",
         render: (_, row) => money(row.before, row.currency),
       },
       {
-        title: t('negHistory.groupTarget'),
-        key: 'target',
+        title: t("negHistory.groupTarget"),
+        key: "target",
         children: [
           {
-            title: t('negHistory.col.targetPrice'),
-            key: 'targetPrice',
+            title: t("negHistory.col.targetPrice"),
+            key: "targetPrice",
             width: 116,
-            align: 'right',
+            align: "right",
             render: (_, row) => money(row.target, row.currency),
           },
           {
-            title: t('negHistory.col.targetChange'),
-            key: 'targetChange',
+            title: t("negHistory.col.targetChange"),
+            key: "targetChange",
             width: 110,
-            align: 'right',
+            align: "right",
             render: (_, row) =>
               changeCell(row.before, row.target, row.currency),
           },
         ],
       },
       {
-        title: t('negHistory.groupResponse'),
-        key: 'response',
+        title: t("negHistory.groupResponse"),
+        key: "response",
         children: [
           {
-            title: t('negHistory.col.responsePrice'),
-            key: 'responsePrice',
+            title: t("negHistory.col.responsePrice"),
+            key: "responsePrice",
             width: 120,
-            align: 'right',
+            align: "right",
             render: (_, row) => money(row.responsePrice, row.currency),
           },
           {
-            title: t('negHistory.col.responseStatus'),
-            key: 'responseStatus',
+            title: t("negHistory.col.responseStatus"),
+            key: "responseStatus",
             width: 124,
             render: (_, row) => (
-              <StatusTag domain="negotiation" status={row.status} size="compact" />
+              <StatusTag
+                domain="negotiation"
+                status={row.status}
+                size="compact"
+              />
             ),
           },
           ...(visibleCols.responseTime
             ? [
                 {
-                  title: t('negHistory.col.responseTime'),
-                  key: 'responseTime',
+                  title: t("negHistory.col.responseTime"),
+                  key: "responseTime",
                   width: 142,
                   render: (_v: unknown, row: HistRow) =>
                     row.h.supplierResponse
-                      ? formatDate(row.h.supplierResponse.createdAt, locale, true)
-                      : '—',
+                      ? formatDate(
+                          row.h.supplierResponse.createdAt,
+                          locale,
+                          true,
+                        )
+                      : "—",
                 } satisfies ColumnsType<HistRow>[number],
               ]
             : []),
         ],
       },
       {
-        title: t('negHistory.groupAnalysis'),
-        key: 'analysis',
+        title: t("negHistory.groupAnalysis"),
+        key: "analysis",
         children: [
           {
-            title: t('negHistory.col.gap'),
-            key: 'gap',
+            title: t("negHistory.col.gap"),
+            key: "gap",
             width: 116,
-            align: 'right',
+            align: "right",
             render: (_, row) => {
-              if (row.responsePrice == null || row.target == null) return '—';
+              if (row.responsePrice == null || row.target == null) return "—";
               const gap = row.responsePrice - row.target;
               const pct = row.target !== 0 ? (gap / row.target) * 100 : null;
               return (
                 <span>
                   {signedMoney(gap, row.currency)}
                   {pct != null ? (
-                    <span style={{ display: 'block' }}>
+                    <span style={{ display: "block" }}>
                       <Typography.Text type="secondary">
-                        {`${gap > 0 ? '+' : gap < 0 ? '−' : ''}${pctText(pct)}`}
+                        {`${gap > 0 ? "+" : gap < 0 ? "−" : ""}${pctText(pct)}`}
                       </Typography.Text>
                     </span>
                   ) : null}
@@ -621,15 +652,19 @@ export function NegotiationHistoryPanel({
             },
           },
           {
-            title: t('negHistory.col.responseSaving'),
-            key: 'responseSaving',
+            title: t("negHistory.col.responseSaving"),
+            key: "responseSaving",
             width: 120,
-            align: 'right',
+            align: "right",
             render: (_, row) => {
-              if (row.before == null || row.responsePrice == null) return '—';
+              if (row.before == null || row.responsePrice == null) return "—";
               const saving = (row.before - row.responsePrice) * (row.qty ?? 1);
               return (
-                <Typography.Text type={saving > 0 ? 'success' : saving < 0 ? 'danger' : undefined}>
+                <Typography.Text
+                  type={
+                    saving > 0 ? "success" : saving < 0 ? "danger" : undefined
+                  }
+                >
                   {signedMoney(saving, row.currency)}
                 </Typography.Text>
               );
@@ -638,17 +673,25 @@ export function NegotiationHistoryPanel({
           ...(visibleCols.cumulative
             ? [
                 {
-                  title: t('negHistory.col.cumulativeSaving'),
-                  key: 'cumulativeSaving',
+                  title: t("negHistory.col.cumulativeSaving"),
+                  key: "cumulativeSaving",
                   width: 124,
-                  align: 'right',
+                  align: "right",
                   render: (_v: unknown, row: HistRow) => {
                     if (row.original == null || row.responsePrice == null)
-                      return '—';
+                      return "—";
                     const saving =
                       (row.original - row.responsePrice) * (row.qty ?? 1);
                     return (
-                      <Typography.Text type={saving > 0 ? 'success' : saving < 0 ? 'danger' : undefined}>
+                      <Typography.Text
+                        type={
+                          saving > 0
+                            ? "success"
+                            : saving < 0
+                              ? "danger"
+                              : undefined
+                        }
+                      >
                         {signedMoney(saving, row.currency)}
                       </Typography.Text>
                     );
@@ -661,22 +704,22 @@ export function NegotiationHistoryPanel({
       ...(visibleCols.remark
         ? [
             {
-              title: t('negHistory.col.remark'),
-              key: 'remark',
+              title: t("negHistory.col.remark"),
+              key: "remark",
               width: 190,
               render: (_v: unknown, row: HistRow) => (
                 <span>
                   {row.h.note ? (
-                    <span style={{ display: 'block' }}>{row.h.note}</span>
+                    <span style={{ display: "block" }}>{row.h.note}</span>
                   ) : null}
                   {row.h.supplierResponse?.note ? (
-                    <span style={{ display: 'block' }}>
+                    <span style={{ display: "block" }}>
                       <Typography.Text type="secondary">
                         {row.h.supplierResponse.note}
                       </Typography.Text>
                     </span>
                   ) : null}
-                  {!row.h.note && !row.h.supplierResponse?.note ? '—' : null}
+                  {!row.h.note && !row.h.supplierResponse?.note ? "—" : null}
                 </span>
               ),
             } satisfies ColumnsType<HistRow>[number],
@@ -695,17 +738,17 @@ export function NegotiationHistoryPanel({
       columns={buildColumns(variant)}
       dataSource={rows}
       tableLayout="fixed"
-      scroll={{ x: '100%' }}
+      scroll={{ x: "100%" }}
       expandable={{
         expandedRowRender: (row) => expandedRender(row),
         rowExpandable: (row) => hasExpandable(row),
       }}
       onRow={(row) => ({
         onClick: () => {
-          markInteractionStart('negotiation-drawer-open');
+          markInteractionStart("negotiation-drawer-open");
           setSelected(row);
         },
-        style: { cursor: 'pointer' },
+        style: { cursor: "pointer" },
       })}
     />
   );
@@ -713,7 +756,7 @@ export function NegotiationHistoryPanel({
   // ---- sections -----------------------------------------------------------
   type Section = { key: string; title: ReactNode; body: ReactNode };
   const buildSections = (): Section[] => {
-    if (viewMode === 'round') {
+    if (viewMode === "round") {
       const byRound = new Map<number, HistRow[]>();
       for (const r of filteredRows) {
         const list = byRound.get(r.round) ?? [];
@@ -726,28 +769,26 @@ export function NegotiationHistoryPanel({
           const latestMs = Math.max(...rows.map((r) => r.createdMs));
           const itemCount = new Set(rows.map((r) => r.h.sourcingEventLineId))
             .size;
-          const responseCount = rows.filter(
-            (r) => r.h.supplierResponse,
-          ).length;
-          const hasCounter = rows.some((r) => r.status === 'counter');
+          const responseCount = rows.filter((r) => r.h.supplierResponse).length;
+          const hasCounter = rows.some((r) => r.status === "counter");
           return {
             key: `round-${round}`,
             title: (
               <Space size={12} wrap>
                 <Typography.Text strong>
-                  {t('negHistory.col.round')} {round}
+                  {t("negHistory.col.round")} {round}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {formatDate(new Date(latestMs).toISOString(), locale, true)}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`${itemCount} ${t('negHistory.itemsWord')}`}
+                  {`${itemCount} ${t("negHistory.itemsWord")}`}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`${responseCount} ${t('negHistory.responsesWord')}`}
+                  {`${responseCount} ${t("negHistory.responsesWord")}`}
                 </Typography.Text>
                 {hasCounter ? (
-                  <Tag color="warning">{t('negHistory.hasCounter')}</Tag>
+                  <Tag color="warning">{t("negHistory.hasCounter")}</Tag>
                 ) : null}
               </Space>
             ),
@@ -757,15 +798,15 @@ export function NegotiationHistoryPanel({
                   getSupplierLabel(a.quote.supplierTenantId).localeCompare(
                     getSupplierLabel(b.quote.supplierTenantId),
                   ) ||
-                  (a.itemCode ?? '').localeCompare(b.itemCode ?? '') ||
+                  (a.itemCode ?? "").localeCompare(b.itemCode ?? "") ||
                   a.createdMs - b.createdMs,
               ),
-              'round',
+              "round",
             ),
           };
         });
     }
-    if (viewMode === 'item') {
+    if (viewMode === "item") {
       const byItem = new Map<string, HistRow[]>();
       for (const r of filteredRows) {
         const list = byItem.get(r.h.sourcingEventLineId) ?? [];
@@ -776,7 +817,7 @@ export function NegotiationHistoryPanel({
         .sort(([a], [b]) => {
           const ra = byItem.get(a)?.[0];
           const rb = byItem.get(b)?.[0];
-          return (ra?.itemCode ?? '').localeCompare(rb?.itemCode ?? '');
+          return (ra?.itemCode ?? "").localeCompare(rb?.itemCode ?? "");
         })
         .map(([lineId, rows]) => {
           const first = rows[0];
@@ -785,19 +826,21 @@ export function NegotiationHistoryPanel({
             title: (
               <Space size={10} wrap>
                 <Typography.Text strong>
-                  {first.itemCode ?? '—'}
+                  {first.itemCode ?? "—"}
                 </Typography.Text>
-                <Typography.Text>{first.itemName ?? '—'}</Typography.Text>
+                <Typography.Text>{first.itemName ?? "—"}</Typography.Text>
                 <Typography.Text type="secondary">
-                  {`${rows.length} ${t('negHistory.responsesWord')}`}
+                  {`${rows.length} ${t("negHistory.responsesWord")}`}
                 </Typography.Text>
               </Space>
             ),
             body: renderTable(
               [...rows].sort(
-                (a, b) => b.round - a.round || (b.responseMs ?? 0) - (a.responseMs ?? 0),
+                (a, b) =>
+                  b.round - a.round ||
+                  (b.responseMs ?? 0) - (a.responseMs ?? 0),
               ),
-              'item',
+              "item",
             ),
           };
         });
@@ -828,7 +871,7 @@ export function NegotiationHistoryPanel({
                 {q.documentNumber}
               </Typography.Text>
               <Typography.Text type="secondary">
-                {`${rows.length} ${t('negHistory.responsesWord')}`}
+                {`${rows.length} ${t("negHistory.responsesWord")}`}
               </Typography.Text>
             </Space>
           ),
@@ -836,7 +879,7 @@ export function NegotiationHistoryPanel({
             [...rows].sort(
               (a, b) => b.round - a.round || b.createdMs - a.createdMs,
             ),
-            'supplier',
+            "supplier",
           ),
         };
       });
@@ -880,42 +923,42 @@ export function NegotiationHistoryPanel({
   // ---- export -------------------------------------------------------------
   const handleExport = () => {
     const headers = [
-      t('negHistory.col.round'),
-      t('negHistory.col.time'),
-      t('negHistory.col.supplier'),
-      t('negHistory.col.quote'),
-      t('negHistory.col.itemCode'),
-      t('negHistory.col.itemName'),
-      t('negHistory.col.beforePrice'),
-      t('negHistory.col.targetPrice'),
-      t('negHistory.col.responsePrice'),
-      t('negHistory.col.responseStatus'),
-      t('negHistory.col.responseTime'),
-      t('negHistory.col.gap'),
-      t('negHistory.col.responseSaving'),
-      t('negHistory.col.cumulativeSaving'),
+      t("negHistory.col.round"),
+      t("negHistory.col.time"),
+      t("negHistory.col.supplier"),
+      t("negHistory.col.quote"),
+      t("negHistory.col.itemCode"),
+      t("negHistory.col.itemName"),
+      t("negHistory.col.beforePrice"),
+      t("negHistory.col.targetPrice"),
+      t("negHistory.col.responsePrice"),
+      t("negHistory.col.responseStatus"),
+      t("negHistory.col.responseTime"),
+      t("negHistory.col.gap"),
+      t("negHistory.col.responseSaving"),
+      t("negHistory.col.cumulativeSaving"),
     ];
     const rows = filteredRows.map((r) => [
       String(r.round),
       r.h.createdAt,
       getSupplierLabel(r.quote.supplierTenantId),
       r.quote.documentNumber,
-      r.itemCode ?? '',
-      r.itemName ?? '',
-      r.before != null ? String(r.before) : '',
-      r.target != null ? String(r.target) : '',
-      r.responsePrice != null ? String(r.responsePrice) : '',
+      r.itemCode ?? "",
+      r.itemName ?? "",
+      r.before != null ? String(r.before) : "",
+      r.target != null ? String(r.target) : "",
+      r.responsePrice != null ? String(r.responsePrice) : "",
       String(r.status),
-      r.h.supplierResponse?.createdAt ?? '',
+      r.h.supplierResponse?.createdAt ?? "",
       r.responsePrice != null && r.target != null
         ? String(r.responsePrice - r.target)
-        : '',
+        : "",
       r.before != null && r.responsePrice != null
         ? String((r.before - r.responsePrice) * (r.qty ?? 1))
-        : '',
+        : "",
       r.original != null && r.responsePrice != null
         ? String((r.original - r.responsePrice) * (r.qty ?? 1))
-        : '',
+        : "",
     ]);
     downloadTextFile(
       `negotiation-history-${eventId.slice(0, 8)}.csv`,
@@ -934,7 +977,9 @@ export function NegotiationHistoryPanel({
   useEffect(() => {
     if (!selected) return;
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => markInteractionEnd('negotiation-drawer-open')),
+      requestAnimationFrame(() =>
+        markInteractionEnd("negotiation-drawer-open"),
+      ),
     );
   }, [selected]);
 
@@ -942,7 +987,7 @@ export function NegotiationHistoryPanel({
     return (
       <Card variant="borderless">
         <Typography.Text type="secondary">
-          {t('sourcingDetail.quotesNotOpened')}
+          {t("sourcingDetail.quotesNotOpened")}
         </Typography.Text>
       </Card>
     );
@@ -951,38 +996,38 @@ export function NegotiationHistoryPanel({
   const summaryCards = [
     {
       icon: <OrderedListOutlined />,
-      label: t('negHistory.summaryRounds'),
+      label: t("negHistory.summaryRounds"),
       value: String(summary.rounds),
     },
     {
       icon: <TeamOutlined />,
-      label: t('negHistory.summarySuppliers'),
+      label: t("negHistory.summarySuppliers"),
       value: String(summary.suppliers),
     },
     {
       icon: <ShoppingOutlined />,
-      label: t('negHistory.summaryItems'),
+      label: t("negHistory.summaryItems"),
       value: String(summary.items),
     },
     {
       icon: <MessageOutlined />,
-      label: t('negHistory.summaryResponses'),
+      label: t("negHistory.summaryResponses"),
       value: `${summary.responses} (${summary.rate.toFixed(0)}%)`,
     },
     {
       icon: <FallOutlined />,
-      label: t('negHistory.summaryTargetSaving'),
+      label: t("negHistory.summaryTargetSaving"),
       value: money(summary.targetSaving),
     },
     {
       icon: <DollarOutlined />,
-      label: t('negHistory.summaryResponseSaving'),
+      label: t("negHistory.summaryResponseSaving"),
       value: money(summary.responseSaving),
     },
     {
       icon: <CheckCircleOutlined />,
-      label: t('negHistory.summaryFinalSaving'),
-      value: summary.finalSaving == null ? '—' : money(summary.finalSaving),
+      label: t("negHistory.summaryFinalSaving"),
+      value: summary.finalSaving == null ? "—" : money(summary.finalSaving),
     },
   ];
 
@@ -997,14 +1042,14 @@ export function NegotiationHistoryPanel({
     : [];
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} style={{ width: "100%" }}>
       <Flex justify="space-between" align="flex-start" gap={12} wrap>
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            {t('sourcingDetail.negotiationHistory')}
+            {t("sourcingDetail.negotiationHistory")}
           </Typography.Title>
           <Typography.Text type="secondary">
-            {t('negHistory.subtitle')}
+            {t("negHistory.subtitle")}
           </Typography.Text>
         </div>
         <Button
@@ -1012,7 +1057,7 @@ export function NegotiationHistoryPanel({
           onClick={handleExport}
           disabled={filteredRows.length === 0}
         >
-          {t('negHistory.export')}
+          {t("negHistory.export")}
         </Button>
       </Flex>
 
@@ -1022,19 +1067,19 @@ export function NegotiationHistoryPanel({
             key={card.label}
             size="small"
             variant="borderless"
-            style={{ flex: '1 1 150px', minWidth: 150 }}
+            style={{ flex: "1 1 150px", minWidth: 150 }}
           >
             <Flex align="center" gap={10}>
               <span
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                   width: 36,
                   height: 36,
                   borderRadius: 8,
-                  background: 'var(--ant-color-primary-bg, #e6f4ff)',
-                  color: 'var(--ant-color-primary, #1677ff)',
+                  background: "var(--ant-color-primary-bg, #e6f4ff)",
+                  color: "var(--ant-color-primary, #1677ff)",
                   fontSize: 18,
                 }}
               >
@@ -1061,67 +1106,67 @@ export function NegotiationHistoryPanel({
         defaultOpen
       >
         <SearchFilterForm>
-          <FilterField label={t('common.search')}>
+          <FilterField label={t("common.search")}>
             <Input
               allowClear
               prefix={<span aria-hidden="true">⌕</span>}
-              placeholder={t('negHistory.searchPlaceholder')}
+              placeholder={t("negHistory.searchPlaceholder")}
               value={draft.q}
               onChange={(e) => setDraft({ ...draft, q: e.target.value })}
             />
           </FilterField>
-          <FilterField label={t('negHistory.filterSupplier')}>
+          <FilterField label={t("negHistory.filterSupplier")}>
             <Select
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder={t('negHistory.filterSupplier')}
+              placeholder={t("negHistory.filterSupplier")}
               options={supplierOptions}
               value={draft.supplierId}
               onChange={(v) => setDraft({ ...draft, supplierId: v })}
             />
           </FilterField>
-          <FilterField label={t('negHistory.filterRound')}>
+          <FilterField label={t("negHistory.filterRound")}>
             <Select
               allowClear
-              placeholder={t('negHistory.filterRound')}
+              placeholder={t("negHistory.filterRound")}
               options={roundOptions}
               value={draft.round}
               onChange={(v) => setDraft({ ...draft, round: v })}
             />
           </FilterField>
-          <FilterField label={t('negHistory.filterStatus')}>
+          <FilterField label={t("negHistory.filterStatus")}>
             <Select
-              placeholder={t('negHistory.filterStatus')}
+              placeholder={t("negHistory.filterStatus")}
               value={draft.status}
               onChange={(v) => setDraft({ ...draft, status: v })}
               options={[
-                { value: 'all', label: t('common.all') },
+                { value: "all", label: t("common.all") },
                 {
-                  value: 'pending',
-                  label: t('negHistory.status.pending'),
+                  value: "pending",
+                  label: t("negHistory.status.pending"),
                 },
                 {
-                  value: 'accepted_target',
-                  label: t('negHistory.status.acceptedTarget'),
+                  value: "accepted_target",
+                  label: t("negHistory.status.acceptedTarget"),
                 },
-                { value: 'counter', label: t('negHistory.status.counter') },
-                { value: 'final', label: t('negHistory.status.final') },
+                { value: "counter", label: t("negHistory.status.counter") },
+                { value: "final", label: t("negHistory.status.final") },
               ]}
             />
           </FilterField>
-          <FilterField label={t('negHistory.filterLocation')}>
+          <FilterField label={t("negHistory.filterLocation")}>
             <Select
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder={t('negHistory.filterLocation')}
+              placeholder={t("negHistory.filterLocation")}
               options={locationOptions}
               value={draft.locationId}
               onChange={(v) => setDraft({ ...draft, locationId: v })}
             />
           </FilterField>
-          <FilterField label={t('negHistory.col.time')}>
+          <FilterField label={t("negHistory.col.time")}>
             <DatePicker.RangePicker
               value={draft.range}
               onChange={(v) =>
@@ -1130,7 +1175,7 @@ export function NegotiationHistoryPanel({
                   range: v && v[0] && v[1] ? [v[0], v[1]] : null,
                 })
               }
-              style={{ width: '100%' }}
+              style={{ width: "100%" }}
             />
           </FilterField>
         </SearchFilterForm>
@@ -1139,60 +1184,61 @@ export function NegotiationHistoryPanel({
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Segmented
           value={viewMode}
-          onChange={(v) =>
-            startTransition(() => setViewMode(v as ViewMode))
-          }
+          onChange={(v) => startTransition(() => setViewMode(v as ViewMode))}
           options={[
-            { value: 'round', label: t('negHistory.viewRound') },
-            { value: 'item', label: t('negHistory.viewItem') },
-            { value: 'supplier', label: t('negHistory.viewSupplier') },
+            { value: "round", label: t("negHistory.viewRound") },
+            { value: "item", label: t("negHistory.viewItem") },
+            { value: "supplier", label: t("negHistory.viewSupplier") },
           ]}
         />
         <Space wrap>
           {activeFilterCount > 0 ? (
             <Space size={4}>
               <Tag color="processing">
-                {activeFilterCount} {t('negHistory.activeFilters')}
+                {activeFilterCount} {t("negHistory.activeFilters")}
               </Tag>
               <Button type="link" size="small" onClick={resetFilters}>
-                {t('negHistory.clearFilters')}
+                {t("negHistory.clearFilters")}
               </Button>
             </Space>
           ) : null}
           <Popover
             trigger="click"
-            title={t('negHistory.density')}
+            title={t("negHistory.density")}
             content={
               <Radio.Group
                 value={density}
                 onChange={(e) => setDensity(e.target.value)}
               >
                 <Space direction="vertical">
-                  <Radio value="small">{t('negHistory.compact')}</Radio>
-                  <Radio value="middle">{t('negHistory.defaultDensity')}</Radio>
+                  <Radio value="small">{t("negHistory.compact")}</Radio>
+                  <Radio value="middle">{t("negHistory.defaultDensity")}</Radio>
                 </Space>
               </Radio.Group>
             }
           >
-            <Button size="small">{t('negHistory.density')}</Button>
+            <Button size="small">{t("negHistory.density")}</Button>
           </Popover>
           <Popover
             trigger="click"
-            title={t('negHistory.columns')}
+            title={t("negHistory.columns")}
             content={
               <Space direction="vertical">
                 {(
                   [
-                    ['responseTime', t('negHistory.col.responseTime')],
-                    ['cumulative', t('negHistory.col.cumulativeSaving')],
-                    ['remark', t('negHistory.col.remark')],
+                    ["responseTime", t("negHistory.col.responseTime")],
+                    ["cumulative", t("negHistory.col.cumulativeSaving")],
+                    ["remark", t("negHistory.col.remark")],
                   ] as const
                 ).map(([key, label]) => (
                   <Checkbox
                     key={key}
                     checked={visibleCols[key]}
                     onChange={(e) =>
-                      setVisibleCols({ ...visibleCols, [key]: e.target.checked })
+                      setVisibleCols({
+                        ...visibleCols,
+                        [key]: e.target.checked,
+                      })
                     }
                   >
                     {label}
@@ -1202,16 +1248,12 @@ export function NegotiationHistoryPanel({
             }
           >
             <Button size="small" icon={<SettingOutlined />}>
-              {t('negHistory.columns')}
+              {t("negHistory.columns")}
             </Button>
           </Popover>
           {onReload ? (
-            <Button
-              size="small"
-              icon={<ReloadOutlined />}
-              onClick={onReload}
-            >
-              {t('negHistory.reload')}
+            <Button size="small" icon={<ReloadOutlined />} onClick={onReload}>
+              {t("negHistory.reload")}
             </Button>
           ) : null}
         </Space>
@@ -1219,15 +1261,15 @@ export function NegotiationHistoryPanel({
 
       {allRows.length === 0 ? (
         <Empty
-          description={t('sourcingDetail.negotiationHistoryEmpty')}
+          description={t("sourcingDetail.negotiationHistoryEmpty")}
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       ) : filteredRows.length === 0 ? (
         <Empty
-          description={t('negHistory.emptyFiltered')}
+          description={t("negHistory.emptyFiltered")}
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         >
-          <Button onClick={resetFilters}>{t('negHistory.resetFilters')}</Button>
+          <Button onClick={resetFilters}>{t("negHistory.resetFilters")}</Button>
         </Empty>
       ) : (
         <>
@@ -1248,11 +1290,11 @@ export function NegotiationHistoryPanel({
           <Flex justify="space-between" align="center" wrap gap={10}>
             <Typography.Text type="secondary">
               {sections.length === 0
-                ? `0 / 0 ${t('negHistory.groupsWord')}`
+                ? `0 / 0 ${t("negHistory.groupsWord")}`
                 : `${(safePage - 1) * pageSize + 1} – ${Math.min(
                     safePage * pageSize,
                     sections.length,
-                  )} / ${sections.length} ${t('negHistory.groupsWord')}`}
+                  )} / ${sections.length} ${t("negHistory.groupsWord")}`}
             </Typography.Text>
             <Space>
               <Pagination
@@ -1272,14 +1314,14 @@ export function NegotiationHistoryPanel({
                 }}
                 options={[5, 10, 20].map((v) => ({
                   value: v,
-                  label: `${v} ${t('negHistory.perPage')}`,
+                  label: `${v} ${t("negHistory.perPage")}`,
                 }))}
                 style={{ width: 110 }}
               />
             </Space>
           </Flex>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('negHistory.clickHint')}
+            {t("negHistory.clickHint")}
           </Typography.Text>
         </>
       )}
@@ -1288,89 +1330,103 @@ export function NegotiationHistoryPanel({
         open={selected != null}
         onClose={() => setSelected(null)}
         width={560}
-        title={t('negHistory.drawerTitle')}
+        title={t("negHistory.drawerTitle")}
         destroyOnHidden
       >
         {selected ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Space direction="vertical" size={16} style={{ width: "100%" }}>
             <div>
               <Typography.Title level={5} style={{ margin: 0 }}>
-                {selected.itemName ?? '—'}
+                {selected.itemName ?? "—"}
               </Typography.Title>
               <Typography.Text type="secondary">
-                {selected.itemCode ?? ''} · #{selected.round}{' '}
-                {t('negHistory.col.round')} ·{' '}
-                {getSupplierLabel(selected.quote.supplierTenantId)} ·{' '}
+                {selected.itemCode ?? ""} · #{selected.round}{" "}
+                {t("negHistory.col.round")} ·{" "}
+                {getSupplierLabel(selected.quote.supplierTenantId)} ·{" "}
                 {selected.quote.documentNumber}
               </Typography.Text>
             </div>
             <Descriptions bordered size="small" column={1}>
-              <Descriptions.Item label={t('negHistory.originalPrice')}>
+              <Descriptions.Item label={t("negHistory.originalPrice")}>
                 {money(selected.original, selected.currency)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.priceBeforeRound')}>
+              <Descriptions.Item label={t("negHistory.priceBeforeRound")}>
                 {money(selected.before, selected.currency)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.groupTarget')}>
-                {money(selected.target, selected.currency)}{' '}
+              <Descriptions.Item label={t("negHistory.groupTarget")}>
+                {money(selected.target, selected.currency)}{" "}
                 {selected.before != null && selected.target != null ? (
                   <Typography.Text type="secondary">
-                    ({changeCell(selected.before, selected.target, selected.currency)})
+                    (
+                    {changeCell(
+                      selected.before,
+                      selected.target,
+                      selected.currency,
+                    )}
+                    )
                   </Typography.Text>
                 ) : null}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.groupResponse')}>
-                {money(selected.responsePrice, selected.currency)}{' '}
-                <StatusTag domain="negotiation" status={selected.status} size="compact" />
+              <Descriptions.Item label={t("negHistory.groupResponse")}>
+                {money(selected.responsePrice, selected.currency)}{" "}
+                <StatusTag
+                  domain="negotiation"
+                  status={selected.status}
+                  size="compact"
+                />
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.finalPrice')}>
-                {selected.status === 'final'
+              <Descriptions.Item label={t("negHistory.finalPrice")}>
+                {selected.status === "final"
                   ? money(selected.responsePrice, selected.currency)
-                  : '—'}
+                  : "—"}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.savingThisRound')}>
+              <Descriptions.Item label={t("negHistory.savingThisRound")}>
                 {selected.before != null && selected.responsePrice != null
                   ? signedMoney(
                       (selected.before - selected.responsePrice) *
                         (selected.qty ?? 1),
                       selected.currency,
                     )
-                  : '—'}
+                  : "—"}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.col.cumulativeSaving')}>
+              <Descriptions.Item label={t("negHistory.col.cumulativeSaving")}>
                 {selected.original != null && selected.responsePrice != null
                   ? signedMoney(
                       (selected.original - selected.responsePrice) *
                         (selected.qty ?? 1),
                       selected.currency,
                     )
-                  : '—'}
+                  : "—"}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.buyerRemark')}>
-                {selected.h.note ?? '—'}
+              <Descriptions.Item label={t("negHistory.buyerRemark")}>
+                {selected.h.note ?? "—"}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.supplierRemark')}>
-                {selected.h.supplierResponse?.note ?? '—'}
+              <Descriptions.Item label={t("negHistory.supplierRemark")}>
+                {selected.h.supplierResponse?.note ?? "—"}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.createdBy')}>
+              <Descriptions.Item label={t("negHistory.createdBy")}>
                 {resolveUserLabel
                   ? resolveUserLabel(selected.h.createdByUserId)
                   : `${selected.h.createdByUserId.slice(0, 8)}…`}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.createdAt')}>
+              <Descriptions.Item label={t("negHistory.createdAt")}>
                 {formatDate(selected.h.createdAt, locale, true)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('negHistory.respondedAt')}>
+              <Descriptions.Item label={t("negHistory.respondedAt")}>
                 {selected.h.supplierResponse
-                  ? formatDate(selected.h.supplierResponse.createdAt, locale, true)
-                  : '—'}
+                  ? formatDate(
+                      selected.h.supplierResponse.createdAt,
+                      locale,
+                      true,
+                    )
+                  : "—"}
               </Descriptions.Item>
             </Descriptions>
 
             {feeRowsOf(selected).length > 0 ? (
               <div>
                 <Typography.Text strong>
-                  {t('negHistory.deliveryFees')}
+                  {t("negHistory.deliveryFees")}
                 </Typography.Text>
                 <Table
                   size="small"
@@ -1378,25 +1434,43 @@ export function NegotiationHistoryPanel({
                   rowKey="key"
                   dataSource={feeRowsOf(selected)}
                   columns={[
-                    { title: t('negHistory.col.location'), dataIndex: 'location', key: 'location' },
-                    { title: t('negHistory.col.qty'), dataIndex: 'qty', key: 'qty', align: 'right' },
                     {
-                      title: t('negHistory.col.feeBefore'),
-                      key: 'before',
-                      align: 'right',
-                      render: (_, f) => (f.before ? money(Number(f.before), selected.currency) : '—'),
+                      title: t("negHistory.col.location"),
+                      dataIndex: "location",
+                      key: "location",
                     },
                     {
-                      title: t('negHistory.col.feeTarget'),
-                      key: 'target',
-                      align: 'right',
-                      render: (_, f) => (f.target ? money(Number(f.target), selected.currency) : '—'),
+                      title: t("negHistory.col.qty"),
+                      dataIndex: "qty",
+                      key: "qty",
+                      align: "right",
                     },
                     {
-                      title: t('negHistory.col.feeResponse'),
-                      key: 'response',
-                      align: 'right',
-                      render: (_, f) => (f.response ? money(Number(f.response), selected.currency) : '—'),
+                      title: t("negHistory.col.feeBefore"),
+                      key: "before",
+                      align: "right",
+                      render: (_, f) =>
+                        f.before
+                          ? money(Number(f.before), selected.currency)
+                          : "—",
+                    },
+                    {
+                      title: t("negHistory.col.feeTarget"),
+                      key: "target",
+                      align: "right",
+                      render: (_, f) =>
+                        f.target
+                          ? money(Number(f.target), selected.currency)
+                          : "—",
+                    },
+                    {
+                      title: t("negHistory.col.feeResponse"),
+                      key: "response",
+                      align: "right",
+                      render: (_, f) =>
+                        f.response
+                          ? money(Number(f.response), selected.currency)
+                          : "—",
                     },
                   ]}
                 />
@@ -1405,17 +1479,17 @@ export function NegotiationHistoryPanel({
 
             <div>
               <Typography.Text strong>
-                {t('negHistory.relatedRounds')}
+                {t("negHistory.relatedRounds")}
               </Typography.Text>
               <Space wrap style={{ marginTop: 8 }}>
                 {relatedRows.map((r) => (
                   <Button
                     key={r.key}
                     size="small"
-                    type={r.key === selected.key ? 'primary' : 'default'}
+                    type={r.key === selected.key ? "primary" : "default"}
                     onClick={() => setSelected(r)}
                   >
-                    {t('negHistory.col.round')} {r.round} ·{' '}
+                    {t("negHistory.col.round")} {r.round} ·{" "}
                     {String(statusTagPlain(r.status, t))}
                   </Button>
                 ))}
@@ -1433,10 +1507,10 @@ function statusTagPlain(
   t: (key: MessageKey) => string,
 ): string {
   const map: Record<ResponseStatus, string> = {
-    pending: t('negHistory.status.pending'),
-    accepted_target: t('negHistory.status.acceptedTarget'),
-    counter: t('negHistory.status.counter'),
-    final: t('negHistory.status.final'),
+    pending: t("negHistory.status.pending"),
+    accepted_target: t("negHistory.status.acceptedTarget"),
+    counter: t("negHistory.status.counter"),
+    final: t("negHistory.status.final"),
   };
   return map[status];
 }

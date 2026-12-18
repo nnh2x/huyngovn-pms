@@ -98,6 +98,7 @@ import { SourcingEventAwardLine } from './entities/sourcing-event-award-line.ent
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { PurchaseOrderGeneration } from './entities/purchase-order-generation.entity';
+import { PurchaseOrderDeliverySchedule } from './entities/purchase-order-delivery-schedule.entity';
 import { PurchaseOrderIssuedVersion } from './entities/purchase-order-issued-version.entity';
 import { PurchaseOrderIssuedVersionLine } from './entities/purchase-order-issued-version-line.entity';
 import { GoodsReceiptLine } from './entities/goods-receipt-line.entity';
@@ -226,6 +227,7 @@ export const AppDataSource = new DataSource({
     PurchaseOrder,
     PurchaseOrderLine,
     PurchaseOrderGeneration,
+    PurchaseOrderDeliverySchedule,
     PurchaseOrderIssuedVersion,
     PurchaseOrderIssuedVersionLine,
     PurchaseOrderConfirmationEvent,
