@@ -22,6 +22,7 @@ import { InformationResponseComment } from './entities/information-response-comm
 import { InformationRequestLink } from './entities/information-request-link.entity';
 import { InformationActivityLog } from './entities/information-activity-log.entity';
 import { InformationExportJob } from './entities/information-export-job.entity';
+import { DemoTrialRequest } from './entities/demo-trial-request.entity';
 import { AppBootstrap } from './entities/app-bootstrap.entity';
 import { RefreshSession } from './entities/refresh-session.entity';
 import { TenantMembership } from './entities/tenant-membership.entity';
@@ -278,6 +279,7 @@ export const AppDataSource = new DataSource({
     InformationRequestLink,
     InformationActivityLog,
     InformationExportJob,
+    DemoTrialRequest,
   ],
   // Works for ts-node (src/**/*.ts) and compiled prod (dist/**/*.js).
   migrations: [join(__dirname, 'migrations', '*.{ts,js}')],

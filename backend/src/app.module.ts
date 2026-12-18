@@ -189,6 +189,8 @@ import { PoAmendmentRequest } from './database/entities/po-amendment-request.ent
 import { SupplierInvoice } from './database/entities/supplier-invoice.entity';
 import { PurchaseOrderConfirmationEvent } from './database/entities/purchase-order-confirmation-event.entity';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
+import { DemoTrialRequest } from './database/entities/demo-trial-request.entity';
+import { PmsTrialModule } from './modules/pms-trial/pms-trial.module';
 
 @Module({
   imports: [
@@ -354,6 +356,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
               InformationRequestLink,
               InformationActivityLog,
               InformationExportJob,
+              DemoTrialRequest,
             ],
             synchronize: true,
             dropSchema: true,
@@ -435,6 +438,7 @@ import { requestIdMiddleware } from './common/middleware/request-id.middleware';
     TenantSeedModule,
     MasterDataImportsModule,
     InformationSurveyModule,
+    PmsTrialModule,
     // Queue processors run only in the worker process (see worker-main.ts);
     // register each new queue's worker module here.
     ...(process.env.PMS_ROLE === 'worker'

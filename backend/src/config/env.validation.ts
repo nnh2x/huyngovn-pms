@@ -105,6 +105,42 @@ class EnvironmentVariables {
   @IsInt()
   @Min(1)
   AI_AGENT_TIMEOUT_MS?: number;
+
+  @IsOptional()
+  @IsIn(['console', 'smtp', 'resend'])
+  MAIL_PROVIDER?: string;
+
+  @IsOptional()
+  @IsString()
+  TURNSTILE_SECRET_KEY?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  TURNSTILE_SKIP?: string;
+
+  @IsOptional()
+  @IsString()
+  PMS_DEMO_LOGIN_URL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  PMS_DEMO_TTL_DAYS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(30)
+  PMS_DEMO_RATE_LIMIT_SECONDS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  PMS_DEMO_MAX_PER_DAY?: number;
 }
 
 export function validateEnv(

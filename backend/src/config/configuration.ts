@@ -48,6 +48,34 @@ export type AppConfiguration = {
       temperature: number;
     };
   };
+  /** Portfolio “Request demo access” (POST /api/pms/trial). */
+  pmsDemo: {
+    turnstileSecretKey: string;
+    /** Dev/test only — ignored when nodeEnv=production. */
+    turnstileSkip: boolean;
+    loginUrl: string;
+    adminLoginUrl: string;
+    supplierLoginUrl: string;
+    ttlDays: number;
+    rateLimitSeconds: number;
+    maxPerDay: number;
+    blockDisposable: boolean;
+    supportEmail: string;
+    buyerTenantId: string;
+    supplierTenantId: string;
+    mail: {
+      provider: 'console' | 'smtp' | 'resend';
+      from: string;
+      resendApiKey: string;
+      smtp: {
+        host: string;
+        port: number;
+        user: string;
+        pass: string;
+        secure: boolean;
+      };
+    };
+  };
 };
 
 const AI_PROVIDERS = [
@@ -135,6 +163,51 @@ export default (): AppConfiguration => ({
         'AI_AGENT_TIMEOUT_MS',
       ),
       temperature: Number(process.env.AI_AGENT_TEMPERATURE ?? 0.2),
+    },
+  },
+  pmsDemo: {
+    turnstileSecretKey: (process.env.TURNSTILE_SECRET_KEY ?? '').trim(),
+    turnstileSkip: (process.env.TURNSTILE_SKIP ?? 'false') === 'true',
+    loginUrl: (
+      process.env.PMS_DEMO_LOGIN_URL ?? 'http://localhost:5173'
+    ).trim(),
+    adminLoginUrl: (process.env.PMS_DEMO_ADMIN_URL ?? '').trim(),
+    supplierLoginUrl: (process.env.PMS_DEMO_SUPPLIER_URL ?? '').trim(),
+    ttlDays: positiveNumber(
+      process.env.PMS_DEMO_TTL_DAYS,
+      7,
+      'PMS_DEMO_TTL_DAYS',
+    ),
+    rateLimitSeconds: positiveNumber(
+      process.env.PMS_DEMO_RATE_LIMIT_SECONDS,
+      120,
+      'PMS_DEMO_RATE_LIMIT_SECONDS',
+    ),
+    maxPerDay: positiveNumber(
+      process.env.PMS_DEMO_MAX_PER_DAY,
+      5,
+      'PMS_DEMO_MAX_PER_DAY',
+    ),
+    blockDisposable:
+      (process.env.PMS_DEMO_BLOCK_DISPOSABLE ?? 'true') === 'true',
+    supportEmail: (process.env.PMS_DEMO_SUPPORT_EMAIL ?? '').trim(),
+    buyerTenantId: (process.env.PMS_DEMO_BUYER_TENANT_ID ?? '').trim(),
+    supplierTenantId: (process.env.PMS_DEMO_SUPPLIER_TENANT_ID ?? '').trim(),
+    mail: {
+      provider: (() => {
+        const raw = (process.env.MAIL_PROVIDER ?? 'console').toLowerCase();
+        if (raw === 'smtp' || raw === 'resend' || raw === 'console') return raw;
+        throw new Error('MAIL_PROVIDER must be console | smtp | resend');
+      })(),
+      from: (process.env.MAIL_FROM ?? 'PMS Demo <noreply@localhost>').trim(),
+      resendApiKey: (process.env.RESEND_API_KEY ?? '').trim(),
+      smtp: {
+        host: (process.env.MAIL_SMTP_HOST ?? '').trim(),
+        port: Number(process.env.MAIL_SMTP_PORT ?? 587),
+        user: (process.env.MAIL_SMTP_USER ?? '').trim(),
+        pass: (process.env.MAIL_SMTP_PASS ?? '').trim(),
+        secure: (process.env.MAIL_SMTP_SECURE ?? 'false') === 'true',
+      },
     },
   },
 });
