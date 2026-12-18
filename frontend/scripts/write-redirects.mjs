@@ -5,7 +5,7 @@
 // backend). Usage per environment:
 //   BACKEND_ORIGIN=https://pms-dev-...run.app npm run build:fe
 //   BACKEND_ORIGIN=https://pms-staging-...run.app npm run build:fe
-//   BACKEND_ORIGIN=https://pms-prod-...run.app npm run build:fe 1
+//   BACKEND_ORIGIN=https://pms-prod-...run.app npm run build:fe 2
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
