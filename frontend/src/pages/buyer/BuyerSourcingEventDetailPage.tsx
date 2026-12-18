@@ -1337,8 +1337,6 @@ export function BuyerSourcingEventDetailPage() {
               getSupplierLabel={getSupplierLabel}
               onClosed={() => void load()}
               eventPos={ordersQuery.isError ? undefined : ordersQuery.currentData}
-              poError={ordersQuery.isError}
-              onReload={() => { void ordersQuery.refetch(); void load(); }}
               lineLabels={rfqLineLabels}
             />
           </Suspense>
@@ -1597,8 +1595,6 @@ export function BuyerSourcingEventDetailPage() {
             supplierQuotes.filter((q) => q.status === "submitted").length
           }
           eventPosCount={eventPos.length}
-          ordersKnown={ordersQuery.currentData != null && !ordersQuery.isError}
-          award={award}
           openBusy={openBusy}
           closeBusy={closeBusy}
           onOpenQuotations={() => void openQuotations()}
