@@ -35,7 +35,8 @@ import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import type { ReactNode } from "react";
 import { SupplierNegotiationDrawer } from "../../components/sourcing/comparison/SupplierNegotiationDrawer";
 import { AiAssistantDrawer } from "../../components/ai/AiAssistantDrawer";
-import { useSourcingEventsApi } from "../../api/sourcing-events";
+import { useSourcingEventsApi, useListPurchaseOrdersForSourcingEventQuery } from "../../api/sourcing-events";
+import { downloadTextFile, rowsToCsv } from "../../utils/csv";
 import { usePurchaseRequisitionsApi } from "../../api/purchase-requisitions";
 import {
   useBudgetAccountsApi,
@@ -192,7 +193,6 @@ export function BuyerSourcingEventDetailPage() {
     getSourcingAward,
     openSourcingQuotations,
     closeSourcingEvent,
-    listPurchaseOrdersForSourcingEvent,
   } = useSourcingEventsApi();
   const infoApi = useInformationSurveyApi();
   const { getPurchaseRequisition } = usePurchaseRequisitionsApi();
@@ -224,7 +224,8 @@ export function BuyerSourcingEventDetailPage() {
   const [openBusy, setOpenBusy] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   const [sendBusy, setSendBusy] = useState(false);
-  const [eventPos, setEventPos] = useState<PurchaseOrderListItem[]>([]);
+  const ordersQuery = useListPurchaseOrdersForSourcingEventQuery(id ?? "", {skip: !id || !session?.token});
+  const eventPos = ordersQuery.currentData ?? [];
   const [trendData, setTrendData] = useState<PriceTrend | null>(null);
   const [trendLineId, setTrendLineId] = useState<string | undefined>(undefined);
   const [aiOpen, setAiOpen] = useState(false);
@@ -335,16 +336,14 @@ export function BuyerSourcingEventDetailPage() {
           setAward(aw);
           tabExtrasLoadedRef.current.add(id);
         }
-        const [trend, pos, sq] = await Promise.all([
+        const [trend, sq] = await Promise.all([
           getPriceTrend(id).catch(() => null),
-          listPurchaseOrdersForSourcingEvent(id).catch(() => []),
           listSupplierQuotationsByEvent(id).catch(() => null),
         ]);
         setTrendData(trend);
         if (trend?.sourcingEventLineId) {
           setTrendLineId(trend.sourcingEventLineId);
         }
-        setEventPos(pos);
         setSupplierQuotes(sq?.quotations ?? []);
         setSupplierQuotesOpenedAt(sq?.quotationsOpenedAt ?? null);
 
@@ -812,7 +811,7 @@ export function BuyerSourcingEventDetailPage() {
     ],
   );
 
-  if (loading) {
+  if (loading && event?.id !== id) {
     return (
       <LoadingSkeleton
         variant="detail"
@@ -1337,7 +1336,9 @@ export function BuyerSourcingEventDetailPage() {
               onPurchaseOrdersCreated={() => void load()}
               getSupplierLabel={getSupplierLabel}
               onClosed={() => void load()}
-              eventPosCount={eventPos.length}
+              eventPos={ordersQuery.isError ? undefined : ordersQuery.currentData}
+              poError={ordersQuery.isError}
+              onReload={() => { void ordersQuery.refetch(); void load(); }}
               lineLabels={rfqLineLabels}
             />
           </Suspense>
@@ -1346,11 +1347,17 @@ export function BuyerSourcingEventDetailPage() {
   ];
 
   return (
-    <div className="ws-list" ref={pageRootRef}>
+    <div className="ws-list rfq-detail-workspace" ref={pageRootRef}>
       <PageHeader
         kicker={event.eventType === "rfp" ? t("kicker.rfp") : t("kicker.rfq")}
         title={event.documentNumber}
         description={event.title}
+        meta={<Space wrap size="middle">
+          <span>{t("sourcingDetail.createdBy")}: {event.createdBy?.name ?? event.createdBy?.email ?? "—"}</span>
+          <span>{t("negHistory.createdAt")}: {formatDate(event.createdAt, locale)}</span>
+          {event.closedAt && <span>{t("sourcingDetail.step.closed")}: {formatDate(event.closedAt, locale, true)}</span>}
+          {award?.status && <StatusTag status={award.status}/>}
+        </Space>}
         status={
           <Space>
             <StatusTag status={event.status} />
@@ -1375,6 +1382,11 @@ export function BuyerSourcingEventDetailPage() {
             <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>
               {t("ai.open")}
             </Button>
+            <Button onClick={() => downloadTextFile(`${event.documentNumber}.csv`, rowsToCsv(
+              ["RFQ", t("awardWs.lineItem"), t("awardWs.estimated")],
+              event.lines.map(line => [event.documentNumber, rfqLineLabels[line.id] ?? line.description ?? "", line.amount].map(value => /^[=+\-@\t\r]/.test(value) ? `'${value}` : value))
+            ))}>{t("common.export")}</Button>
+            <Button onClick={() => setSearchParams({tab: SourcingEventTab.Award})}>{t("awardWs.docFlow")}</Button>
             {event.status === "draft" ? (
               <Button
                 icon={<SendOutlined />}
@@ -1477,18 +1489,11 @@ export function BuyerSourcingEventDetailPage() {
           type="success"
           showIcon
           message={t("sourcingDetail.closedInfoTitle")}
-          description={
-            <Space direction="vertical" size={2}>
-              <span>{t("sourcingDetail.closedInfoBody")}</span>
-              <span>
-                <strong>{t("cancel.cancelledAt")}:</strong>{" "}
-                {event.closedAt
-                  ? formatDate(event.closedAt, locale, true)
-                  : "—"}
-              </span>
-            </Space>
-          }
-          style={{ marginBottom: 16 }}
+          style={{
+            marginBottom: 16,
+            background: "var(--ant-color-success-bg)",
+            border: "1px solid var(--ant-color-success-border)",
+          }}
         />
       ) : null}
 
@@ -1592,6 +1597,8 @@ export function BuyerSourcingEventDetailPage() {
             supplierQuotes.filter((q) => q.status === "submitted").length
           }
           eventPosCount={eventPos.length}
+          ordersKnown={ordersQuery.currentData != null && !ordersQuery.isError}
+          award={award}
           openBusy={openBusy}
           closeBusy={closeBusy}
           onOpenQuotations={() => void openQuotations()}

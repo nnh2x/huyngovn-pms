@@ -7,6 +7,8 @@ export type PurchaseOrderListItem = {
   approvalStatus: string;
   supplierConfirmationStatus: string;
   supplierTenantId: string;
+  /** Display enrichment returned by listForEvent's detail mapping. */
+  supplierName?: string | null;
   sourceType?: "rfq" | "pr";
   sourcingEventId?: string | null;
   sourcePurchaseRequisitionId?: string | null;
@@ -31,6 +33,12 @@ export type PurchaseOrderLine = {
   shippingAmount: string;
   lineTotal: string;
   quantity: string | null;
+  /** Display fields enriched by the backend (item/UoM + PR reference). */
+  itemCode?: string | null;
+  itemName?: string | null;
+  uom?: string | null;
+  prNumber?: string | null;
+  prLineNumber?: number | null;
   deliverySchedules?: {
     deliveryLocationId: string;
     deliveryLocationName: string | null;
@@ -47,6 +55,11 @@ export type PurchaseOrderDetail = {
   approvalStatus: string;
   supplierConfirmationStatus: string;
   supplierTenantId: string;
+  /** Display fields enriched by the backend (never render raw UUIDs). */
+  supplierName?: string | null;
+  sourceDocumentNumber?: string | null;
+  rfqNumber?: string | null;
+  awardNumber?: string | null;
   sourceType?: "rfq" | "pr";
   sourcingEventId?: string | null;
   awardId?: string | null;

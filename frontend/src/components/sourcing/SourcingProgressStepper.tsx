@@ -182,7 +182,11 @@ export function SourcingProgressStepper({
       <Alert
         type={alertType}
         showIcon
-        style={{ marginTop: 8 }}
+        style={{
+          marginTop: 8,
+          background: `var(--ant-color-${alertType}-bg)`,
+          border: `1px solid var(--ant-color-${alertType}-border)`,
+        }}
         message={
           <Flex justify="space-between" align="center" gap="small" wrap>
             <span>

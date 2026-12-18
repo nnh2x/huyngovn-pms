@@ -706,6 +706,8 @@ export type AwardValidationResult = {
 };
 
 export type SourcingAwardAllocation = {
+  id?: string;
+  estimateCurrency?: string | null;
   sourcingEventLineId: string;
   supplierQuotationId: string;
   supplierQuotationLineId: string;
@@ -716,13 +718,28 @@ export type SourcingAwardAllocation = {
   awardedQuantity?: string | null;
   leadTimeDaysSnapshot?: number | null;
   quotationRevisionNumber?: number | null;
+  /** Display enrichment from the backend (PR reference, item/UoM, estimates). */
+  purchaseRequisitionId?: string | null;
+  prNumber?: string | null;
+  prLineNumber?: number | null;
+  itemCode?: string | null;
+  itemName?: string | null;
+  uom?: string | null;
+  requestedQuantity?: string | null;
+  estimatedUnitPrice?: string | null;
 };
 
 export type SourcingAward = {
+  id?: string;
+  snapshotVersion?: string;
   sourcingEventId: string;
   status: string | null;
+  documentNumber?: string | null;
   totalAwardedAmount?: string;
   strategy?: string | null;
   recommendationMethod?: string | null;
+  approvedAt?: string | null;
+  approvedByUserId?: string | null;
+  approvedByName?: string | null;
   allocations: SourcingAwardAllocation[];
 };

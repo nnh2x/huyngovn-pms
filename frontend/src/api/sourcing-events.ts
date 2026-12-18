@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Paginated } from "../types/purchase-requisition";
-import type { PurchaseOrderListItem } from "../types/purchase-order";
+import type { PurchaseOrderDetail } from "../types/purchase-order";
 import type {
   AwardRecommendations,
   AwardValidationResult,
@@ -63,13 +63,14 @@ export type CreateSourcingEventBody = {
 
 export type CreatePosFromAwardResult = {
   generationId: string;
-  purchaseOrders: PurchaseOrderListItem[];
+  purchaseOrders: PurchaseOrderDetail[];
 };
 
 export type PurchaseOrderGenerationPreview = {
   rfqId: string;
   rfqNumber: string;
   awardId: string;
+  awardNumber: string;
   awardVersion: string;
   previewToken: string;
   summary: {
@@ -390,7 +391,7 @@ const sourcingEventsApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, arg) => eventTags(arg.eventId),
     }),
     listPurchaseOrdersForSourcingEvent: build.query<
-      PurchaseOrderListItem[],
+      PurchaseOrderDetail[],
       string
     >({
       query: (eventId) => ({
@@ -402,6 +403,8 @@ const sourcingEventsApi = baseApi.injectEndpoints({
     }),
   }),
 });
+
+export const { useListPurchaseOrdersForSourcingEventQuery } = sourcingEventsApi;
 
 export function useSourcingEventsApi() {
   const dispatch = useAppDispatch();

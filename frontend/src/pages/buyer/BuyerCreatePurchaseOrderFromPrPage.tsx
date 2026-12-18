@@ -6,6 +6,7 @@ import {
   Card,
   DatePicker,
   Descriptions,
+  Divider,
   Drawer,
   Input,
   InputNumber,
@@ -13,6 +14,7 @@ import {
   Segmented,
   Select,
   Space,
+  Tag,
   Typography,
   message,
 } from "antd";
@@ -32,6 +34,9 @@ import {
   type BudgetAccount,
 } from "../../api/budget-accounts";
 import { useCostCentersApi, type CostCenter } from "../../api/cost-centers";
+import { useEmployeesApi } from "../../api/employees";
+import { formatDate, formatMoney } from "../../utils/format";
+import { leadTimeSummary } from "../../types/procurement-terms";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useSupplierLookup } from "../../hooks/useSupplierLookup";
 import { useI18n } from "../../i18n/LocaleProvider";
@@ -59,7 +64,7 @@ type AwardRow =
 
 export function BuyerCreatePurchaseOrderFromPrPage() {
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { getSupplierLabel } = useSupplierLookup();
   const { listPurchaseRequisitions, getPrWorkspace } =
     usePurchaseRequisitionsApi();
@@ -68,6 +73,8 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
   const { listOrgUnits } = useOrganizationApi();
   const { listBudgetAccounts } = useBudgetAccountsApi();
   const { listCostCenters } = useCostCentersApi();
+  const { listEmployeeProfiles, listEmployeeDirectoryUsers } =
+    useEmployeesApi();
   const { createPurchaseOrderFromPr } = usePurchaseOrdersApi();
   const {
     listSourcingEvents,
@@ -113,10 +120,36 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
         id: string;
         documentNumber: string;
         totalAmount: string;
+        currency?: string;
         lines: { id: string }[];
       }[]
     >();
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [userLabelById, setUserLabelById] = useState<
+    Map<string, string>
+  >(new Map());
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      listEmployeeProfiles().catch(() => []),
+      listEmployeeDirectoryUsers().catch(() => []),
+    ]).then(([profiles, directory]) => {
+      if (!active) return;
+      const byId = new Map<string, string>();
+      for (const u of directory) byId.set(u.id, u.email);
+      for (const p of profiles) {
+        byId.set(p.userId, p.fullName ? `${p.fullName} · ${p.email}` : p.email);
+      }
+      setUserLabelById(byId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [listEmployeeProfiles, listEmployeeDirectoryUsers]);
+
+  const userLabel = (id?: string | null): string =>
+    !id ? "—" : (userLabelById.get(id) ?? `#${id.slice(0, 8)}`);
 
   useEffect(() => {
     if (sourceType === "pr") {
@@ -279,7 +312,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
             allocation.deliveryLocationName ??
               allocation.deliveryLocationCode ??
               allocation.deliveryAddress ??
-              allocation.deliveryLocationId,
+              "",
           ] as const,
       ),
     ),
@@ -289,9 +322,16 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
       title: t("po.prItem"),
       key: "item",
       render: (_, row) => (
-        <>
-          {row.line.itemCode} · {row.line.itemName ?? row.line.description}
-        </>
+        <Space direction="vertical" size={0}>
+          <Typography.Text strong>
+            {row.line.itemName ?? row.line.description ?? "—"}
+          </Typography.Text>
+          {row.line.itemCode ? (
+            <Typography.Text type="secondary">
+              {row.line.itemCode}
+            </Typography.Text>
+          ) : null}
+        </Space>
       ),
     },
     {
@@ -328,7 +368,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
         (row.line.deliveryAllocations ?? []).length
           ? (row.line.deliveryAllocations ?? [])
               .map((allocation) =>
-                `${allocation.deliveryLocationCode ?? ""} ${allocation.deliveryLocationName ?? allocation.deliveryAddress ?? allocation.deliveryLocationId} (${allocation.quantity})`.trim(),
+                `${allocation.deliveryLocationCode ?? ""} ${allocation.deliveryLocationName ?? allocation.deliveryAddress ?? ""} (${allocation.quantity})`.trim(),
               )
               .join(", ")
           : t("po.inheritPrDelivery"),
@@ -429,7 +469,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
           width: 80,
         },
         { title: "PR", render: () => workspace?.documentNumber },
-        { title: "PR Line", render: (_, row) => row.line.lineNumber },
+        { title: t("po.detailLine"), render: (_, row) => row.line.lineNumber },
       ],
     },
     { title: t("po.prItem"), children: [columns[0], columns[2]] },
@@ -497,7 +537,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
           render: (_, row) => awardRows.indexOf(row) + 1,
         },
         { title: "PR", dataIndex: "prNumber" },
-        { title: "PR Line", dataIndex: "prLineNumber" },
+        { title: t("po.detailLine"), dataIndex: "prLineNumber" },
         { title: "RFQ", render: () => preview?.rfqNumber },
       ],
     },
@@ -508,7 +548,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
           title: t("po.prItem"),
           render: (_, row) => `${row.itemCode ?? ""} ${row.itemName ?? ""}`,
         },
-        { title: "UOM", dataIndex: "uom" },
+        { title: t("master.uom"), dataIndex: "uom" },
         {
           title: t("po.col.supplier"),
           render: (_, row) => getSupplierLabel(row.supplierId),
@@ -554,6 +594,33 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
     0,
   );
   const prTax = selectedRows.reduce((sum, row) => sum + row.taxAmount, 0);
+  const awardSingleCurrency =
+    preview?.summary.currencyTotals.length === 1
+      ? preview.summary.currencyTotals[0].currencyCode
+      : undefined;
+  const awardShippingTotal = awardRows.reduce(
+    (sum, row) => sum + Number(row.shippingAmount),
+    0,
+  );
+  const awardTaxTotal = awardRows.reduce(
+    (sum, row) => sum + Number(row.taxAmount ?? 0),
+    0,
+  );
+  const missingToCreate: string[] =
+    created || rfqResult
+      ? []
+      : sourceType === "pr"
+        ? [
+            ...(!poType ? [t("po.poType")] : []),
+            ...(!supplierId ? [t("po.col.supplier")] : []),
+            ...(!selected.length ? [t("po.prItem")] : []),
+          ]
+        : [
+            ...(!poType ? [t("po.poType")] : []),
+            ...(preview && !preview.validation.isValid
+              ? [t("po.rfqBlocked")]
+              : []),
+          ];
 
   function changeSource(next: "pr" | "rfq") {
     if (next === sourceType) return;
@@ -672,7 +739,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
   }
 
   return (
-    <div className="ws-list ws-list--fill">
+    <div className="ws-list">
       <PageHeader
         kicker={t("kicker.buyer")}
         title={t("po.createTitle")}
@@ -681,14 +748,25 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
       {created ? (
         <Card>
           <Typography.Title level={4}>{t("po.prCreated")}</Typography.Title>
-          {created.map((po) => (
-            <p key={po.id}>
-              <Link to={`/buyer/purchase-orders/${po.id}`}>
-                {po.documentNumber}
-              </Link>{" "}
-              · {po.lines.length} · {po.totalAmount}
-            </p>
-          ))}
+          <Space direction="vertical">
+            {created.map((po) => (
+              <Space key={po.id} size="small">
+                <Link to={`/buyer/purchase-orders/${po.id}`}>
+                  <Typography.Text strong>{po.documentNumber}</Typography.Text>
+                </Link>
+                <Typography.Text type="secondary">
+                  {po.lines.length} {t("po.detailLine")} · {t("po.col.total")}:{" "}
+                  {formatMoney(
+                    po.totalAmount,
+                    po.currency ?? workspace?.currency ?? "VND",
+                    locale,
+                  )}
+                </Typography.Text>
+              </Space>
+            ))}
+          </Space>
+          <Divider />
+
           <Button
             type="primary"
             onClick={() => navigate("/buyer/purchase-orders")}
@@ -698,25 +776,40 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
         </Card>
       ) : (
         <>
-          <Card title={t("po.header")}>
-            <Space wrap size="large">
-              <span>
-                {t("po.col.number")}: <strong>{t("po.autoNumber")}</strong>
-              </span>
-              <span>
-                {t("po.poLine")}: <strong>{t("po.autoLine")}</strong>
-              </span>
-              <span>
-                {t("po.poDate")}:{" "}
+          <Card title={t("po.createStepHeader")}>
+            <Descriptions size="small" column={{ xs: 1, md: 2 }}>
+              <Descriptions.Item label={t("po.col.number")}>
+                {t("po.autoNumber")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("po.poLine")}>
+                {t("po.autoLine")}
+              </Descriptions.Item>
+            </Descriptions>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                gap: 16,
+                marginTop: 16,
+                maxWidth: 640,
+              }}
+            >
+              <div>
+                <Typography.Text type="secondary">
+                  {t("po.poDate")}
+                </Typography.Text>
                 <DatePicker
+                  style={{ width: "100%", marginTop: 4 }}
                   value={poDate}
                   onChange={(value) => value && setPoDate(value)}
                 />
-              </span>
-              <span>
-                {t("po.poType")}:{" "}
+              </div>
+              <div>
+                <Typography.Text type="secondary">
+                  {t("po.poType")}
+                </Typography.Text>
                 <Select
-                  style={{ width: 160 }}
+                  style={{ width: "100%", marginTop: 4 }}
                   value={poType}
                   onChange={setPoType}
                   placeholder={t("po.poType")}
@@ -725,34 +818,53 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                     label: t(`po.type.${value}` as "po.type.goods"),
                   }))}
                 />
-              </span>
-            </Space>
+              </div>
+            </div>
           </Card>
           <Card
-            title={t("po.sourceReference")}
+            title={t("po.createStepSource")}
             style={{ marginTop: 12 }}
-            size="small"
           >
-            <Space wrap>
-              <Segmented
-                value={sourceType}
-                onChange={(value) => changeSource(value as "pr" | "rfq")}
-                options={[
-                  { value: "pr", label: t("po.createFromPr") },
-                  { value: "rfq", label: t("po.createFromRfq") },
-                ]}
-              />
-              <Button
-                disabled={!sourceType}
-                onClick={() => {
-                  setDrawerOpen(true);
-                  void loadSources(1, "");
-                }}
-              >
-                {sourceType === "rfq" ? t("po.selectRfq") : t("po.selectPr")}
-              </Button>
-              {workspace && <strong>{workspace.documentNumber}</strong>}
-              {preview && <strong>{preview.rfqNumber}</strong>}
+            <Space wrap size="middle" align="start">
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">
+                  {t("po.sourceType")}
+                </Typography.Text>
+                <Segmented
+                  value={sourceType}
+                  onChange={(value) => changeSource(value as "pr" | "rfq")}
+                  options={[
+                    { value: "pr", label: t("po.createFromPr") },
+                    { value: "rfq", label: t("po.createFromRfq") },
+                  ]}
+                />
+              </Space>
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">
+                  {t("po.sourceInfo")}
+                </Typography.Text>
+                <Space wrap size="small">
+                  <Button
+                    disabled={!sourceType}
+                    onClick={() => {
+                      setDrawerOpen(true);
+                      void loadSources(1, "");
+                    }}
+                  >
+                    {workspace
+                      ? t("po.createReselectPr")
+                      : preview
+                        ? t("po.createReselectRfq")
+                        : sourceType === "rfq"
+                          ? t("po.selectRfq")
+                          : t("po.selectPr")}
+                  </Button>
+                  {workspace && (
+                    <Tag color="success">{workspace.documentNumber}</Tag>
+                  )}
+                  {preview && <Tag color="success">{preview.rfqNumber}</Tag>}
+                </Space>
+              </Space>
             </Space>
           </Card>
           {workspace && (
@@ -766,7 +878,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                   {workspace.documentNumber}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.requester")}>
-                  {workspace.requestedByUserId ?? "—"}
+                  {userLabel(workspace.requestedByUserId ?? workspace.createdByUserId)}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.sourceTitle")}>
                   {workspace.title ?? "—"}
@@ -779,53 +891,85 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                     ?.name ?? "—"}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("pr.neededBy")}>
-                  {workspace.neededByDate ?? "—"}
+                  {formatDate(workspace.neededByDate, locale)}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.currency")}>
                   {workspace.currency}
                 </Descriptions.Item>
-                <Descriptions.Item label={t("po.budgetReference")}>
-                  {workspace.summary.reservedBudget} {workspace.currency}
+                <Descriptions.Item label={t("po.createReservedBudget")}>
+                  {formatMoney(
+                    workspace.summary.reservedBudget,
+                    workspace.currency,
+                    locale,
+                  )}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.inheritedDeliveryPoints")}>
                   {selectedDeliveryLocations
-                    .map((id) => deliveryNameById.get(id) ?? id)
+                    .map((id) => deliveryNameById.get(id))
+                    .filter(Boolean)
                     .join(", ") || "—"}
                 </Descriptions.Item>
               </Descriptions>
-              <Space wrap>
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: 260 }}
-                  value={supplierId}
-                  onChange={setSupplierId}
-                  placeholder={t("po.prSupplier")}
-                  options={suppliers.map((s) => ({
-                    value: s.supplierTenantId,
-                    label:
-                      s.legalName ?? s.supplierTenantName ?? s.supplierTenantId,
-                  }))}
-                />
-                <Input
-                  style={{ width: 240 }}
-                  value={paymentTerms}
-                  onChange={(event) => setPaymentTerms(event.target.value)}
-                  placeholder={t("po.paymentTerms")}
-                />
-                {!selectedDeliveryLocations.length && (
+              <Divider orientation="left">
+                {t("po.createTermsSection")}
+              </Divider>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns:
+                    "repeat(auto-fit, minmax(240px, 1fr))",
+                  gap: 16,
+                }}
+              >
+                <div>
+                  <Typography.Text type="secondary">
+                    {t("po.col.supplier")} *
+                  </Typography.Text>
                   <Select
-                    style={{ width: 230 }}
-                    value={deliveryLocationId}
-                    onChange={setDeliveryLocationId}
-                    placeholder={t("po.deliveryLocation")}
-                    options={deliveryLocations.map((location) => ({
-                      value: location.id,
-                      label: location.name,
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%", marginTop: 4 }}
+                    value={supplierId}
+                    onChange={setSupplierId}
+                    placeholder={t("po.prSupplier")}
+                    options={suppliers.map((s) => ({
+                      value: s.supplierTenantId,
+                      label:
+                        s.legalName ??
+                        s.supplierTenantName ??
+                        getSupplierLabel(s.supplierTenantId),
                     }))}
                   />
+                </div>
+                <div>
+                  <Typography.Text type="secondary">
+                    {t("po.paymentTerms")}
+                  </Typography.Text>
+                  <Input
+                    style={{ width: "100%", marginTop: 4 }}
+                    value={paymentTerms}
+                    onChange={(event) => setPaymentTerms(event.target.value)}
+                    placeholder={t("po.paymentTerms")}
+                  />
+                </div>
+                {!selectedDeliveryLocations.length && (
+                  <div>
+                    <Typography.Text type="secondary">
+                      {t("po.deliveryLocation")}
+                    </Typography.Text>
+                    <Select
+                      style={{ width: "100%", marginTop: 4 }}
+                      value={deliveryLocationId}
+                      onChange={setDeliveryLocationId}
+                      placeholder={t("po.deliveryLocation")}
+                      options={deliveryLocations.map((location) => ({
+                        value: location.id,
+                        label: location.name,
+                      }))}
+                    />
+                  </div>
                 )}
-              </Space>
+              </div>
             </Card>
           )}
           {preview && (
@@ -839,7 +983,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                   {preview.rfqNumber}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.awardReference")}>
-                  {preview.awardId}
+                  {preview.awardNumber ?? "—"}
                 </Descriptions.Item>
                 <Descriptions.Item label="PR">
                   {[
@@ -848,7 +992,7 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                     ),
                   ].join(", ")}
                 </Descriptions.Item>
-                <Descriptions.Item label={t("po.col.supplier")}>
+                <Descriptions.Item label={t("po.createSupplierCount")}>
                   {preview.summary.totalSuppliers}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("po.deliveryCount")}>
@@ -897,22 +1041,28 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                   }}
                 />
               ) : (
-                <Alert type="warning" message={t("po.prNoLines")} />
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={t("po.prNoLines")}
+                  style={{
+                    background: "var(--ant-color-warning-bg)",
+                    border: "1px solid var(--ant-color-warning-border)",
+                  }}
+                />
               )}
-            </Card>
-          )}
-          {sourceType === "pr" && selected.length > 0 && (
-            <Card title={t("po.prStep3")} style={{ marginTop: 16 }}>
-              <Alert
-                style={{ marginTop: 16 }}
-                type="info"
-                showIcon
-                message={t("po.prPriceNote")}
-              />
+              {selected.length > 0 ? (
+                <Alert
+                  style={{ marginTop: 12 }}
+                  type="info"
+                  showIcon
+                  message={t("po.prPriceNote")}
+                />
+              ) : null}
             </Card>
           )}
           {sourceType === "rfq" && preview && (
-            <Card title={t("po.rfqPreview")} style={{ marginTop: 16 }}>
+            <Card title={t("po.createStepPreview")} style={{ marginTop: 16 }}>
               {!preview.validation.isValid && (
                 <Alert
                   type="error"
@@ -960,28 +1110,58 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                   ),
                 }}
               />
-              {preview.groups.map((group) => (
-                <div key={group.groupId}>
-                  {getSupplierLabel(group.supplierId)} · {group.currencyCode} ·{" "}
-                  {group.total} · {t("po.paymentTerms")}:{" "}
-                  {group.paymentTerms ?? "—"} · {t("terms.deliveryTerm")}:{" "}
-                  {group.deliveryTerms
-                    ? JSON.stringify(group.deliveryTerms)
-                    : "—"}
-                </div>
-              ))}
+              <Descriptions
+                size="small"
+                column={{ xs: 1, md: 2 }}
+                style={{ marginTop: 16 }}
+              >
+                {preview.groups.map((group) => {
+                  const delivery = group.deliveryTerms as {
+                    code?: string;
+                    name?: string;
+                    leadTimeDays?: number | null;
+                    leadTimeUnit?: string | null;
+                  } | null;
+                  return (
+                    <Descriptions.Item
+                      key={group.groupId}
+                      label={getSupplierLabel(group.supplierId)}
+                    >
+                      {formatMoney(group.total, group.currencyCode, locale)}{" "}
+                      · {t("po.paymentTerms")}: {group.paymentTerms ?? "—"} ·{" "}
+                      {t("terms.deliveryTerm")}:{" "}
+                      {delivery
+                        ? [
+                            [delivery.code, delivery.name]
+                              .filter(Boolean)
+                              .join(" "),
+                            delivery.leadTimeDays != null
+                              ? leadTimeSummary(delivery)
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "—"
+                        : "—"}
+                    </Descriptions.Item>
+                  );
+                })}
+              </Descriptions>
               {rfqResult ? (
                 <>
                   <Typography.Title level={5}>
                     {t("po.prCreated")}
                   </Typography.Title>
                   {rfqResult.map((po) => (
-                    <p key={po.id}>
+                    <Space key={po.id} size="small">
                       <Link to={`/buyer/purchase-orders/${po.id}`}>
-                        {po.documentNumber}
-                      </Link>{" "}
-                      · {po.totalAmount}
-                    </p>
+                        <Typography.Text strong>
+                          {po.documentNumber}
+                        </Typography.Text>
+                      </Link>
+                      <Typography.Text type="secondary">
+                        {t("po.col.total")}: {po.totalAmount}
+                      </Typography.Text>
+                    </Space>
                   ))}
                 </>
               ) : null}
@@ -989,50 +1169,54 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
           )}
           {(selectedRows.length > 0 || preview) && (
             <Card
-              title={t("po.summary")}
-              size="small"
+              title={t("po.prStep3")}
               style={{ marginTop: 12 }}
             >
               {sourceType === "pr" ? (
-                <Space wrap size="large">
-                  <span>PR: 1</span>
-                  <span>
-                    {t("po.prItem")}: {selectedRows.length}
-                  </span>
-                  <span>
-                    {t("po.col.supplier")}: {supplierId ? 1 : 0}
-                  </span>
-                  <span>
-                    {t("po.deliveryLocation")}:{" "}
+                <Descriptions size="small" column={{ xs: 1, md: 4 }}>
+                  <Descriptions.Item label="PR">
+                    {workspace?.documentNumber ?? "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.prItem")}>
+                    {selectedRows.length}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.col.supplier")}>
+                    {supplierId ? getSupplierLabel(supplierId) : "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.deliveryLocation")}>
                     {selectedDeliveryLocations.length}
-                  </span>
-                  <span>PO: 1</span>
-                  <span>
-                    {t("po.itemAmount")}: {prItemAmount.toFixed(2)}
-                  </span>
-                  <span>
-                    {t("po.shipping")}: {prShipping.toFixed(2)}
-                  </span>
-                  <span>
-                    {t("po.tax")}: {prTax.toFixed(2)}
-                  </span>
-                  <strong>
-                    {t("po.col.total")}:{" "}
-                    {(prItemAmount + prShipping + prTax).toFixed(2)}{" "}
-                    {workspace?.currency}
-                  </strong>
-                </Space>
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.itemAmount")}>
+                    {formatMoney(prItemAmount, workspace?.currency, locale)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.shipping")}>
+                    {formatMoney(prShipping, workspace?.currency, locale)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.tax")}>
+                    {formatMoney(prTax, workspace?.currency, locale)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.col.total")}>
+                    <Typography.Text strong>
+                      {formatMoney(
+                        prItemAmount + prShipping + prTax,
+                        workspace?.currency,
+                        locale,
+                      )}
+                    </Typography.Text>
+                  </Descriptions.Item>
+                </Descriptions>
               ) : (
-                <Space wrap size="large">
-                  <span>PR: {preview?.summary.totalSourcePRs}</span>
-                  <span>
-                    {t("po.prItem")}: {preview?.summary.totalItems}
-                  </span>
-                  <span>
-                    {t("po.col.supplier")}: {preview?.summary.totalSuppliers}
-                  </span>
-                  <span>
-                    {t("po.deliveryCount")}:{" "}
+                <Descriptions size="small" column={{ xs: 1, md: 4 }}>
+                  <Descriptions.Item label="PR">
+                    {preview?.summary.totalSourcePRs ?? "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.prItem")}>
+                    {preview?.summary.totalItems ?? "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.createSupplierCount")}>
+                    {preview?.summary.totalSuppliers ?? "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.deliveryCount")}>
                     {
                       new Set(
                         awardRows.flatMap((row) =>
@@ -1042,26 +1226,35 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
                         ),
                       ).size
                     }
-                  </span>
-                  <span>PO: {preview?.summary.expectedPurchaseOrders}</span>
-                  <span>
-                    {t("po.shipping")}:{" "}
-                    {awardRows
-                      .reduce((sum, row) => sum + Number(row.shippingAmount), 0)
-                      .toFixed(2)}
-                  </span>
-                  <span>
-                    {t("po.tax")}:{" "}
-                    {awardRows
-                      .reduce((sum, row) => sum + Number(row.taxAmount ?? 0), 0)
-                      .toFixed(2)}
-                  </span>
+                  </Descriptions.Item>
+                  <Descriptions.Item label="PO">
+                    {preview?.summary.expectedPurchaseOrders ?? "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.shipping")}>
+                    {awardSingleCurrency
+                      ? formatMoney(
+                          awardShippingTotal,
+                          awardSingleCurrency,
+                          locale,
+                        )
+                      : awardShippingTotal.toFixed(2)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t("po.tax")}>
+                    {awardSingleCurrency
+                      ? formatMoney(awardTaxTotal, awardSingleCurrency, locale)
+                      : awardTaxTotal.toFixed(2)}
+                  </Descriptions.Item>
                   {preview?.summary.currencyTotals.map((row) => (
-                    <strong key={row.currencyCode}>
-                      {row.currencyCode}: {row.amount}
-                    </strong>
+                    <Descriptions.Item
+                      key={row.currencyCode}
+                      label={row.currencyCode}
+                    >
+                      <Typography.Text strong>
+                        {formatMoney(row.amount, row.currencyCode, locale)}
+                      </Typography.Text>
+                    </Descriptions.Item>
                   ))}
-                </Space>
+                </Descriptions>
               )}
             </Card>
           )}
@@ -1075,10 +1268,18 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
               borderTop: "1px solid var(--ant-color-border)",
             }}
           >
-            <Space>
+            <Space wrap size="middle">
               <Button onClick={() => navigate("/buyer/purchase-orders")}>
                 {created || rfqResult ? t("po.backToList") : t("common.cancel")}
               </Button>
+              {missingToCreate.length > 0 ? (
+                <Typography.Text type="secondary">
+                  {t("po.createMissing").replace(
+                    "{items}",
+                    missingToCreate.join(", "),
+                  )}
+                </Typography.Text>
+              ) : null}
               {!created &&
                 !rfqResult &&
                 (sourceType === "pr" ? (
@@ -1136,8 +1337,33 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
             dataSource={prs}
             size="small"
             columns={[
-              { title: "PR", dataIndex: "documentNumber" },
-              { title: t("po.budgetReference"), dataIndex: "budgetStatus" },
+              {
+                title: "PR",
+                dataIndex: "documentNumber",
+                render: (value) => (
+                  <Typography.Text strong>{value}</Typography.Text>
+                ),
+              },
+              {
+                title: t("po.prItem"),
+                key: "items",
+                render: (_, row) =>
+                  (row.items ?? [])
+                    .slice(0, 3)
+                    .map((item) => item.name)
+                    .filter(Boolean)
+                    .join(", ") || "—",
+              },
+              {
+                title: t("po.col.total"),
+                dataIndex: "totalAmount",
+                align: "right",
+              },
+              {
+                title: t("common.created"),
+                dataIndex: "createdAt",
+                render: (value: string) => formatDate(value, locale),
+              },
               {
                 title: "",
                 key: "select",
@@ -1162,8 +1388,19 @@ export function BuyerCreatePurchaseOrderFromPrPage() {
             dataSource={rfqs}
             size="small"
             columns={[
-              { title: "RFQ", dataIndex: "documentNumber" },
+              {
+                title: "RFQ",
+                dataIndex: "documentNumber",
+                render: (value) => (
+                  <Typography.Text strong>{value}</Typography.Text>
+                ),
+              },
               { title: t("po.sourceTitle"), dataIndex: "title" },
+              {
+                title: t("rfq.field.deadline"),
+                dataIndex: "responseDeadline",
+                render: (value: string) => formatDate(value, locale),
+              },
               {
                 title: "",
                 key: "select",

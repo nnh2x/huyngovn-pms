@@ -46,6 +46,8 @@ const auditApi = baseApi.injectEndpoints({
   }),
 });
 
+export const { useGetDocumentHistoryQuery } = auditApi;
+
 export function useAuditApi() {
   const dispatch = useAppDispatch();
   return useMemo(

@@ -23,6 +23,15 @@ export type PurchaseOrderSourceDocument = {
   quotationLineId: string | null;
   quantity: string | null;
   unitPrice: string;
+  /** Display fields enriched by the backend (document numbers, item/UoM). */
+  itemCode?: string | null;
+  itemName?: string | null;
+  uom?: string | null;
+  prNumber?: string | null;
+  prLineNumber?: number | null;
+  rfqNumber?: string | null;
+  awardNumber?: string | null;
+  quotationNumber?: string | null;
   estimatedUnitPrice?: string | null;
   priceVariance?: string | null;
   shippingAmount: string;

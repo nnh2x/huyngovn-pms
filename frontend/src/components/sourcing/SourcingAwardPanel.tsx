@@ -44,7 +44,8 @@ import type {
   SourcingEventDetail,
   SupplierQuotationDetail,
 } from "../../types/sourcing";
-import { formatMoney } from "../../utils/format";
+import { formatDate, formatMoney, formatQuantity } from "../../utils/format";
+import type { PurchaseOrderListItem } from "../../types/purchase-order";
 import { StatusTag } from "../layout/StatusTag";
 import {
   EnterpriseTable,
@@ -94,6 +95,8 @@ type Props = {
   getSupplierLabel?: (supplierTenantId?: string | null) => string;
   onClosed?: () => void;
   eventPosCount?: number;
+  /** Actual POs generated from this event (listForEvent detail mapping). */
+  eventPos?: PurchaseOrderListItem[];
   /** Enriched per-line labels from the detail page (item code/name or PR line description). */
   lineLabels?: Record<string, string>;
 };
@@ -116,6 +119,7 @@ export function SourcingAwardPanel({
   getSupplierLabel,
   onClosed,
   eventPosCount,
+  eventPos,
   lineLabels,
 }: Props) {
   const {
@@ -146,9 +150,7 @@ export function SourcingAwardPanel({
     null,
   );
   const [approveOpen, setApproveOpen] = useState(false);
-  const [createdPos, setCreatedPos] = useState<
-    { id: string; documentNumber: string }[]
-  >([]);
+  const [createdPos, setCreatedPos] = useState<PurchaseOrderListItem[]>([]);
   const [poPreview, setPoPreview] =
     useState<PurchaseOrderGenerationPreview | null>(null);
   const [poPreviewOpen, setPoPreviewOpen] = useState(false);
@@ -584,12 +586,7 @@ export function SourcingAwardPanel({
         previewToken: poPreview.previewToken,
       });
       setPoPreviewOpen(false);
-      setCreatedPos(
-        res.purchaseOrders.map((p) => ({
-          id: p.id,
-          documentNumber: p.documentNumber,
-        })),
-      );
+      setCreatedPos(res.purchaseOrders);
       message.success(t("common.createdSuccess"));
       onPurchaseOrdersCreated?.();
     } catch (err) {
@@ -1418,37 +1415,44 @@ export function SourcingAwardPanel({
 
   const summaryCards = [
     {
+      group: "financial" as const,
       label: t("awardWs.estimated"),
       value: formatMoney(event.totalAmount ?? "0", "VND", locale),
       icon: <DollarOutlined />,
     },
     {
+      group: "financial" as const,
       label: t("awardWs.goodsValue"),
       value: formatMoney(awardedGoodsValue.toFixed(2), "VND", locale),
       icon: <ShoppingCartOutlined />,
     },
     {
+      group: "financial" as const,
       label: t("awardWs.shippingTotal"),
       value: formatMoney(shippingValue.toFixed(2), "VND", locale),
       icon: <ContainerOutlined />,
     },
     {
+      group: "financial" as const,
       label: t("awardWs.totalAwardValue"),
       value: formatMoney(totalAwardValue.toFixed(2), "VND", locale),
       icon: <MoneyCollectOutlined />,
     },
     {
+      group: "financial" as const,
       label: t("awardWs.savings"),
       value: formatMoney(savings.toFixed(2), "VND", locale),
       sub: savingsPct != null ? `${savingsPct.toFixed(1)}%` : undefined,
       icon: <BankOutlined />,
     },
     {
+      group: "award" as const,
       label: t("awardWs.itemsAwarded"),
       value: `${locked ? (award?.allocations.length ?? 0) : selectedEntries.length}/${event.lines.length}`,
       icon: <ProfileOutlined />,
     },
     {
+      group: "award" as const,
       label: t("awardWs.suppliersSelected"),
       value: String(
         locked
@@ -1460,6 +1464,19 @@ export function SourcingAwardPanel({
       icon: <TeamOutlined />,
     },
     {
+      group: "award" as const,
+      label: t("awardWs.deliveryLocationsCount"),
+      value: String(
+        new Set(
+          event.lines.flatMap((l) =>
+            (l.deliveryLocations ?? []).map((loc) => loc.id),
+          ),
+        ).size,
+      ),
+      icon: <ContainerOutlined />,
+    },
+    {
+      group: "award" as const,
       label: t("awardWs.expectedPos"),
       value: String(
         locked
@@ -1523,7 +1540,9 @@ export function SourcingAwardPanel({
     [recommendations, quotes, quoteById, locale],
   );
 
-  const hasPos = createdPos.length > 0 || (eventPosCount ?? 0) > 0;
+  const relatedPos =
+    eventPos && eventPos.length > 0 ? eventPos : createdPos;
+  const hasPos = relatedPos.length > 0 || (eventPosCount ?? 0) > 0;
   const showClose = locked && hasPos && event.status !== "closed";
 
   return (
@@ -1534,20 +1553,20 @@ export function SourcingAwardPanel({
         </Typography.Text>
       ) : null}
 
-      {event.status === "closed" ? (
+      {/* {event.status === "closed" ? (
         <Alert
           type="success"
           showIcon
           message={t("sourcingDetail.next.closed")}
           style={{ marginBottom: 12 }}
         />
-      ) : null}
+      ) : null} */}
 
       {award?.status ? (
         <Typography.Paragraph>
           <StatusTag status={award.status} />{" "}
           {award.totalAwardedAmount
-            ? `${t("awardWs.awardTotal")}: ${formatMoney(award.totalAwardedAmount, "VND", locale)}`
+            ? `${t("awardWs.goodsValue")}: ${formatMoney(award.totalAwardedAmount, "VND", locale)}`
             : null}
           {award.strategy ? (
             <Tag>{award.strategy.replaceAll("_", " ")}</Tag>
@@ -1560,8 +1579,19 @@ export function SourcingAwardPanel({
         <Typography.Text type="secondary">No award draft yet.</Typography.Text>
       )}
 
-      <Flex align="center" gap="small" style={{ marginTop: 8 }}>
+      <Flex align="center" gap="small" style={{ marginTop: 8 }} wrap>
         <Tag color={stateColor}>{stateLabel}</Tag>
+        {locked && award?.documentNumber ? (
+          <Typography.Text type="secondary">
+            {t("awardWs.snapshotInfo")}: <strong>{award.documentNumber}</strong>
+            {award.approvedAt
+              ? ` · ${t("awardWs.approvedAt")}: ${formatDate(award.approvedAt, locale, true)}`
+              : ""}
+            {award.approvedByName
+              ? ` · ${t("awardWs.approvedBy")}: ${award.approvedByName}`
+              : ""}
+          </Typography.Text>
+        ) : null}
       </Flex>
       <div className="award-dashboard-grid">
         {summaryCards.map((c) => (
@@ -1923,6 +1953,20 @@ export function SourcingAwardPanel({
                           </Typography.Text>
                         </div>
                       ))
+                    ) : line.deliveryLocation ? (
+                      <div>
+                        <Tag>
+                          {line.deliveryLocation.code ??
+                            line.deliveryLocation.name ??
+                            line.deliveryLocation.id.slice(0, 8)}
+                        </Tag>{" "}
+                        <Typography.Text type="secondary">
+                          {line.deliveryLocation.name ?? ""}
+                          {line.deliveryLocation.address
+                            ? ` · ${line.deliveryLocation.address}`
+                            : ""}
+                        </Typography.Text>
+                      </div>
                     ) : (
                       <Typography.Text type="secondary">—</Typography.Text>
                     )}
@@ -2254,7 +2298,10 @@ export function SourcingAwardPanel({
                       <span>
                         {t("awardWs.quantity")}:{" "}
                         <strong>
-                          {row.awardedQuantity ?? cell?.quantity ?? "—"}
+                          {formatQuantity(
+                            row.awardedQuantity ?? cell?.quantity,
+                            locale,
+                          )}
                         </strong>
                       </span>
                       <span>
@@ -2279,8 +2326,10 @@ export function SourcingAwardPanel({
                         {t("terms.field.leadTime")}:{" "}
                         <strong>
                           {row.leadTimeDaysSnapshot ??
-                            quoteRow?.leadTimeDays ??
-                            "—"}
+                          quoteRow?.leadTimeDays ??
+                          null
+                            ? `${row.leadTimeDaysSnapshot ?? quoteRow?.leadTimeDays} ${t("sourcing.suppliers.leadDaysUnit")}`
+                            : "—"}
                         </strong>
                       </span>
                       <span>
@@ -2295,7 +2344,14 @@ export function SourcingAwardPanel({
                     </Space>
                     {row.selectionReason ? (
                       <Typography.Text>
-                        {t("awardWs.overrideReason")}: {row.selectionReason}
+                        {t("awardWs.overrideReason")}:{" "}
+                        {(REASON_CODES as readonly string[]).includes(
+                          row.selectionReason,
+                        )
+                          ? t(
+                              `awardWs.reason.${row.selectionReason}` as MessageKey,
+                            )
+                          : row.selectionReason.replaceAll("_", " ")}
                       </Typography.Text>
                     ) : null}
                     {locs.length > 0 ? (
@@ -2303,7 +2359,9 @@ export function SourcingAwardPanel({
                         {locs.map((loc) => (
                           <Tag key={loc.id}>
                             {loc.code ?? loc.name ?? loc.id.slice(0, 8)}
-                            {loc.quantity ? ` × ${loc.quantity}` : ""}
+                            {loc.quantity
+                              ? ` × ${formatQuantity(loc.quantity, locale)}`
+                              : ""}
                           </Tag>
                         ))}
                       </Space>
@@ -2343,7 +2401,9 @@ export function SourcingAwardPanel({
             {poPreviewGroups.map(([qid, g]) => (
               <Flex key={qid} justify="space-between">
                 <span>
-                  {supplierLabel(qid)} · {g.count} {t("awardWs.items")}
+                  {supplierLabel(qid)} · {g.count} {t("awardWs.items")} ·{" "}
+                  {t("awardWs.goodsAmount")}:{" "}
+                  {formatMoney(g.total.toFixed(2), "VND", locale)}
                   {g.shipping > 0 ? (
                     <Typography.Text type="secondary">
                       {" "}
@@ -2353,7 +2413,7 @@ export function SourcingAwardPanel({
                   ) : null}
                 </span>
                 <Typography.Text strong>
-                  {formatMoney(g.total.toFixed(2), "VND", locale)}
+                  {formatMoney((g.total + g.shipping).toFixed(2), "VND", locale)}
                 </Typography.Text>
               </Flex>
             ))}
@@ -2572,7 +2632,7 @@ export function SourcingAwardPanel({
           <Descriptions.Item label={t("awardWs.estimated")}>
             {formatMoney(event.totalAmount ?? "0", "VND", locale)}
           </Descriptions.Item>
-          <Descriptions.Item label={t("awardWs.awardTotal")}>
+          <Descriptions.Item label={t("awardWs.goodsValue")}>
             {formatMoney(award?.totalAwardedAmount ?? "0", "VND", locale)}
           </Descriptions.Item>
           <Descriptions.Item label={t("terms.paymentTerm")}>

@@ -290,6 +290,8 @@ const supplierQuotationsApi = baseApi.injectEndpoints({
   }),
 });
 
+export const { useGetSupplierQuotationQuery } = supplierQuotationsApi;
+
 export function useSupplierQuotationsApi() {
   const dispatch = useAppDispatch();
   return useMemo(

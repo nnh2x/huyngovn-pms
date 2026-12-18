@@ -1756,6 +1756,82 @@ export class SourcingEventsService {
       '0.00',
     );
 
+    // Enrich lines with the PR delivery points (allocations, plus the
+    // single-location snapshot on the PR line) so detail screens can show
+    // where each line must be delivered — same shape as listEligibleLines.
+    const prLineIds = [...new Set(lines.map((l) => l.purchaseRequisitionLineId))];
+    const prLines = prLineIds.length
+      ? await this.prLines.find({ where: { tenantId, id: In(prLineIds) } })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const allocRows = prLineIds.length
+      ? await this.dataSource
+          .getRepository(PurchaseRequisitionLineDeliveryAllocation)
+          .find({
+            where: { tenantId, purchaseRequisitionLineId: In(prLineIds) },
+            order: { createdAt: 'ASC' },
+          })
+      : [];
+    const allocsByPrLine = new Map<string, PurchaseRequisitionLineDeliveryAllocation[]>();
+    for (const a of allocRows) {
+      const group = allocsByPrLine.get(a.purchaseRequisitionLineId) ?? [];
+      group.push(a);
+      allocsByPrLine.set(a.purchaseRequisitionLineId, group);
+    }
+    const locIds = [
+      ...new Set([
+        ...allocRows.map((a) => a.deliveryLocationId),
+        ...prLines
+          .map((l) => l.deliveryLocationId)
+          .filter((id): id is string => Boolean(id)),
+      ]),
+    ];
+    const locs = locIds.length
+      ? await this.dataSource.getRepository(DeliveryLocation).find({
+          where: { id: In(locIds), tenantId },
+        })
+      : [];
+    const locById = new Map(locs.map((l) => [l.id, l]));
+    const liveAddress = (locId: string) => {
+      const loc = locById.get(locId);
+      return loc
+        ? [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+            .filter(Boolean)
+            .join(', ')
+        : '';
+    };
+    const enrichedLines = lines.map((line) => {
+      const prLine = prLineById.get(line.purchaseRequisitionLineId);
+      const deliveryLocations = (
+        allocsByPrLine.get(line.purchaseRequisitionLineId) ?? []
+      ).map((a) => {
+        const hasSnapshot =
+          a.deliveryLocationCode || a.deliveryLocationName || a.deliveryAddress;
+        const loc = locById.get(a.deliveryLocationId);
+        return {
+          id: a.deliveryLocationId,
+          code: hasSnapshot ? a.deliveryLocationCode : (loc?.code ?? null),
+          name: hasSnapshot ? a.deliveryLocationName : (loc?.name ?? null),
+          address: hasSnapshot
+            ? (a.deliveryAddress ?? '')
+            : liveAddress(a.deliveryLocationId),
+          quantity: String(a.quantity),
+          deliveryFeeAmount: String(a.deliveryFeeAmount ?? '0.00'),
+        };
+      });
+      const deliveryLocation = prLine?.deliveryLocationId
+        ? {
+            id: prLine.deliveryLocationId,
+            // Snapshot at PR creation wins over live master data.
+            code: prLine.deliveryLocationCode ?? locById.get(prLine.deliveryLocationId)?.code ?? null,
+            name: prLine.deliveryLocationName ?? locById.get(prLine.deliveryLocationId)?.name ?? null,
+            address:
+              prLine.deliveryAddress ?? liveAddress(prLine.deliveryLocationId),
+          }
+        : null;
+      return { ...line, deliveryLocations, deliveryLocation };
+    });
+
     const createdBy = await this.resolveUserSummary(event.createdByUserId);
     const cancelledBy = event.cancelledByUserId
       ? await this.resolveUserSummary(event.cancelledByUserId)
@@ -1769,7 +1845,7 @@ export class SourcingEventsService {
 
     return {
       ...event,
-      lines,
+      lines: enrichedLines,
       attachments,
       totalAmount,
       createdBy,

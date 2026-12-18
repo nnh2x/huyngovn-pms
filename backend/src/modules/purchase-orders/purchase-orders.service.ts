@@ -52,8 +52,40 @@ import { quantityUnits } from './quantity-units';
 import type { CreatePurchaseOrderFromPrDto } from './dto/create-purchase-order-from-pr.dto';
 import { multiplyMoneyByRate } from '../../common/money';
 
-function awardDeliverySplits(
+type AwardDeliveryPoint = Pick<
+  PurchaseRequisitionLineDeliveryAllocation,
+  | 'deliveryLocationId'
+  | 'deliveryLocationCode'
+  | 'deliveryLocationName'
+  | 'deliveryAddress'
+  | 'quantity'
+>;
+
+/**
+ * Delivery points for an award line: PR delivery allocations win; when the
+ * PR line has none but carries a single delivery-location snapshot, that
+ * point is the delivery point for the full awarded quantity.
+ */
+function effectiveAwardDeliveryPoints(
   allocations: PurchaseRequisitionLineDeliveryAllocation[],
+  prLine: PurchaseRequisitionLine | undefined,
+  awardedQuantity: string | null,
+): AwardDeliveryPoint[] {
+  if (allocations.length) return allocations;
+  if (!prLine?.deliveryLocationId) return [];
+  return [
+    {
+      deliveryLocationId: prLine.deliveryLocationId,
+      deliveryLocationCode: prLine.deliveryLocationCode,
+      deliveryLocationName: prLine.deliveryLocationName,
+      deliveryAddress: prLine.deliveryAddress,
+      quantity: awardedQuantity ?? prLine.quantity ?? '0',
+    },
+  ];
+}
+
+function awardDeliverySplits(
+  allocations: AwardDeliveryPoint[],
   fees: Map<string, SupplierQuotationLineDeliveryFee>,
   quotationLineId: string,
   awardedQuantity: string | null,
@@ -126,22 +158,101 @@ export class PurchaseOrdersService {
   }
 
   private async mapOrderResponse(order: PurchaseOrder) {
+    const [detail] = await this.mapOrderResponses([order], order.tenantId);
+    return detail;
+  }
+
+  private async mapOrderResponses(orders: PurchaseOrder[], tenantId: string) {
+    if (!orders.length) return [];
     const lines = await this.orderLines.find({
-      where: { purchaseOrderId: order.id },
+      where: { tenantId, purchaseOrderId: In(orders.map(o => o.id)) },
       order: { lineNumber: 'ASC' },
     });
+    // Human-readable enrichment for detail screens: supplier name, source
+    // document numbers and per-line item/UoM + PR reference, so clients
+    // never have to render raw UUIDs.
+    const prLines = lines.length
+      ? await this.dataSource.getRepository(PurchaseRequisitionLine).find({
+          where: {
+            tenantId,
+            id: In(lines.map((line) => line.purchaseRequisitionLineId)),
+          },
+        })
+      : [];
+    const prLineById = new Map(prLines.map((line) => [line.id, line]));
+    const itemIds = [
+      ...new Set(
+        prLines
+          .map((line) => line.itemMasterId)
+          .filter((itemId): itemId is string => Boolean(itemId)),
+      ),
+    ];
+    const items = itemIds.length
+      ? await this.dataSource.getRepository(ItemMaster).find({
+          where: { tenantId, id: In(itemIds) },
+        })
+      : [];
+    const itemById = new Map(items.map((item) => [item.id, item]));
+    const prIds = [
+      ...new Set([
+        ...prLines.map((line) => line.purchaseRequisitionId),
+        ...orders.flatMap(o => o.sourcePurchaseRequisitionId ? [o.sourcePurchaseRequisitionId] : []),
+      ]),
+    ];
+    const prs = prIds.length
+      ? await this.dataSource.getRepository(PurchaseRequisition).find({
+          where: { tenantId, id: In(prIds) },
+          select: ['id', 'documentNumber'],
+        })
+      : [];
+    const prNumberById = new Map(prs.map((pr) => [pr.id, pr.documentNumber]));
+    const [suppliers, events, awards, schedules] = await Promise.all([
+      this.dataSource.getRepository(Tenant).find({where: {id: In(orders.map(o => o.supplierTenantId))}, select: ['id', 'name']}),
+      this.events.find({where: {tenantId, id: In(orders.flatMap(o => o.sourcingEventId ? [o.sourcingEventId] : []))}, select: ['id','documentNumber']}),
+      this.dataSource.getRepository(SourcingEventAward).find({where: {tenantId, id: In(orders.flatMap(o => o.awardId ? [o.awardId] : []))}, select: ['id','documentNumber']}),
+      this.dataSource.getRepository(PurchaseOrderDeliverySchedule).find({where: {tenantId, purchaseOrderLineId: In(lines.map(l => l.id))}}),
+    ]);
+    return orders.map(order => {
+    const supplier = suppliers.find(s => s.id === order.supplierTenantId);
+    const rfqNumber = events.find(e => e.id === order.sourcingEventId)?.documentNumber ?? null;
+    const awardNumber = awards.find(a => a.id === order.awardId)?.documentNumber ?? null;
+    const sourceDocumentNumber =
+      order.sourceType === 'pr'
+        ? order.sourcePurchaseRequisitionId
+          ? (prNumberById.get(order.sourcePurchaseRequisitionId) ?? null)
+          : null
+        : rfqNumber;
     return {
       ...order,
+      supplierName: supplier?.name ?? null,
+      sourceDocumentNumber,
+      rfqNumber,
+      awardNumber,
       totalAmount: asMoney(order.totalAmount),
       shippingAmount: asMoney(order.shippingAmount),
-      lines: lines.map((row) => ({
-        ...row,
-        unitPrice: asMoney(row.unitPrice),
-        shippingAmount: asMoney(row.shippingAmount),
-        taxAmount: asMoney(row.taxAmount),
-        lineTotal: asMoney(row.lineTotal),
-      })),
+      lines: lines.filter(l => l.purchaseOrderId === order.id).map((row) => {
+        const prLine = prLineById.get(row.purchaseRequisitionLineId);
+        const item = prLine?.itemMasterId
+          ? itemById.get(prLine.itemMasterId)
+          : null;
+        return {
+          ...row,
+          deliverySchedules: schedules.filter(s => s.purchaseOrderLineId === row.id),
+          unitPrice: asMoney(row.unitPrice),
+          shippingAmount: asMoney(row.shippingAmount),
+          taxAmount: asMoney(row.taxAmount),
+          lineTotal: asMoney(row.lineTotal),
+          itemCode: item?.itemCode ?? null,
+          itemName: item?.name ?? prLine?.description ?? null,
+          uom: item?.defaultUomCode ?? null,
+          prNumber: prLine
+            ? (prNumberById.get(prLine.purchaseRequisitionId) ?? null)
+            : null,
+          prLineNumber: prLine?.lineNumber ?? null,
+        };
+      }),
     };
+    });
   }
 
   private mapListItem(order: PurchaseOrder) {
@@ -250,6 +361,25 @@ export class PurchaseOrdersService {
     if (user.role !== 'buyer' && user.role !== 'platform_admin')
       throw new ForbiddenException();
     const order = await this.get(id, user);
+    // Lines are already enriched by get()/mapOrderResponse with item and
+    // PR-reference display fields; surface them alongside the raw ids.
+    type EnrichedLine = PurchaseOrderLine & {
+      itemCode?: string | null;
+      itemName?: string | null;
+      uom?: string | null;
+      prNumber?: string | null;
+      prLineNumber?: number | null;
+    };
+    const lineInfo = (line: PurchaseOrderLine) => {
+      const enriched = line as EnrichedLine;
+      return {
+        itemCode: enriched.itemCode ?? null,
+        itemName: enriched.itemName ?? null,
+        uom: enriched.uom ?? null,
+        prNumber: enriched.prNumber ?? null,
+        prLineNumber: enriched.prLineNumber ?? null,
+      };
+    };
     if (order.sourceType === 'pr') {
       const lines = order.lines as PurchaseOrderLine[];
       const prLines = await this.dataSource.getRepository(PurchaseRequisitionLine).find({
@@ -271,6 +401,7 @@ export class PurchaseOrdersService {
         shippingAmount: asMoney(line.shippingAmount),
         taxAmount: asMoney(line.taxAmount),
         totalAmount: asMoney(line.lineTotal),
+        ...lineInfo(line),
       }));
     }
     if (!order.sourcingEventId) return [];
@@ -286,6 +417,26 @@ export class PurchaseOrdersService {
         },
       });
     const sourceLineById = new Map(sourceLines.map((line) => [line.id, line]));
+    const quoteIds = [
+      ...new Set(
+        (order.lines as PurchaseOrderLine[])
+          .map((line) => line.supplierQuotationId)
+          .filter((quoteId): quoteId is string => Boolean(quoteId)),
+      ),
+    ];
+    const quotes = quoteIds.length
+      ? await this.dataSource.getRepository(SupplierQuotation).find({
+          where: { id: In(quoteIds) },
+          select: ['id', 'documentNumber'],
+        })
+      : [];
+    const quotationNumberById = new Map(
+      quotes.map((quote) => [quote.id, quote.documentNumber]),
+    );
+    const enrichedOrder = order as typeof order & {
+      rfqNumber?: string | null;
+      awardNumber?: string | null;
+    };
     return (order.lines as PurchaseOrderLine[]).map((line) => ({
       purchaseOrderLineId: line.id,
       purchaseRequisitionLineId: line.purchaseRequisitionLineId,
@@ -301,6 +452,12 @@ export class PurchaseOrdersService {
       shippingAmount: asMoney(line.shippingAmount),
       taxAmount: asMoney(line.taxAmount),
       totalAmount: asMoney(line.lineTotal),
+      rfqNumber: enrichedOrder.rfqNumber ?? null,
+      awardNumber: enrichedOrder.awardNumber ?? null,
+      quotationNumber: line.supplierQuotationId
+        ? (quotationNumberById.get(line.supplierQuotationId) ?? null)
+        : null,
+      ...lineInfo(line),
     }));
   }
 
@@ -315,7 +472,7 @@ export class PurchaseOrdersService {
       where: { sourcingEventId: eventId, tenantId },
       order: { documentNumber: 'ASC' },
     });
-    return Promise.all(rows.map((row) => this.mapOrderResponse(row)));
+    return this.mapOrderResponses(rows, tenantId);
   }
 
   async createFromPr(prId: string, dto: CreatePurchaseOrderFromPrDto, user: RequestUser) {
@@ -492,8 +649,10 @@ export class PurchaseOrdersService {
     });
     const quoteById = new Map(quotes.map((quote) => [quote.id, quote]));
     const lineIds = rows.map((row) => row.supplierQuotationLineId);
+    // Quotation lines/fees are owned by the supplier tenant, not the buyer
+    // tenant — scoping by buyer tenantId here would never match any row.
     const quoteLines = await this.quoteLines.find({
-      where: { id: In(lineIds), tenantId },
+      where: { id: In(lineIds) },
     });
     const quoteLineById = new Map(quoteLines.map((line) => [line.id, line]));
     const prDeliveries = await this.dataSource
@@ -508,7 +667,7 @@ export class PurchaseOrdersService {
       });
     const deliveryFees = await this.dataSource
       .getRepository(SupplierQuotationLineDeliveryFee)
-      .find({ where: { tenantId, supplierQuotationLineId: In(lineIds) } });
+      .find({ where: { supplierQuotationLineId: In(lineIds) } });
     const feeMap = new Map(
       deliveryFees.map((fee) => [
         `${fee.supplierQuotationLineId}:${fee.deliveryLocationId}`,
@@ -558,6 +717,7 @@ export class PurchaseOrdersService {
         !quote ||
         quote.supplierTenantId !== row.supplierTenantId ||
         !quoteLine ||
+        quoteLine.tenantId !== row.supplierTenantId ||
         quoteLine.supplierQuotationId !== quote.id
       ) {
         throw new BadRequestException(
@@ -587,15 +747,19 @@ export class PurchaseOrdersService {
       const price =
         row.unitPriceSnapshot == null ? null : asMoney(row.unitPriceSnapshot);
       const total = asMoney(row.awardedAmount);
+      const prLine = prLineById.get(row.purchaseRequisitionLineId);
       const splits = awardDeliverySplits(
-        prDeliveries.filter((delivery) => delivery.purchaseRequisitionLineId === row.purchaseRequisitionLineId),
+        effectiveAwardDeliveryPoints(
+          prDeliveries.filter((delivery) => delivery.purchaseRequisitionLineId === row.purchaseRequisitionLineId),
+          prLine,
+          row.awardedQuantity,
+        ),
         feeMap,
         row.supplierQuotationLineId,
         row.awardedQuantity,
       );
       const shippingAmount = splits.reduce((sum, split) => addMoney(sum, split.shippingAmount), '0.00');
       const lineTotal = addMoney(total, shippingAmount);
-      const prLine = prLineById.get(row.purchaseRequisitionLineId);
       const item = prLine?.itemMasterId ? itemById.get(prLine.itemMasterId) : null;
       const deliveryLocations = splits.map(({ allocation, fee, quantity, shippingAmount: pointShipping }) => ({
         code: allocation.deliveryLocationCode, name: allocation.deliveryLocationName,
@@ -665,6 +829,7 @@ export class PurchaseOrdersService {
       rfqId: eventId,
       rfqNumber: event.documentNumber,
       awardId: award.id,
+      awardNumber: award.documentNumber,
       awardVersion,
       previewToken,
       summary: {
@@ -811,8 +976,9 @@ export class PurchaseOrdersService {
     const quoteById = new Map(quotes.map((q) => [q.id, q]));
 
     const qLineIds = awardLineRows.map((l) => l.supplierQuotationLineId);
+    // Supplier-owned rows: do not scope by buyer tenantId (see preview).
     const qLines = await this.quoteLines.find({
-      where: { id: In(qLineIds), tenantId },
+      where: { id: In(qLineIds) },
     });
     const qLineById = new Map(qLines.map((l) => [l.id, l]));
     const sourceEventLines = await this.dataSource
@@ -837,10 +1003,21 @@ export class PurchaseOrdersService {
           ),
         },
       });
+    const awardedPrLines = await this.dataSource
+      .getRepository(PurchaseRequisitionLine)
+      .find({
+        where: {
+          tenantId,
+          id: In(awardLineRows.map((row) => row.purchaseRequisitionLineId)),
+        },
+      });
+    const awardedPrLineById = new Map(
+      awardedPrLines.map((line) => [line.id, line]),
+    );
     const quotationDeliveryFees = await this.dataSource
       .getRepository(SupplierQuotationLineDeliveryFee)
       .find({
-        where: { tenantId, supplierQuotationLineId: In(qLineIds) },
+        where: { supplierQuotationLineId: In(qLineIds) },
       });
     const feesByQuoteLineLocation = new Map(
       quotationDeliveryFees.map((fee) => [
@@ -867,6 +1044,7 @@ export class PurchaseOrdersService {
         quote.sourcingEventId !== eventId ||
         quote.supplierTenantId !== row.supplierTenantId ||
         !qLine ||
+        qLine.tenantId !== row.supplierTenantId ||
         qLine.supplierQuotationId !== quote.id ||
         qLine.sourcingEventLineId !== row.sourcingEventLineId ||
         !sourceLine ||
@@ -977,7 +1155,11 @@ export class PurchaseOrdersService {
               );
             }
             const shippingAmount = awardDeliverySplits(
-              prDeliveryAllocations.filter((allocation) => allocation.purchaseRequisitionLineId === awardLine.purchaseRequisitionLineId),
+              effectiveAwardDeliveryPoints(
+                prDeliveryAllocations.filter((allocation) => allocation.purchaseRequisitionLineId === awardLine.purchaseRequisitionLineId),
+                awardedPrLineById.get(awardLine.purchaseRequisitionLineId),
+                awardLine.awardedQuantity,
+              ),
               feesByQuoteLineLocation,
               awardLine.supplierQuotationLineId,
               awardLine.awardedQuantity,
@@ -1051,10 +1233,14 @@ export class PurchaseOrdersService {
           }
           const savedLines = await lineRepo.save(poLinePayloads);
           const schedules = savedLines.flatMap((poLine) => {
-            const prLineAllocations = prDeliveryAllocations.filter(
-              (row) =>
-                row.purchaseRequisitionLineId ===
-                poLine.purchaseRequisitionLineId,
+            const prLineAllocations = effectiveAwardDeliveryPoints(
+              prDeliveryAllocations.filter(
+                (row) =>
+                  row.purchaseRequisitionLineId ===
+                  poLine.purchaseRequisitionLineId,
+              ),
+              awardedPrLineById.get(poLine.purchaseRequisitionLineId),
+              poLine.quantity,
             );
             if (!prLineAllocations.length && dto.deliveryLocationId) {
               return [

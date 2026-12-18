@@ -18,6 +18,10 @@ import { SourcingEventLine } from '../../database/entities/sourcing-event-line.e
 import { SourcingEvent } from '../../database/entities/sourcing-event.entity';
 import { SupplierQuotationLine } from '../../database/entities/supplier-quotation-line.entity';
 import { SupplierQuotation } from '../../database/entities/supplier-quotation.entity';
+import { PurchaseRequisitionLine } from '../../database/entities/purchase-requisition-line.entity';
+import { PurchaseRequisition } from '../../database/entities/purchase-requisition.entity';
+import { ItemMaster } from '../../database/entities/item-master.entity';
+import { EmployeeProfile } from '../../database/entities/employee-profile.entity';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { AuditService } from '../common-services/audit.service';
 import { OutboxService } from '../common-services/outbox.service';
@@ -141,17 +145,83 @@ export class SourcingAwardService {
       where: { awardId: award.id },
       order: { createdAt: 'ASC' },
     });
+    // Display enrichment: PR reference + item/UoM + requested qty/estimated
+    // price per allocation, so detail screens never render raw line UUIDs.
+    const prLineIds = [
+      ...new Set(
+        lines
+          .map((row) => row.purchaseRequisitionLineId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const prLines = prLineIds.length
+      ? await this.dataSource.getRepository(PurchaseRequisitionLine).find({
+          where: { tenantId: award.tenantId, id: In(prLineIds) },
+        })
+      : [];
+    const prLineById = new Map(prLines.map((l) => [l.id, l]));
+    const itemIds = [
+      ...new Set(
+        prLines
+          .map((l) => l.itemMasterId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const items = itemIds.length
+      ? await this.dataSource.getRepository(ItemMaster).find({
+          where: { tenantId: award.tenantId, id: In(itemIds) },
+        })
+      : [];
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const prIds = [...new Set(prLines.map((l) => l.purchaseRequisitionId))];
+    const prs = prIds.length
+      ? await this.dataSource.getRepository(PurchaseRequisition).find({
+          where: { tenantId: award.tenantId, id: In(prIds) },
+          select: ['id', 'documentNumber', 'currency'],
+        })
+      : [];
+    const prById = new Map(prs.map((p) => [p.id, p]));
+    const approver = award.approvedByUserId
+      ? await this.dataSource.getRepository(EmployeeProfile).findOne({
+          where: { tenantId: award.tenantId, userId: award.approvedByUserId },
+          select: ['id', 'fullName'],
+        })
+      : null;
     return {
       ...award,
+      approvedByName: approver?.fullName ?? null,
+      snapshotVersion: award.status === 'approved' ? String(award.updatedAt.getTime()) : undefined,
       totalAwardedAmount: asMoney(award.totalAwardedAmount),
-      allocations: lines.map((row) => ({
-        ...row,
-        awardedAmount: asMoney(row.awardedAmount),
-        unitPriceSnapshot:
-          row.unitPriceSnapshot != null ? asMoney(row.unitPriceSnapshot) : null,
-        taxAmountSnapshot:
-          row.taxAmountSnapshot != null ? asMoney(row.taxAmountSnapshot) : null,
-      })),
+      allocations: lines.map((row) => {
+        const prLine = prLineById.get(row.purchaseRequisitionLineId);
+        const item = prLine?.itemMasterId
+          ? itemById.get(prLine.itemMasterId)
+          : null;
+        return {
+          ...row,
+          awardedAmount: asMoney(row.awardedAmount),
+          unitPriceSnapshot:
+            row.unitPriceSnapshot != null ? asMoney(row.unitPriceSnapshot) : null,
+          taxAmountSnapshot:
+            row.taxAmountSnapshot != null ? asMoney(row.taxAmountSnapshot) : null,
+          purchaseRequisitionId: prLine?.purchaseRequisitionId ?? null,
+          prNumber: prLine
+            ? (prById.get(prLine.purchaseRequisitionId)?.documentNumber ?? null)
+            : null,
+          estimateCurrency: prLine ? prById.get(prLine.purchaseRequisitionId)?.currency : null,
+          prLineNumber: prLine?.lineNumber ?? null,
+          itemCode: item?.itemCode ?? null,
+          itemName: item?.name ?? prLine?.description ?? null,
+          uom: item?.defaultUomCode ?? null,
+          requestedQuantity: prLine?.quantity ?? null,
+          estimatedUnitPrice:
+            prLine?.unitPrice != null
+              ? asMoney(prLine.unitPrice)
+              : prLine?.quantity && Number(prLine.quantity) > 0
+                ? asMoney(Number(prLine.amount) / Number(prLine.quantity))
+                : null,
+        };
+      }),
     };
   }
 
