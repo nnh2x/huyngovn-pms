@@ -1,7 +1,7 @@
 import axios, { type AxiosError } from "axios";
 import { notifyRequestError } from "../utils/notify";
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
+const apiBase = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
 type ErrorBody = { message?: string | string[]; statusCode?: number };
 
@@ -9,6 +9,8 @@ export const http = axios.create({
   baseURL: apiBase,
   headers: { Accept: "application/json" },
 });
+
+console.log("API BASE =", import.meta.env.VITE_API_BASE_URL);
 
 http.interceptors.request.use((config) => {
   const raw = sessionStorage.getItem("pms.session");
