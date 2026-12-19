@@ -1087,10 +1087,7 @@ export class DemoDataApplierService {
         tenantId: ctx.buyerTenantId,
         supplierTenantId: supplier.tenantId,
         purchaseOrderId: created.order.id,
-        supplierInvoiceNumber: created.order.documentNumber.replace(
-          'PO-',
-          'INV-',
-        ),
+        supplierInvoiceNumber: `INV-${created.order.id.replace(/-/g, '').slice(0, 16)}`,
         invoiceDate: scenario.date,
         currency: blueprint.company.currency,
         subtotalAmount: money(total - tax),
