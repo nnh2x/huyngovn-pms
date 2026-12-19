@@ -4,10 +4,14 @@ export class PurchaseRequisitionExpiry1731995700000 implements MigrationInterfac
   name = 'PurchaseRequisitionExpiry1731995700000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "purchase_requisitions" ADD COLUMN IF NOT EXISTS "expires_at" date`);
+    await queryRunner.query(
+      `ALTER TABLE "purchase_requisitions" ADD COLUMN IF NOT EXISTS "expires_at" date`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "purchase_requisitions" DROP COLUMN IF EXISTS "expires_at"`);
+    await queryRunner.query(
+      `ALTER TABLE "purchase_requisitions" DROP COLUMN IF EXISTS "expires_at"`,
+    );
   }
 }

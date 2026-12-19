@@ -205,7 +205,10 @@ export function validateSchema(schema: InformationFormSchema): string[] {
           errors.push(`Field "${field.key}" has an invalid validation pattern`);
         }
       }
-      if (field.guideText !== undefined && typeof field.guideText !== 'string') {
+      if (
+        field.guideText !== undefined &&
+        typeof field.guideText !== 'string'
+      ) {
         errors.push(`Field "${field.key}" guideText must be text`);
       }
       if (
@@ -213,7 +216,9 @@ export function validateSchema(schema: InformationFormSchema): string[] {
         typeof field.guideText === 'string' &&
         field.guideText.length > 2000
       ) {
-        errors.push(`Field "${field.key}" guideText must be at most 2000 characters`);
+        errors.push(
+          `Field "${field.key}" guideText must be at most 2000 characters`,
+        );
       }
       if (field.guideAttachments !== undefined) {
         if (!Array.isArray(field.guideAttachments)) {

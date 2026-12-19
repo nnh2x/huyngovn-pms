@@ -8,7 +8,29 @@ import {
 } from 'typeorm';
 import { timestampColumnType } from '../column-types';
 
-export type DemoTrialRequestStatus = 'active' | 'expired' | 'revoked';
+export type DemoTrialRequestStatus =
+  | 'provisioning'
+  | 'active'
+  | 'failed'
+  | 'expired'
+  | 'revoked'
+  | 'suspended'
+  | 'cancelled';
+
+export type DemoGenerationStatus =
+  | 'DRAFT'
+  | 'PENDING'
+  | 'ANALYZING_INDUSTRY'
+  | 'GENERATING_BLUEPRINT'
+  | 'VALIDATING_BLUEPRINT'
+  | 'PROVISIONING_TENANT'
+  | 'GENERATING_MASTER_DATA'
+  | 'GENERATING_TRANSACTION_DATA'
+  | 'VALIDATING_DATA'
+  | 'READY'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED';
 
 @Entity({ name: 'demo_trial_requests' })
 export class DemoTrialRequest {
@@ -132,6 +154,121 @@ export class DemoTrialRequest {
     default: 'active',
   })
   status!: DemoTrialRequestStatus;
+
+  @Column({
+    comment: 'Trạng thái job khởi tạo dữ liệu demo.',
+    name: 'generation_status',
+    type: 'varchar',
+    length: 40,
+    default: 'READY',
+  })
+  generationStatus!: DemoGenerationStatus;
+
+  @Column({
+    comment: 'Tên công ty khách hàng dùng cho tenant demo.',
+    name: 'company_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  companyName!: string | null;
+
+  @Column({
+    comment: 'Tên người yêu cầu demo.',
+    name: 'customer_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  customerName!: string | null;
+
+  @Column({
+    comment: 'Mã ngành hàng được chọn cho lần sinh dữ liệu.',
+    type: 'simple-json',
+    nullable: true,
+  })
+  industries!: string[] | null;
+
+  @Column({
+    comment: 'Quy mô doanh nghiệp.',
+    name: 'company_size',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  companySize!: string | null;
+
+  @Column({
+    comment: 'Khối lượng dữ liệu demo.',
+    name: 'data_volume',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  dataVolume!: string | null;
+
+  @Column({
+    comment: 'Cấu hình khởi tạo, không chứa secret.',
+    type: 'simple-json',
+    nullable: true,
+  })
+  config!: Record<string, unknown> | null;
+
+  @Column({
+    comment: 'Blueprint đã kiểm tra.',
+    type: 'simple-json',
+    nullable: true,
+  })
+  blueprint!: Record<string, unknown> | null;
+
+  @Column({
+    comment: 'Tiến độ và coverage của job.',
+    type: 'simple-json',
+    nullable: true,
+  })
+  progress!: Record<string, unknown> | null;
+
+  @Column({
+    comment: 'Lỗi gần nhất nếu job thất bại.',
+    name: 'generation_error',
+    type: 'text',
+    nullable: true,
+  })
+  generationError!: string | null;
+
+  @Column({
+    comment: 'Model AI đã dùng, hoặc fallback.',
+    name: 'ai_model',
+    type: 'varchar',
+    length: 128,
+    nullable: true,
+  })
+  aiModel!: string | null;
+
+  @Column({
+    comment: 'Seed để tái tạo kịch bản.',
+    name: 'generation_seed',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  generationSeed!: string | null;
+
+  @Column({
+    comment: 'Khóa job để tránh chạy trùng.',
+    name: 'generation_lock',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  generationLock!: Date | null;
+
+  @Column({
+    comment: 'Thời điểm tenant demo được kích hoạt.',
+    name: 'activated_at',
+    type: timestampColumnType,
+    nullable: true,
+  })
+  activatedAt!: Date | null;
 
   @CreateDateColumn({
     comment: 'Thời điểm tạo request.',

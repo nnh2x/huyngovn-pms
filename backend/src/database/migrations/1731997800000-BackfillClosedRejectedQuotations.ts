@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * consistently read-only for them and a fresh quotation can be
  * submitted for the same invitation.
  */
-export class BackfillClosedRejectedQuotations1731997800000
-  implements MigrationInterface
-{
+export class BackfillClosedRejectedQuotations1731997800000 implements MigrationInterface {
   name = 'BackfillClosedRejectedQuotations1731997800000';
 
   async up(queryRunner: QueryRunner): Promise<void> {

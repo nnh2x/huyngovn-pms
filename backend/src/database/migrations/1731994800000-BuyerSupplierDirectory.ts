@@ -27,7 +27,9 @@ export class BuyerSupplierDirectory1731994800000 implements MigrationInterface {
         CONSTRAINT "CHK_buyer_supplier_directory_status" CHECK ("status" = 'draft')
       )
     `);
-    await queryRunner.query(`CREATE UNIQUE INDEX "IDX_buyer_supplier_directory_tax" ON "buyer_supplier_directory_entries" ("buyer_tenant_id", "tax_id")`);
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "IDX_buyer_supplier_directory_tax" ON "buyer_supplier_directory_entries" ("buyer_tenant_id", "tax_id")`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

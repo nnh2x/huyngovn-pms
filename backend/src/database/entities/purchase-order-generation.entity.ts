@@ -19,7 +19,11 @@ export class PurchaseOrderGeneration {
   @Column({ name: 'source_type', type: 'varchar', length: 8, default: 'rfq' })
   sourceType!: 'rfq' | 'pr';
 
-  @Column({ name: 'source_purchase_requisition_id', type: 'uuid', nullable: true })
+  @Column({
+    name: 'source_purchase_requisition_id',
+    type: 'uuid',
+    nullable: true,
+  })
   sourcePurchaseRequisitionId!: string | null;
 
   @Column({

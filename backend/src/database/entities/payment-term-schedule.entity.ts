@@ -67,8 +67,7 @@ export class PaymentTermSchedule {
   milestoneName!: string;
 
   @Column({
-    comment:
-      'Tỷ lệ thanh toán của đợt này (%); tổng các đợt phải bằng 100%.',
+    comment: 'Tỷ lệ thanh toán của đợt này (%); tổng các đợt phải bằng 100%.',
     name: 'payment_percentage',
     type: 'decimal',
     precision: 8,

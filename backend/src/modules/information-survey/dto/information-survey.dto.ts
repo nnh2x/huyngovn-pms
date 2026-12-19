@@ -243,28 +243,43 @@ export class UpsertPrLineRequirementDto {
   @IsUUID() templateVersionId!: string;
   @IsIn(['required', 'optional']) requirementLevel!: string;
   @IsOptional() @IsString() @MaxLength(5000) buyerInstructions?: string;
-  @IsOptional() @IsObject() fieldOverrides?: Record<string, { required?: boolean }>;
+  @IsOptional() @IsObject() fieldOverrides?: Record<
+    string,
+    { required?: boolean }
+  >;
   @IsOptional() @Type(() => Number) @IsInt() displayOrder?: number;
 }
 
 export class ApplyPrLineRequirementsDto {
-  @IsArray() @IsUUID('all', { each: true }) purchaseRequisitionLineIds!: string[];
+  @IsArray()
+  @IsUUID('all', { each: true })
+  purchaseRequisitionLineIds!: string[];
   @IsUUID() templateVersionId!: string;
   @IsIn(['required', 'optional']) requirementLevel!: string;
   @IsOptional() @IsString() @MaxLength(5000) buyerInstructions?: string;
-  @IsOptional() @IsObject() fieldOverrides?: Record<string, { required?: boolean }>;
+  @IsOptional() @IsObject() fieldOverrides?: Record<
+    string,
+    { required?: boolean }
+  >;
 }
 
 export class CopyPrLineRequirementsDto {
   @IsUUID() fromPurchaseRequisitionLineId!: string;
-  @IsArray() @IsUUID('all', { each: true }) toPurchaseRequisitionLineIds!: string[];
+  @IsArray()
+  @IsUUID('all', { each: true })
+  toPurchaseRequisitionLineIds!: string[];
 }
 
 export class SaveQuotationRequirementDraftDto {
   @IsObject() answers!: Record<string, unknown>;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) expectedRowVersion?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  expectedRowVersion?: number;
 }
 
 export class DocumentReviewDto {
-  @IsIn(['not_reviewed', 'accepted', 'rejected', 'clarification_required']) status!: string;
+  @IsIn(['not_reviewed', 'accepted', 'rejected', 'clarification_required'])
+  status!: string;
 }

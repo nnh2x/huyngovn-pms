@@ -39,11 +39,17 @@ export class CreateInformationFieldGuideAttachments1731998900000 implements Migr
       ['tenant_id', 'Tenant sở hữu bản ghi (phân vùng dữ liệu).'],
       ['version_id', 'Phiên bản biểu mẫu chứa trường có file hướng dẫn này.'],
       ['field_key', 'Khóa của trường câu hỏi mà file hướng dẫn thuộc về.'],
-      ['storage_key', 'Khóa lưu trữ trên S3 của tệp hướng dẫn (không chứa nội dung file).'],
+      [
+        'storage_key',
+        'Khóa lưu trữ trên S3 của tệp hướng dẫn (không chứa nội dung file).',
+      ],
       ['original_name', 'Tên tệp gốc do người tải lên.'],
       ['mime_type', 'Định dạng nội dung (MIME type) của tệp hướng dẫn.'],
       ['size_bytes', 'Kích thước tệp tính bằng byte tại thời điểm tải lên.'],
-      ['sort_order', 'Thứ tự file hướng dẫn trong trường (0-based, dùng để tải theo index).'],
+      [
+        'sort_order',
+        'Thứ tự file hướng dẫn trong trường (0-based, dùng để tải theo index).',
+      ],
       ['created_at', 'Thời điểm tạo bản ghi.'],
     ];
     for (const [column, comment] of comments) {
@@ -78,6 +84,8 @@ export class CreateInformationFieldGuideAttachments1731998900000 implements Migr
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS information_field_guide_attachments`);
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS information_field_guide_attachments`,
+    );
   }
 }

@@ -351,16 +351,22 @@ export class InformationAttachmentsService {
         where: { id: link.quotationLineId },
       });
       const quotation = qLine
-        ? await this.quotations.findOne({ where: { id: qLine.supplierQuotationId } })
+        ? await this.quotations.findOne({
+            where: { id: qLine.supplierQuotationId },
+          })
         : null;
       if (!quotation) throw new NotFoundException('Quotation not found');
       const isSupplierOwner =
-        user.role === 'supplier' && quotation.supplierTenantId === user.tenantId;
+        user.role === 'supplier' &&
+        quotation.supplierTenantId === user.tenantId;
       const isBuyerOwner =
         (user.role === 'buyer' || user.role === 'platform_admin') &&
-        (user.role === 'platform_admin' || quotation.buyerTenantId === user.tenantId);
+        (user.role === 'platform_admin' ||
+          quotation.buyerTenantId === user.tenantId);
       if (!isSupplierOwner && !isBuyerOwner) {
-        throw new ForbiddenException('You do not have access to this attachment');
+        throw new ForbiddenException(
+          'You do not have access to this attachment',
+        );
       }
       return {
         attachment,
@@ -415,7 +421,10 @@ export class InformationAttachmentsService {
     if (target) {
       await this.assertRespondentCanEdit(target, user);
     } else if (quotation) {
-      if (quotation.supplierTenantId !== user.tenantId || quotation.status !== 'draft') {
+      if (
+        quotation.supplierTenantId !== user.tenantId ||
+        quotation.status !== 'draft'
+      ) {
         throw new ForbiddenException(
           'Only the supplier who owns a draft quotation can remove its attachments',
         );
@@ -594,12 +603,16 @@ export class InformationAttachmentsService {
       });
       if (!quotation) throw new NotFoundException('Quotation not found');
       const isSupplierOwner =
-        user.role === 'supplier' && quotation.supplierTenantId === user.tenantId;
+        user.role === 'supplier' &&
+        quotation.supplierTenantId === user.tenantId;
       const isBuyerOwner =
         (user.role === 'buyer' || user.role === 'platform_admin') &&
-        (user.role === 'platform_admin' || quotation.buyerTenantId === user.tenantId);
+        (user.role === 'platform_admin' ||
+          quotation.buyerTenantId === user.tenantId);
       if (!isSupplierOwner && !isBuyerOwner) {
-        throw new ForbiddenException('You do not have access to this quotation');
+        throw new ForbiddenException(
+          'You do not have access to this quotation',
+        );
       }
       if (!input.rfqLineRequirementId || !input.fieldKey) {
         throw new BadRequestException(
@@ -625,10 +638,12 @@ export class InformationAttachmentsService {
       const request = await this.requests.findOne({
         where: { id: input.requestId },
       });
-      if (!request) throw new NotFoundException('Information request not found');
+      if (!request)
+        throw new NotFoundException('Information request not found');
       if (user.tenantId !== request.tenantId && !this.access.isPlatform(user)) {
         const mine = await this.access.respondentTargets(input.requestId, user);
-        if (!mine.length) throw new ForbiddenException('Cross-tenant access denied');
+        if (!mine.length)
+          throw new ForbiddenException('Cross-tenant access denied');
       }
       if (!input.fieldKey) {
         throw new BadRequestException('fieldKey is required with requestId');
@@ -661,7 +676,9 @@ export class InformationAttachmentsService {
       mimeType = item.mimeType || mimeType;
     } else {
       if (!storageKey) {
-        throw new BadRequestException('storageKey is required without requestId');
+        throw new BadRequestException(
+          'storageKey is required without requestId',
+        );
       }
       const tenantId = this.access.tenantId(user);
       const prefix = `information-requests/${tenantId}/`;
@@ -669,7 +686,10 @@ export class InformationAttachmentsService {
         throw new ForbiddenException('Cross-tenant access denied');
       }
       const base = storageKey.split('/').pop() ?? storageKey;
-      filename = base.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
+      filename = base.replace(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/,
+        '',
+      );
     }
     const bytes = await this.readStoredFile(storageKey);
     return { stream: new StreamableFile(bytes), mimeType, filename };

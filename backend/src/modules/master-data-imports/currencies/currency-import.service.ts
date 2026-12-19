@@ -22,7 +22,7 @@ export class CurrencyImportService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly jobs: JobsService,
     private readonly currencyWriter: CurrencyImportWriterService,
-  ) { }
+  ) {}
 
   async create(
     entity: string,
@@ -137,18 +137,18 @@ export class CurrencyImportService {
           };
           const before = existing
             ? {
-              name: existing.name,
-              symbol: existing.symbol,
-              decimalPlaces: existing.decimal_places,
-            }
+                name: existing.name,
+                symbol: existing.symbol,
+                decimalPlaces: existing.decimal_places,
+              }
             : null;
           const changedFields = before
             ? Object.keys(planned).filter(
-              (key) =>
-                key !== 'code' &&
-                planned[key as keyof CurrencyImportRow] !==
-                before[key as keyof typeof before],
-            )
+                (key) =>
+                  key !== 'code' &&
+                  planned[key as keyof CurrencyImportRow] !==
+                    before[key as keyof typeof before],
+              )
             : Object.keys(planned);
           return {
             rowNumber,
@@ -156,7 +156,8 @@ export class CurrencyImportService {
             planned,
             before,
             beforeUpdatedAt: existing?.updated_at ?? null,
-            action: error ? 'ERROR'
+            action: error
+              ? 'ERROR'
               : existing
                 ? changedFields.length
                   ? 'UPDATE'

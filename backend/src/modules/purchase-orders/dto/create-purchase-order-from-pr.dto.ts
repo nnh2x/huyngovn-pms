@@ -1,5 +1,16 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsDecimal, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsDateString,
+  IsDecimal,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 
 export class CreatePurchaseOrderFromPrLineDto {
   @IsUUID() prLineId!: string;
@@ -16,6 +27,9 @@ export class CreatePurchaseOrderFromPrDto {
   @IsOptional() @IsUUID() deliveryLocationId?: string;
   @IsOptional() @IsDateString() poDate?: string;
   @IsOptional() @IsString() @MaxLength(16) poType?: string;
-  @IsArray() @ArrayMinSize(1) @ValidateNested({ each: true }) @Type(() => CreatePurchaseOrderFromPrLineDto)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreatePurchaseOrderFromPrLineDto)
   lines!: CreatePurchaseOrderFromPrLineDto[];
 }

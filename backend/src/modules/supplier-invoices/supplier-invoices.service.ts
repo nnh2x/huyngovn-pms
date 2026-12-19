@@ -6,7 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, ILike, In, Repository, type FindOptionsWhere } from 'typeorm';
+import {
+  DataSource,
+  ILike,
+  In,
+  Repository,
+  type FindOptionsWhere,
+} from 'typeorm';
 import { addMoney, asMoney, parseMoney } from '../../common/money';
 import { PurchaseOrderLine } from '../../database/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
@@ -65,8 +71,8 @@ export class SupplierInvoicesService {
     const tenantId = this.requireBuyer(user);
     const q = search?.trim();
     let where:
-      | FindOptionsWhere<SupplierInvoice>
-      | FindOptionsWhere<SupplierInvoice>[] = { tenantId };
+      FindOptionsWhere<SupplierInvoice> | FindOptionsWhere<SupplierInvoice>[] =
+      { tenantId };
     if (q) {
       const matchedOrders = await this.orders.find({
         where: { tenantId, documentNumber: ILike(`%${q}%`) },

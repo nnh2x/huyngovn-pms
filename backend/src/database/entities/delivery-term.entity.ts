@@ -57,8 +57,7 @@ export class DeliveryTerm {
   description!: string | null;
 
   @Column({
-    comment:
-      'Thời gian cung ứng; để trống khi giao theo lịch thỏa thuận.',
+    comment: 'Thời gian cung ứng; để trống khi giao theo lịch thỏa thuận.',
     name: 'lead_time_days',
     type: 'int',
     nullable: true,

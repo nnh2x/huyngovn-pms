@@ -1759,7 +1759,9 @@ export class SourcingEventsService {
     // Enrich lines with the PR delivery points (allocations, plus the
     // single-location snapshot on the PR line) so detail screens can show
     // where each line must be delivered — same shape as listEligibleLines.
-    const prLineIds = [...new Set(lines.map((l) => l.purchaseRequisitionLineId))];
+    const prLineIds = [
+      ...new Set(lines.map((l) => l.purchaseRequisitionLineId)),
+    ];
     const prLines = prLineIds.length
       ? await this.prLines.find({ where: { tenantId, id: In(prLineIds) } })
       : [];
@@ -1772,7 +1774,10 @@ export class SourcingEventsService {
             order: { createdAt: 'ASC' },
           })
       : [];
-    const allocsByPrLine = new Map<string, PurchaseRequisitionLineDeliveryAllocation[]>();
+    const allocsByPrLine = new Map<
+      string,
+      PurchaseRequisitionLineDeliveryAllocation[]
+    >();
     for (const a of allocRows) {
       const group = allocsByPrLine.get(a.purchaseRequisitionLineId) ?? [];
       group.push(a);
@@ -1795,7 +1800,13 @@ export class SourcingEventsService {
     const liveAddress = (locId: string) => {
       const loc = locById.get(locId);
       return loc
-        ? [loc.addressLine1, loc.addressLine2, loc.city, loc.postalCode, loc.country]
+        ? [
+            loc.addressLine1,
+            loc.addressLine2,
+            loc.city,
+            loc.postalCode,
+            loc.country,
+          ]
             .filter(Boolean)
             .join(', ')
         : '';
@@ -1823,8 +1834,14 @@ export class SourcingEventsService {
         ? {
             id: prLine.deliveryLocationId,
             // Snapshot at PR creation wins over live master data.
-            code: prLine.deliveryLocationCode ?? locById.get(prLine.deliveryLocationId)?.code ?? null,
-            name: prLine.deliveryLocationName ?? locById.get(prLine.deliveryLocationId)?.name ?? null,
+            code:
+              prLine.deliveryLocationCode ??
+              locById.get(prLine.deliveryLocationId)?.code ??
+              null,
+            name:
+              prLine.deliveryLocationName ??
+              locById.get(prLine.deliveryLocationId)?.name ??
+              null,
             address:
               prLine.deliveryAddress ?? liveAddress(prLine.deliveryLocationId),
           }

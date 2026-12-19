@@ -1252,8 +1252,10 @@ export class ProcurementTermsService {
         const base = options[0] ?? null;
         proposedValue = {
           ...(base ?? {}),
-          leadTimeDays: input.proposedLeadTimeDays ?? base?.leadTimeDays ?? null,
-          leadTimeUnit: input.proposedLeadTimeUnit ?? base?.leadTimeUnit ?? null,
+          leadTimeDays:
+            input.proposedLeadTimeDays ?? base?.leadTimeDays ?? null,
+          leadTimeUnit:
+            input.proposedLeadTimeUnit ?? base?.leadTimeUnit ?? null,
         };
       } else {
         throw new BadRequestException(

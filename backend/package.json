@@ -29,10 +29,10 @@
     "seed:fmcg-ai": "node -r reflect-metadata -r ts-node/register scripts/seed-fmcg-ai.ts",
     "fmcg:e2e": "node -r reflect-metadata -r ts-node/register scripts/fmcg-e2e.ts",
     "test:security": "node -r reflect-metadata -r ts-node/register scripts/security-smoke.ts",
-    "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
-    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
-    "migration:show": "typeorm-ts-node-commonjs migration:show -d src/database/data-source.ts",
-    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
+    "migration:run": "node scripts/typeorm.cjs migration:run -d src/database/data-source.ts",
+    "migration:revert": "node scripts/typeorm.cjs migration:revert -d src/database/data-source.ts",
+    "migration:show": "node scripts/typeorm.cjs migration:show -d src/database/data-source.ts",
+    "migration:generate": "node scripts/typeorm.cjs migration:generate -d src/database/data-source.ts",
     "seed:information-survey": "node -r reflect-metadata -r ts-node/register scripts/seed-information-survey.ts"
   },
   "dependencies": {

@@ -30,7 +30,11 @@ export class PurchaseOrder {
   @Column({ name: 'source_type', type: 'varchar', length: 8, default: 'rfq' })
   sourceType!: PurchaseOrderSourceType;
 
-  @Column({ name: 'source_purchase_requisition_id', type: 'uuid', nullable: true })
+  @Column({
+    name: 'source_purchase_requisition_id',
+    type: 'uuid',
+    nullable: true,
+  })
   sourcePurchaseRequisitionId!: string | null;
 
   @Column({ name: 'po_date', type: 'date', default: () => 'CURRENT_DATE' })

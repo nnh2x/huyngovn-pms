@@ -190,7 +190,10 @@ export class SourcingAwardService {
     return {
       ...award,
       approvedByName: approver?.fullName ?? null,
-      snapshotVersion: award.status === 'approved' ? String(award.updatedAt.getTime()) : undefined,
+      snapshotVersion:
+        award.status === 'approved'
+          ? String(award.updatedAt.getTime())
+          : undefined,
       totalAwardedAmount: asMoney(award.totalAwardedAmount),
       allocations: lines.map((row) => {
         const prLine = prLineById.get(row.purchaseRequisitionLineId);
@@ -201,14 +204,20 @@ export class SourcingAwardService {
           ...row,
           awardedAmount: asMoney(row.awardedAmount),
           unitPriceSnapshot:
-            row.unitPriceSnapshot != null ? asMoney(row.unitPriceSnapshot) : null,
+            row.unitPriceSnapshot != null
+              ? asMoney(row.unitPriceSnapshot)
+              : null,
           taxAmountSnapshot:
-            row.taxAmountSnapshot != null ? asMoney(row.taxAmountSnapshot) : null,
+            row.taxAmountSnapshot != null
+              ? asMoney(row.taxAmountSnapshot)
+              : null,
           purchaseRequisitionId: prLine?.purchaseRequisitionId ?? null,
           prNumber: prLine
             ? (prById.get(prLine.purchaseRequisitionId)?.documentNumber ?? null)
             : null,
-          estimateCurrency: prLine ? prById.get(prLine.purchaseRequisitionId)?.currency : null,
+          estimateCurrency: prLine
+            ? prById.get(prLine.purchaseRequisitionId)?.currency
+            : null,
           prLineNumber: prLine?.lineNumber ?? null,
           itemCode: item?.itemCode ?? null,
           itemName: item?.name ?? prLine?.description ?? null,

@@ -27,11 +27,8 @@ import {
   buildTrialEmail,
   type TrialEmailLocale,
 } from './mail/trial-email.templates';
+import { DemoProvisioningService } from './demo/demo-provisioning.service';
 import { TurnstileService } from './turnstile.service';
-
-const PORTFOLIO_BUYER_SLUG = 'portfolio-demo';
-const PORTFOLIO_SUPPLIER_SLUG = 'portfolio-demo-ncc';
-const PORTFOLIO_SUPPLIER_TAX_ID = 'PORTFOLIO-DEMO-NCC';
 
 const SUCCESS_MESSAGE = 'Demo accounts will be sent to your email shortly.';
 
@@ -53,6 +50,7 @@ export class PmsTrialService {
     private readonly turnstile: TurnstileService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly provisioning: DemoProvisioningService,
   ) {}
 
   async requestTrial(
@@ -74,17 +72,24 @@ export class PmsTrialService {
 
     try {
       const provisioned = await this.provisionOrResend(email, locale, dto, ctx);
-      await this.mail.send({
-        to: email,
-        subject: provisioned.email.subject,
-        text: provisioned.email.text,
-        html: provisioned.email.html,
-      });
+      if (provisioned.mode !== 'provisioning') {
+        await this.mail.send({
+          to: email,
+          subject: provisioned.email.subject,
+          text: provisioned.email.text,
+          html: provisioned.email.html,
+        });
+      } else {
+        this.provisioning.enqueue(provisioned.requestId);
+      }
 
       await this.audit.log({
         tenantId: provisioned.buyerTenantId,
         actorUserId: null,
-        action: 'pms.trial.sent',
+        action:
+          provisioned.mode === 'provisioning'
+            ? 'pms.trial.queued'
+            : 'pms.trial.sent',
         resourceType: 'demo_trial_request',
         resourceId: provisioned.requestId,
         metadata: {
@@ -94,6 +99,7 @@ export class PmsTrialService {
           project: dto.project ?? 'PMS',
           ip: ctx?.ipAddress ?? null,
           mode: provisioned.mode,
+          industries: dto.industries ?? ['FMCG'],
         },
       });
 
@@ -201,11 +207,24 @@ export class PmsTrialService {
   ): Promise<{
     requestId: string;
     buyerTenantId: string;
-    mode: 'created' | 'resent';
+    mode: 'created' | 'resent' | 'provisioning';
     email: { subject: string; text: string; html: string };
   }> {
     const ttlDays = this.config.get('pmsDemo.ttlDays', { infer: true });
     const now = new Date();
+
+    const inflight = await this.trials.findOne({
+      where: { ownerEmail: email, status: 'provisioning' },
+      order: { createdAt: 'DESC' },
+    });
+    if (inflight) {
+      return {
+        requestId: inflight.id,
+        buyerTenantId: inflight.buyerTenantId,
+        mode: 'provisioning',
+        email: { subject: '', text: '', html: '' },
+      };
+    }
 
     const active = await this.trials.findOne({
       where: {
@@ -250,10 +269,46 @@ export class PmsTrialService {
       await this.deactivateUser(active.supplierUserId);
     }
 
-    const { buyerTenant, supplierTenant, supplierProfile } =
-      await this.ensureDemoTenants();
-
     const suffix = this.buildSuffix(email);
+    const companyName = dto.companyName?.trim() || 'PMS Demo Company';
+    const buyerTenant = await this.tenants.save(
+      this.tenants.create({
+        slug: `demo-${suffix}`.slice(0, 64),
+        name: companyName,
+        status: 'suspended',
+      }),
+    );
+    const supplierTenant = await this.tenants.save(
+      this.tenants.create({
+        slug: `demo-ncc-${suffix}`.slice(0, 64),
+        name: `${companyName} Supplier`,
+        status: 'suspended',
+      }),
+    );
+    const supplierProfile = await this.supplierProfiles.save(
+      this.supplierProfiles.create({
+        tenantId: supplierTenant.id,
+        buyerTenantId: buyerTenant.id,
+        legalName: `${companyName} Supplier`,
+        taxId: `8${suffix
+          .replace(/[^0-9a-f]/gi, '')
+          .padEnd(9, '0')
+          .slice(0, 9)}`,
+        legalAddress: 'Fictional supplier address',
+        contactName: dto.contactName?.trim() || 'Demo supplier',
+        contactEmail: `ncc_${suffix}@pms.demo`,
+        status: 'approved',
+      }),
+    );
+    await this.relationships.save(
+      this.relationships.create({
+        buyerTenantId: buyerTenant.id,
+        supplierTenantId: supplierTenant.id,
+        supplierProfileId: supplierProfile.id,
+        status: 'active',
+        categories: [],
+      }),
+    );
     const adminLoginEmail = `admin_${suffix}@pms.demo`;
     const supplierLoginEmail = `ncc_${suffix}@pms.demo`;
     const adminPassword = this.generatePassword();
@@ -265,7 +320,7 @@ export class PmsTrialService {
         email: adminLoginEmail,
         passwordHash: await bcrypt.hash(adminPassword, rounds),
         role: 'buyer',
-        accountStatus: 'active',
+        accountStatus: 'inactive',
         mustChangePassword: false,
         tenantId: buyerTenant.id,
         supplierPortalRole: null,
@@ -279,7 +334,7 @@ export class PmsTrialService {
         email: supplierLoginEmail,
         passwordHash: await bcrypt.hash(supplierPassword, rounds),
         role: 'supplier',
-        accountStatus: 'active',
+        accountStatus: 'inactive',
         mustChangePassword: false,
         tenantId: supplierTenant.id,
         supplierPortalRole: 'admin',
@@ -308,7 +363,27 @@ export class PmsTrialService {
         supplierTenantId: supplierTenant.id,
         expiresAt,
         lastSentAt: now,
-        status: 'active',
+        status: 'provisioning',
+        generationStatus: 'PENDING',
+        companyName,
+        customerName: dto.customerName?.trim() || null,
+        industries: dto.industries?.length ? dto.industries : ['FMCG'],
+        companySize: dto.companySize ?? 'medium',
+        dataVolume: dto.dataVolume ?? 'light',
+        generationSeed: suffix,
+        config: {
+          contactName: dto.contactName ?? null,
+          phone: dto.phone ?? null,
+          country: dto.country ?? 'VN',
+          currency: dto.currency ?? 'VND',
+          timezone: dto.timezone ?? 'Asia/Ho_Chi_Minh',
+          industryOther: dto.industryOther ?? null,
+          businessDescription: dto.businessDescription ?? null,
+          historicalYears: dto.historicalYears ?? 3,
+          annualBudget: dto.annualBudget ?? null,
+          additionalInstructions: dto.additionalInstructions ?? null,
+        },
+        progress: { stage: 'PENDING' },
       }),
     );
 
@@ -329,16 +404,8 @@ export class PmsTrialService {
     return {
       requestId: row.id,
       buyerTenantId: buyerTenant.id,
-      mode: 'created',
-      email: this.buildEmailPayload(locale, {
-        adminUsername: adminLoginEmail,
-        adminPassword,
-        supplierUsername: supplierLoginEmail,
-        supplierPassword,
-        buyerTenantId: buyerTenant.id,
-        supplierTenantId: supplierTenant.id,
-        expiresAt,
-      }),
+      mode: 'provisioning',
+      email: { subject: '', text: '', html: '' },
     };
   }
 
@@ -386,101 +453,6 @@ export class PmsTrialService {
       expiresAt: input.expiresAt,
       supportEmail,
     });
-  }
-
-  private async ensureDemoTenants(): Promise<{
-    buyerTenant: Tenant;
-    supplierTenant: Tenant;
-    supplierProfile: SupplierProfile;
-  }> {
-    const configuredBuyerId = this.config
-      .get('pmsDemo.buyerTenantId', { infer: true })
-      .trim();
-    const configuredSupplierId = this.config
-      .get('pmsDemo.supplierTenantId', { infer: true })
-      .trim();
-
-    let buyerTenant: Tenant | null = configuredBuyerId
-      ? await this.tenants.findOne({ where: { id: configuredBuyerId } })
-      : await this.tenants.findOne({ where: { slug: PORTFOLIO_BUYER_SLUG } });
-
-    if (!buyerTenant) {
-      if (configuredBuyerId) {
-        throw new InternalServerErrorException(
-          'Configured PMS_DEMO_BUYER_TENANT_ID was not found',
-        );
-      }
-      buyerTenant = await this.tenants.save(
-        this.tenants.create({
-          slug: PORTFOLIO_BUYER_SLUG,
-          name: 'PMS Portfolio Demo',
-          status: 'active',
-        }),
-      );
-    }
-
-    let supplierTenant: Tenant | null = configuredSupplierId
-      ? await this.tenants.findOne({ where: { id: configuredSupplierId } })
-      : await this.tenants.findOne({
-          where: { slug: PORTFOLIO_SUPPLIER_SLUG },
-        });
-
-    if (!supplierTenant) {
-      if (configuredSupplierId) {
-        throw new InternalServerErrorException(
-          'Configured PMS_DEMO_SUPPLIER_TENANT_ID was not found',
-        );
-      }
-      supplierTenant = await this.tenants.save(
-        this.tenants.create({
-          slug: PORTFOLIO_SUPPLIER_SLUG,
-          name: 'PMS Portfolio Demo NCC',
-          status: 'active',
-        }),
-      );
-    }
-
-    let supplierProfile = await this.supplierProfiles.findOne({
-      where: [
-        { tenantId: supplierTenant.id },
-        { buyerTenantId: buyerTenant.id, taxId: PORTFOLIO_SUPPLIER_TAX_ID },
-      ],
-    });
-
-    if (!supplierProfile) {
-      supplierProfile = await this.supplierProfiles.save(
-        this.supplierProfiles.create({
-          tenantId: supplierTenant.id,
-          buyerTenantId: buyerTenant.id,
-          legalName: 'Portfolio Demo Supplier Co.',
-          taxId: PORTFOLIO_SUPPLIER_TAX_ID,
-          legalAddress: 'Demo address — portfolio trial',
-          contactName: 'Demo NCC',
-          contactEmail: 'ncc-demo@pms.demo',
-          status: 'approved',
-        }),
-      );
-    }
-
-    const existingLink = await this.relationships.findOne({
-      where: {
-        buyerTenantId: buyerTenant.id,
-        supplierTenantId: supplierTenant.id,
-      },
-    });
-    if (!existingLink) {
-      await this.relationships.save(
-        this.relationships.create({
-          buyerTenantId: buyerTenant.id,
-          supplierTenantId: supplierTenant.id,
-          supplierProfileId: supplierProfile.id,
-          status: 'active',
-          categories: [],
-        }),
-      );
-    }
-
-    return { buyerTenant, supplierTenant, supplierProfile };
   }
 
   private async resetUserPassword(

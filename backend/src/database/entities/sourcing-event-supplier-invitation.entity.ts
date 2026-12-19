@@ -9,10 +9,7 @@ import {
 import { timestampColumnType } from '../column-types';
 
 export type SourcingSupplierInvitationStatus =
-  | 'pending'
-  | 'accepted'
-  | 'declined'
-  | 'revoked';
+  'pending' | 'accepted' | 'declined' | 'revoked';
 
 @Entity({ name: 'sourcing_event_supplier_invitations' })
 @Index(['sourcingEventId', 'buyerSupplierRelationshipId'], { unique: true })

@@ -39,7 +39,7 @@ export class MasterDataImportsController {
     private readonly currencies: CurrencyImportService,
     private readonly costCenters: CostCenterImportService,
     private readonly jobs: JobsService,
-  ) { }
+  ) {}
 
   private importServiceFor(entity: string) {
     switch (entity) {

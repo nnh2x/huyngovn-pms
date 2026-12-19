@@ -64,7 +64,10 @@ export function derivePrLifecycleStatus(input: {
   const cancelled = parseMoney(input.cancelledAmount);
   const active = parseMoney(input.activeAmount);
   const hasCancelled = compareMoney(cancelled, '0.00') > 0;
-  if (input.status === 'cancelled' || (hasCancelled && compareMoney(active, '0.00') <= 0)) {
+  if (
+    input.status === 'cancelled' ||
+    (hasCancelled && compareMoney(active, '0.00') <= 0)
+  ) {
     return 'fully_cancelled';
   }
   if (hasCancelled) return 'partially_cancelled';
@@ -77,11 +80,15 @@ export function derivePrItemLifecycleStatus(input: {
   activeAmount: string;
 }): Exclude<PrLifecycleStatus, 'pending_cancellation' | 'closed'> {
   const active = parseMoney(input.activeAmount);
-  const cancelledQty = input.cancelledQuantity != null ? Number(input.cancelledQuantity) : 0;
+  const cancelledQty =
+    input.cancelledQuantity != null ? Number(input.cancelledQuantity) : 0;
   const hasCancelled =
-    compareMoney(parseMoney(input.cancelledAmount), '0.00') > 0 || cancelledQty > 0;
+    compareMoney(parseMoney(input.cancelledAmount), '0.00') > 0 ||
+    cancelledQty > 0;
   if (!hasCancelled) return 'active';
-  return compareMoney(active, '0.00') <= 0 ? 'fully_cancelled' : 'partially_cancelled';
+  return compareMoney(active, '0.00') <= 0
+    ? 'fully_cancelled'
+    : 'partially_cancelled';
 }
 
 /**
@@ -110,12 +117,15 @@ export function derivePrProcurementStatus(input: {
   }
   if (compareMoney(ordered, '0.00') > 0) {
     if (compareMoney(ordered, active) >= 0) {
-      return compareMoney(received, ordered) >= 0 ? 'completed' : 'fully_ordered';
+      return compareMoney(received, ordered) >= 0
+        ? 'completed'
+        : 'fully_ordered';
     }
     return 'partially_ordered';
   }
   if (compareMoney(effectiveAllocated, active) >= 0) return 'fully_allocated';
-  if (compareMoney(effectiveAllocated, '0.00') > 0) return 'partially_allocated';
+  if (compareMoney(effectiveAllocated, '0.00') > 0)
+    return 'partially_allocated';
   return 'not_allocated';
 }
 
@@ -138,16 +148,28 @@ export function derivePrWorkspaceActions(input: {
     });
   }
   if (input.status === 'submitted' || input.status === 'pending_approval') {
-    actions.push({ action: 'withdraw_approval', enabled: !cancellationPending, ...(cancellationPending ? { reason: 'cancellation_pending' } : {}) });
+    actions.push({
+      action: 'withdraw_approval',
+      enabled: !cancellationPending,
+      ...(cancellationPending ? { reason: 'cancellation_pending' } : {}),
+    });
   }
   if (input.status === 'returned') {
     actions.push({ action: 'revise', enabled: true });
   }
   if (input.status === 'approved') {
     if (cancellationPending) {
-      actions.push({ action: 'create_rfq', enabled: false, reason: 'cancellation_pending' });
+      actions.push({
+        action: 'create_rfq',
+        enabled: false,
+        reason: 'cancellation_pending',
+      });
     } else if (!input.hasAvailableAmount) {
-      actions.push({ action: 'create_rfq', enabled: false, reason: 'no_available_quantity' });
+      actions.push({
+        action: 'create_rfq',
+        enabled: false,
+        reason: 'no_available_quantity',
+      });
     } else {
       actions.push({ action: 'create_rfq', enabled: true });
     }
@@ -157,7 +179,11 @@ export function derivePrWorkspaceActions(input: {
   }
   if (!terminal) {
     if (cancellationPending) {
-      actions.push({ action: 'cancel_pr', enabled: false, reason: 'cancellation_pending' });
+      actions.push({
+        action: 'cancel_pr',
+        enabled: false,
+        reason: 'cancellation_pending',
+      });
     } else if (input.hasCancellableRemaining) {
       actions.push({ action: 'cancel_pr', enabled: true });
       actions.push({ action: 'cancel_remaining', enabled: true });

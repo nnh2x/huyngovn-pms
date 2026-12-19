@@ -36,13 +36,19 @@ export class RfqRequirementsController {
 
   @Post('purchase-requisition-lines/rfq-requirements/apply-multiple')
   @Roles('buyer', 'platform_admin')
-  applyMultiple(@Body() dto: ApplyPrLineRequirementsDto, @CurrentUser() user: RequestUser) {
+  applyMultiple(
+    @Body() dto: ApplyPrLineRequirementsDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.requirements.applyToMultiple(dto, user);
   }
 
   @Post('purchase-requisition-lines/rfq-requirements/copy')
   @Roles('buyer', 'platform_admin')
-  copy(@Body() dto: CopyPrLineRequirementsDto, @CurrentUser() user: RequestUser) {
+  copy(
+    @Body() dto: CopyPrLineRequirementsDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.requirements.copyRequirements(dto, user);
   }
 
@@ -105,7 +111,9 @@ export class RfqRequirementsController {
   ) {
     return this.requirements.comparison(id, user, {
       rfqLineId,
-      quotationIds: quotationIds ? quotationIds.split(',').filter(Boolean) : undefined,
+      quotationIds: quotationIds
+        ? quotationIds.split(',').filter(Boolean)
+        : undefined,
       templateId,
       status,
     });
@@ -150,7 +158,9 @@ export class RfqRequirementsController {
     return this.requirements.uploadAttachment(id, reqId, fieldKey, file, user);
   }
 
-  @Delete('supplier-quotations/:id/rfq-requirements/:reqId/attachments/:attachmentId')
+  @Delete(
+    'supplier-quotations/:id/rfq-requirements/:reqId/attachments/:attachmentId',
+  )
   @Roles('buyer', 'supplier', 'platform_admin')
   removeAttachment(
     @Param('id', ParseUUIDPipe) id: string,

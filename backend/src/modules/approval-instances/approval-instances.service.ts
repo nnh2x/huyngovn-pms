@@ -193,11 +193,15 @@ export class ApprovalInstancesService {
         },
       );
     if (pendingOnly) {
-      qb.andWhere('task.status = :status', { status: 'pending' })
-        .orderBy('task.createdAt', 'ASC');
+      qb.andWhere('task.status = :status', { status: 'pending' }).orderBy(
+        'task.createdAt',
+        'ASC',
+      );
     } else {
-      qb.andWhere('task.status != :status', { status: 'pending' })
-        .orderBy('task.createdAt', 'DESC');
+      qb.andWhere('task.status != :status', { status: 'pending' }).orderBy(
+        'task.createdAt',
+        'DESC',
+      );
     }
     return qb.getMany();
   }

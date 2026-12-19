@@ -157,8 +157,10 @@ export class InformationResponsesController {
 
   @Get('field-guides/download')
   async downloadFieldGuide(
-    @Query('requestId', new ParseUUIDPipe({ optional: true })) requestId: string | undefined,
-    @Query('quotationId', new ParseUUIDPipe({ optional: true })) quotationId: string | undefined,
+    @Query('requestId', new ParseUUIDPipe({ optional: true }))
+    requestId: string | undefined,
+    @Query('quotationId', new ParseUUIDPipe({ optional: true }))
+    quotationId: string | undefined,
     @Query('rfqLineRequirementId') rfqLineRequirementId: string | undefined,
     @Query('fieldKey') fieldKey: string | undefined,
     @Query('index', ParseIntPipe) index: number,
@@ -168,7 +170,14 @@ export class InformationResponsesController {
   ) {
     const { stream, mimeType, filename } =
       await this.attachments.downloadFieldGuide(
-        { requestId, quotationId, rfqLineRequirementId, fieldKey, index, storageKey },
+        {
+          requestId,
+          quotationId,
+          rfqLineRequirementId,
+          fieldKey,
+          index,
+          storageKey,
+        },
         user,
       );
     res.setHeader('Content-Type', mimeType);

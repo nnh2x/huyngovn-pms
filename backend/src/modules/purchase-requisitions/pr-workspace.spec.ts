@@ -64,19 +64,23 @@ describe('derivePrItemLifecycleStatus', () => {
 });
 
 describe('derivePrProcurementStatus', () => {
-  const base = { activeAmount: '100.00', allocatedAmount: '0.00', orderedAmount: '0.00' };
+  const base = {
+    activeAmount: '100.00',
+    allocatedAmount: '0.00',
+    orderedAmount: '0.00',
+  };
 
   it('starts at not allocated', () => {
     expect(derivePrProcurementStatus(base)).toBe('not_allocated');
   });
 
   it('tracks allocation before orders exist', () => {
-    expect(derivePrProcurementStatus({ ...base, allocatedAmount: '30.00' })).toBe(
-      'partially_allocated',
-    );
-    expect(derivePrProcurementStatus({ ...base, allocatedAmount: '100.00' })).toBe(
-      'fully_allocated',
-    );
+    expect(
+      derivePrProcurementStatus({ ...base, allocatedAmount: '30.00' }),
+    ).toBe('partially_allocated');
+    expect(
+      derivePrProcurementStatus({ ...base, allocatedAmount: '100.00' }),
+    ).toBe('fully_allocated');
   });
 
   it('does not double count ordered quantity inside allocated', () => {

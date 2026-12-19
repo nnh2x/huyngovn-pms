@@ -52,12 +52,14 @@ Passwords are **never** returned in the HTTP body — only emailed.
 2. Verify Cloudflare Turnstile server-side.
 3. Rate-limit by email + IP.
 4. If an **active** trial for that email still exists → reset passwords and resend.
-5. Else create:
-   - Buyer **Admin** user (`admin_<suffix>@pms.demo`, role `buyer`)
-   - Supplier **NCC** user (`ncc_<suffix>@pms.demo`, role `supplier`)
-   - Bootstrap tenants `portfolio-demo` / `portfolio-demo-ncc` (or use configured IDs)
-6. Send EN/VI email with login URLs + credentials.
-7. Audit `pms.trial.created` / `pms.trial.sent` (email **hash** only).
+5. If a provisioning job is already running for that email → return the same success message.
+6. Else create an **isolated** buyer tenant and supplier tenant (suspended) plus inactive Admin/NCC users.
+7. Queue industry-based demo generation. The job calls the configured provider (`AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY`) via `AiService`. A seeded catalog is used only when the key is missing. If the key is set and the provider fails, the trial is marked failed instead of shipping placeholder data. Credentials are emailed only after data validation succeeds.
+8. Audit `pms.trial.created` / `pms.trial.queued` / `pms.trial.ready` (email **hash** only).
+
+Optional body fields: `companyName`, `industries`, `companySize`, `dataVolume` (`light` default), `historicalYears`, `additionalInstructions`. Unknown industries are rejected; omit `industries` to default to FMCG.
+
+Platform admin: `GET /api/v1/demo-tenants`, `GET /api/v1/demo-tenants/:id/progress`, `POST /api/v1/demo-tenants/:id/retry`.
 
 Login identity in PMS is **email** (shown as “Username” in the mail).
 

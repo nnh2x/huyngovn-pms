@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import {
   GetObjectCommand,
@@ -140,7 +144,9 @@ export class S3ObjectStorage {
             }),
           );
           if (result.Errors?.length) {
-            throw new ServiceUnavailableException('Object storage is unavailable');
+            throw new ServiceUnavailableException(
+              'Object storage is unavailable',
+            );
           }
           deleted += keys.length;
         }
@@ -151,7 +157,10 @@ export class S3ObjectStorage {
       }
       return { deleted };
     } catch (error) {
-      if (error instanceof ServiceUnavailableException || error instanceof BadRequestException) {
+      if (
+        error instanceof ServiceUnavailableException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw storageError(error);
@@ -208,7 +217,8 @@ export class S3ObjectStorage {
 }
 
 function contentTypeOf(extension: string): { type: string; inline: boolean } {
-  if (extension === 'jpg' || extension === 'jpeg') return { type: 'image/jpeg', inline: true };
+  if (extension === 'jpg' || extension === 'jpeg')
+    return { type: 'image/jpeg', inline: true };
   if (extension === 'png') return { type: 'image/png', inline: true };
   if (extension === 'gif') return { type: 'image/gif', inline: true };
   if (extension === 'webp') return { type: 'image/webp', inline: true };
@@ -227,7 +237,9 @@ function contentTypeOf(extension: string): { type: string; inline: boolean } {
 function storageError(error: unknown): ServiceUnavailableException {
   const name = error instanceof Error ? error.name : 'S3Error';
   if (name === 'AccessDenied' || name === 'AccessDeniedException') {
-    return new ServiceUnavailableException('The storage key cannot change this bucket');
+    return new ServiceUnavailableException(
+      'The storage key cannot change this bucket',
+    );
   }
   return new ServiceUnavailableException('Object storage is unavailable');
 }

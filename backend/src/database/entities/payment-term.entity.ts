@@ -51,8 +51,7 @@ export class PaymentTerm {
   description!: string | null;
 
   @Column({
-    comment:
-      'Loại thanh toán: single (một đợt) hoặc installment (nhiều đợt).',
+    comment: 'Loại thanh toán: single (một đợt) hoặc installment (nhiều đợt).',
     name: 'payment_type',
     type: 'varchar',
     length: 16,
@@ -68,7 +67,8 @@ export class PaymentTerm {
   paymentMethodId!: string;
 
   @Column({
-    comment: 'Chiết khấu thanh toán sớm (%) trong khoảng 0-100, để trống nếu không áp dụng.',
+    comment:
+      'Chiết khấu thanh toán sớm (%) trong khoảng 0-100, để trống nếu không áp dụng.',
     name: 'early_payment_discount',
     type: 'decimal',
     precision: 8,
