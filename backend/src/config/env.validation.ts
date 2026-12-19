@@ -132,7 +132,7 @@ class EnvironmentVariables {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(30)
+  @Min(1)
   PMS_DEMO_RATE_LIMIT_SECONDS?: number;
 
   @IsOptional()

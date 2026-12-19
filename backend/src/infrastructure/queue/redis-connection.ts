@@ -3,8 +3,11 @@ import type { ConnectionOptions } from 'bullmq';
 export function redisConnection(
   url = process.env.REDIS_URL ?? 'redis://127.0.0.1:16379',
 ): ConnectionOptions {
-  console.log(`Redis URL: ${url}`);
+  // Never log the raw URL — it often embeds the Redis password.
   const parsed = new URL(url);
+  console.log(
+    `Redis connection: ${parsed.protocol}//${parsed.hostname}:${parsed.port || 6379}`,
+  );
   return {
     host: parsed.hostname,
     port: Number(parsed.port || 6379),
