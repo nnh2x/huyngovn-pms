@@ -22,10 +22,10 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
-## Project setup
+## Project setup 1
 
 ```bash
-$ npm install
+$ npm install 
 ```
 
 ## Compile and run the project
