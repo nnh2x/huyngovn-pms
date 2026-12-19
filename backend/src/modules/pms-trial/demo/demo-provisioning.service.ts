@@ -82,9 +82,15 @@ export class DemoProvisioningService implements OnModuleInit, OnModuleDestroy {
   }
 
   async run(requestId: string): Promise<void> {
-    if (this.inflight.has(requestId)) return;
+    if (this.inflight.has(requestId)) {
+      this.logger.warn(`Demo ${requestId} already running in this process`);
+      return;
+    }
     const acquired = await this.acquire(requestId);
-    if (!acquired) return;
+    if (!acquired) {
+      this.logger.warn(`Demo ${requestId} lock not acquired`);
+      return;
+    }
     this.inflight.add(requestId);
     try {
       await this.execute(requestId);

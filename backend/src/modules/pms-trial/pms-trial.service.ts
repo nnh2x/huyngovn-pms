@@ -234,7 +234,12 @@ export class PmsTrialService {
       order: { createdAt: 'DESC' },
     });
 
-    if (active && active.expiresAt.getTime() > now.getTime()) {
+    if (
+      active &&
+      active.expiresAt.getTime() > now.getTime() &&
+      active.generationSeed &&
+      active.blueprint
+    ) {
       const adminPassword = this.generatePassword();
       const supplierPassword = this.generatePassword();
       await this.resetUserPassword(active.adminUserId, adminPassword);
