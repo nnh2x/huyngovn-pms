@@ -29,10 +29,8 @@ import { PurchaseRequisitionLine } from '../../../database/entities/purchase-req
 import { SourcingEvent } from '../../../database/entities/sourcing-event.entity';
 import { SourcingEventLine } from '../../../database/entities/sourcing-event-line.entity';
 import { SourcingEventSupplierInvitation } from '../../../database/entities/sourcing-event-supplier-invitation.entity';
-import { SupplierContact } from '../../../database/entities/supplier-contact.entity';
 import { SupplierInvoice } from '../../../database/entities/supplier-invoice.entity';
 import { SupplierInvoiceLine } from '../../../database/entities/supplier-invoice-line.entity';
-import { SupplierProfile } from '../../../database/entities/supplier-profile.entity';
 import { SupplierQuotation } from '../../../database/entities/supplier-quotation.entity';
 import { SupplierQuotationLine } from '../../../database/entities/supplier-quotation-line.entity';
 import { UnitOfMeasure } from '../../../database/entities/unit-of-measure.entity';
@@ -367,24 +365,22 @@ export class DemoDataApplierService {
       return blueprint.items.length;
     }
     await repo.insert(
-      blueprint.items.map((row) =>
-        repo.create({
-          tenantId: ctx.buyerTenantId,
-          itemCode: row.itemCode,
-          name: row.name,
-          itemType: 'goods',
-          categoryId: byCode.get(row.categoryCode) ?? null,
-          defaultUomCode: row.uomCode,
-          defaultTaxRate: row.taxRate.toFixed(2),
-          technicalSpecs: {
-            referenceUnitPrice: row.unitPrice,
-            specs: row.specs,
-            source: 'demo-blueprint-v1',
-          },
-          nonCatalogRequest: false,
-          status: 'active',
-        }),
-      ),
+      blueprint.items.map((row) => ({
+        tenantId: ctx.buyerTenantId,
+        itemCode: row.itemCode,
+        name: row.name,
+        itemType: 'goods' as const,
+        categoryId: byCode.get(row.categoryCode) ?? null,
+        defaultUomCode: row.uomCode,
+        defaultTaxRate: row.taxRate.toFixed(2),
+        technicalSpecs: {
+          referenceUnitPrice: row.unitPrice,
+          specs: row.specs,
+          source: 'demo-blueprint-v1',
+        },
+        nonCatalogRequest: false,
+        status: 'active' as const,
+      })),
     );
     return blueprint.items.length;
   }
