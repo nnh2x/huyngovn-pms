@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
@@ -248,46 +249,37 @@ export class DemoDataApplierService {
   ): Promise<number> {
     const years = manager.getRepository(FiscalYear);
     const periods = manager.getRepository(FiscalPeriod);
-    let n = 0;
-    for (const year of blueprint.years) {
-      let fy = await years.findOne({
-        where: { tenantId: ctx.buyerTenantId, code: String(year) },
-      });
-      fy = await years.save(
-        years.create({
-          ...(fy ?? {}),
-          tenantId: ctx.buyerTenantId,
-          code: String(year),
-          startsOn: `${year}-01-01`,
-          endsOn: `${year}-12-31`,
-          status: 'open',
-          id: fy?.id,
-        }),
-      );
-      for (let month = 1; month <= 12; month += 1) {
-        const code = `${year}-${String(month).padStart(2, '0')}`;
-        const start = `${year}-${String(month).padStart(2, '0')}-01`;
-        const endDate = new Date(Date.UTC(year, month, 0));
-        const existing = await periods.findOne({
-          where: { fiscalYearId: fy.id, code },
-        });
-        await periods.save(
-          periods.create({
-            ...(existing ?? {}),
-            fiscalYearId: fy.id,
-            code,
-            granularity: 'month',
-            periodIndex: month,
-            startsOn: start,
-            endsOn: endDate.toISOString().slice(0, 10),
-            status: 'open',
-            id: existing?.id,
-          }),
-        );
-        n += 1;
-      }
+    const yearRows = blueprint.years.map((year) =>
+      years.create({
+        id: randomUUID(),
+        tenantId: ctx.buyerTenantId,
+        code: String(year),
+        startsOn: `${year}-01-01`,
+        endsOn: `${year}-12-31`,
+        status: 'open',
+      }),
+    );
+    if (await years.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return periods.count();
     }
-    return n;
+    await years.insert(yearRows);
+    const periodRows = yearRows.flatMap((year) =>
+      Array.from({ length: 12 }, (_, index) => {
+        const month = index + 1;
+        const endDate = new Date(Date.UTC(Number(year.code), month, 0));
+        return periods.create({
+          fiscalYearId: year.id,
+          code: `${year.code}-${String(month).padStart(2, '0')}`,
+          granularity: 'month',
+          periodIndex: month,
+          startsOn: `${year.code}-${String(month).padStart(2, '0')}-01`,
+          endsOn: endDate.toISOString().slice(0, 10),
+          status: 'open',
+        });
+      }),
+    );
+    await periods.insert(periodRows);
+    return periodRows.length;
   }
 
   private async currency(
@@ -321,23 +313,21 @@ export class DemoDataApplierService {
     ctx: DemoApplyContext,
   ): Promise<number> {
     const repo = manager.getRepository(UnitOfMeasure);
-    for (const row of blueprint.units) {
-      const existing = await repo.findOne({
-        where: { tenantId: ctx.buyerTenantId, code: row.code },
-      });
-      await repo.save(
+    if (await repo.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return blueprint.units.length;
+    }
+    await repo.insert(
+      blueprint.units.map((row) =>
         repo.create({
-          ...(existing ?? {}),
           tenantId: ctx.buyerTenantId,
           code: row.code,
           name: row.name,
           decimalPrecision: 4,
           roundingPolicy: 'half_up',
           status: 'active',
-          id: existing?.id,
         }),
-      );
-    }
+      ),
+    );
     return blueprint.units.length;
   }
 
@@ -347,21 +337,19 @@ export class DemoDataApplierService {
     ctx: DemoApplyContext,
   ): Promise<number> {
     const repo = manager.getRepository(ItemCategory);
-    for (const row of blueprint.categories) {
-      const existing = await repo.findOne({
-        where: { tenantId: ctx.buyerTenantId, code: row.code },
-      });
-      await repo.save(
+    if (await repo.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return blueprint.categories.length;
+    }
+    await repo.insert(
+      blueprint.categories.map((row) =>
         repo.create({
-          ...(existing ?? {}),
           tenantId: ctx.buyerTenantId,
           code: row.code,
           name: row.name,
           status: 'active',
-          id: existing?.id,
         }),
-      );
-    }
+      ),
+    );
     return blueprint.categories.length;
   }
 
@@ -375,13 +363,12 @@ export class DemoDataApplierService {
       where: { tenantId: ctx.buyerTenantId },
     });
     const byCode = new Map(categories.map((row) => [row.code, row.id]));
-    for (const row of blueprint.items) {
-      const existing = await repo.findOne({
-        where: { tenantId: ctx.buyerTenantId, itemCode: row.itemCode },
-      });
-      await repo.save(
+    if (await repo.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return blueprint.items.length;
+    }
+    await repo.insert(
+      blueprint.items.map((row) =>
         repo.create({
-          ...(existing ?? {}),
           tenantId: ctx.buyerTenantId,
           itemCode: row.itemCode,
           name: row.name,
@@ -396,10 +383,9 @@ export class DemoDataApplierService {
           },
           nonCatalogRequest: false,
           status: 'active',
-          id: existing?.id,
         }),
-      );
-    }
+      ),
+    );
     return blueprint.items.length;
   }
 
@@ -409,13 +395,12 @@ export class DemoDataApplierService {
     ctx: DemoApplyContext,
   ): Promise<number> {
     const repo = manager.getRepository(DeliveryLocation);
-    for (const row of blueprint.locations) {
-      const existing = await repo.findOne({
-        where: { tenantId: ctx.buyerTenantId, code: row.code },
-      });
-      await repo.save(
+    if (await repo.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return blueprint.locations.length;
+    }
+    await repo.insert(
+      blueprint.locations.map((row) =>
         repo.create({
-          ...(existing ?? {}),
           tenantId: ctx.buyerTenantId,
           code: row.code,
           name: row.name,
@@ -423,10 +408,9 @@ export class DemoDataApplierService {
           city: row.city,
           country: blueprint.company.country,
           status: 'active',
-          id: existing?.id,
         }),
-      );
-    }
+      ),
+    );
     return blueprint.locations.length;
   }
 
@@ -509,8 +493,12 @@ export class DemoDataApplierService {
     });
     const accounts = manager.getRepository(BudgetAccount);
     const ledger = manager.getRepository(BudgetLedgerEntry);
+    if (await accounts.count({ where: { tenantId: ctx.buyerTenantId } })) {
+      return accounts.count({ where: { tenantId: ctx.buyerTenantId } });
+    }
     const share = blueprint.departments.length * 12 || 1;
-    let n = 0;
+    const accountRows = [];
+    const ledgerRows = [];
     for (const year of blueprint.years) {
       const yearIndex = Math.max(0, blueprint.years.indexOf(year));
       const yearBudget = Math.round(
@@ -523,57 +511,49 @@ export class DemoDataApplierService {
             (row) => row.code === `${year}-${String(month).padStart(2, '0')}`,
           );
           if (!period) continue;
-          const code = `BDG-${cost.code}-${period.code}`;
-          const existing = await accounts.findOne({
-            where: { tenantId: ctx.buyerTenantId, code },
-          });
-          const account = await accounts.save(
+          const id = randomUUID();
+          const amount = money(monthAmount);
+          accountRows.push(
             accounts.create({
-              ...(existing ?? {}),
+              id,
               tenantId: ctx.buyerTenantId,
               fiscalPeriodId: period.id,
               costCenterId: cost.id,
-              code,
+              code: `BDG-${cost.code}-${period.code}`,
               name: `${cost.name} ${period.code}`,
-              allocatedAmount: money(monthAmount),
+              allocatedAmount: amount,
               reservedAmount: '0.00',
               committedAmount: '0.00',
               consumedAmount: '0.00',
               overspendPolicy: 'block',
               status: 'active',
-              id: existing?.id,
             }),
           );
-          const eventKey = `demo-allocate:${account.id}`;
-          const posted = await ledger.findOne({
-            where: { tenantId: ctx.buyerTenantId, eventKey },
-          });
-          if (!posted) {
-            await ledger.save(
-              ledger.create({
-                tenantId: ctx.buyerTenantId,
-                budgetAccountId: account.id,
-                eventType: 'allocate',
-                eventKey,
-                sourceType: 'demo_blueprint',
-                sourceId: blueprint.seed,
-                allocatedDelta: money(monthAmount),
-                reservedDelta: '0.00',
-                committedDelta: '0.00',
-                consumedDelta: '0.00',
-                allocatedBalance: money(monthAmount),
-                reservedBalance: '0.00',
-                committedBalance: '0.00',
-                consumedBalance: '0.00',
-                createdByUserId: ctx.adminUserId,
-              }),
-            );
-          }
-          n += 1;
+          ledgerRows.push(
+            ledger.create({
+              tenantId: ctx.buyerTenantId,
+              budgetAccountId: id,
+              eventType: 'allocate',
+              eventKey: `demo-allocate:${id}`,
+              sourceType: 'demo_blueprint',
+              sourceId: blueprint.seed,
+              allocatedDelta: amount,
+              reservedDelta: '0.00',
+              committedDelta: '0.00',
+              consumedDelta: '0.00',
+              allocatedBalance: amount,
+              reservedBalance: '0.00',
+              committedBalance: '0.00',
+              consumedBalance: '0.00',
+              createdByUserId: ctx.adminUserId,
+            }),
+          );
         }
       }
     }
-    return n;
+    if (accountRows.length) await accounts.insert(accountRows);
+    if (ledgerRows.length) await ledger.insert(ledgerRows);
+    return accountRows.length;
   }
 
   private async transactions(

@@ -8,7 +8,6 @@ import { Tenant } from '../../database/entities/tenant.entity';
 import { User } from '../../database/entities/user.entity';
 import { CommonServicesModule } from '../common-services/common-services.module';
 import { TenantsModule } from '../tenants/tenants.module';
-import { AiModule } from '../ai/ai.module';
 import { DemoBlueprintGenerator } from './demo/demo-blueprint.generator';
 import { DemoDataApplierService } from './demo/demo-data-applier.service';
 import { DemoProvisioningService } from './demo/demo-provisioning.service';
@@ -26,7 +25,6 @@ import { TurnstileService } from './turnstile.service';
     }),
     CommonServicesModule,
     TenantsModule,
-    AiModule,
     TypeOrmModule.forFeature([
       DemoTrialRequest,
       User,

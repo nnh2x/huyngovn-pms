@@ -54,7 +54,7 @@ Passwords are **never** returned in the HTTP body — only emailed.
 4. If an **active** trial for that email still exists → reset passwords and resend.
 5. If a provisioning job is already running for that email → return the same success message.
 6. Else create an **isolated** buyer tenant and supplier tenant (suspended) plus inactive Admin/NCC users.
-7. Queue industry-based demo generation. The job calls the configured provider (`AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY`) via `AiService`. A seeded catalog is used only when the key is missing. If the key is set and the provider fails, the trial is marked failed instead of shipping placeholder data. Credentials are emailed only after data validation succeeds.
+7. Queue industry-based demo generation from a seeded mock catalog. No AI call. Credentials are emailed only after data validation succeeds.
 8. Audit `pms.trial.created` / `pms.trial.queued` / `pms.trial.ready` (email **hash** only).
 
 Optional body fields: `companyName`, `industries`, `companySize`, `dataVolume` (`light` default), `historicalYears`, `additionalInstructions`. Unknown industries are rejected; omit `industries` to default to FMCG.
