@@ -900,6 +900,7 @@ export class DemoDataApplierService {
           supplierTenantId: supplier.tenantId,
           status: declined ? 'declined' : 'accepted',
           invitedByUserId: ctx.adminUserId,
+          inviteBatchKey: `demo:${scenario.key}`,
           respondedAt: when,
         }),
       );
@@ -1067,7 +1068,8 @@ export class DemoDataApplierService {
         deliveryLocationId: location.id,
         documentNumber: created.order.documentNumber.replace('PO-', 'GRN-'),
         status: 'posted',
-        postIdempotencyKey: `demo-grn:${created.order.id}`,
+        createIdempotencyKey: `demo-grn:${created.order.id}`,
+        postIdempotencyKey: `demo-grn-post:${created.order.id}`,
         postedAt: when,
         postedByUserId: ctx.adminUserId,
         createdByUserId: ctx.adminUserId,

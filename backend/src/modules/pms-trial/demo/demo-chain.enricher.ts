@@ -382,6 +382,7 @@ async function quotationVersions(
         leadTimeDays: quote.leadTimeDays,
         totalAmount: quote.totalAmount,
         submittedAt: quote.submittedAt ?? new Date(),
+        submittedByUserId: quote.createdByUserId,
       }),
     );
     const quoteLines = await lines.find({
